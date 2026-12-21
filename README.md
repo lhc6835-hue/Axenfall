@@ -166,6 +166,29 @@ npx wrangler pages dev dist --d1 DB=local-parrycube --port 8788   # API + 로컬
 npm run dev                                                        # /api 요청은 8788로 프록시
 ```
 
+## 협동 2인 (온라인)
+
+로비의 **협동 2인** 버튼에서 시작해요.
+
+- **빠른 매칭**: 같은 월드를 고른 사람끼리 자동으로 짝지어요.
+- **방 만들기**: 5글자 방 코드와 초대 링크(`?room=코드`)를 친구에게 보내요.
+- **코드로 참가**: 친구의 방 코드를 입력해요.
+- **봇과 연습**: 서버 없이 브라우저 안에서 같은 규칙으로 봇과 함께 해요.
+
+규칙
+- 적과 보스는 서버가 움직이고, 내 큐브·총·칼·패리 판정은 내 화면 기준이라 핑이 있어도 패리 타이밍이 그대로예요.
+- 골드와 경험치는 팀이 같이 모아요. 레벨업 창이 떠도 게임은 멈추지 않아요.
+- 쓰러진 동료 옆에 3초 서 있으면 살려요. 둘 다 쓰러지면 패배, 10분을 버티고 최종 보스를 잡으면 승리예요.
+- 끝나면 둘 다 **한 판 더**를 눌러야 다시 시작해요.
+- 새로고침하거나 잠깐 끊겨도 45초 안에 돌아오면 같은 자리로 복귀해요(그 판에서 내가 모은 골드는 복귀 전까지의 몫만 남아요).
+- HUD 왼쪽 위에 핑, 체감 지연, 접속한 Cloudflare 위치(colo)가 보여요.
+
+서버
+- `mp/` 폴더의 Cloudflare Worker + Durable Objects(`Matchmaker`, `Room`)예요. 30Hz로 돌고, 방에 아무도 없으면 멈춰요.
+- 로컬: `npm run mp:dev` (ws://127.0.0.1:8788) 후 `npm run dev`
+- 배포: `CLOUDFLARE_API_TOKEN=proxy-injected WRANGLER_SEND_METRICS=false npx wrangler deploy -c mp/wrangler.jsonc`
+- 주소: `wss://parrycube-mp.celesta.workers.dev`
+
 ## 구조
 
 ```
