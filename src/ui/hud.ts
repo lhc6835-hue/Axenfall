@@ -35,6 +35,85 @@ function bar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
   ctx.fillRect(x, y, Math.round(w * clamp(k, 0, 1)), 1);
 }
 
+/** minimap: a square around the player, enemies as dots, boss/teammate pinned to the rim when out of range */
+const MM = 58;
+const MM_RANGE = 460; // world units from the centre to the edge
+function drawMinimap(ctx: CanvasRenderingContext2D, run: Run, x0: number, y0: number) {
+  const p = run.player;
+  const half = MM / 2, cx = x0 + half, cy = y0 + half;
+  const k = half / MM_RANGE;
+  const t = run.clock;
+  // frame
+  ctx.fillStyle = 'rgba(8,6,16,0.62)';
+  ctx.fillRect(x0, y0, MM, MM);
+  ctx.strokeStyle = 'rgba(191,232,255,0.28)';
+  ctx.lineWidth = 0.6;
+  ctx.strokeRect(x0 + 0.3, y0 + 0.3, MM - 0.6, MM - 0.6);
+  // the part of the world the screen shows
+  {
+    const g = run.g;
+    const vw = g.w * k, vh = g.h * k;
+    const vx = cx + (run.camX - p.x) * k - vw / 2, vy = cy + (run.camY - p.y) * k - vh / 2;
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.strokeRect(vx, vy, vw, vh);
+  }
+  const at = (wx: number, wy: number): [number, number, boolean] => {
+    const dx = (wx - p.x) * k, dy = (wy - p.y) * k;
+    const inside = Math.abs(dx) < half - 1.5 && Math.abs(dy) < half - 1.5;
+    return [cx + clamp(dx, -half + 1.5, half - 1.5), cy + clamp(dy, -half + 1.5, half - 1.5), inside];
+  };
+  const dot = (x: number, y: number, r: number, c: string) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  // pickups that matter: healing
+  for (const d of run.drops) {
+    if (d.kind !== 'heal') continue;
+    const [x, y, ins] = at(d.x, d.y);
+    if (ins) dot(x, y, 0.9, '#6affa8');
+  }
+  // enemies
+  for (const e of run.enemies) {
+    if (e.dead || e.boss) continue;
+    const [x, y, ins] = at(e.x, e.y);
+    if (!ins) continue;
+    dot(x, y, e.elite ? 1.1 : 0.7, e.elite ? '#ffb85a' : '#ff5a6e');
+  }
+  // teammates
+  const co = run.coop;
+  if (co) {
+    for (let s = 0; s < co.mates.length; s++) {
+      const m = co.mates[s], info = co.mateInfo[s];
+      if (!m || !info) continue;
+      const [x, y] = at(m.x, m.y);
+      const down = info.down || !info.online;
+      const blink = !down || Math.sin(t * 10) > -0.3;
+      if (blink) {
+        ctx.fillStyle = '#0b1220';
+        ctx.beginPath(); ctx.arc(x, y, 2.3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = down ? '#ff8a9a' : '#6ac8ff';
+        ctx.beginPath(); ctx.arc(x, y, 1.6, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+  // the boss: a bigger pulsing diamond, pinned to the rim when far away
+  const b = run.boss;
+  if (b && !b.dead) {
+    const [x, y] = at(b.x, b.y);
+    const r = 2.4 + Math.sin(t * 6) * 0.5;
+    ctx.fillStyle = '#1a0b10';
+    ctx.beginPath(); ctx.moveTo(x, y - r - 0.8); ctx.lineTo(x + r + 0.8, y); ctx.lineTo(x, y + r + 0.8); ctx.lineTo(x - r - 0.8, y); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ff4a5a';
+    ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill();
+  }
+  // me, with a tick toward where I'm aiming
+  const a = p.swordAim;
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * 3.6, cy + Math.sin(a) * 3.6); ctx.stroke();
+  dot(cx, cy, 1.3, '#ffffff');
+}
+
 const mmss = (t: number) => {
   t = Math.max(0, Math.floor(t));
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
@@ -92,6 +171,8 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, W: number, H: n
   ctx.fill();
   txt(ctx, `${run.gold}`, W - 40, 10.5, 7, '#ffe08a');
   txt(ctx, `처치 ${run.kills}`, W - 4, 21, 5.5, '#c8c0e0', 'right');
+
+  if (!run.tutorial) drawMinimap(ctx, run, W - 4 - MM, 37);
 
   // weapons panel bottom-left
   const g = p.gun, s = p.sword;
