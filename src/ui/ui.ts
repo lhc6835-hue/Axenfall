@@ -15,6 +15,12 @@ import { cloud, errorText, signIn, signOut, syncNow, type ConflictChoice, type S
 export interface AppApi {
   startRun(): void;
   startTutorial(): void;
+  coopQuick(): void;
+  coopCreate(): void;
+  coopJoin(code: string): void;
+  coopBot(): void;
+  coopCancel(): void;
+  coopAgain(): void;
   skipTutorial(): void;
   preview(o: { gun?: GunDef; sword?: SwordDef; skin?: SkinDef } | null): void;
   refreshDemo(): void;
@@ -230,7 +236,7 @@ export class UI {
   shopTab: ShopCat = 'gun';
   levelKeys: ((e: KeyboardEvent) => void) | null = null;
   private restockTimer = 0;
-  current: 'lobby' | 'shop' | 'loadout' | 'none' = 'none';
+  current: 'lobby' | 'shop' | 'loadout' | 'none' | 'result' | 'coop' | 'coop-wait' | 'coop-result' = 'none';
 
   constructor(private app: AppApi) {}
 
@@ -285,6 +291,7 @@ export class UI {
       }).join('')}</div>
       <div class="menu">
         <button class="btn primary" data-a="go">출격</button>
+        <button class="btn coop-btn" data-a="coop">협동 2인</button>
         <button class="btn" data-a="shop">상점</button>
         <button class="btn" data-a="loadout">장비</button>
         <button class="btn ghost" data-a="opt">설정</button>
@@ -298,6 +305,7 @@ export class UI {
       </div>`;
     w.querySelector<HTMLElement>('[data-a=go]')!.onclick = () => { sfx.ui(); this.app.startRun(); };
     w.querySelector<HTMLElement>('[data-a=tut]')!.onclick = () => { sfx.ui(); this.app.startTutorial(); };
+    w.querySelector<HTMLElement>('[data-a=coop]')!.onclick = () => { sfx.ui(); this.coopMenu(); };
     w.querySelectorAll<HTMLButtonElement>('.world').forEach((b) => {
       b.onclick = () => {
         if (b.disabled || b.classList.contains('sel')) return;
@@ -542,11 +550,12 @@ export class UI {
   }
 
   // ---------------- in-run overlays ----------------
-  levelUp(choices: Upgrade[], upLv: Record<string, number>, pick: (u: Upgrade) => void) {
+  levelUp(choices: Upgrade[], upLv: Record<string, number>, pick: (u: Upgrade) => void, live = false) {
     this.clear();
     this.current = 'none';
-    const m = el('div', 'modal lv');
-    m.innerHTML = `<div class="box wide"><h2>레벨 업!</h2><p class="sub">강화 하나 선택 (1 · 2 · 3)</p><div class="choices"></div></div>`;
+    // in co-op the world keeps going: the choice sits low on the screen and lets the game through
+    const m = el('div', `modal lv${live ? ' live' : ''}`);
+    m.innerHTML = `<div class="box wide"><h2>레벨 업!</h2><p class="sub">${live ? '게임은 계속된다 · ' : ''}강화 하나 선택 (1 · 2 · 3)</p><div class="choices"></div></div>`;
     const box = m.querySelector('.choices')!;
     const choose = (u: Upgrade) => {
       sfx.ui();
@@ -563,7 +572,7 @@ export class UI {
     });
     // brief input lock so a held slash key doesn't pick by accident
     m.style.pointerEvents = 'none';
-    setTimeout(() => (m.style.pointerEvents = ''), 250);
+    if (!live) setTimeout(() => (m.style.pointerEvents = ''), 250);
     const keys = (e: KeyboardEvent) => {
       const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
       if (n >= 0 && choices[n]) choose(choices[n]);
@@ -618,9 +627,10 @@ export class UI {
     root().appendChild(m);
   }
 
-  result(r: RunResult, bonus: number, note: string, onDone: () => void) {
+  result(r: RunResult, bonus: number, note: string, onDone: () => void, coop?: { again: () => void; votes: () => boolean[]; seat: number; alone: () => boolean }) {
     this.clear();
     const m = el('div', 'modal');
+    this.current = coop ? 'coop-result' : 'result';
     const t = `${Math.floor(r.time / 60)}분 ${Math.floor(r.time % 60)}초`;
     m.innerHTML = `<div class="box">
       <h2 class="${r.won ? 'win' : 'lose'}">${r.won ? '승리' : '패배'}</h2>
@@ -635,13 +645,103 @@ export class UI {
       <div class="total"><b class="coin"></b> +${fmt(r.gold + bonus)} <span>보유 ${fmt(save.gold)}</span></div>
       ${note ? `<p class="unlock">${note}</p>` : ''}
       <p class="sub">상점에 새 물품 입고</p>
-      <button class="btn primary" data-a="ok">로비로</button>
+      ${coop ? '<button class="btn primary" data-a="again">한 판 더</button><p class="votes"></p>' : ''}
+      <button class="btn ${coop ? '' : 'primary'}" data-a="ok">로비로</button>
     </div>`;
     m.querySelector<HTMLElement>('[data-a=ok]')!.onclick = () => {
       sfx.ui();
       onDone();
     };
+    if (coop) {
+      const btn = m.querySelector<HTMLButtonElement>('[data-a=again]')!;
+      const votes = m.querySelector<HTMLElement>('.votes')!;
+      btn.onclick = () => {
+        sfx.ui();
+        coop.again();
+        btn.disabled = true;
+        btn.textContent = '동료를 기다리는 중';
+      };
+      this.coopVotes = () => {
+        if (!m.isConnected) return;
+        if (coop.alone()) {
+          votes.textContent = '동료가 나갔다';
+          btn.disabled = true;
+          return;
+        }
+        const v = coop.votes();
+        const n = v.filter(Boolean).length;
+        votes.textContent = n ? `한 판 더 ${n} / 2${v[coop.seat] ? '' : ' · 동료가 원한다'}` : '';
+      };
+      this.coopVotes();
+    }
     root().appendChild(m);
+  }
+  coopVotes: (() => void) | null = null;
+
+  // ---------------- co-op ----------------
+  coopMenu(prefill = '') {
+    this.clear();
+    this.current = 'coop';
+    const m = el('div', 'modal coop');
+    m.innerHTML = `<div class="box">
+      <h2>협동 2인</h2>
+      <p class="sub">둘이 같은 경기장에서 끝까지 버틴다. 쓰러진 동료는 곁에 3초 서 있으면 일으킬 수 있다.</p>
+      <div class="coop-opts">
+        <button class="btn primary" data-a="quick"><b>빠른 매칭</b><small>아무나와 바로</small></button>
+        <button class="btn" data-a="create"><b>방 만들기</b><small>코드로 친구 초대</small></button>
+        <button class="btn" data-a="bot"><b>봇과 연습</b><small>인터넷 없이 내 기기에서</small></button>
+      </div>
+      <form class="coop-join"><input name="code" maxlength="5" placeholder="방 코드" autocomplete="off" spellcheck="false" value="${escapeHtml(prefill)}"><button class="btn" type="submit">참가</button></form>
+      <p class="coop-note">빠른 매칭은 월드 1에서 한다. 방을 만든 사람이 고른 월드로 시작한다 (지금 로비에서 고른 월드).<br>서버는 미국 서부를 거쳐서 핑이 100ms를 넘는다. 패리는 내 화면 기준으로 판정한다.</p>
+      <button class="btn ghost" data-a="close">닫기</button>
+    </div>`;
+    m.querySelector<HTMLElement>('[data-a=quick]')!.onclick = () => { sfx.ui(); this.app.coopQuick(); };
+    m.querySelector<HTMLElement>('[data-a=create]')!.onclick = () => { sfx.ui(); this.app.coopCreate(); };
+    m.querySelector<HTMLElement>('[data-a=bot]')!.onclick = () => { sfx.ui(); this.app.coopBot(); };
+    m.querySelector<HTMLElement>('[data-a=close]')!.onclick = () => { sfx.ui(); this.lobby(); };
+    const form = m.querySelector<HTMLFormElement>('.coop-join')!;
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const code = String(new FormData(form).get('code') ?? '').trim().toUpperCase();
+      if (!/^[A-Z2-9]{5}$/.test(code)) {
+        sfx.deny();
+        this.toast('방 코드는 다섯 글자');
+        return;
+      }
+      sfx.ui();
+      this.app.coopJoin(code);
+    };
+    root().appendChild(m);
+  }
+
+  /** the waiting room: the code to share, who is in, and a way out */
+  coopWait(v: { title: string; code: string; sub: string; seats: (string | null)[]; status: string; share: boolean }) {
+    let m = document.querySelector<HTMLElement>('.modal.coop-wait');
+    if (!m || this.current !== 'coop-wait') {
+      this.clear();
+      this.current = 'coop-wait';
+      m = el('div', 'modal coop-wait');
+      root().appendChild(m);
+    }
+    const link = `${location.origin}${location.pathname}?room=${v.code}`;
+    m.innerHTML = `<div class="box">
+      <h2>${v.title}</h2>
+      ${v.code ? `<div class="room-code">${v.code}</div>` : '<div class="spinner"></div>'}
+      <p class="sub">${v.sub}</p>
+      ${v.share ? `<div class="share"><button class="btn small" data-a="copy">초대 링크 복사</button><button class="btn small" data-a="copycode">코드 복사</button></div>` : ''}
+      <div class="seats">${v.seats.map((n, i) => `<div class="seat ${n ? 'in' : ''}"><i>${i + 1}P</i><b>${n ? escapeHtml(n) : '기다리는 중'}</b></div>`).join('')}</div>
+      <p class="coop-status">${v.status}</p>
+      <button class="btn ghost" data-a="cancel">나가기</button>
+    </div>`;
+    const copy = (text: string, msg: string) => {
+      navigator.clipboard?.writeText(text).then(() => this.toast(msg), () => this.toast(text));
+    };
+    m.querySelector<HTMLElement>('[data-a=copy]')?.addEventListener('click', () => copy(link, '초대 링크 복사됨'));
+    m.querySelector<HTMLElement>('[data-a=copycode]')?.addEventListener('click', () => copy(v.code, '코드 복사됨'));
+    m.querySelector<HTMLElement>('[data-a=cancel]')!.onclick = () => {
+      sfx.ui();
+      this.app.coopCancel();
+    };
   }
 
   // ---------------- account ----------------

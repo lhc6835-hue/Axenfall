@@ -118,6 +118,14 @@ export class Enemy {
     if (this.boss) this.cd = 1.5;
   }
 
+  /** a co-op puppet: the room moves it; only its idle animation runs here */
+  puppetTick(dt: number) {
+    this.flash = Math.max(0, this.flash - dt);
+    this.spin += dt * (this.state === 'windup' ? 9 : 1.5);
+    this.bob += dt * 6;
+    this.guardCd -= dt;
+  }
+
   get telegraph() {
     return this.state === 'windup';
   }

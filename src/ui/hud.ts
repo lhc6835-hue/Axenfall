@@ -126,6 +126,36 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, W: number, H: n
     bar(ctx, W / 2 - w / 2, H - 15, w, 5, b.hp / b.max, info.bar);
   }
 
+  // co-op: the connection, the teammate, and being down
+  const co = run.coop;
+  if (co) {
+    const ping = co.latency;
+    const col = ping < 120 ? '#8affb8' : ping < 200 ? '#ffe08a' : '#ff8a9a';
+    txt(ctx, co.link.local ? '연습 · 내 기기' : `핑 ${ping}ms · 체감 ${co.feltDelay}ms · ${co.link.colo}`, W - 4, 31, 5, col, 'right');
+    // teammate panel under my HP
+    for (let s = 0; s < co.mates.length; s++) {
+      const m = co.mates[s];
+      const info = co.mateInfo[s];
+      const name = co.link.roster[s]?.name ?? '동료';
+      if (!m || !info) continue;
+      txt(ctx, name, 4, 29, 5, '#bfe8ff');
+      const state = !info.online ? '연결 끊김' : info.down ? '쓰러짐' : '';
+      if (state) txt(ctx, state, 78, 29, 5, '#ff8a9a', 'right');
+      bar(ctx, 4, 33, 74, 3, info.hp / Math.max(1, info.mx), info.down ? '#5a5070' : '#6ac8ff');
+      // a name tag over their cube
+      const [sx, sy] = toS(m.x, m.y - 14);
+      txt(ctx, name, sx, sy, 4.5, info.down ? '#ff8a9a' : '#bfe8ff', 'center');
+      if (info.down) {
+        const [rx, ry] = toS(m.x, m.y + 20);
+        txt(ctx, info.rv > 0 ? `부활 중 ${Math.round(info.rv * 100)}%` : '곁에 서서 일으키자', rx, ry, 4.5, '#6affa8', 'center');
+      }
+    }
+    if (p.dead && !run.over) {
+      txt(ctx, '쓰러졌다', W / 2, H * 0.36, 12, '#ff8a9a', 'center');
+      txt(ctx, co.myRevive > 0 ? `동료가 일으키는 중 ${Math.round(co.myRevive * 100)}%` : '동료가 곁에 3초 서 있으면 일어난다', W / 2, H * 0.36 + 13, 6, '#ffffff', 'center');
+    }
+  }
+
   // parry stats
   if (showStats) txt(ctx, `패리 ${run.parries}  퍼펙트 ${run.perfects}`, W - 4, H - 6, 5, '#9a90c0', 'right');
 

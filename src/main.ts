@@ -9,6 +9,9 @@ import { Run, type Loadout, type RunResult } from './game/run';
 import { drawHud, type Banner } from './ui/hud';
 import { WORLDS, worldById } from './game/worlds';
 import { Tutorial } from './game/tutorial';
+import { CoopDriver } from './game/coop';
+import { Local, Online, newRoomCode, quickMatch, readResume, type CoopLink } from './net/coop/link';
+import type { Loadout as NetLoadout } from './net/coop/protocol';
 import { UI, tickPreviews } from './ui/ui';
 import { openFromBlack, slash, wiping } from './ui/transition';
 import { enterFullscreen, onFullscreenChange } from './ui/fullscreen';
@@ -98,6 +101,52 @@ const ui = new UI({
   skipTutorial() {
     finishTutorial(false);
   },
+  coopQuick() {
+    coopReset();
+    ui.coopWait({ title: '빠른 매칭', code: '', sub: '함께할 사람을 찾는 중', seats: [myLoad().name, null], status: '', share: false });
+    const q = quickMatch(1, (n) => ui.coopWait({ title: '빠른 매칭', code: '', sub: `함께할 사람을 찾는 중 · 대기 ${n}명`, seats: [myLoad().name, null], status: '', share: false }));
+    matching = q;
+    q.promise.then(
+      (r) => {
+        matching = null;
+        coopConnect(new Online(r.room, myLoad(), r.world));
+      },
+      (e: Error) => {
+        matching = null;
+        if (e.message !== 'cancelled') {
+          ui.toast('매칭 서버에 연결할 수 없다');
+          ui.coopMenu();
+        }
+      },
+    );
+  },
+  async coopCreate() {
+    coopReset();
+    try {
+      const code = await newRoomCode();
+      coopConnect(new Online(code, myLoad(), unlockedWorld(save.world)));
+    } catch {
+      ui.toast('서버에 연결할 수 없다');
+      ui.coopMenu();
+    }
+  },
+  coopJoin(code) {
+    coopReset();
+    coopConnect(new Online(code, myLoad(), 1));
+  },
+  coopBot() {
+    coopReset();
+    const bot: NetLoadout = { gun: 'g_revolver', gunLvl: 2, sword: 's_katana', swordLvl: 2, skin: 'k_mint', name: '연습 봇' };
+    coopConnect(new Local(myLoad(), bot, unlockedWorld(save.world)));
+  },
+  coopCancel() {
+    coopReset();
+    history.replaceState(null, '', location.pathname);
+    ui.coopMenu();
+  },
+  coopAgain() {
+    link?.send({ k: 'again' });
+  },
   preview(o) {
     previewOv = o;
     newDemo();
@@ -121,10 +170,84 @@ const ui = new UI({
   },
   quitRun() {
     paused = false;
+    // leaving a co-op match gives up the seat
+    if (run.coop) link?.leave();
     run.endRun(false);
     run.overT = 0;
   },
 });
+
+// ---------------- co-op ----------------
+let link: CoopLink | null = null;
+let matching: { cancel: () => void } | null = null;
+
+function myLoad(): NetLoadout {
+  return {
+    gun: save.eq.gun,
+    gunLvl: save.guns[save.eq.gun] ?? 0,
+    sword: save.eq.sword,
+    swordLvl: save.swords[save.eq.sword] ?? 0,
+    skin: save.eq.skin,
+    name: (cloud.user || '플레이어').slice(0, 16),
+  };
+}
+
+/** drop any connection or search in progress */
+function coopReset() {
+  matching?.cancel();
+  matching = null;
+  if (link) {
+    link.handlers = null;
+    link.leave();
+  }
+  link = null;
+}
+
+function coopWaitView(l: CoopLink, status = '') {
+  const names = l.roster.map((r, i) => (r ? r.name + (i === l.seat ? ' (나)' : '') : null));
+  const bot = l instanceof Local;
+  ui.coopWait({
+    title: bot ? '봇과 연습' : '협동 대기실',
+    code: bot ? '' : l.room,
+    sub: bot ? '준비 중' : l.roster.filter(Boolean).length < 2 ? '코드나 초대 링크를 보내 친구를 기다리자' : '곧 시작한다',
+    seats: names,
+    status,
+    share: !bot,
+  });
+}
+
+function coopConnect(l: CoopLink) {
+  link = l;
+  l.handlers = {
+    phase(p, _again, reason) {
+      if (p === 'play') {
+        if (mode !== 'play' || !run.coop || run.over) slash(() => beginRun(false, l));
+      } else if (p === 'over') ui.coopVotes?.();
+      else if (p === 'waiting') {
+        if (reason === 'left') ui.toast('동료가 나갔다');
+        if (mode === 'lobby') coopWaitView(l);
+      }
+    },
+    roster() {
+      if (mode === 'lobby' && ui.current === 'coop-wait') coopWaitView(l);
+      ui.coopVotes?.();
+    },
+    status(t) {
+      if (mode === 'lobby' && ui.current === 'coop-wait') coopWaitView(l, t);
+      else if (t) ui.toast(t);
+    },
+    error(msg) {
+      ui.toast(msg);
+      link = null;
+      if (mode === 'lobby') ui.coopMenu();
+      else if (run.coop && !run.over) {
+        run.endRun(false);
+        run.overT = 0;
+      }
+    },
+  };
+  coopWaitView(l, l instanceof Local ? '' : '연결 중');
+}
 
 function startRun() {
   if (wiping() || mode === 'play') return;
@@ -132,22 +255,27 @@ function startRun() {
   slash(beginRun);
 }
 
-function beginRun(tutorial = false) {
+function beginRun(tutorial = false, coop: CoopLink | null = null) {
   previewOv = null;
   mode = 'play';
   paused = false;
   tutEnding = false;
   ui.clear();
   input.clearPresses();
-  // the tutorial always takes place in the first world
-  const load = tutorial ? { ...loadout(), world: 1 } : loadout();
+  // the tutorial always takes place in the first world; co-op in the room's world
+  const load = tutorial ? { ...loadout(), world: 1 } : coop ? { ...loadout(), world: coop.world } : loadout();
   run = new Run(g, load, input, {
     levelUp(choices) {
       input.clearPresses();
-      ui.levelUp(choices, run.upLv, (u) => {
-        run.applyUpgrade(u);
-        input.clearPresses();
-      });
+      ui.levelUp(
+        choices,
+        run.upLv,
+        (u) => {
+          run.applyUpgrade(u);
+          input.clearPresses();
+        },
+        !!run.coop,
+      );
     },
     over: tutorial ? () => finishTutorial(false) : finishRun,
     banner(text, sub = '', color = '#ffffff') {
@@ -155,6 +283,14 @@ function beginRun(tutorial = false) {
     },
   }, false, mouseWorld);
   touchLayer.classList.toggle('on', isTouch);
+  if (coop) {
+    run.coop = new CoopDriver(run, coop);
+    const wd = run.world;
+    banner = { text: `협동 · 월드 ${wd.id}`, sub: '둘이서 10분 버티기 · 쓰러진 동료는 곁에서 일으킨다', color: '#8ff3ff', t: 2.4 };
+    sfx.music(wd.music.battle);
+    sfx.runStart();
+    return;
+  }
   if (tutorial) {
     run.tutorial = new Tutorial(run, isTouch);
     banner = null;
@@ -223,13 +359,29 @@ function finishRun(r: RunResult) {
   sfx.music(null);
   if (r.won) sfx.victory();
   else sfx.defeat();
-  ui.result(r, bonus, note, () =>
+  const coop = run.coop ? link : null;
+  const toLobby = () => {
+    if (coop) coopReset();
     slash(() => {
       mode = 'lobby';
       sfx.music('lobby');
       newDemo();
       ui.lobby();
-    }),
+    });
+  };
+  ui.result(
+    r,
+    bonus,
+    note,
+    toLobby,
+    coop && link === coop
+      ? {
+          again: () => coop.send({ k: 'again' }),
+          votes: () => coop.again,
+          seat: coop.seat,
+          alone: () => coop.roster.filter(Boolean).length < 2 || coop.phase === 'waiting',
+        }
+      : undefined,
   );
 }
 
@@ -262,8 +414,9 @@ function step(now: number) {
       if (paused) ui.pause();
       else ui.clear();
     }
-    if (!paused) run.update(dt);
-    else input.clearPresses();
+    // a co-op world can't be paused: the menu opens over a game that keeps going
+    if (!paused || run.coop) run.update(dt);
+    if (paused) input.clearPresses();
   } else {
     // the lobby cube takes the slash button (parry practice) exactly as a run does: a press made
     // during a hit-stop is kept until the world moves again. Every other button is ignored here.
@@ -349,3 +502,14 @@ addEventListener('parrycube:progress', () => {
 });
 initCloud();
 requestAnimationFrame(frame);
+
+{
+  const resume = readResume();
+  const invite = new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
+  if (resume) {
+    // a refresh mid-match: take the same seat again
+    coopConnect(new Online(resume.room, myLoad(), resume.world, resume.token));
+  } else if (/^[A-Z2-9]{5}$/.test(invite)) {
+    coopConnect(new Online(invite, myLoad(), 1));
+  }
+}

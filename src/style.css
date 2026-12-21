@@ -434,3 +434,30 @@ button { font-family: inherit; cursor: pointer; }
   .tut-hint, .tut-ok { margin-top: 3px; font-size: 10.5px; padding: 1px 6px; }
   .tut-dots { display: none; }
 }
+
+/* ---------- co-op ---------- */
+.coop-btn { color: #8ff3ff; border-color: #2e6a7a; }
+.modal.coop .box, .modal.coop-wait .box { max-width: min(560px, 94vw); }
+.coop-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 8px; }
+.coop-opts .btn { display: grid; gap: 2px; padding: 10px 8px; }
+.coop-opts .btn b { font-family: 'Galmuri11B', monospace; font-weight: normal; font-size: 15px; }
+.coop-opts .btn small { font-size: 11px; opacity: .75; }
+.coop-join { display: flex; gap: 8px; justify-content: center; margin: 6px 0; }
+.coop-join input { font-family: 'Galmuri11B', monospace; font-size: 18px; letter-spacing: .3em; text-transform: uppercase; width: 9em; text-align: center; color: var(--ink); background: #0e0b18; border: 2px solid #3a3260; border-radius: 4px; padding: 6px 8px; outline: none; }
+.coop-join input:focus { border-color: #8ff3ff; }
+.coop-note { font-size: 11px; color: var(--dim); line-height: 1.6; margin: 8px 0; }
+.room-code { font-family: 'Galmuri14', monospace; font-size: 44px; letter-spacing: .25em; color: #bff8ff; text-shadow: 0 0 18px #8ff3ff66; margin: 6px 0 2px; }
+.share { display: flex; gap: 8px; justify-content: center; margin: 8px 0; }
+.seats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 4px; }
+.seat { border: 2px dashed #3a3260; border-radius: 6px; padding: 8px; display: grid; gap: 2px; color: var(--dim); }
+.seat i { font-style: normal; font-size: 10px; letter-spacing: .1em; }
+.seat.in { border-style: solid; border-color: #2e6a7a; color: #bff8ff; background: #0e1a24; }
+.seat b { font-weight: normal; font-size: 14px; }
+.coop-status { min-height: 1.2em; font-size: 12px; color: #ffcf8a; margin: 6px 0; }
+.spinner { width: 28px; height: 28px; margin: 12px auto 4px; border: 3px solid #2e2748; border-top-color: #8ff3ff; border-radius: 50%; animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.modal .votes { min-height: 1.2em; font-size: 12px; color: #8ff3ff; margin: 4px 0; }
+/* a co-op level-up lets the game through and sits low */
+.modal.lv.live { background: transparent; align-items: flex-end; pointer-events: none; }
+.modal.lv.live .box { pointer-events: auto; margin-bottom: 6vh; transform: scale(.86); transform-origin: bottom center; background: rgba(16, 13, 28, .86); }
+@media (max-width: 720px) { .coop-opts { grid-template-columns: 1fr; } }

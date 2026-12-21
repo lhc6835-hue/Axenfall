@@ -133,7 +133,10 @@ export class Player {
     }
     this.swordAim = aim;
     if (input && !this.dead && input.take('slash')) {
-      if (this.sword.attack(aim)) this.afterAttackStart();
+      if (this.sword.attack(aim)) {
+        this.afterAttackStart();
+        this.run.coop?.atk(aim);
+      }
     }
     if (input && input.take('reload')) this.gun.startReload();
 
@@ -153,6 +156,37 @@ export class Player {
     this.gun.oneHand = two && (sw.busy || sw.drawn);
     this.gun.reaching = two && (sw.pull >= 0 || (sw.sheath >= 0 && sw.sheath < 1));
     this.gun.update(dt, ax, ay, spd > 10 ? Math.atan2(this.vy, this.vx) : NaN);
+  }
+
+  /**
+   * A teammate's cube, moved by the network: body animation, blade and gun run as usual (both
+   * flagged as puppets so they show their work but deal nothing on this screen).
+   */
+  puppetStep(dt: number, time: number, swordAim: number) {
+    const spd = Math.hypot(this.vx, this.vy);
+    const wantTilt = clamp(this.vx / 400, -0.25, 0.25);
+    this.tilt += (wantTilt - this.tilt) * Math.min(1, dt * 12);
+    this.walk += spd * dt * 0.12;
+    const bounce = spd > 10 ? Math.abs(Math.sin(this.walk)) * 0.08 : 0;
+    this.sx = lerp(this.sx, 1 + bounce * 0.5, Math.min(1, dt * 20));
+    this.sy = lerp(this.sy, 1 - bounce, Math.min(1, dt * 20));
+    [this.kRot, this.kRotV] = spring(this.kRot, this.kRotV, 170, 26, dt);
+    [this.kSq, this.kSqV] = spring(this.kSq, this.kSqV, 400, 40, dt);
+    for (const gh of this.ghosts) gh.life -= dt;
+    this.ghosts = this.ghosts.filter((g) => g.life > 0);
+    this.hurtFlash = Math.max(0, this.hurtFlash - dt);
+    this.inv -= dt;
+    this.sword.bodyAim = this.dead ? null : this.gun.aim;
+    this.sword.stowed = this.gun.hold.two;
+    this.sword.hx0 = this.x;
+    this.sword.hy0 = this.y;
+    this.swordAim = swordAim;
+    this.sword.update(dt, this.x, this.y, swordAim, time);
+    const sw = this.sword;
+    const two = this.gun.hold.two && sw.stowed;
+    this.gun.oneHand = two && (sw.busy || sw.drawn);
+    this.gun.reaching = two && (sw.pull >= 0 || (sw.sheath >= 0 && sw.sheath < 1));
+    if (!this.dead) this.gun.update(dt, this.x, this.y, spd > 10 ? Math.atan2(this.vy, this.vx) : NaN);
   }
 
   /** in the lobby the cube attacks by itself */

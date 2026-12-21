@@ -6,6 +6,7 @@ import { FX, PK } from './fx';
 import { Enemy, drawSaw, type EType } from './enemies';
 import { worldById, type WorldDef } from './worlds';
 import type { Tutorial } from './tutorial';
+import type { CoopDriver } from './coop';
 import { Player } from './player';
 import { UPGRADES, baseMods, type GunDef, type Mods, type SkinDef, type SwordDef, type Upgrade } from './data';
 import type { SwordCtl } from './weapons';
@@ -24,6 +25,10 @@ export interface Shot {
   hit: Set<Enemy> | null;
   px: number;
   py: number;
+  /** co-op: the room's id for this shot */
+  sid?: number;
+  /** co-op: a teammate's reflected shot, shown here but dealing nothing */
+  puppet?: boolean;
   /** how it is drawn */
   kind?: 'crescent' | 'blade' | 'saw' | 'star';
   /** the enemy that fired it: a parried shot is sent back to it */
@@ -108,6 +113,8 @@ export class Run {
   shots: Shot[] = [];
   waves: Wave[] = [];
   rifts: Rift[] = [];
+  /** co-op: the room drives the enemies and this screen drives its own cube */
+  coop: CoopDriver | null = null;
   /** a scripted lesson in place of the normal run */
   tutorial: Tutorial | null = null;
   /** the gun holds fire (tutorial: blade-only steps) */
@@ -259,8 +266,11 @@ export class Run {
           sfx.click(1.6);
         }
       }
-    } else if (src === 'sword' && e.guarding()) {
+    }
+    let stunned = 0;
+    if (src === 'sword' && e.guarding()) {
       // a blade breaks the guard wide open
+      stunned = 2.4;
       e.stun = 2.4;
       e.state = 'stun';
       e.t = 0;
@@ -284,6 +294,15 @@ export class Run {
     const minor = src === 'gun' && !crit;
     if (!minor || Math.random() < 0.5) this.fx.pop(e.x, e.y - e.r - 3, String(n), crit ? '#ffe04a' : minor ? '#d8c8b8' : '#ffffff', crit ? 1.3 : minor ? 0.7 : 1.1);
     if (src !== 'gun') sfx.bulletHit();
+    if (this.coop) {
+      // the room keeps the score; this screen shows the hit at once
+      this.coop.hit(e, dmg, kx, ky, stunned);
+      if (e.hp <= 0) {
+        this.coop.predictKill(e, kx, ky);
+        return true;
+      }
+      return false;
+    }
     if (e.hp <= 0) {
       this.kill(e, kx, ky);
       return true;
@@ -301,6 +320,8 @@ export class Run {
     this.fx.flare(bx, by, 6, 0xe8dcff, 0.07);
     this.fx.pop(e.x, e.y - e.r - 6, '튕겨냄', '#d8c8ff', 0.9);
     sfx.reflect();
+    // in co-op the room owns every hostile shot: the guard only turns the bullet aside here
+    if (this.coop) return;
     const p = this.player;
     const a = Math.atan2(p.y - e.y, p.x - e.x);
     const prev = this.shooter;
@@ -326,6 +347,16 @@ export class Run {
     fx.smoke(e.x, e.y, e.boss ? 14 : 2, 0x3a3448, e.boss ? 6 : 3, 0.8);
     if (e.boss || e.type === 'brute') fx.ring(e.x, e.y, e.r, e.r * 3, 0.35, c, 3);
     sfx.kill();
+    if (this.coop) {
+      // drops, shards and boss results are the room's business
+      if (e.boss) {
+        this.hitstop(0.28);
+        this.slowmo(1.2, 0.25);
+        this.flash(0.7);
+        this.shake(12);
+      }
+      return;
+    }
     if (e.type === 'splitter') {
       // splits into quick little shards
       const n = e.elite ? 3 : 2;
@@ -398,16 +429,24 @@ export class Run {
     const d = Math.min(s.reach() * 0.55, Math.hypot(e.x - p.x, e.y - p.y));
     const cx = p.x + Math.cos(a) * d, cy = p.y + Math.sin(a) * d;
     void hx; void hy;
-    // the enemy is thrown off balance
-    e.stun = (e.boss ? 1.6 : 1.8) * (perfect ? 1.5 : 1);
-    e.state = 'stun';
-    e.t = 0;
-    e.z = 0;
-    const kb = e.boss ? 120 : 260;
-    e.kx += Math.cos(a) * kb;
-    e.ky += Math.sin(a) * kb;
     const dmg = s.dmg() * (perfect ? 3 : 1.6);
-    this.damageEnemy(e, dmg, 0, 0, perfect, 'parry');
+    if (this.coop) {
+      // the room stuns and damages it; show it reel here straight away
+      e.state = 'stun';
+      e.t = 0;
+      this.coop.parry(e, perfect, dmg, a);
+      this.fx.pop(e.x, e.y - e.r - 3, String(Math.round(dmg)), perfect ? '#ffe04a' : '#ffffff', perfect ? 1.3 : 1.1);
+    } else {
+      // the enemy is thrown off balance
+      e.stun = (e.boss ? 1.6 : 1.8) * (perfect ? 1.5 : 1);
+      e.state = 'stun';
+      e.t = 0;
+      e.z = 0;
+      const kb = e.boss ? 120 : 260;
+      e.kx += Math.cos(a) * kb;
+      e.ky += Math.sin(a) * kb;
+      this.damageEnemy(e, dmg, 0, 0, perfect, 'parry');
+    }
     this.parryFx(cx, cy, a, perfect);
     s.deflect(a, perfect);
     p.parryJolt(a, perfect, e.boss ? 1.3 : e.type === 'brute' ? 1.15 : 1);
@@ -468,6 +507,7 @@ export class Run {
   }
 
   reflect(s: Shot, perfect: boolean) {
+    if (this.coop && s.sid) this.coop.reflect(s.sid, perfect);
     if (s.boom) s.boom.owner.sawOut = 0;
     s.friendly = true;
     s.hit = new Set();
@@ -675,7 +715,9 @@ export class Run {
       this.slowmo(1.5, 0.25);
       this.flash(0.6, 0xff4050);
       this.fx.shards(p.x, p.y, 24, p.skin.a, p.skin.b, 1.4);
-      this.endRun(false);
+      // in co-op a fallen cube waits for its teammate
+      if (this.coop) this.coop.down();
+      else this.endRun(false);
     }
   }
 
@@ -843,7 +885,8 @@ export class Run {
     const kd = Math.exp(-realDt * 16);
     this.kickX *= kd;
     this.kickY *= kd;
-    if (this.choosing) return;
+    // a co-op level-up does not pause a world that the other player is still in
+    if (this.choosing && !this.coop) return;
     if (this.freeze > 0) {
       // hit-stop: the whole world holds still for a beat
       this.freeze -= realDt;
@@ -859,7 +902,7 @@ export class Run {
     const h = dt / steps;
     for (let i = 0; i < steps; i++) {
       this.step(h);
-      if (this.freeze > 0 || this.choosing) break;
+      if (this.freeze > 0 || (this.choosing && !this.coop)) break;
     }
     if (this.over) {
       this.overT -= realDt;
@@ -874,19 +917,24 @@ export class Run {
     const p = this.player;
     if (!this.over) this.time += dt;
     if (this.demo) this.demoUpdate(dt);
+    else if (this.coop) this.coop.step(dt);
     else if (this.tutorial) this.tutorial.update(dt);
     else if (!this.over) this.director(dt);
     p.update(dt, this.demo ? null : this.input, this.clock);
 
-    // enemies
-    for (const e of this.enemies)
-      if (!e.dead) {
-        this.shooter = e;
-        e.update(this, dt);
-      }
-    this.shooter = null;
-    this.separate();
-    this.enemies = this.enemies.filter((e) => !e.dead && Math.hypot(e.x - p.x, e.y - p.y) < 700);
+    // enemies (in co-op they are puppets of the room's: only their looks are animated here)
+    if (this.coop) {
+      for (const e of this.enemies) if (!e.dead) e.puppetTick(dt);
+    } else {
+      for (const e of this.enemies)
+        if (!e.dead) {
+          this.shooter = e;
+          e.update(this, dt);
+        }
+      this.shooter = null;
+      this.separate();
+      this.enemies = this.enemies.filter((e) => !e.dead && Math.hypot(e.x - p.x, e.y - p.y) < 700);
+    }
 
     // shots
     for (const s of this.shots) {
@@ -968,6 +1016,7 @@ export class Run {
             if (this.demo) this.fx.sparks(s.x, s.y, a, 0.8, 5, 90, s.c, 0xffffff, 0.2);
             this.hurtPlayer(s.dmg, a);
             s.life = 0;
+            if (this.coop && s.sid) this.coop.shotHit(s.sid);
           }
         }
       } else {
@@ -975,6 +1024,12 @@ export class Run {
           if (e.dead || s.hit!.has(e)) continue;
           if (Math.hypot(e.x - s.x, e.y - s.y) < e.r + s.r + 1) {
             s.hit!.add(e);
+            if (s.puppet) {
+              // a teammate's reflected shot: their screen deals the damage
+              this.fx.sparks(s.x, s.y, Math.atan2(s.vy, s.vx) + Math.PI, 0.8, 5, 140, s.c, 0xffffff, 0.2);
+              s.life = 0;
+              break;
+            }
             this.damageEnemy(e, s.dmg, s.vx * 0.5, s.vy * 0.5, true, 'shot');
             this.fx.sparks(s.x, s.y, Math.atan2(s.vy, s.vx) + Math.PI, 0.8, 5, 140, s.c, 0xffffff, 0.2);
             if (s.pierce-- <= 0) {
@@ -1146,6 +1201,7 @@ export class Run {
       e.draw(g, this.clock);
     }
     if (!drawnPlayer && !p.dead) p.draw(g, this.clock);
+    this.coop?.drawMates(g, this.clock);
     this.drawShots();
     this.fx.draw(g);
     this.tutorial?.drawOver(g, this.clock);
