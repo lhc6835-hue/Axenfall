@@ -1205,7 +1205,51 @@ export class Run {
     this.drawShots();
     this.fx.draw(g);
     this.tutorial?.drawOver(g, this.clock);
+    this.drawBossPointer();
     g.present(ctx);
+  }
+
+  /** a big pulsing arrow on the screen edge pointing at a boss that is out of view */
+  private drawBossPointer() {
+    const e = this.boss;
+    if (!e || e.dead || this.demo) return;
+    const g = this.g;
+    const sx = e.x + g.ox, sy = e.y + g.oy;
+    // stay clear of the HP panel at the top and the boss bar at the bottom
+    const padX = 18, padT = 26, padB = 34;
+    const m = e.r * 0.6;
+    if (sx > -m && sx < g.w + m && sy > -m && sy < g.h + m) return;
+    const cx = g.w / 2, cy = g.h / 2;
+    const a = Math.atan2(sy - cy, sx - cx);
+    const ca = Math.cos(a), sa = Math.sin(a);
+    // clamp onto the inner rectangle
+    const hw = g.w / 2 - padX;
+    const top = cy - padT, bot = g.h - padB - cy;
+    const kx = hw / Math.max(1e-3, Math.abs(ca));
+    const ky = (sa < 0 ? top : bot) / Math.max(1e-3, Math.abs(sa));
+    const t = this.clock;
+    const bob = Math.sin(t * 9) * 2.5;
+    const k = Math.min(kx, ky) - bob;
+    const px = cx + ca * k - g.ox, py = cy + sa * k - g.oy;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 6);
+    const col = 0xff4a5a;
+    g.glow(px, py, 22, col, 0.35 + pulse * 0.25);
+    // outlined chevron, sized like a boss marker
+    const chev = (x: number, y: number, sc: number, grow: number) => {
+      const L = 11 * sc + grow, W = 8 * sc + grow, B = 5 * sc + grow * 0.6, N = 3 * sc;
+      return [
+        x + ca * L, y + sa * L,
+        x - sa * W - ca * B, y + ca * W - sa * B,
+        x - ca * (B - N), y - sa * (B - N),
+        x + sa * W - ca * B, y - ca * W - sa * B,
+      ];
+    };
+    // a smaller chevron trailing behind gives the arrow a sense of pull
+    const tx = px - ca * 11, ty = py - sa * 11;
+    g.poly(chev(tx, ty, 0.62, 1.5), 0x1a0b10);
+    g.poly(chev(tx, ty, 0.62, 0), mix(col, 0x3a0a14, 0.45 - pulse * 0.25));
+    g.poly(chev(px, py, 1, 1.5), 0x1a0b10);
+    g.poly(chev(px, py, 1, 0), mix(col, 0xffffff, pulse * 0.35));
   }
 
   private drawWaves() {
