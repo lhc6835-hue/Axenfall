@@ -24,6 +24,40 @@ function txt(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, siz
   ctx.fillText(s, x, y);
 }
 
+/** the HUD's card: translucent, rounded, a hairline edge and a faint top highlight */
+function panel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r = 4, edge = 'rgba(122,106,210,0.32)') {
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+  else ctx.rect(x, y, w, h);
+  ctx.fillStyle = 'rgba(12,10,24,0.66)';
+  ctx.fill();
+  ctx.lineWidth = 0.6;
+  ctx.strokeStyle = edge;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.05)';
+  ctx.fillRect(x + r, y + 0.6, w - r * 2, 0.6);
+}
+
+/** a rounded bar with a dark track and a soft sheen */
+function pill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, k: number, fg: string, bg = 'rgba(0,0,0,0.55)') {
+  const r = Math.min(h / 2, 2);
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+  else ctx.rect(x, y, w, h);
+  ctx.fillStyle = bg;
+  ctx.fill();
+  const fw = w * clamp(k, 0, 1);
+  if (fw > 0.3) {
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, fw, h, r);
+    else ctx.rect(x, y, fw, h);
+    ctx.fillStyle = fg;
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.fillRect(x + 0.5, y + 0.4, Math.max(0, fw - 1), Math.max(0.6, h * 0.28));
+  }
+}
+
 function bar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, k: number, fg: string, bg = '#1a1426', edge = '#06040c') {
   ctx.fillStyle = edge;
   ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
@@ -44,11 +78,16 @@ function drawMinimap(ctx: CanvasRenderingContext2D, run: Run, x0: number, y0: nu
   const k = half / MM_RANGE;
   const t = run.clock;
   // frame
-  ctx.fillStyle = 'rgba(8,6,16,0.62)';
-  ctx.fillRect(x0, y0, MM, MM);
-  ctx.strokeStyle = 'rgba(191,232,255,0.28)';
-  ctx.lineWidth = 0.6;
-  ctx.strokeRect(x0 + 0.3, y0 + 0.3, MM - 0.6, MM - 0.6);
+  panel(ctx, x0, y0, MM, MM, 4);
+  ctx.save();
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x0, y0, MM, MM, 4);
+  else ctx.rect(x0, y0, MM, MM);
+  ctx.clip();
+  // faint crosshair through the player
+  ctx.fillStyle = 'rgba(122,106,210,0.12)';
+  ctx.fillRect(x0 + MM / 2 - 0.25, y0 + 2, 0.5, MM - 4);
+  ctx.fillRect(x0 + 2, y0 + MM / 2 - 0.25, MM - 4, 0.5);
   // the part of the world the screen shows
   {
     const g = run.g;
@@ -112,6 +151,7 @@ function drawMinimap(ctx: CanvasRenderingContext2D, run: Run, x0: number, y0: nu
   ctx.lineWidth = 0.7;
   ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * 3.6, cy + Math.sin(a) * 3.6); ctx.stroke();
   dot(cx, cy, 1.3, '#ffffff');
+  ctx.restore();
 }
 
 const mmss = (t: number) => {
@@ -147,82 +187,115 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, W: number, H: n
   }
 
   // XP strip across the very top
-  bar(ctx, 0, 0, W, 3, run.xp / run.xpNeed, '#5ac8ff', '#0f0c1c', '#0f0c1c');
-  txt(ctx, `Lv ${run.level}`, 4, 9, 7, '#bfe8ff');
+  ctx.fillStyle = 'rgba(8,6,16,0.85)';
+  ctx.fillRect(0, 0, W, 2.6);
+  const xk = clamp(run.xp / run.xpNeed, 0, 1);
+  if (xk > 0) {
+    const xg = ctx.createLinearGradient(0, 0, W * xk, 0);
+    xg.addColorStop(0, '#3a8aff');
+    xg.addColorStop(1, '#7ae0ff');
+    ctx.fillStyle = xg;
+    ctx.fillRect(0, 0, W * xk, 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillRect(0, 0, W * xk, 0.6);
+  }
 
-  // HP
-  bar(ctx, 4, 16, 74, 6, p.hp / m.maxHp, p.hp / m.maxHp < 0.3 ? '#ff4a5a' : '#ff6a7a');
-  txt(ctx, `${Math.ceil(p.hp)} / ${m.maxHp}`, 41, 19.5, 5.5, '#ffffff', 'center');
+  const co = run.coop;
+  // player card: level badge + HP (and the teammate underneath in co-op)
+  panel(ctx, 3, 5, 86, co ? 31 : 20);
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(6, 8, 19, 10, 2.5);
+  else ctx.rect(6, 8, 19, 10);
+  ctx.fillStyle = '#1e3a5a';
+  ctx.fill();
+  txt(ctx, `Lv${run.level}`, 15.5, 13.2, 5.5, '#cfefff', 'center', false);
+  const hk = p.hp / m.maxHp;
+  pill(ctx, 28, 8.5, 58, 9, hk, hk < 0.3 ? '#ff4a5a' : '#ff5f73');
+  txt(ctx, `${Math.ceil(p.hp)} / ${m.maxHp}`, 57, 13.3, 5, '#ffffff', 'center');
+  txt(ctx, `경험치 ${Math.floor(xk * 100)}%`, 28, 21, 4, '#7ab8e0', 'left', false);
 
-  // timer + next event
+  // timer + next event, centred
   if (run.tutorial) {
     // the lesson card sits at the top; no clock or boss countdown
     txt(ctx, '튜토리얼', W / 2, 11, 7, '#8ff3ff', 'center');
-  } else txt(ctx, mmss(run.time), W / 2, 11, 10, '#ffffff', 'center');
-  let next = '';
-  if (!run.bossDone[0] && run.time < BOSS1_AT) next = `보스까지 ${mmss(BOSS1_AT - run.time)}`;
-  else if (!run.bossDone[1] && run.time < BOSS2_AT && !run.boss) next = `최종 보스까지 ${mmss(BOSS2_AT - run.time)}`;
-  if (next && !run.tutorial) txt(ctx, next, W / 2, 21, 5.5, '#a89ccf', 'center');
+  } else {
+    let next = '';
+    if (!run.bossDone[0] && run.time < BOSS1_AT) next = `보스까지 ${mmss(BOSS1_AT - run.time)}`;
+    else if (!run.bossDone[1] && run.time < BOSS2_AT && !run.boss) next = `최종 보스까지 ${mmss(BOSS2_AT - run.time)}`;
+    const soon = (!run.bossDone[0] && BOSS1_AT - run.time < 10) || (!run.bossDone[1] && run.bossDone[0] && !run.boss && BOSS2_AT - run.time < 10);
+    panel(ctx, W / 2 - 30, 5, 60, next ? 23 : 15, 5, soon ? 'rgba(255,106,122,0.55)' : undefined);
+    txt(ctx, mmss(run.time), W / 2, 12.5, 9, '#ffffff', 'center', false);
+    if (next) txt(ctx, next, W / 2, 22.5, 4.6, soon ? '#ff9aa8' : '#a89ccf', 'center', false);
+  }
 
-  // gold & kills
+  // gold & kills, top-right
+  panel(ctx, W - 62, 5, 59, 20);
   ctx.fillStyle = '#ffc23a';
   ctx.beginPath();
-  ctx.arc(W - 46, 10, 3, 0, Math.PI * 2);
+  ctx.arc(W - 55, 11.5, 2.6, 0, Math.PI * 2);
   ctx.fill();
-  txt(ctx, `${run.gold}`, W - 40, 10.5, 7, '#ffe08a');
-  txt(ctx, `처치 ${run.kills}`, W - 4, 21, 5.5, '#c8c0e0', 'right');
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  ctx.fillRect(W - 56.2, 10.3, 1, 1);
+  txt(ctx, `${run.gold}`, W - 6, 11.8, 6.5, '#ffe08a', 'right', false);
+  txt(ctx, '처치', W - 58, 20.4, 4.6, '#7a70a0', 'left', false);
+  txt(ctx, `${run.kills}`, W - 6, 20.4, 5.2, '#e0d8f8', 'right', false);
 
-  if (!run.tutorial) drawMinimap(ctx, run, W - 4 - MM, 37);
+  if (!run.tutorial) drawMinimap(ctx, run, W - 3 - MM, co ? 37 : 29);
 
-  // weapons panel bottom-left
+  // weapons card, bottom-left
   const g = p.gun, s = p.sword;
-  const by = H - 30;
-  ctx.fillStyle = 'rgba(10,8,20,0.6)';
-  ctx.fillRect(3, by - 3, 96, 30);
-  txt(ctx, g.def.name, 7, by + 3, 5.5, '#ffe9a8');
+  const by = H - 31;
+  panel(ctx, 3, by - 2, 98, 30);
+  ctx.fillStyle = '#ffcf7a';
+  ctx.fillRect(6, by + 1.5, 1.4, 6);
+  txt(ctx, g.def.name, 10, by + 3.6, 5.2, '#ffe9a8', 'left', false);
   const mag = g.magSize();
   if (mag <= 12) {
     for (let i = 0; i < mag; i++) {
-      ctx.fillStyle = i < g.ammo ? '#ffd25a' : '#3a3050';
-      ctx.fillRect(7 + i * 4, by + 7, 3, 4);
+      ctx.fillStyle = i < g.ammo ? '#ffd25a' : 'rgba(80,70,110,0.7)';
+      ctx.fillRect(10 + i * 4, by + 8, 2.6, 3.4);
     }
   } else {
-    bar(ctx, 7, by + 8, 50, 3, g.ammo / mag, '#ffd25a');
-    txt(ctx, `${g.ammo}/${mag}`, 60, by + 9.5, 5, '#ffe9a8');
+    pill(ctx, 10, by + 8.4, 50, 2.6, g.ammo / mag, '#ffd25a');
+    txt(ctx, `${g.ammo}/${mag}`, 63, by + 9.8, 4.6, '#ffe9a8', 'left', false);
   }
-  if (g.reloading) txt(ctx, '장전 중', 95, by + 3, 5, '#ffd25a', 'right');
-  txt(ctx, s.def.name, 7, by + 16, 5.5, '#d8e4ff');
+  if (g.reloading) txt(ctx, '장전 중', 97, by + 3.6, 4.6, '#ffd25a', 'right', false);
+  ctx.fillStyle = '#9fd4ff';
+  ctx.fillRect(6, by + 14.5, 1.4, 6);
+  txt(ctx, s.def.name, 10, by + 16.6, 5.2, '#d8e4ff', 'left', false);
   const cdk = 1 - clamp(s.cd / (s.def.cooldown * Math.max(0.35, m.swordCd)), 0, 1);
-  bar(ctx, 7, by + 21, 50, 2, cdk, cdk >= 1 ? '#bfe8ff' : '#5a6a9a');
+  pill(ctx, 10, by + 21.6, 48, 2.2, cdk, cdk >= 1 ? '#bfe8ff' : '#5a6a9a');
   const dk = 1 - clamp(p.dashCd / (1.1 * Math.max(0.3, m.dashCd)), 0, 1);
-  txt(ctx, '대시', 62, by + 21.5, 4.5, dk >= 1 ? '#bfffd8' : '#5a7a6a');
-  bar(ctx, 75, by + 21, 20, 2, dk, '#6affa8');
+  txt(ctx, '대시', 64, by + 22.8, 4.3, dk >= 1 ? '#bfffd8' : '#5a7a6a', 'left', false);
+  pill(ctx, 76, by + 21.6, 21, 2.2, dk, '#6affa8');
 
   // boss bar
   if (run.boss && !run.boss.dead) {
     const b = run.boss;
     const w = Math.min(220, W - 120);
     const info = b.type === run.world.boss1.type ? run.world.boss1 : run.world.boss2;
-    txt(ctx, info.name, W / 2, H - 22, 6.5, info.color, 'center');
-    bar(ctx, W / 2 - w / 2, H - 15, w, 5, b.hp / b.max, info.bar);
+    panel(ctx, W / 2 - w / 2 - 5, H - 27, w + 10, 22, 5, 'rgba(255,106,122,0.35)');
+    txt(ctx, info.name, W / 2, H - 20.5, 6, info.color, 'center', false);
+    pill(ctx, W / 2 - w / 2, H - 14, w, 5, b.hp / b.max, info.bar);
   }
 
   // co-op: the connection, the teammate, and being down
-  const co = run.coop;
   if (co) {
     const ping = co.latency;
     const col = ping < 120 ? '#8affb8' : ping < 200 ? '#ffe08a' : '#ff8a9a';
-    txt(ctx, co.link.local ? '연습 · 내 기기' : `핑 ${ping}ms · 체감 ${co.feltDelay}ms · ${co.link.colo}`, W - 4, 31, 5, col, 'right');
+    txt(ctx, co.link.local ? '연습 · 내 기기' : `핑 ${ping}ms · 체감 ${co.feltDelay}ms · ${co.link.colo}`, W - 4, 31, 4.6, col, 'right');
     // teammate panel under my HP
     for (let s = 0; s < co.mates.length; s++) {
       const m = co.mates[s];
       const info = co.mateInfo[s];
       const name = co.link.roster[s]?.name ?? '동료';
       if (!m || !info) continue;
-      txt(ctx, name, 4, 29, 5, '#bfe8ff');
+      ctx.fillStyle = 'rgba(122,106,210,0.25)';
+      ctx.fillRect(6, 25, 80, 0.5);
+      txt(ctx, name, 6, 29, 4.6, '#bfe8ff', 'left', false);
       const state = !info.online ? '연결 끊김' : info.down ? '쓰러짐' : '';
-      if (state) txt(ctx, state, 78, 29, 5, '#ff8a9a', 'right');
-      bar(ctx, 4, 33, 74, 3, info.hp / Math.max(1, info.mx), info.down ? '#5a5070' : '#6ac8ff');
+      if (state) txt(ctx, state, 86, 29, 4.4, '#ff8a9a', 'right', false);
+      pill(ctx, 6, 32, 80, 2.2, info.hp / Math.max(1, info.mx), info.down ? '#5a5070' : '#6ac8ff');
       // a name tag over their cube
       const [sx, sy] = toS(m.x, m.y - 14);
       txt(ctx, name, sx, sy, 4.5, info.down ? '#ff8a9a' : '#bfe8ff', 'center');
@@ -248,7 +321,13 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, W: number, H: n
   }
 
   // parry stats
-  if (showStats) txt(ctx, `패리 ${run.parries}  퍼펙트 ${run.perfects}`, W - 4, H - 6, 5, '#9a90c0', 'right');
+  if (showStats) {
+    const label = `패리 ${run.parries} · 퍼펙트 ${run.perfects}`;
+    ctx.font = `4.6px ${FONT}`;
+    const tw = ctx.measureText(label).width;
+    panel(ctx, W - tw - 13, H - 13, tw + 10, 10, 5);
+    txt(ctx, label, W - 8, H - 7.8, 4.6, '#b8aee0', 'right', false);
+  }
 
   // banner
   if (banner && banner.t > 0) {

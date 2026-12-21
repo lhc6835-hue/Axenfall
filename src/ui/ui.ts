@@ -280,9 +280,9 @@ export class UI {
         <p class="logo-sub"><i></i>패리 큐브 · 검 하나, 총 하나<i></i></p>
       </div>
       <div class="eqline">
-        <span class="tag gun">${gunById(eq.gun).name}</span>
-        <span class="tag sword">${swordById(eq.sword).name}</span>
-        <span class="tag skin">${skinById(eq.skin).name}</span>
+        <span class="tag gun"><i></i>${gunById(eq.gun).name}</span>
+        <span class="tag sword"><i></i>${swordById(eq.sword).name}</span>
+        <span class="tag skin"><i></i>${skinById(eq.skin).name}</span>
       </div>
       <div class="worlds">${WORLDS.map((wd) => {
         const locked = wd.id > save.cleared + 1;
@@ -292,19 +292,27 @@ export class UI {
           <i>WORLD ${wd.id}</i><b>${wd.name}</b><small>${locked ? `월드 ${wd.id - 1} 클리어 시 해금` : done ? '클리어' : wd.sub}</small></button>`;
       }).join('')}</div>
       <div class="menu">
-        <button class="btn primary" data-a="go">출격</button>
-        <button class="btn coop-btn" data-a="coop">협동 2인</button>
-        <button class="btn rank-btn" data-a="rank">랭킹</button>
-        <button class="btn" data-a="shop">상점</button>
-        <button class="btn" data-a="loadout">장비</button>
-        <button class="btn ghost" data-a="opt">설정</button>
-        <button class="btn ghost tut-btn${!save.tutorial && save.runs === 0 ? ' fresh' : ''}" data-a="tut">튜토리얼</button>
+        <div class="menu-main">
+          <button class="btn primary go-btn" data-a="go">출격</button>
+          <button class="btn coop-btn" data-a="coop">협동 2인</button>
+        </div>
+        <nav class="dock">
+          <button data-a="shop">상점</button>
+          <button data-a="loadout">장비</button>
+          <button data-a="rank">랭킹</button>
+          <button class="tut-btn${!save.tutorial && save.runs === 0 ? ' fresh' : ''}" data-a="tut">튜토리얼</button>
+          <button data-a="opt">설정</button>
+        </nav>
       </div>
       ${!save.tutorial && save.runs === 0 ? '<p class="tut-nudge">처음이라면 <b>튜토리얼</b>부터. 3분이면 패리까지 익힌다 · 완료 보상 <b class="coin"></b>300</p>' : ''}
-      <div class="best">최고 기록 ${Math.floor(save.best.time / 60)}분 ${Math.floor(save.best.time % 60)}초 · 처치 ${save.best.kills} · 출격 ${save.runs}회</div>
+      <div class="best">
+        <span><i>최고 생존</i>${Math.floor(save.best.time / 60)}:${String(Math.floor(save.best.time % 60)).padStart(2, '0')}</span>
+        <span><i>최다 처치</i>${fmt(save.best.kills)}</span>
+        <span><i>출격</i>${fmt(save.runs)}회</span>
+      </div>
       <div class="help">
-        <b>이동</b> WASD · <b>베기/패리</b> 스페이스 · 마우스 클릭 · <b>대시</b> Shift · <b>재장전</b> R · <b>일시정지</b> Esc<br>
-        총은 자동 사격 · 적의 <em>!</em> 신호에 맞춰 베면 패리 · 공격 직전에 베면 <em>PERFECT</em>
+        <span><kbd>WASD</kbd>이동</span><span><kbd>Space</kbd><kbd>클릭</kbd>베기·패리</span><span><kbd>Shift</kbd>대시</span><span><kbd>R</kbd>재장전</span><span><kbd>Esc</kbd>일시정지</span>
+        <p>총은 자동 사격 · 적의 <em>!</em> 신호에 맞춰 베면 패리 · 공격 직전에 베면 <em>PERFECT</em></p>
       </div>`;
     w.querySelector<HTMLElement>('[data-a=go]')!.onclick = () => { sfx.ui(); this.app.startRun(); };
     w.querySelector<HTMLElement>('[data-a=tut]')!.onclick = () => { sfx.ui(); this.app.startTutorial(); };
@@ -508,17 +516,28 @@ export class UI {
         <h2>장비</h2>
         ${this.goldChip()}
       </div>
-      <h3>총</h3><div class="list" data-c="gun"></div>
-      <h3>검</h3><div class="list" data-c="sword"></div>
-      <h3>큐브 스킨</h3><div class="list" data-c="skin"></div>
-      <div class="hint">상점에서 구매한 장비만 표시 · 총 ${GUNS.length}종 · 검 ${SWORDS.length}종 · 스킨 ${SKINS.length}종</div>`;
+      <section class="lo-sec"><h3>총<span data-n="gun"></span></h3><div class="list" data-c="gun"></div><div class="locked-strip" data-l="gun"></div></section>
+      <section class="lo-sec"><h3>검<span data-n="sword"></span></h3><div class="list" data-c="sword"></div><div class="locked-strip" data-l="sword"></div></section>
+      <section class="lo-sec"><h3>큐브 스킨<span data-n="skin"></span></h3><div class="list" data-c="skin"></div><div class="locked-strip" data-l="skin"></div></section>
+      <div class="hint">아직 없는 장비는 상점에 입고될 때 살 수 있다</div>`;
     const fill = (cat: ShopCat) => {
       const list = p.querySelector(`[data-c=${cat}]`)!;
       const all = cat === 'gun' ? GUNS : cat === 'sword' ? SWORDS : SKINS;
       const ownedIds = cat === 'skin' ? save.skins : Object.keys(cat === 'gun' ? save.guns : save.swords);
       const eqId = cat === 'gun' ? save.eq.gun : cat === 'sword' ? save.eq.sword : save.eq.skin;
+      const missing = all.filter((d) => !ownedIds.includes(d.id));
+      p.querySelector(`[data-n=${cat}]`)!.textContent = `${all.length - missing.length} / ${all.length}`;
+      // what isn't owned yet: one small tile each, coloured by rarity
+      const strip = p.querySelector<HTMLElement>(`[data-l=${cat}]`)!;
+      if (missing.length) {
+        const order = [...missing].sort((a, b) => RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity));
+        strip.innerHTML = `<span class="ls-label">미보유 ${missing.length}</span>${order
+          .map((d) => `<i title="${RARITY[d.rarity].name}" style="--rc:${RARITY[d.rarity].color}"></i>`)
+          .join('')}`;
+      } else strip.remove();
       for (const d of all) {
         const has = ownedIds.includes(d.id);
+        if (!has) continue;
         const row = el('div', `row r-${d.rarity} ${d.id === eqId ? 'eq' : ''} ${has ? '' : 'locked'}`);
         const lv = cat === 'gun' ? save.guns[d.id] : cat === 'sword' ? save.swords[d.id] : undefined;
         row.innerHTML = `<div class="pvbox"></div><div class="rinfo"><div class="nm"><span style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}</span> ${has ? d.name : '???'}${lv ? ` <em>+${lv}</em>` : ''}</div>

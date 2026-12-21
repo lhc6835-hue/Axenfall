@@ -449,7 +449,7 @@ function step(now: number) {
     // keep the showcase cube in the free part of the screen
     const off = panelSide === 'right' ? W * 0.27 : 0;
     run.camX = off;
-    run.camY = panelSide === 'right' ? 2 : -4;
+    run.camY = panelSide === 'right' ? 2 : 7;
   }
   if (banner) banner.t -= dt;
   if (mode === 'play' && run.tutorial && !tutEnding) {

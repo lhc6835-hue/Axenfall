@@ -835,11 +835,8 @@ export class Run {
 
   // ---------------- lobby demo ----------------
   private setupDemo() {
-    const R = 52;
-    for (let i = 0; i < 5; i++) {
-      const a = -Math.PI / 2 + (i / 5) * TAU + 0.3;
-      this.spawn('dummy', false, Math.cos(a) * R * 1.5, Math.sin(a) * R);
-    }
+    // targets stand to the cube's left and right, in the band between the logo and the menu
+    for (const [x, y] of [[-74, -10], [74, -10], [-118, 6], [118, 6]]) this.spawn('dummy', false, x, y);
     for (const e of this.enemies) e.spawnT = 0;
   }
 
@@ -1087,7 +1084,7 @@ export class Run {
     this.camY += (ty - this.camY) * Math.min(1, dt * 7);
     if (this.demo) {
       this.camX = 0;
-      this.camY = 4;
+      this.camY = 13;
     }
 
     if (this.pending > 0 && !this.choosing && !this.over && !this.demo) {
