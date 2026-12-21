@@ -1205,8 +1205,60 @@ export class Run {
     this.drawShots();
     this.fx.draw(g);
     this.tutorial?.drawOver(g, this.clock);
+    this.drawMatePointers();
     this.drawBossPointer();
     g.present(ctx);
+  }
+
+  /** screen-edge spot (world coords) toward a world point that is out of view, or null when it's visible.
+   *  `margin` counts as visible slack; pads keep the spot clear of the HUD; `bob` pulls it inward. */
+  private edgeSpot(wx: number, wy: number, margin: number, padX: number, padT: number, padB: number, bob = 0) {
+    const g = this.g;
+    const sx = wx + g.ox, sy = wy + g.oy;
+    if (sx > -margin && sx < g.w + margin && sy > -margin && sy < g.h + margin) return null;
+    const cx = g.w / 2, cy = g.h / 2;
+    const a = Math.atan2(sy - cy, sx - cx);
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const kx = (g.w / 2 - padX) / Math.max(1e-3, Math.abs(ca));
+    const ky = (sa < 0 ? cy - padT : g.h - padB - cy) / Math.max(1e-3, Math.abs(sa));
+    const k = Math.min(kx, ky) - bob;
+    return { x: cx + ca * k - g.ox, y: cy + sa * k - g.oy, a, ca, sa };
+  }
+
+  /** where the HUD should write each off-screen teammate's name (world coords), filled every frame */
+  matePointers: { x: number; y: number; ca: number; sa: number; s: number; down: boolean }[] = [];
+
+  /** a small round badge with a nub on the screen edge for each teammate that is out of view */
+  private drawMatePointers() {
+    this.matePointers.length = 0;
+    const co = this.coop;
+    if (!co) return;
+    const g = this.g, t = this.clock;
+    for (let s = 0; s < co.mates.length; s++) {
+      const m = co.mates[s], info = co.mateInfo[s];
+      if (!m || !info) continue;
+      const hit = this.edgeSpot(m.x, m.y, 4, 24, 34, 44, Math.sin(t * 5 + s) * 1.2);
+      if (!hit) continue;
+      const { x, y, ca, sa } = hit;
+      const down = info.down || !info.online;
+      const pulse = down ? 0.5 + 0.5 * Math.sin(t * 10) : 0;
+      const col = down ? 0xff8a9a : 0x6ac8ff;
+      // nub pointing at the teammate
+      const nx = x + ca * 4, ny = y + sa * 4;
+      const nub = (grow: number) => [
+        nx + ca * (4 + grow), ny + sa * (4 + grow),
+        nx - sa * (3 + grow), ny + ca * (3 + grow),
+        nx + sa * (3 + grow), ny - ca * (3 + grow),
+      ];
+      g.glow(x, y, 11, col, 0.25 + pulse * 0.3);
+      g.poly(nub(1), 0x0b1220);
+      g.disc(x, y, 5.5, 0x0b1220);
+      g.poly(nub(0), col);
+      g.disc(x, y, 4.5, col);
+      // a tiny cube in the middle, like the one they play
+      g.disc(x, y, 2.2, down ? 0x5a2030 : 0xeaf8ff);
+      this.matePointers.push({ x, y, ca, sa, s, down });
+    }
   }
 
   /** a big pulsing arrow on the screen edge pointing at a boss that is out of view */
@@ -1214,23 +1266,11 @@ export class Run {
     const e = this.boss;
     if (!e || e.dead || this.demo) return;
     const g = this.g;
-    const sx = e.x + g.ox, sy = e.y + g.oy;
-    // stay clear of the HP panel at the top and the boss bar at the bottom
-    const padX = 18, padT = 26, padB = 34;
     const m = e.r * 0.6;
-    if (sx > -m && sx < g.w + m && sy > -m && sy < g.h + m) return;
-    const cx = g.w / 2, cy = g.h / 2;
-    const a = Math.atan2(sy - cy, sx - cx);
-    const ca = Math.cos(a), sa = Math.sin(a);
-    // clamp onto the inner rectangle
-    const hw = g.w / 2 - padX;
-    const top = cy - padT, bot = g.h - padB - cy;
-    const kx = hw / Math.max(1e-3, Math.abs(ca));
-    const ky = (sa < 0 ? top : bot) / Math.max(1e-3, Math.abs(sa));
     const t = this.clock;
-    const bob = Math.sin(t * 9) * 2.5;
-    const k = Math.min(kx, ky) - bob;
-    const px = cx + ca * k - g.ox, py = cy + sa * k - g.oy;
+    const hit = this.edgeSpot(e.x, e.y, m, 18, 26, 34, Math.sin(t * 9) * 2.5);
+    if (!hit) return;
+    const { x: px, y: py, ca, sa } = hit;
     const pulse = 0.5 + 0.5 * Math.sin(t * 6);
     const col = 0xff4a5a;
     g.glow(px, py, 22, col, 0.35 + pulse * 0.25);

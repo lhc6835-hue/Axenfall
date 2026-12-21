@@ -150,6 +150,16 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, W: number, H: n
         txt(ctx, info.rv > 0 ? `부활 중 ${Math.round(info.rv * 100)}%` : '곁에 서서 일으키자', rx, ry, 4.5, '#6affa8', 'center');
       }
     }
+    // names beside the edge badges of teammates who are off screen
+    for (const ptr of run.matePointers) {
+      const name = co.link.roster[ptr.s]?.name ?? '동료';
+      const label = ptr.down ? `${name} · 쓰러짐` : name;
+      // write on the inward side of the badge, nudged so it never hangs off the edge
+      const [bx, by] = toS(ptr.x - ptr.ca * 9, ptr.y - ptr.sa * 9);
+      const align: CanvasTextAlign = ptr.ca > 0.4 ? 'right' : ptr.ca < -0.4 ? 'left' : 'center';
+      const ty = by + (ptr.sa > 0.4 ? -3 : ptr.sa < -0.4 ? 6 : 2);
+      txt(ctx, label, bx, ty, 4.5, ptr.down ? '#ff8a9a' : '#bfe8ff', align);
+    }
     if (p.dead && !run.over) {
       txt(ctx, '쓰러졌다', W / 2, H * 0.36, 12, '#ff8a9a', 'center');
       txt(ctx, co.myRevive > 0 ? `동료가 일으키는 중 ${Math.round(co.myRevive * 100)}%` : '동료가 곁에 3초 서 있으면 일어난다', W / 2, H * 0.36 + 13, 6, '#ffffff', 'center');
