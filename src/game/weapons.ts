@@ -80,6 +80,8 @@ export class GunCtl {
   sideK = 1;
   /** a long gun that has lost its rear hand to the blade (set by the owner every frame) */
   oneHand = false;
+  /** a teammate's gun drawn on this screen: it shows its shots, but its hits belong to the other player */
+  puppet = false;
   /** the rear hand is reaching back to draw or sheathe: the gun is lowered and holds fire */
   reaching = false;
   /** smoothed: how one-handed the grip is, and how far the gun is lowered */
@@ -321,7 +323,7 @@ export class GunCtl {
         run.fx.spawn(PK.Smoke, mx, my, Math.cos(aa) * sp, Math.sin(aa) * sp - 8, rand(0.9, 1.6), 0xb8b4ac, { s: rand(2.5, 4.5), drag: 2.5 });
       }
       run.fx.flare(mx + Math.cos(this.aim) * 3, my + Math.sin(this.aim) * 3, 10, 0xffd08a, 0.1);
-      run.hitstop(0.035);
+      if (!this.puppet) run.hitstop(0.035);
     }
     if (k === 'laser') run.fx.ring(mx, my, 1, 6, 0.12, def.tracer, 1);
     run.fx.sparks(mx, my, this.aim, 0.5, def.kind === 'shotgun' ? 6 : 2, 160, 0xffb84a, 0xffffff, 0.12);
@@ -335,12 +337,14 @@ export class GunCtl {
     this.climbV = 0;
     this.yawV += rand(-1, 1) * ((h.yaw ?? 0) + 0.05 * this.ohK) * 40;
     // ...and the shooter and the camera take the shove too
-    run.player.recoil(this.aim, h.push * (1 + 0.3 * this.ohK), (h.kick / 6) * oh);
-    run.camKick(this.aim, h.cam);
-    if (h.stop) run.hitstop(h.stop);
-    run.shake(def.shake * 0.5);
-    if (def.kind === 'railgun') run.hitstop(0.04);
-    if (anyKill) run.hitstop(def.stop);
+    if (!this.puppet) {
+      run.player.recoil(this.aim, h.push * (1 + 0.3 * this.ohK), (h.kick / 6) * oh);
+      run.camKick(this.aim, h.cam);
+      if (h.stop) run.hitstop(h.stop);
+      run.shake(def.shake * 0.5);
+      if (def.kind === 'railgun') run.hitstop(0.04);
+      if (anyKill) run.hitstop(def.stop);
+    }
     sfx.shot(def.kind);
     // casings for guns that eject on fire
     if (k === 'pistol' || k === 'smg' || k === 'minigun' || k === 'rifle') this.ejectCasing();
@@ -384,7 +388,7 @@ export class GunCtl {
     for (let i = 0; i < n; i++) {
       const { e, t } = hits[i];
       const hx = x + dx * t, hy = y + dy * t;
-      if (run.damageEnemy(e, dmg, dx * this.def.knock, dy * this.def.knock, crit, 'gun')) killed = true;
+      if (!this.puppet && run.damageEnemy(e, dmg, dx * this.def.knock, dy * this.def.knock, crit, 'gun')) killed = true;
       run.fx.sparks(hx, hy, a + Math.PI, 0.9, crit ? 6 : 3, 120, crit ? 0xffe04a : 0xffa040, 0xffffff, 0.18);
       run.fx.light(hx, hy, 14, 0xffa050, 0.5, 0.06);
       if (i === n - 1) endT = t;
@@ -425,7 +429,7 @@ export class GunCtl {
       if (d - e.r > R) continue;
       const k = 1 - 0.55 * Math.min(1, d / R);
       const nx = dx / (d || 1), ny = dy / (d || 1);
-      if (run.damageEnemy(e, base * k, nx * this.def.knock * k, ny * this.def.knock * k, crit, 'gun')) killed = true;
+      if (!this.puppet && run.damageEnemy(e, base * k, nx * this.def.knock * k, ny * this.def.knock * k, crit, 'gun')) killed = true;
     }
     fx.flare(x, y, 12, 0xffe0a0, 0.12);
     fx.ring(x, y, 2, R, 0.3, 0xffb050, 3);
@@ -435,8 +439,10 @@ export class GunCtl {
     for (let i = 0; i < 6; i++) fx.spawn(PK.Ember, x + rand(-6, 6), y + rand(-6, 6), rand(-30, 30), rand(-50, -10), rand(0.5, 1), 0xff8a2a, { c2: 0xffe080 });
     fx.smoke(x, y, 8, 0x3a3030, 5, 1.3);
     fx.light(x, y, R * 2.6, 0xffa050, 1.3, 0.3);
-    run.shake(6);
-    run.hitstop(0.05);
+    if (!this.puppet) {
+      run.shake(6);
+      run.hitstop(0.05);
+    }
     sfx.explode();
     return killed;
   }
@@ -1251,6 +1257,8 @@ export class SwordCtl {
   bodyAim: number | null = null;
   /** both hands are on a long gun: the blade rides on the body (back, hip, belt) instead of in a hand */
   stowed = false;
+  /** a teammate's blade drawn on this screen: it swings and sparks, but deals and parries nothing here */
+  puppet = false;
   /** the blade is out of its carry spot (between cuts) */
   drawn = false;
   /** drawing the blade out of the sheath / strap: 0..1, -1 when idle */
@@ -1677,8 +1685,8 @@ export class SwordCtl {
           this.lunge = mv.lunge ?? (k === 'spear' ? 1.3 : k === 'rapier' ? 1 : mo === 'jabs' ? 0.5 : HEAVY[k] ? 0.6 : 0.35);
           if (mv.hop === 1) this.hop = 1;
           if (mo === 'whip') this.resetChain();
-          if (this.run.player) this.run.player.swingFeel(this.aim, this.side, !!HEAVY[k], !!mv.fin);
-          if (def.wave) {
+          if (this.run.player && !this.puppet) this.run.player.swingFeel(this.aim, this.side, !!HEAVY[k], !!mv.fin);
+          if (def.wave && !this.puppet) {
             const wd = this.dmg() * def.wave * (mv.dmg ?? 1);
             if (def.waveKind === 'rift') this.run.rift(px, py, this.aim, wd, def.color);
             else if (def.waveKind === 'stars') this.run.starShards(px, py, this.aim, wd, def.color);
@@ -1758,7 +1766,7 @@ export class SwordCtl {
           if (spinning && mv.body) this.bodyRot = rel - from;
           if (mo === 'whip') this.ext = ease.outCubic(u);
           if (mo !== 'whip') this.sweepArc(px, py, reach, this.prevRel, rel);
-          else if (this.parryActive()) this.run.parryShots(px, py, reach * 0.7, this);
+          else if (this.parryActive() && !this.puppet) this.run.parryShots(px, py, reach * 0.7, this);
           this.prevRel = rel;
         }
         if (k === 'plasma') this.ext = 1;
@@ -1975,7 +1983,7 @@ export class SwordCtl {
       if (d < e.r + 6) inside = true;
       if (inside) this.strike(e, dx / (d || 1), dy / (d || 1), mul);
     }
-    if (this.parryActive()) this.run.parryShots(px, py, reach + 4, this);
+    if (this.parryActive() && !this.puppet) this.run.parryShots(px, py, reach + 4, this);
   }
 
   private sweepThrust(px: number, py: number, len: number, a: number) {
@@ -1986,7 +1994,7 @@ export class SwordCtl {
       if (e.dead || this.hit.has(e)) continue;
       if (segDist(e.x, e.y, px, py, ex, ey) < e.r + 4) this.strike(e, ca, sa, mul);
     }
-    if (this.parryActive()) this.run.parryShots(px, py, len + 6, this);
+    if (this.parryActive() && !this.puppet) this.run.parryShots(px, py, len + 6, this);
   }
 
   private sweepAround(cx: number, cy: number, reach: number, px: number, py: number) {
@@ -1998,7 +2006,7 @@ export class SwordCtl {
       const ox = e.x - px, oy = e.y - py, od = Math.hypot(ox, oy) || 1;
       this.strike(e, ox / od, oy / od, mul);
     }
-    if (this.parryActive()) this.run.parryShots(px, py, reach + 12, this);
+    if (this.parryActive() && !this.puppet) this.run.parryShots(px, py, reach + 12, this);
   }
 
   private strike(e: Enemy, nx: number, ny: number, mul = 1) {
@@ -2009,7 +2017,7 @@ export class SwordCtl {
     const critP = k === 'rapier' || k === 'cleaver' ? 0.3 : k === 'katar' ? 0.15 : 0.1;
     const crit = Math.random() < critP + (fin ? 0.15 : 0);
     const dmg = this.dmg() * mul * (crit ? 1.8 : 1) * (e.stun > 0 ? 1.5 : 1);
-    this.run.damageEnemy(e, dmg, nx * def.knock * (fin ? 1.4 : 1), ny * def.knock * (fin ? 1.4 : 1), crit, 'sword');
+    if (!this.puppet) this.run.damageEnemy(e, dmg, nx * def.knock * (fin ? 1.4 : 1), ny * def.knock * (fin ? 1.4 : 1), crit, 'sword');
     const fx = this.run.fx;
     const hx = e.x - nx * e.r, hy = e.y - ny * e.r;
     const heavy = !!HEAVY[k] || fin;
@@ -2017,6 +2025,7 @@ export class SwordCtl {
     fx.sparks(hx, hy, Math.atan2(ny, nx), 0.7, heavy ? 10 : 5, 170, k === 'plasma' ? def.color : 0xffffff, 0xffffff, 0.22);
     fx.light(hx, hy, 24, def.color, 0.6, 0.1);
     sfx.slashHit(heavy);
+    if (this.puppet) return;
     if (!this.hitStopDone) {
       this.hitStopDone = true;
       this.run.player?.slashImpact(Math.atan2(ny, nx), heavy);

@@ -1,0 +1,514 @@
+// The co-op room: the authoritative world for two players. It owns the enemies (the very same Enemy
+// class and AI the solo game uses), spawning, bosses, the team's experience, downs and revives, and
+// the result. Each player owns their own cube: where it is, what their gun and blade hit, and whether
+// they parried a blow, all judged on their own screen and reported here. Runs in the Durable Object
+// and, for practice against a bot, in the browser.
+import { TAU, rand } from '../../engine/math';
+import { Enemy, SPECS, type EType } from '../../game/enemies';
+import { worldById, type WorldDef } from '../../game/worlds';
+import { ESTATES, ETYPES, MAX_PLAYERS, r1, type CMsg, type ESnap, type Ev, type Loadout, type PSnap, type Snap } from './protocol';
+
+export const WIN_TIME = 600;
+export const BOSS1_AT = 240;
+export const BOSS2_AT = 480;
+
+/** two cubes: a little more of everything */
+const HP_MUL = 1.35;
+const RATE_MUL = 1.5;
+const CAP_MUL = 1.4;
+const BOSS_HP_MUL = 1.7;
+const XP_MUL = 0.7;
+const REVIVE_S = 3;
+const REVIVE_R = 24;
+
+export interface Seat {
+  s: number;
+  load: Loadout;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  a: number;
+  w: number;
+  hp: number;
+  mx: number;
+  down: boolean;
+  rv: number;
+  online: boolean;
+}
+
+interface HShot {
+  sid: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  /** lobbed shells burst where they land */
+  lob?: { tx: number; ty: number; t: number; dur: number; n: number; dmg: number; c: number };
+  owner: number;
+}
+
+/** what Enemy.update expects of a Run, pointed at the cube it is going after */
+interface EnemyHost {
+  player: Seat;
+  fx: unknown;
+  attackers(): number;
+  attackCap(): number;
+  hostileShots(): number;
+  shotCap(): number;
+  enemyShot(x: number, y: number, vx: number, vy: number, dmg: number, r: number, c: number, kind?: 'crescent' | 'blade', force?: boolean): void;
+  lobShot(sx: number, sy: number, tx: number, ty: number, dmg: number, dur: number, c: number, n: number): void;
+  sawShot(e: Enemy, a: number): void;
+  wave(x: number, y: number, r0: number, v: number, max: number, dmg: number, c: number): void;
+  meleeStrike(e: Enemy, dmg: number, hx: number, hy: number): void;
+  shake(a: number): void;
+  hitstop(t: number): void;
+}
+
+/** effects belong to the screens, not the room: every call on it does nothing */
+const NO_FX: unknown = new Proxy({}, { get: () => () => undefined });
+
+export class CoopSim {
+  world: WorldDef;
+  seats: (Seat | null)[] = [];
+  enemies: Enemy[] = [];
+  shots: HShot[] = [];
+  time = 0;
+  level = 1;
+  xp = 0;
+  xpNeed = 6;
+  kills = 0;
+  boss: Enemy | null = null;
+  bossDone: [boolean, boolean] = [false, false];
+  over = false;
+  won = false;
+  private spawnAcc = 0;
+  private eliteT = 55;
+  private swarms = [180, 400];
+  private sid = 1;
+  private events: Ev[] = [];
+  private host: EnemyHost;
+  private current: Enemy | null = null;
+
+  constructor(worldId: number, private now: () => number) {
+    this.world = worldById(worldId);
+    for (let i = 0; i < MAX_PLAYERS; i++) this.seats.push(null);
+    const sim = this;
+    this.host = {
+      player: null as unknown as Seat,
+      fx: NO_FX,
+      attackers: () => this.enemies.filter((e) => !e.dead && !e.boss && (e.state === 'windup' || e.state === 'strike')).length,
+      attackCap: () => 3 + Math.floor(this.time / 150),
+      hostileShots: () => this.shots.length,
+      shotCap: () => (this.boss ? 34 : 11 + Math.floor(this.time / 60)),
+      enemyShot(x, y, vx, vy, dmg, r, c, kind, force) {
+        if (!force && sim.shots.length >= this.shotCap()) return;
+        const sid = sim.sid++;
+        const o = sim.current?.id ?? 0;
+        sim.shots.push({ sid, x, y, vx, vy, life: 4.5, owner: o });
+        sim.emit({ k: 'shot', t: 0, sid, x: r1(x), y: r1(y), vx: r1(vx), vy: r1(vy), dmg: r1(dmg), r, c, kind, o });
+      },
+      lobShot(sx, sy, tx, ty, dmg, dur, c, n) {
+        if (sim.shots.length >= this.shotCap() + 4) return;
+        const sid = sim.sid++;
+        const o = sim.current?.id ?? 0;
+        sim.shots.push({ sid, x: sx, y: sy, vx: 0, vy: 0, life: dur + 1, owner: o, lob: { tx, ty, t: 0, dur, n, dmg, c } });
+        sim.emit({ k: 'lob', t: 0, sid, sx: r1(sx), sy: r1(sy), tx: r1(tx), ty: r1(ty), dur, c, o });
+      },
+      sawShot(e, a) {
+        if (sim.shots.length >= this.shotCap()) return;
+        const sid = sim.sid++;
+        const x = e.x + Math.cos(a) * (e.r + 3), y = e.y + Math.sin(a) * (e.r + 3);
+        sim.shots.push({ sid, x, y, vx: 0, vy: 0, life: 3.2, owner: e.id });
+        sim.emit({ k: 'saw', t: 0, sid, x: r1(x), y: r1(y), vx: r1(Math.cos(a) * 200), vy: r1(Math.sin(a) * 200), dmg: r1(e.dmg), c: e.spec.color, o: e.id });
+      },
+      wave(x, y, r0, v, max, dmg, c) {
+        sim.emit({ k: 'wave', t: 0, x: r1(x), y: r1(y), r0, v, max, dmg: r1(dmg), c });
+      },
+      meleeStrike(e, dmg, hx, hy) {
+        sim.emit({ k: 'blow', t: 0, id: e.id, to: this.player.s, dmg: r1(dmg), hx: r1(hx), hy: r1(hy) });
+      },
+      shake: () => undefined,
+      hitstop: () => undefined,
+    };
+  }
+
+  // ---------------- seats ----------------
+  seat(s: number, load: Loadout) {
+    const old = this.seats[s];
+    if (old) {
+      old.online = true;
+      old.load = load;
+      return old;
+    }
+    const st: Seat = { s, load, x: s ? 24 : -24, y: 0, vx: 0, vy: 0, a: 0, w: 0, hp: 100, mx: 100, down: false, rv: 0, online: true };
+    this.seats[s] = st;
+    return st;
+  }
+
+  private alive() {
+    return this.seats.filter((p): p is Seat => !!p && p.online && !p.down);
+  }
+
+  // ---------------- input from a player ----------------
+  input(s: number, m: CMsg) {
+    const p = this.seats[s];
+    if (!p) return;
+    switch (m.k) {
+      case 'st':
+        // the cube is the player's own; only keep it sane
+        if (Number.isFinite(m.x) && Number.isFinite(m.y)) {
+          p.x = m.x;
+          p.y = m.y;
+          p.vx = m.vx;
+          p.vy = m.vy;
+          p.a = m.a;
+          p.w = m.w;
+          p.mx = Math.max(1, m.mx);
+          if (!p.down) p.hp = m.hp;
+        }
+        break;
+      case 'atk':
+        this.emit({ k: 'atk', t: 0, s, a: m.a });
+        break;
+      case 'hit': {
+        const e = this.find(m.id);
+        if (!e || !Number.isFinite(m.d)) break;
+        const mass = Math.sqrt(e.spec.mass);
+        e.kx += m.kx / mass;
+        e.ky += m.ky / mass;
+        e.flash = 0.06;
+        if (m.st) {
+          e.stun = m.st;
+          e.state = 'stun';
+          e.t = 0;
+        }
+        this.damage(e, Math.min(m.d, 5000), s);
+        break;
+      }
+      case 'parry': {
+        const e = this.find(m.id);
+        if (!e) break;
+        // the blow is turned: the enemy is thrown off balance, exactly as in a solo run
+        e.stun = (e.boss ? 1.6 : 1.8) * (m.pf ? 1.5 : 1);
+        e.state = 'stun';
+        e.t = 0;
+        e.z = 0;
+        const kb = e.boss ? 120 : 260;
+        e.kx += Math.cos(m.a) * kb;
+        e.ky += Math.sin(m.a) * kb;
+        this.emit({ k: 'parry', t: 0, id: e.id, by: s, pf: m.pf });
+        this.damage(e, Math.min(m.d, 5000), s);
+        break;
+      }
+      case 'refl': {
+        const i = this.shots.findIndex((h) => h.sid === m.sid);
+        if (i >= 0) this.shots.splice(i, 1);
+        this.emit({ k: 'refl', t: 0, sid: m.sid, by: s, pf: m.pf });
+        break;
+      }
+      case 'shit': {
+        const i = this.shots.findIndex((h) => h.sid === m.sid);
+        if (i >= 0) this.shots.splice(i, 1);
+        this.emit({ k: 'gone', t: 0, sid: m.sid });
+        break;
+      }
+      case 'down':
+        if (!p.down) {
+          p.down = true;
+          p.hp = 0;
+          p.rv = 0;
+          this.emit({ k: 'down', t: 0, s });
+        }
+        break;
+    }
+  }
+
+  private find(id: number) {
+    for (const e of this.enemies) if (e.id === id && !e.dead) return e;
+    return null;
+  }
+
+  private damage(e: Enemy, d: number, by: number) {
+    if (e.dead) return;
+    e.hp -= d;
+    if (e.hp <= 0) this.kill(e, by);
+  }
+
+  private kill(e: Enemy, by: number) {
+    e.dead = true;
+    this.kills++;
+    const bounty = e.boss ? 1 : 2;
+    const gc = e.spec.gold * (e.elite ? 12 : 1) * bounty * this.world.gold;
+    const g = Math.floor(gc) + (Math.random() < gc % 1 ? 1 : 0);
+    this.emit({ k: 'kill', t: 0, id: e.id, by, x: r1(e.x), y: r1(e.y), g });
+    this.gainXp(e.spec.xp * (e.elite ? 5 : 1) * bounty * XP_MUL);
+    if (e.type === 'splitter') {
+      for (let i = 0; i < (e.elite ? 3 : 2); i++) {
+        const sa = (i / 2) * TAU + rand(0, 1);
+        const sh = this.spawn('shard', false, e.x + Math.cos(sa) * 4, e.y + Math.sin(sa) * 4);
+        sh.spawnT = 0;
+        sh.kx = Math.cos(sa) * 120;
+        sh.ky = Math.sin(sa) * 120;
+        sh.cd = rand(0.6, 1);
+      }
+    }
+    if (e.boss) {
+      const W = this.world;
+      this.boss = null;
+      if (e.type === W.boss1.type) {
+        this.bossDone[0] = true;
+        this.emit({ k: 'banner', t: 0, text: `${W.boss1.name} 격파`, sub: '보상 골드 획득', color: W.boss1.color });
+      } else {
+        this.bossDone[1] = true;
+        this.emit({ k: 'banner', t: 0, text: `${W.boss2.name} 격파`, sub: '승리', color: '#ffd25a' });
+        this.finish(true);
+      }
+    }
+  }
+
+  private gainXp(v: number) {
+    this.xp += v;
+    while (this.xp >= this.xpNeed) {
+      this.xp -= this.xpNeed;
+      this.level++;
+      this.xpNeed = Math.round(6 + this.level * 4.2 + Math.pow(this.level, 1.55));
+      this.emit({ k: 'lvl', t: 0, lv: this.level });
+    }
+  }
+
+  private finish(won: boolean) {
+    if (this.over) return;
+    this.over = true;
+    this.won = won;
+    this.emit({ k: 'over', t: 0, won, mt: r1(this.time), kills: this.kills });
+  }
+
+  emit(e: Ev) {
+    e.t = this.now();
+    this.events.push(e);
+  }
+
+  takeEvents() {
+    const e = this.events;
+    this.events = [];
+    return e;
+  }
+
+  // ---------------- the world ----------------
+  private scale() {
+    const t = this.time;
+    return (1 + t / 95 + Math.max(0, t - 300) / 70) * this.world.hp * HP_MUL;
+  }
+
+  private spawn(type: EType, elite = false, x?: number, y?: number) {
+    let sx = x, sy = y;
+    if (sx === undefined || sy === undefined) {
+      const ps = this.alive();
+      const p = ps.length ? ps[Math.floor(Math.random() * ps.length)] : this.seats.find((q) => q) ?? { x: 0, y: 0 };
+      const a = rand(0, TAU);
+      const R = 222;
+      sx = p.x + Math.cos(a) * R;
+      sy = p.y + Math.sin(a) * R;
+    }
+    const e = new Enemy(type, sx, sy, this.scale(), elite);
+    this.enemies.push(e);
+    return e;
+  }
+
+  private director(dt: number) {
+    const t = this.time;
+    const W = this.world;
+    const ps = this.alive();
+    if (!ps.length) return;
+    if (!this.boss && !this.bossDone[0] && t >= BOSS1_AT) {
+      this.boss = this.spawn(W.boss1.type);
+      this.boss.hp = this.boss.max = W.boss1.hp * (1 + this.level * 0.03) * BOSS_HP_MUL;
+      this.emit({ k: 'banner', t: 0, text: '보스 출현', sub: W.boss1.name, color: W.boss1.color });
+    }
+    if (!this.boss && !this.bossDone[1] && t >= BOSS2_AT) {
+      this.boss = this.spawn(W.boss2.type);
+      this.boss.hp = this.boss.max = W.boss2.hp * (1 + this.level * 0.03) * BOSS_HP_MUL;
+      this.emit({ k: 'banner', t: 0, text: '최종 보스', sub: W.boss2.name, color: W.boss2.color });
+    }
+    if (this.swarms.length && t >= this.swarms[0]) {
+      this.swarms.shift();
+      for (const p of ps) {
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * TAU;
+          this.spawn(i % 3 === 0 ? W.swarm[1] : W.swarm[0], false, p.x + Math.cos(a) * 150, p.y + Math.sin(a) * 150);
+        }
+      }
+      this.emit({ k: 'banner', t: 0, text: '포위', sub: '사방에서 몰려온다', color: '#ff8a5a' });
+    }
+    this.eliteT -= dt;
+    if (this.eliteT <= 0) {
+      this.eliteT = rand(40, 55);
+      const types = W.elites(t);
+      this.spawn(types[Math.floor(Math.random() * types.length)], true);
+    }
+    const cap = (22 + t * 0.11) * CAP_MUL;
+    if (this.enemies.length > cap) return;
+    const rate = (0.75 + t / 50) * (this.boss ? 0.35 : 1) * RATE_MUL;
+    this.spawnAcc += rate * dt;
+    while (this.spawnAcc >= 1) {
+      this.spawnAcc--;
+      this.spawn(this.pickType());
+    }
+  }
+
+  private pickType(): EType {
+    const t = this.time;
+    const w = this.world.pool.map(([k, at, base, grow]) => [k, t >= at ? base + (grow * t) / 100 : 0] as const);
+    let total = 0;
+    for (const [, v] of w) total += v;
+    let x = Math.random() * total;
+    for (const [k, v] of w) {
+      x -= v;
+      if (x <= 0) return k;
+    }
+    return w[0][0];
+  }
+
+  tick(dt: number) {
+    if (this.over) return;
+    this.time += dt;
+    this.director(dt);
+    const ps = this.alive();
+    // each enemy goes after the nearest cube that is still standing
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      if (ps.length) {
+        let best = ps[0], bd = Infinity;
+        for (const p of ps) {
+          const d = (p.x - e.x) ** 2 + (p.y - e.y) ** 2;
+          if (d < bd) {
+            bd = d;
+            best = p;
+          }
+        }
+        this.host.player = best;
+      } else this.host.player = this.seats.find((q) => q) as Seat;
+      this.current = e;
+      e.update(this.host as never, dt);
+    }
+    this.current = null;
+    this.separate();
+    // forget enemies far from everyone
+    this.enemies = this.enemies.filter((e) => !e.dead && (e.boss || this.seats.some((p) => p && Math.hypot(p.x - e.x, p.y - e.y) < 700)));
+    if (this.boss && this.boss.dead) this.boss = null;
+    this.updateShots(dt);
+    this.updateRevives(dt);
+    if (this.time >= WIN_TIME) this.finish(true);
+    const present = this.seats.filter((p): p is Seat => !!p && p.online);
+    if (present.length && present.every((p) => p.down)) this.finish(false);
+  }
+
+  private updateShots(dt: number) {
+    for (const h of this.shots) {
+      h.life -= dt;
+      if (h.lob) {
+        const L = h.lob;
+        L.t += dt;
+        if (L.t >= L.dur) {
+          h.life = 0;
+          // the shell bursts: its pellets belong to whoever lobbed it
+          const off = rand(0, TAU);
+          const owner = this.enemies.find((e) => e.id === h.owner) ?? null;
+          this.current = owner;
+          for (let i = 0; i < L.n; i++) {
+            const a = off + (i / L.n) * TAU;
+            this.host.enemyShot(L.tx, L.ty, Math.cos(a) * 72, Math.sin(a) * 72, L.dmg, 2.5, L.c, undefined, true);
+          }
+          this.current = null;
+        }
+        continue;
+      }
+      h.x += h.vx * dt;
+      h.y += h.vy * dt;
+    }
+    this.shots = this.shots.filter((h) => h.life > 0);
+  }
+
+  private updateRevives(dt: number) {
+    for (const p of this.seats) {
+      if (!p || !p.down) continue;
+      const helper = this.seats.find((q) => q && q !== p && q.online && !q.down && Math.hypot(q.x - p.x, q.y - p.y) < REVIVE_R);
+      p.rv = helper ? p.rv + dt / REVIVE_S : Math.max(0, p.rv - dt * 0.5);
+      if (p.rv >= 1) {
+        p.down = false;
+        p.rv = 0;
+        p.hp = p.mx * 0.5;
+        this.emit({ k: 'rev', t: 0, s: p.s });
+      }
+    }
+  }
+
+  private separate() {
+    const cell = 16;
+    const grid = new Map<number, Enemy[]>();
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      const k = (Math.floor(e.x / cell) & 0xffff) | ((Math.floor(e.y / cell) & 0xffff) << 16);
+      let arr = grid.get(k);
+      if (!arr) grid.set(k, (arr = []));
+      arr.push(e);
+    }
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      const cx = Math.floor(e.x / cell), cy = Math.floor(e.y / cell);
+      for (let ox = -1; ox <= 1; ox++)
+        for (let oy = -1; oy <= 1; oy++) {
+          const arr = grid.get(((cx + ox) & 0xffff) | (((cy + oy) & 0xffff) << 16));
+          if (!arr) continue;
+          for (const o of arr) {
+            if (o.id <= e.id) continue;
+            const dx = o.x - e.x, dy = o.y - e.y;
+            const rr = e.r + o.r;
+            const d2 = dx * dx + dy * dy;
+            if (d2 >= rr * rr || d2 === 0) continue;
+            const d = Math.sqrt(d2), push = (rr - d) * 0.5;
+            const nx = dx / d, ny = dy / d;
+            const me = e.spec.mass, mo = o.spec.mass, tot = me + mo;
+            e.x -= nx * push * (mo / tot);
+            e.y -= ny * push * (mo / tot);
+            o.x += nx * push * (me / tot);
+            o.y += ny * push * (me / tot);
+          }
+        }
+      // bodies stay off the cubes
+      for (const p of this.seats) {
+        if (!p || p.down) continue;
+        const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy), rr = e.r + 6;
+        if (d < rr && d > 0 && e.z < 5) {
+          e.x += (dx / d) * (rr - d);
+          e.y += (dy / d) * (rr - d);
+        }
+      }
+    }
+  }
+
+  // ---------------- snapshot ----------------
+  snapshot(): Snap {
+    const e: ESnap[] = [];
+    for (const n of this.enemies) {
+      if (n.dead) continue;
+      const row: ESnap = [
+        n.id, ETYPES.indexOf(n.type), Math.round(n.x * 10), Math.round(n.y * 10), ESTATES.indexOf(n.state),
+        Math.round(n.t * 1000), Math.round(n.atk * 1000), Math.round(n.face * 1000), Math.ceil(n.hp), Math.round(n.max),
+        (n.elite ? 1 : 0) | (n.sawOut > 0 ? 2 : 0), Math.round(n.z), Math.round(n.spawnT * 100),
+      ];
+      if (n.boss) row.push(n.pattern, Math.round(n.sub * 100), Math.round(n.tx), Math.round(n.ty), Math.round(n.guardCd * 100), ...n.marks.map((v) => Math.round(v)));
+      e.push(row);
+    }
+    const p: PSnap[] = [];
+    for (const q of this.seats) {
+      if (!q) continue;
+      p.push({ s: q.s, x: r1(q.x), y: r1(q.y), vx: r1(q.vx), vy: r1(q.vy), a: r1(q.a * 100) / 100, w: r1(q.w * 100) / 100, hp: Math.ceil(q.hp), mx: q.mx, dn: q.down ? 1 : 0, rv: r1(q.rv), on: q.online ? 1 : 0 });
+    }
+    return { k: 'snap', t: this.now(), mt: r1(this.time), e, p, lv: this.level, xp: r1(this.xp), xn: this.xpNeed, b: this.boss?.id ?? 0, bd: this.bossDone };
+  }
+}
+
+export { SPECS };
