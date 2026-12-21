@@ -1,6 +1,6 @@
 import { Gfx } from './engine/gfx';
 import { Input, isTyping } from './engine/input';
-import { cloud, initCloud } from './net/cloud';
+import { cloud, initCloud, submitScore } from './net/cloud';
 import { sfx } from './engine/audio';
 import { clamp } from './engine/math';
 import { GUNS, SWORDS, gunById, skinById, swordById, type GunDef, type SkinDef, type SwordDef } from './game/data';
@@ -167,6 +167,13 @@ const ui = new UI({
   resume() {
     paused = false;
     ui.clear();
+  },
+  playAsGuest() {
+    try {
+      sessionStorage.setItem(GUEST_KEY, '1');
+    } catch {
+      /* ignore */
+    }
   },
   quitRun() {
     paused = false;
@@ -383,6 +390,21 @@ function finishRun(r: RunResult) {
         }
       : undefined,
   );
+  // the ranking: logged-in players record the run, guests are told what they're missing
+  const report = {
+    world: r.world,
+    coop: !!coop,
+    time: r.time,
+    kills: r.kills,
+    level: r.level,
+    perfects: r.perfects,
+    won: r.won,
+    gun: save.eq.gun,
+    sword: save.eq.sword,
+    skin: save.eq.skin,
+  };
+  if (!cloud.user) ui.rankNote(null, cloud.status === 'out');
+  else submitScore(report).then((res) => ui.rankNote(res, false));
 }
 
 // ---------------- loop ----------------
@@ -500,7 +522,19 @@ addEventListener('parrycube:progress', () => {
   else if (ui.current === 'shop') ui.shop();
   else if (ui.current === 'loadout') ui.loadout();
 });
-initCloud();
+const GUEST_KEY = 'parrycube_guest';
+initCloud().then(() => {
+  // first thing on launch for someone who isn't signed in: the welcome with login / sign-up
+  let guest = false;
+  try {
+    guest = sessionStorage.getItem(GUEST_KEY) === '1';
+  } catch {
+    /* ignore */
+  }
+  if (cloud.status !== 'out' || guest || mode !== 'lobby' || ui.current !== 'lobby') return;
+  if (document.querySelector('.modal')) return;
+  ui.loginPanel('login', true);
+});
 requestAnimationFrame(frame);
 
 {

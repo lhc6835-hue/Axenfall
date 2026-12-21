@@ -8,6 +8,8 @@
 //   GET  /api/me                         -> { id, rev, updated }
 //   GET  /api/save                       -> { data, rev, updated } | { data: null, rev: 0 }
 //   PUT  /api/save    { data, baseRev }  -> { rev, updated }  | 409 { rev, updated } when the server copy is newer
+//   POST /api/score   { world, coop, time, kills, level, perfects, won, gun, sword, skin } -> { score, best, rank, improved }
+//   GET  /api/rank?board=1s              -> { top: Row[], me: Row | null, total }   (board: world + s(olo) | c(o-op))
 
 interface D1Result<T> { results: T[] }
 interface D1Stmt {
@@ -36,7 +38,33 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id)`,
   `CREATE TABLE IF NOT EXISTS saves (
      user_id TEXT PRIMARY KEY, data TEXT NOT NULL, rev INTEGER NOT NULL, updated INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS scores (
+     user_id TEXT NOT NULL, board TEXT NOT NULL, score INTEGER NOT NULL, time INTEGER NOT NULL, kills INTEGER NOT NULL,
+     level INTEGER NOT NULL, perfects INTEGER NOT NULL, won INTEGER NOT NULL, gun TEXT NOT NULL, sword TEXT NOT NULL,
+     skin TEXT NOT NULL, updated INTEGER NOT NULL, last_submit INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, board))`,
+  `CREATE INDEX IF NOT EXISTS scores_board ON scores(board, score DESC, updated ASC)`,
 ];
+
+// ---------------- ranking ----------------
+const BOARDS = new Set(['1s', '2s', '1c', '2c']);
+const TOP_N = 50;
+const SUBMIT_GAP_MS = 15_000;
+/** one number to sort by: surviving long matters most, then kills and clean parries, and clearing the world */
+export function scoreOf(r: { time: number; kills: number; level: number; perfects: number; won: boolean }) {
+  return Math.floor(r.time) * 10 + r.kills * 3 + r.perfects * 20 + r.level * 15 + (r.won ? 5000 : 0);
+}
+const int = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : lo);
+const tag = (v: unknown) => (typeof v === 'string' && /^[a-z0-9_]{1,24}$/.test(v) ? v : '');
+interface RankRow { name: string; score: number; time: number; kills: number; level: number; perfects: number; won: number; gun: string; sword: string; skin: string; updated: number }
+const ROW_COLS = 'u.name AS name, s.score, s.time, s.kills, s.level, s.perfects, s.won, s.gun, s.sword, s.skin, s.updated';
+/** rank = 1 + how many are strictly ahead (ties go to whoever got there first) */
+async function rankOf(db: D1Database, board: string, score: number, updated: number) {
+  const r = await db
+    .prepare('SELECT COUNT(*) AS n FROM scores WHERE board = ? AND (score > ? OR (score = ? AND updated < ?))')
+    .bind(board, score, score, updated)
+    .first<{ n: number }>();
+  return (r?.n ?? 0) + 1;
+}
 let schemaReady = false;
 
 // ---------------- helpers ----------------
@@ -198,8 +226,70 @@ export async function onRequest(ctx: Ctx): Promise<Response> {
       return json(req, env, { ok: true });
     }
 
+    // the ranking can be read without an account; a logged-in reader also gets their own row
+    if (route === 'rank' && req.method === 'GET') {
+      const board = new URL(req.url).searchParams.get('board') ?? '';
+      if (!BOARDS.has(board)) return fail(req, env, 400, 'bad_board');
+      const top = await db
+        .prepare(`SELECT ${ROW_COLS} FROM scores s JOIN users u ON u.id = s.user_id WHERE s.board = ? ORDER BY s.score DESC, s.updated ASC LIMIT ?`)
+        .bind(board, TOP_N)
+        .all<RankRow>();
+      const total = (await db.prepare('SELECT COUNT(*) AS n FROM scores WHERE board = ?').bind(board).first<{ n: number }>())?.n ?? 0;
+      let me: (RankRow & { rank: number }) | null = null;
+      const who = await authed(req, db);
+      if (who) {
+        const row = await db
+          .prepare(`SELECT ${ROW_COLS} FROM scores s JOIN users u ON u.id = s.user_id WHERE s.board = ? AND s.user_id = ?`)
+          .bind(board, who)
+          .first<RankRow>();
+        if (row) me = { ...row, rank: await rankOf(db, board, row.score, row.updated) };
+      }
+      return json(req, env, { top: top.results.map((r, i) => ({ ...r, rank: i + 1 })), me, total });
+    }
+
     const user = await authed(req, db);
     if (!user) return fail(req, env, 401, 'not_logged_in');
+
+    if (route === 'score' && req.method === 'POST') {
+      const b = await body<Record<string, unknown>>(req);
+      if (!b) return fail(req, env, 400, 'bad_input');
+      const world = int(b.world, 0, 9);
+      const board = `${world}${b.coop ? 'c' : 's'}`;
+      if (!BOARDS.has(board)) return fail(req, env, 400, 'bad_board');
+      // sanity limits: a run is at most ~10 minutes, so nothing can be outlandish
+      const r = {
+        time: int(b.time, 0, 900),
+        kills: int(b.kills, 0, 20000),
+        level: int(b.level, 1, 200),
+        perfects: int(b.perfects, 0, 3000),
+        won: b.won === true,
+      };
+      const score = scoreOf(r);
+      const now = Date.now();
+      const cur = await db
+        .prepare('SELECT score, updated, last_submit FROM scores WHERE user_id = ? AND board = ?')
+        .bind(user, board)
+        .first<{ score: number; updated: number; last_submit: number }>();
+      if (cur && now - cur.last_submit < SUBMIT_GAP_MS) return fail(req, env, 429, 'too_fast');
+      const improved = !cur || score > cur.score;
+      if (improved) {
+        await db
+          .prepare(
+            `INSERT INTO scores (user_id, board, score, time, kills, level, perfects, won, gun, sword, skin, updated, last_submit)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(user_id, board) DO UPDATE SET score = excluded.score, time = excluded.time, kills = excluded.kills,
+               level = excluded.level, perfects = excluded.perfects, won = excluded.won, gun = excluded.gun, sword = excluded.sword,
+               skin = excluded.skin, updated = excluded.updated, last_submit = excluded.last_submit`,
+          )
+          .bind(user, board, score, r.time, r.kills, r.level, r.perfects, r.won ? 1 : 0, tag(b.gun), tag(b.sword), tag(b.skin), now, now)
+          .run();
+      } else {
+        await db.prepare('UPDATE scores SET last_submit = ? WHERE user_id = ? AND board = ?').bind(now, user, board).run();
+      }
+      const best = improved ? score : cur!.score;
+      const rank = await rankOf(db, board, best, improved ? now : cur!.updated);
+      return json(req, env, { score, best, rank, improved, board });
+    }
 
     if (route === 'me' && req.method === 'GET') {
       const u = await db.prepare('SELECT name FROM users WHERE id = ?').bind(user).first<{ name: string }>();

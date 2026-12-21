@@ -130,7 +130,7 @@ export function summarize(s: Partial<Save>, updated?: number): Summary {
 }
 
 /** a fresh install with nothing worth keeping */
-function isFresh(s: Save) {
+export function isFresh(s: Save) {
   return s.runs === 0 && Object.keys(s.guns).length <= 1 && Object.keys(s.swords).length <= 1 && s.skins.length <= 1;
 }
 
@@ -324,4 +324,65 @@ export function errorText(e: unknown) {
       no_database: '서버 데이터베이스 미연결',
     } as Record<string, string>
   )[code] ?? '오류 발생';
+}
+
+// ---------------- ranking ----------------
+export type Board = '1s' | '2s' | '1c' | '2c';
+export interface RankRow {
+  rank: number;
+  name: string;
+  score: number;
+  time: number;
+  kills: number;
+  level: number;
+  perfects: number;
+  won: number;
+  gun: string;
+  sword: string;
+  skin: string;
+  updated: number;
+}
+export interface RankList {
+  top: RankRow[];
+  me: RankRow | null;
+  total: number;
+}
+export interface ScoreReport {
+  world: number;
+  coop: boolean;
+  time: number;
+  kills: number;
+  level: number;
+  perfects: number;
+  won: boolean;
+  gun: string;
+  sword: string;
+  skin: string;
+}
+export interface ScoreResult {
+  score: number;
+  best: number;
+  rank: number;
+  improved: boolean;
+}
+
+/** the same formula the server ranks by (functions/api scoreOf) */
+export const scoreOf = (r: { time: number; kills: number; level: number; perfects: number; won: boolean }) =>
+  Math.floor(r.time) * 10 + r.kills * 3 + r.perfects * 20 + r.level * 15 + (r.won ? 5000 : 0);
+
+export const rankingUsable = () => usable() && status !== 'off' && status !== 'nodb';
+
+export async function fetchRanking(board: Board): Promise<RankList> {
+  const b = await api(`rank?board=${board}`);
+  return b as unknown as RankList;
+}
+
+/** record a finished run; resolves null for guests or when the server can't be reached */
+export async function submitScore(r: ScoreReport): Promise<ScoreResult | null> {
+  if (!user || !rankingUsable()) return null;
+  try {
+    return (await api('score', { method: 'POST', body: JSON.stringify(r) })) as unknown as ScoreResult;
+  } catch {
+    return null;
+  }
 }

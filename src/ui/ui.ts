@@ -10,7 +10,7 @@ import type { RunResult } from '../game/run';
 import { WORLDS } from '../game/worlds';
 import type { TutView } from '../game/tutorial';
 import { canFullscreen, enterFullscreen, exitFullscreen } from './fullscreen';
-import { cloud, errorText, signIn, signOut, syncNow, type ConflictChoice, type Summary, type SwitchInfo } from '../net/cloud';
+import { cloud, errorText, fetchRanking, isFresh, rankingUsable, signIn, signOut, syncNow, type Board, type ConflictChoice, type RankRow, type ScoreResult, type Summary, type SwitchInfo } from '../net/cloud';
 
 export interface AppApi {
   startRun(): void;
@@ -28,6 +28,8 @@ export interface AppApi {
   setPanelSide(side: 'none' | 'right'): void;
   resume(): void;
   quitRun(): void;
+  /** the launch welcome was waved off: don't ask again this session */
+  playAsGuest(): void;
 }
 
 const root = () => document.getElementById('screens')!;
@@ -292,6 +294,7 @@ export class UI {
       <div class="menu">
         <button class="btn primary" data-a="go">출격</button>
         <button class="btn coop-btn" data-a="coop">협동 2인</button>
+        <button class="btn rank-btn" data-a="rank">랭킹</button>
         <button class="btn" data-a="shop">상점</button>
         <button class="btn" data-a="loadout">장비</button>
         <button class="btn ghost" data-a="opt">설정</button>
@@ -306,6 +309,7 @@ export class UI {
     w.querySelector<HTMLElement>('[data-a=go]')!.onclick = () => { sfx.ui(); this.app.startRun(); };
     w.querySelector<HTMLElement>('[data-a=tut]')!.onclick = () => { sfx.ui(); this.app.startTutorial(); };
     w.querySelector<HTMLElement>('[data-a=coop]')!.onclick = () => { sfx.ui(); this.coopMenu(); };
+    w.querySelector<HTMLElement>('[data-a=rank]')!.onclick = () => { sfx.ui(); this.ranking(); };
     w.querySelectorAll<HTMLButtonElement>('.world').forEach((b) => {
       b.onclick = () => {
         if (b.disabled || b.classList.contains('sel')) return;
@@ -644,6 +648,7 @@ export class UI {
       </div>
       <div class="total"><b class="coin"></b> +${fmt(r.gold + bonus)} <span>보유 ${fmt(save.gold)}</span></div>
       ${note ? `<p class="unlock">${note}</p>` : ''}
+      <p class="rank-note"></p>
       <p class="sub">상점에 새 물품 입고</p>
       ${coop ? '<button class="btn primary" data-a="again">한 판 더</button><p class="votes"></p>' : ''}
       <button class="btn ${coop ? '' : 'primary'}" data-a="ok">로비로</button>
@@ -768,11 +773,15 @@ export class UI {
     paint();
   }
 
-  loginPanel(mode: 'login' | 'signup') {
+  /** `first`: the welcome shown on launch to someone who isn't signed in; it can be waved off as a guest */
+  loginPanel(mode: 'login' | 'signup', first = false) {
     document.querySelector('.modal.acct-modal')?.remove();
-    const m = el('div', 'modal acct-modal');
+    const m = el('div', `modal acct-modal${first ? ' welcome' : ''}`);
     const signup = mode === 'signup';
+    // nothing on this device to lose: no scary warning
+    const fresh = isFresh(save);
     m.innerHTML = `<form class="box small acct-form" autocomplete="on">
+      ${first ? `<div class="welcome-head"><b>PARRY CUBE</b><span>${signup ? '계정을 만들면 진행이 저장되고 랭킹에 이름이 오른다' : '로그인하면 진행이 저장되고 랭킹에 이름이 오른다'}</span></div>` : ''}
       <div class="tabs acct-tabs">
         <button type="button" data-m="login" class="${signup ? '' : 'on'}">로그인</button>
         <button type="button" data-m="signup" class="${signup ? 'on' : ''}">회원가입</button>
@@ -780,16 +789,28 @@ export class UI {
       <label class="field"><span>아이디</span><input name="id" maxlength="16" autocomplete="username" spellcheck="false" autocapitalize="off" required></label>
       <label class="field"><span>비밀번호</span><input name="pw" type="password" maxlength="64" autocomplete="${signup ? 'new-password' : 'current-password'}" required></label>
       ${signup ? '<label class="field"><span>비밀번호 확인</span><input name="pw2" type="password" maxlength="64" autocomplete="new-password" required></label>' : ''}
-      <p class="form-note">${signup ? '아이디: 영문·숫자·밑줄 3~16자 (대소문자 구분 없음) · 비밀번호: 6자 이상' : '로그인하면 진행 상황이 클라우드에 저장된다'}</p>
-      <p class="form-warn">${signup ? '새 계정은 <b>처음부터</b> 시작한다. 이 기기에 쌓인 골드·무기·스킨·기록은 사라진다.' : '로그인하면 이 기기의 진행이 <b>계정에 저장된 진행</b>으로 바뀐다. 이 기기에만 있던 골드·무기·기록은 사라진다.'}</p>
+      ${signup ? '<p class="form-note">아이디: 영문·숫자·밑줄 3~16자 (대소문자 구분 없음) · 비밀번호: 6자 이상</p>' : first ? '' : '<p class="form-note">로그인하면 진행 상황이 클라우드에 저장된다</p>'}
+      ${fresh ? '' : `<p class="form-warn">${signup ? '새 계정은 <b>처음부터</b> 시작한다. 이 기기에 쌓인 골드·무기·스킨·기록은 사라진다.' : '로그인하면 이 기기의 진행이 <b>계정에 저장된 진행</b>으로 바뀐다. 이 기기에만 있던 골드·무기·기록은 사라진다.'}</p>`}
       <p class="form-err" role="alert"></p>
       <button class="btn primary" type="submit">${signup ? '가입하기' : '로그인'}</button>
-      <button class="btn ghost" type="button" data-a="close">닫기</button>
+      <p class="acct-switch">${signup ? '이미 계정이 있나요? <button type="button" data-m="login">로그인</button>' : '처음이신가요? <button type="button" data-m="signup">회원가입</button>'}</p>
+      <button class="btn ghost" type="button" data-a="close">${first ? '게스트로 시작' : '닫기'}</button>
     </form>`;
     const form = m.querySelector('form')!;
     const err = m.querySelector<HTMLElement>('.form-err')!;
-    m.querySelectorAll<HTMLElement>('[data-m]').forEach((b) => (b.onclick = () => this.loginPanel(b.dataset.m as 'login' | 'signup')));
-    m.querySelector<HTMLElement>('[data-a=close]')!.onclick = () => m.remove();
+    m.querySelectorAll<HTMLElement>('[data-m]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          if (b.dataset.m === mode) return;
+          sfx.ui();
+          this.loginPanel(b.dataset.m as 'login' | 'signup', first);
+        }),
+    );
+    m.querySelector<HTMLElement>('[data-a=close]')!.onclick = () => {
+      sfx.ui();
+      if (first) this.app.playAsGuest();
+      m.remove();
+    };
     form.onsubmit = async (e) => {
       e.preventDefault();
       const fd = new FormData(form);
@@ -815,6 +836,95 @@ export class UI {
     };
     root().appendChild(m);
     m.querySelector<HTMLInputElement>('input[name=id]')!.focus();
+  }
+
+  // ---------------- ranking ----------------
+  private rankBoard: Board = '1s';
+  ranking(board: Board = this.rankBoard) {
+    this.rankBoard = board;
+    document.querySelector('.modal.rank-modal')?.remove();
+    const m = el('div', 'modal rank-modal');
+    const world = board[0], coop = board[1] === 'c';
+    const tab = (b: Board, label: string, on: boolean) => `<button type="button" data-b="${b}" class="${on ? 'on' : ''}">${label}</button>`;
+    m.innerHTML = `<div class="box rank-box">
+      <h2>랭킹</h2>
+      <div class="tabs rank-tabs">${WORLDS.map((w) => tab(`${w.id}${coop ? 'c' : 's'}` as Board, `월드 ${w.id} · ${w.name}`, String(w.id) === world)).join('')}</div>
+      <div class="tabs rank-tabs mode">${tab(`${world}s` as Board, '혼자', !coop)}${tab(`${world}c` as Board, '협동 2인', coop)}</div>
+      <div class="rank-list"><div class="spinner"></div></div>
+      <div class="rank-me"></div>
+      <p class="form-note rank-formula">점수 = 생존 초×10 + 처치×3 + 퍼펙트×20 + 레벨×15 + 클리어 5,000 · 계정마다 최고 기록 하나</p>
+      <button class="btn" data-a="close">닫기</button>
+    </div>`;
+    m.querySelectorAll<HTMLElement>('[data-b]').forEach((b) => {
+      b.onclick = () => {
+        if (b.classList.contains('on')) return;
+        sfx.ui();
+        this.ranking(b.dataset.b as Board);
+      };
+    });
+    m.querySelector<HTMLElement>('[data-a=close]')!.onclick = () => { sfx.ui(); m.remove(); };
+    root().appendChild(m);
+    const list = m.querySelector<HTMLElement>('.rank-list')!;
+    const mine = m.querySelector<HTMLElement>('.rank-me')!;
+    const guestNote = () => {
+      if (cloud.user) return;
+      mine.innerHTML = `<p class="rank-guest">로그인하면 내 기록이 랭킹에 오른다</p><button class="btn small" data-a="login">로그인 · 회원가입</button>`;
+      mine.querySelector<HTMLElement>('[data-a=login]')!.onclick = () => { sfx.ui(); m.remove(); this.loginPanel('login'); };
+    };
+    if (!rankingUsable()) {
+      list.innerHTML = '<p class="rank-empty">랭킹 서버에 연결할 수 없다</p>';
+      return;
+    }
+    fetchRanking(board).then(
+      (r) => {
+        if (!m.isConnected || this.rankBoard !== board) return;
+        const meName = cloud.user.toLowerCase();
+        list.innerHTML = r.top.length
+          ? r.top.map((row) => this.rankRow(row, row.name.toLowerCase() === meName)).join('')
+          : `<p class="rank-empty">아직 기록이 없다. 첫 번째 이름을 올리자</p>`;
+        if (r.me && r.me.rank > r.top.length) mine.innerHTML = `<p class="rank-mine-h">내 순위 · 전체 ${fmt(r.total)}명 중</p>${this.rankRow(r.me, true)}`;
+        else if (cloud.user && !r.me) mine.innerHTML = `<p class="rank-guest">${escapeHtml(cloud.user)} · 아직 이 랭킹에 기록이 없다</p>`;
+        else if (r.me) mine.innerHTML = `<p class="rank-guest">전체 ${fmt(r.total)}명 중 <b>${r.me.rank}위</b></p>`;
+        guestNote();
+        list.querySelector('.me')?.scrollIntoView({ block: 'nearest' });
+      },
+      (e) => {
+        if (!m.isConnected) return;
+        list.innerHTML = `<p class="rank-empty">${escapeHtml(errorText(e))}</p>`;
+        guestNote();
+      },
+    );
+  }
+
+  private rankRow(r: RankRow, me: boolean) {
+    const t = `${Math.floor(r.time / 60)}:${String(r.time % 60).padStart(2, '0')}`;
+    const medal = r.rank <= 3 ? ` m${r.rank}` : '';
+    const gun = GUNS.find((g) => g.id === r.gun)?.name ?? '';
+    const sword = SWORDS.find((x) => x.id === r.sword)?.name ?? '';
+    return `<div class="rank-row${me ? ' me' : ''}${medal}">
+      <i class="rk">${r.rank}</i>
+      <div class="who"><b>${escapeHtml(r.name)}</b>${r.won ? '<em>클리어</em>' : ''}<small>${escapeHtml([gun, sword].filter(Boolean).join(' · '))}</small></div>
+      <div class="stat"><b>${fmt(r.score)}</b><small>${t} · 처치 ${fmt(r.kills)} · 퍼펙트 ${r.perfects} · Lv ${r.level}</small></div>
+    </div>`;
+  }
+
+  /** what the run did to the ranking, written under the result once the server answers */
+  rankNote(r: ScoreResult | null, guest: boolean) {
+    const n = document.querySelector<HTMLElement>('.modal .rank-note');
+    if (!n) return;
+    if (guest) {
+      n.innerHTML = '로그인하면 이 기록이 랭킹에 오른다';
+      n.className = 'rank-note dim';
+      return;
+    }
+    if (!r) {
+      n.textContent = '';
+      return;
+    }
+    n.className = `rank-note${r.improved ? ' best' : ''}`;
+    n.innerHTML = r.improved
+      ? `신기록 <b>${fmt(r.score)}</b>점 · 랭킹 <b>${r.rank}위</b>`
+      : `${fmt(r.score)}점 · 내 최고 ${fmt(r.best)}점 (랭킹 ${r.rank}위)`;
   }
 
   // ---------------- tutorial ----------------
