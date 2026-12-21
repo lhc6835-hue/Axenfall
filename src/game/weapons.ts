@@ -307,7 +307,9 @@ export class GunCtl {
         a += (i / (pellets - 1) - 0.5) * def.spread + rand(-0.04, 0.04);
       } else a += rand(-def.spread / 2, def.spread / 2) * (this.def.kind === 'minigun' ? 1 - this.barrelV * 0.3 : 1);
       const crit = this.critShots > 0 || Math.random() < def.crit + run.mods.crit;
-      if (this.ray(mx, my, a, def.range, pierce, crit, run.mods.ricochet + (def.bounce ?? 0), def.tracer)) anyKill = true;
+      // a bullet keeps going to the edge of the screen; only shells (splash) burst at their set range
+      const reach = def.splash ? def.range : Math.max(def.range, this.screenReach(mx, my, a));
+      if (this.ray(mx, my, a, reach, pierce, crit, run.mods.ricochet + (def.bounce ?? 0), def.tracer)) anyKill = true;
     }
     if (this.critShots > 0) this.critShots--;
     // muzzle
@@ -361,6 +363,17 @@ export class GunCtl {
     const x = new Xf(null as unknown as Gfx, this.hx, this.hy, this.aim, this.fy);
     const [ex, ey] = x.pt(pu, pv);
     this.run.fx.casing(ex, ey, this.aim + (Math.PI / 2 + 0.6) * -this.fy, c, w, h);
+  }
+
+  /** how far a ray from (x, y) at angle a travels before it leaves the screen, plus a little overshoot */
+  private screenReach(x: number, y: number, a: number) {
+    const run = this.run;
+    const hw = run.g.w / 2 + 24, hh = run.g.h / 2 + 24;
+    const l = run.camX - hw, r = run.camX + hw, t = run.camY - hh, b = run.camY + hh;
+    const dx = Math.cos(a), dy = Math.sin(a);
+    const tx = dx > 1e-6 ? (r - x) / dx : dx < -1e-6 ? (l - x) / dx : Infinity;
+    const ty = dy > 1e-6 ? (b - y) / dy : dy < -1e-6 ? (t - y) / dy : Infinity;
+    return Math.max(0, Math.min(tx, ty));
   }
 
   /** hitscan: returns true if something died */
