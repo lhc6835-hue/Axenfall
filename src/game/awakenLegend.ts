@@ -35,13 +35,13 @@ export class LegendAwakening extends RareAwakening {
   private mines = 0;
   private veins = new Set<Enemy>();
 
-  private count(gun: GunCtl) {
+  protected count(gun: GunCtl) {
     const n = (this.tallies.get(gun) ?? 0) + 1;
     this.tallies.set(gun, n);
     return n;
   }
   /** the king if he is in reach, else whoever is nearest */
-  private mark(x: number, y: number, range: number) {
+  protected mark(x: number, y: number, range: number) {
     const k = this.run.boss;
     return k && !k.dead && !k.untouchable() && Math.hypot(k.x - x, k.y - y) - k.r < range ? k : this.next(x, y, range);
   }

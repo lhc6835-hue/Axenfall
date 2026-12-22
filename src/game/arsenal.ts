@@ -28,6 +28,11 @@ interface Round {
   bend: number;
   hit?: Set<Enemy>;
   dead?: boolean;
+  gun?: GunCtl;
+  /** awakened moons fly in twos and meet where the last one ends */
+  pair?: { left: number; x: number; y: number; met: boolean };
+  /** moon: the violet one of the two */
+  dark?: boolean;
 }
 /** the seven pieces as cells round their middle */
 const PIECES: [number, number][][] = [
@@ -52,9 +57,15 @@ export class Arsenal extends Stage {
   /** a round leaves the muzzle; false: this gun fires plain bullets */
   fire(gun: GunCtl, x: number, y: number, a: number, crit: boolean, extra: number): boolean {
     const look = gunLook(gun.def), dmg = gun.dmg() * (crit ? 2 : 1), puppet = gun.puppet;
-    const base = { x, y, a, t: 0, dmg, crit, knock: gun.def.knock, puppet, spin: 0, bend: 0 };
+    const base = { x, y, a, t: 0, dmg, crit, knock: gun.def.knock, puppet, spin: 0, bend: 0, gun };
     if (look === 'lord') this.rounds.push({ ...base, k: 'block', v: 470, n: 0 });
-    else if (look === 'dusk') this.rounds.push({ ...base, k: 'moon', v: 400, n: (gun.def.bounce ?? 0) + extra, hit: new Set() });
+    else if (look === 'dusk') {
+      const n = (gun.def.bounce ?? 0) + extra;
+      if (gun.def.awake) {
+        const pair = { left: 2, x, y, met: false };
+        for (const s of [-1, 1]) this.rounds.push({ ...base, k: 'moon', a: a + s * 0.09, v: 400, n, hit: new Set(), pair, dark: s > 0 });
+      } else this.rounds.push({ ...base, k: 'moon', v: 400, n, hit: new Set() });
+    }
     else if (look === 'origin') this.rounds.push({ ...base, k: 'piece', v: 520, n: this.shotN++ % 7, spin: 0 });
     else if (look === 'rime') this.beam(gun, x, y, a, dmg, crit);
     else return false;
@@ -95,6 +106,7 @@ export class Arsenal extends Stage {
       if (c === 0) run.fx.shards(end.x, end.y, 2, 0xd8f8ff, 0x7ac8e8, 0.7, a + Math.PI, 0.9);
       run.fx.spawn(PK.Star, end.x + rand(-4, 4), end.y + rand(-4, 4), rand(-20, 20), rand(-30, 0), rand(0.2, 0.4), 0xd8f8ff, { s: rand(1, 2) });
       run.fx.light(end.x, end.y, 26, 0x8af0ff, 0.5, 0.08);
+      if (gun.def.awake) run.awake.landed(gun, e, end.x, end.y);
     }
     // slightly longer than the gap between shots: the beam never breaks
     this.scene(0.1, false, (g, k) => {
@@ -139,6 +151,7 @@ export class Arsenal extends Stage {
       run.hitstop(0.03);
     }
     sfx.explode('lord');
+    if (r.gun?.def.awake) run.awake.burst(r.gun, x, y);
   }
   private redBlock(x: number, y: number, s: number, dur: number) {
     this.scene(dur, false, (g, k) => {
@@ -161,6 +174,11 @@ export class Arsenal extends Stage {
     run.fx.sparks(r.x, r.y, r.a + Math.PI, 0.9, 4, 150, 0xffc080, 0xffffff, 0.18);
     r.last = e;
     r.t = 0;
+    if (r.pair) {
+      r.pair.x = e.x;
+      r.pair.y = e.y;
+      r.pair.met = true;
+    }
     if (r.n-- <= 0) {
       r.dead = true;
       return;
@@ -222,6 +240,7 @@ export class Arsenal extends Stage {
       run.hitstop(0.04);
     }
     sfx.explode('origin');
+    if (r.gun?.def.awake) run.awake.burst(r.gun, x, y);
   }
 
   /** little meteors that follow a big one down */
@@ -426,7 +445,10 @@ export class Arsenal extends Stage {
       if (e.dead || L.t > 3) this.lodged.delete(e);
     }
     for (const r of this.rounds) this.fly(r, dt);
-    if (this.rounds.length) this.rounds = this.rounds.filter((r) => !r.dead);
+    if (this.rounds.length) {
+      for (const r of this.rounds) if (r.dead && r.pair && --r.pair.left === 0 && r.pair.met) this.run.awake.burst(r.gun!, r.pair.x, r.pair.y);
+      this.rounds = this.rounds.filter((r) => !r.dead);
+    }
   }
 
   private fly(r: Round, dt: number) {
@@ -498,9 +520,10 @@ export class Arsenal extends Stage {
       g.quad(r.x, r.y, r.spin, -4, -4, 8, 2, 0xffa080);
     } else if (r.k === 'moon') {
       g.glowLine(r.x - ca * 14, r.y - sa * 14, r.x, r.y, 6, 0xb07aff, 0.4);
-      g.arc(r.x, r.y, 5.6, 2.6, r.spin - 1.5, r.spin + 1.5, 0xff9a4a);
-      g.arc(r.x, r.y, 5.6, 1, r.spin - 1.1, r.spin + 1.1, 0xfff0d0);
-      g.glow(r.x, r.y, 14, 0xff9a4a, 0.5);
+      const c = r.dark ? 0x9a6aff : 0xff9a4a;
+      g.arc(r.x, r.y, 5.6, 2.6, r.spin - 1.5, r.spin + 1.5, c);
+      g.arc(r.x, r.y, 5.6, 1, r.spin - 1.1, r.spin + 1.1, r.dark ? 0xe8d8ff : 0xfff0d0);
+      g.glow(r.x, r.y, 14, c, 0.5);
     } else if (r.k === 'piece') {
       // pieces do not tumble: they snap a quarter turn at a time
       const q = Math.floor(r.t * 14) % 4;

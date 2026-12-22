@@ -17,7 +17,7 @@ export interface Awaken {
 type G = Awaken & { gun: Partial<GunDef> };
 type S = Awaken & { sword: Partial<SwordDef> };
 
-const BOSS = 1.4;
+const BOSS = 1.4, RELIC = 1.7;
 
 export const AWAKEN_GUNS: Record<string, G> = {
   g_pistol: {
@@ -136,6 +136,22 @@ export const AWAKEN_GUNS: Record<string, G> = {
     name: '산을 부르는 유성포', power: '거대 운석', desc: '세 번째 포탄마다 하늘에서 바위산이 떨어진다.',
     ramp: [0x241416, 0x6a3a34, 0xe08a5a, 0xffe8c0], c: 0xff8a3a, gun: { dmg: 125, rate: 1.55, tracer: 0xffa85a, boss: 1.8 },
   },
+  g_lord: {
+    name: '붉은 성채의 주포', power: '붉은 바둑판', desc: '세 발째마다 맞은 자리에 바둑판이 깔린다. 검은 칸이 먼저, 붉은 칸이 뒤이어 솟구친다.',
+    ramp: [0x2a060c, 0x9a1c20, 0xff5a40, 0xffe0a0], c: 0xff5a3a, gun: { dmg: 150, mag: 9, reload: 1.15, boss: RELIC },
+  },
+  g_dusk: {
+    name: '개기월식', power: '두 달의 만남', desc: '금빛 달과 보랏빛 달을 함께 쏜다. 튕기던 두 달이 한자리에서 만나면 월식이 일어나 터진다.',
+    ramp: [0x1a0c30, 0x5a3498, 0xff9a4a, 0xfff0d0], c: 0xff9a4a, gun: { dmg: 33, mag: 10, reload: 0.95, boss: RELIC },
+  },
+  g_rime: {
+    name: '절대영도', power: '눈꽃 개화', desc: '광선이 냉기를 쌓는다. 가득 차면 적의 몸에서 거대한 눈꽃이 피어나고, 깨지며 한 번 더 벤다.',
+    ramp: [0x0c2444, 0x3a86c0, 0x9aeaff, 0xffffff], c: 0x8af0ff, gun: { dmg: 24, mag: 72, reload: 1.1, boss: RELIC },
+  },
+  g_origin: {
+    name: '천지창조', power: '네 줄 지우기', desc: '조각이 두 번 무너질 때마다 하늘에서 우물이 내려온다. 긴 조각이 꽂히면 네 줄이 한꺼번에 지워진다.',
+    ramp: [0x1a1424, 0x9a6c20, 0xffd060, 0xffffff], c: 0xffd86a, gun: { dmg: 70, mag: 36, reload: 1.25, boss: RELIC },
+  },
 };
 
 export const AWAKEN_SWORDS: Record<string, S> = {
@@ -247,6 +263,22 @@ export const AWAKEN_SWORDS: Record<string, S> = {
     name: '뇌옥의 쌍날검', power: '벼락 감옥', desc: '벼락 여덟 줄기가 창살처럼 내리꽂혀 적을 가두고, 가운데에 큰 벼락이 떨어진다.',
     ramp: [0x101a3c, 0x3454a8, 0x8ab8ff, 0xffffff], c: 0x7aa8ff, sword: { dmg: 42, reach: 31, parry: 0.26, color: 0xb0d0ff, boss: 1.8 },
   },
+  s_lord: {
+    name: '무너지는 옥좌', power: '쓰러지는 탑', desc: '벨 때마다 붉은 탑이 솟았다가 벤 쪽으로 쓰러져 길게 내리찍는다. 마무리 일격의 탑은 더 크다.',
+    ramp: [0x2a060c, 0x9a1c20, 0xff5a40, 0xffe0a0], c: 0xff5a3a, sword: { dmg: 96, reach: 46, parry: 0.28, color: 0xff7a5a, wave: 0, boss: RELIC },
+  },
+  s_dusk: {
+    name: '밤을 걸어 둔 태도', power: '걸린 달', desc: '벤 자리마다 초승달이 허공에 걸린다. 다섯 번째 달이 걸리면 모두 한 적에게 날아든다.',
+    ramp: [0x1a0c30, 0x5a3498, 0xff9a4a, 0xfff0d0], c: 0xffa860, sword: { dmg: 88, reach: 40, parry: 0.28, color: 0xffb878, boss: RELIC },
+  },
+  s_rime: {
+    name: '극광의 창', power: '오로라 바퀴', desc: '찌른 끝에서 다섯 갈래 오로라가 피어나 바퀴처럼 돌며 주위를 훑는다.',
+    ramp: [0x0c2444, 0x2a9a98, 0x8affd8, 0xffffff], c: 0x6affd8, sword: { dmg: 78, reach: 60, parry: 0.3, color: 0xc0fff0, boss: RELIC },
+  },
+  s_origin: {
+    name: '종언의 검', power: '세 왕의 문양', desc: '벨 때마다 붉은 블록, 황혼의 십자 베기, 서리 별을 차례로 부른다. 네 번째에 셋이 합쳐져 터진다.',
+    ramp: [0x1a1424, 0x9a6c20, 0xffd060, 0xffffff], c: 0xffd86a, sword: { dmg: 74, reach: 40, parry: 0.32, color: 0xfff0b0, boss: RELIC },
+  },
 };
 
 export const awakenOf = (id: string): (Awaken & { gun?: Partial<GunDef>; sword?: Partial<SwordDef> }) | undefined => AWAKEN_GUNS[id] ?? AWAKEN_SWORDS[id];
@@ -264,5 +296,5 @@ export function swordAt(def: SwordDef, lvl: number): SwordDef {
 /** damage multiplier of a level; awakening changes the weapon itself, not this */
 export const levelMul = (lvl: number) => 1 + Math.min(lvl, ENHANCE_MAX) * ENHANCE_BONUS;
 
-const COST: Partial<Record<Rarity, number>> = { common: 9000, uncommon: 12000, rare: 16000, epic: 22000, legendary: 28000, mythic: 38000, transcendent: 50000 };
-export const awakenCost = (r: Rarity) => COST[r] ?? 30000;
+const COST: Record<Rarity, number> = { common: 9000, uncommon: 12000, rare: 16000, epic: 22000, legendary: 28000, mythic: 38000, transcendent: 50000, relic: 60000 };
+export const awakenCost = (r: Rarity) => COST[r];

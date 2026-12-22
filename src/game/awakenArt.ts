@@ -31,7 +31,7 @@ function grader(r: Ramp) {
 }
 
 /** how much longer the barrel got */
-export const AW_BARREL: Record<string, number> = { g_pistol: 2.4, g_revolver: 4, g_lever: 3, g_rifle: 3.4, g_flare: 2, g_shotgun: 2, g_sniper: 4, g_dbarrel: 1, g_laser: 3, g_cannon: 3, g_musket: 3, g_nail: 2, g_harpoon: 1, g_blunder: 5, g_slayer: 4, g_minigun: 2, g_railgun: 4, g_launcher: 3, g_tesla: 2, g_drum: 2, g_dragon: 4, g_nova: 3, g_void: 4, g_leech: 3, g_meteor: 3 };
+export const AW_BARREL: Record<string, number> = { g_pistol: 2.4, g_revolver: 4, g_lever: 3, g_rifle: 3.4, g_flare: 2, g_shotgun: 2, g_sniper: 4, g_dbarrel: 1, g_laser: 3, g_cannon: 3, g_musket: 3, g_nail: 2, g_harpoon: 1, g_blunder: 5, g_slayer: 4, g_minigun: 2, g_railgun: 4, g_launcher: 3, g_tesla: 2, g_drum: 2, g_dragon: 4, g_nova: 3, g_void: 4, g_leech: 3, g_meteor: 3, g_lord: 11, g_dusk: 4, g_rime: 7, g_origin: 5 };
 
 export function drawGunOf(x: Xf, def: GunDef, p: GunPose, time: number) {
   const aw = def.awake;
@@ -443,6 +443,83 @@ export function drawGunOf(x: Xf, def: GunDef, p: GunPose, time: number) {
       x.glow(21, -4.6, 10, 0xff7a2a, 0.35 + 0.15 * heat);
       break;
     }
+    case 'g_lord': {
+      // the pistol has become a gatehouse: two more blocks, battlements, a barred gate for a mouth
+      const sl = -p.slide * 3.5;
+      for (const u of [14.4, 18.8]) {
+        x.q(u + sl, -8, 4.2, 5.8, d);
+        x.q(u + 0.4 + sl, -7.6, 3.4, 5, m);
+        x.q(u + 0.4 + sl, -7.6, 3.4, 1.1, l);
+      }
+      for (let i = 0; i < 4; i++) {
+        const v = i === 3 ? -10.4 : -9.4;
+        x.q(-3 + i * 4.4 + (i > 1 ? 4.4 : 0) + sl, v, 2.4, 2.4, d);
+        x.q(-2.6 + i * 4.4 + (i > 1 ? 4.4 : 0) + sl, v + 0.4, 1.6, 1.8, l);
+      }
+      x.q(22.8 + sl, -9, 2, 7.8, s); // gate frame
+      x.q(22.8 + sl, -9, 2, 1.4, 0xffffff);
+      for (let i = 0; i < 3; i++) x.q(24.8 + sl, -7.8 + i * 2.3, 2.4, 0.9, l);
+      x.q(1, 1, 6, 1.2, l); // squared guard
+      x.q(6, -1, 1.2, 3, l);
+      x.glow(25 + sl, -5, 8, aw.c, 0.3 + 0.2 * beat);
+      break;
+    }
+    case 'g_dusk': {
+      // two moons on the frame, one gold and one violet, swinging past each other
+      const q = time * 1.6 + p.cyl * 5;
+      x.q(3.4, -7.4, 15, 1.6, l);
+      x.q(3.4, -7.4, 15, 0.6, s);
+      x.q(3.4, -1.9, 14, 1.4, m);
+      x.q(17.6, -8, 1.4, 8, s);
+      const mx = 8.6 + Math.cos(q) * 3.4;
+      x.disc(mx, -4.5, 3.4, 0xffc070);
+      x.disc(mx, -4.5, 2.4, 0xfff0c8);
+      const vx = 8.6 - Math.cos(q) * 3.4;
+      x.disc(vx, -4.5, 3.4, 0x8a5ae0);
+      x.disc(vx, -4.5, 2.7, 0x140a24);
+      x.tri(-5, -5.4, -2, -5.4, -7.6, -9.4, l); // hammer like a horn of the moon
+      x.glow(8.6, -4.5, 10, aw.c, 0.22 + 0.2 * Math.abs(Math.sin(q)));
+      break;
+    }
+    case 'g_rime': {
+      // a wheel of frost turns round the barrel, the prongs have grown long
+      const q = time * (1.4 + p.heat * 6);
+      for (let i = 0; i < 6; i++) {
+        const b = q + (i * Math.PI) / 3, ca = Math.cos(b), sa = Math.sin(b);
+        x.tri(9 + sa * 0.9, -3.1 - ca * 0.9, 9 - sa * 0.9, -3.1 + ca * 0.9, 9 + ca * 7.6, -3.1 + sa * 7.6, i % 2 ? l : s);
+        x.disc(9 + ca * 5, -3.1 + sa * 5, 0.9, 0xffffff);
+      }
+      x.disc(9, -3.1, 2.4, m);
+      x.disc(9, -3.1, 1.4, 0xffffff);
+      x.tri(12, -6.6, 12, -4.6, 22.6, -5.6, s);
+      x.tri(12, -1.8, 12, 0.2, 22.6, -0.8, l);
+      x.tri(12, -4, 12, -2.2, 19, -3.1, 0xffffff);
+      for (let i = 0; i < 3; i++) x.tri(-5 - i * 0.6, -4.8 + i * 1.6, -3, -4.8 + i * 1.6, -9 + i, -8 + i * 2.2, i % 2 ? l : m); // icicles at the breech
+      x.glow(9, -3.1, 11, aw.c, 0.24 + p.heat * 0.2);
+      break;
+    }
+    case 'g_origin': {
+      // the row over the receiver fills cell by cell, flashes and is wiped
+      const f = (time * 1.3) % 1.5, cell = (u: number, v: number, c: number) => {
+        x.q(u, v, 3.3, 3.3, m);
+        x.q(u + 0.35, v + 0.35, 2.6, 2.6, c);
+        x.q(u + 0.35, v + 0.35, 2.6, 0.8, s);
+      };
+      for (let i = 0; i < 6; i++) {
+        const v = -8.2;
+        if (f < 1.15 ? f > i * 0.14 : Math.abs(i - 2.5) / 3 > (f - 1.15) / 0.35) cell(-5.6 + i * 3.3, v, f > 0.98 ? 0xffffff : l);
+      }
+      x.q(-6.2, -8.6, 0.7, 4, s); // the well it falls into
+      x.q(14.4, -8.6, 0.7, 4, s);
+      cell(14.4, -4.6, l);
+      cell(17.7, -7.9, l); // the mouth: two jaws of cells
+      cell(17.7, -4.6, l);
+      cell(17.7, -1.3, l);
+      cell(21, -7.9, l);
+      cell(21, -1.3, l);
+      x.glow(22, -3, 9, aw.c, 0.3 + 0.2 * beat);
+      break;
+    }
   }
   if (h2) hand(x, h2[0], h2[1], p.handC);
 }
@@ -762,6 +839,76 @@ export function drawSwordOf(x: Xf, def: SwordDef, time: number, sheathed = false
       }
       x.disc(0, 0, 2.4, mix(aw.c, 0xffffff, beat));
       break;
+    case 's_lord':
+      // a throne on its side: battlements along the back, a second stair, a gold crown for a guard
+      for (let i = 0; i < 5; i++) {
+        x.q(3.6 + i * 5, -8.2, 3.2, 3.6, d);
+        x.q(4 + i * 5, -7.8, 2.4, 2.8, i % 2 ? m : l);
+        x.q(4 + i * 5, -7.8, 2.4, 0.8, s);
+      }
+      x.q(28, -5, 5, 5, d);
+      x.q(28.4, -4.6, 4.2, 4.2, m);
+      x.q(28.4, -4.6, 4.2, 1, l);
+      x.q(28, 0, 5, 1, s);
+      x.tri(33, -5, 33, 1, 38.4, 1, s);
+      for (const e of [-1, 0, 1]) x.tri(-0.6, e * 5 - 1.8, -0.6, e * 5 + 1.8, -5, e * 5.4, e ? l : s);
+      x.glow(18, -2, 16, aw.c, 0.14 + 0.08 * beat);
+      break;
+    case 's_dusk': {
+      // the five moons it will hang, in their phases, down the blade (on the scabbard when it is put away)
+      const lit = Math.floor(time * 3) % 7;
+      for (let i = 0; i < 5; i++) {
+        const u = 3.6 + i * 3.8, v = sheathed ? 0 : -0.4 - i * i * 0.09, on = i <= lit;
+        x.disc(u, v, 1.7, on ? mix(0x8a5ae0, l, i / 4) : d);
+        if (on && i < 4) x.disc(u + 0.5 + i * 0.35, v, 1.3 - i * 0.2, d);
+        if (on) x.disc(u - 0.6, v, 0.6, s);
+      }
+      if (!sheathed) {
+        x.tri(22, -3.6, 23, -0.8, 31, -5.2, s);
+        x.tri(22, -3.6, 23, -2.4, 31, -5.2, 0xffffff);
+      }
+      const [cx, cy] = x.pt(0.4, 0), a = x.ang;
+      x.g.arc(cx, cy, 5, 2, a - 1.5, a + 1.5, l); // the guard is a crescent open to the hand
+      x.g.arc(cx, cy, 5.4, 0.9, a - 1.1, a + 1.1, s);
+      x.tri(-8, -0.8, -8, 0.8, -12, 1.6 + Math.sin(time * 4) * 1.2, m); // tassel
+      break;
+    }
+    case 's_rime':
+      // a wheel of light behind the head, curtains trailing from it
+      for (let i = 0; i < 5; i++) {
+        const b = time * 2.2 + (i * Math.PI * 2) / 5, c = [0x7affd0, 0x4ae0e8, 0x5a9aff, 0x9a6aff, 0xc05aff][i];
+        x.tri(22 + Math.cos(b - 0.35) * 2.4, Math.sin(b - 0.35) * 2.4, 22 + Math.cos(b + 0.35) * 2.4, Math.sin(b + 0.35) * 2.4, 22 + Math.cos(b + 0.5) * 8.6, Math.sin(b + 0.5) * 8.6, c);
+      }
+      x.disc(22, 0, 2.6, s);
+      x.disc(22, 0, 1.4, l);
+      for (const e of [-1, 1]) {
+        x.tri(26, e * 1.8, 28, e * 4, 38, e * 6.6, e < 0 ? s : l);
+        x.q(-16, e * 1.6 - 0.4 + Math.sin(time * 5 + e) * 0.5, 9, 0.8, e < 0 ? 0x7affd0 : 0x9a6aff);
+      }
+      x.tri(33, -1.4, 33, 1.4, 43, 0, 0xffffff);
+      x.glow(24, 0, 13, aw.c, 0.3 + 0.12 * beat);
+      break;
+    case 's_origin': {
+      // the three seals are set in the guard; the blade runs on past its last cell
+      const on = Math.floor(time * 2) % 4;
+      x.q(-1, -8, 3.6, 3.6, d);
+      x.q(-0.5, -7.5, 2.6, 2.6, on === 0 || on === 3 ? 0xff5a40 : 0x9a2a24);
+      x.disc(0.8, 6.2, 2, d);
+      x.disc(0.8, 6.2, 1.4, on === 1 || on === 3 ? 0xffa860 : 0x9a5a2c);
+      x.tri(-7, 0, -10, -2.4, -13, 0, on === 2 || on === 3 ? 0xc8f8ff : 0x5a9ab8);
+      x.tri(-7, 0, -10, 2.4, -13, 0, on === 2 || on === 3 ? 0x8af0ff : 0x3a6a88);
+      for (let i = 0; i < 3; i++) {
+        x.q(4 + i * 6.8, -4.4, 3, 2.4, m); // cells stepping off the edge
+        x.q(4.4 + i * 6.8, -4, 2.2, 1.6, l);
+        x.q(7.4 + i * 6.8, 2, 3, 2.4, m);
+        x.q(7.8 + i * 6.8, 2.4, 2.2, 1.6, l);
+      }
+      x.q(22.8, -2.4, 5, 4.8, m);
+      x.q(23.2, -2, 4.2, 4, on === 3 ? 0xffffff : l);
+      x.tri(27.8, -2.4, 27.8, 2.4, 34, 0, s);
+      x.glow(16, 0, 13, aw.c, on === 3 ? 0.35 : 0.14);
+      break;
+    }
   }
   if (!sheathed) x.glow(9, 0, 13, aw.c, 0.1 + 0.05 * beat);
 }
