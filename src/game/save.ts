@@ -1,3 +1,4 @@
+import { AWAKEN_LV, awakenCost, awakenOf } from './awaken';
 import { GUNS, JOBS, SKINS, SWORDS, RARITY, RARITY_ORDER, ENHANCE_MAX, type Rarity } from './data';
 import { LAST_WORLD } from './worlds';
 
@@ -232,6 +233,18 @@ export function claimRelics(done: boolean[]): Spoil[] {
     out.push({ king, cat: w.cat, id: w.id, lv: w.lv + 1, gold: 0 });
   });
   return out;
+}
+
+/** a weapon at full enhancement takes its awakened form */
+export function awaken(cat: 'gun' | 'sword', id: string): 'ok' | 'gold' | 'no' {
+  const book = cat === 'sword' ? save.swords : save.guns, def = (cat === 'sword' ? SWORDS : GUNS).find((d) => d.id === id);
+  if (!def || !awakenOf(id) || book[id] !== ENHANCE_MAX) return 'no';
+  const price = awakenCost(def.rarity);
+  if (save.gold < price) return 'gold';
+  save.gold -= price;
+  book[id] = AWAKEN_LV;
+  persist();
+  return 'ok';
 }
 
 export type BuyResult = 'ok' | 'gold' | 'stock' | 'owned';

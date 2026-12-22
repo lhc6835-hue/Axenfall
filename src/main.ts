@@ -311,7 +311,7 @@ function beginRun(tutorial = false, coop: CoopLink | null = null) {
     return;
   }
   const wd = run.world;
-  banner = { text: `월드 ${wd.id} · ${wd.name}`, sub: wd.toTheEnd ? '세 왕이 다시 일어선다 · 모두 쓰러뜨려라' : '10분 생존 또는 최종 보스 처치', color: wd.id === 4 ? '#ffd98a' : wd.id === 3 ? '#bff4ff' : wd.id === 2 ? '#ffb070' : '#ffe46a', t: 2.4 };
+  banner = { text: `월드 ${wd.id} · ${wd.name}`, sub: wd.toTheEnd ? '세 왕이 다시 일어선다 · 모두 쓰러뜨려라' : '8분에 나오는 최종 보스를 쓰러뜨려라', color: wd.id === 4 ? '#ffd98a' : wd.id === 3 ? '#bff4ff' : wd.id === 2 ? '#ffb070' : '#ffe46a', t: 2.4 };
   touchLayer.classList.toggle('on', isTouch);
   sfx.music(wd.battle);
   sfx.runStart(wd.id);

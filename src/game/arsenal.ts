@@ -9,9 +9,7 @@ import type { Enemy } from './enemies';
 import { Fuel } from './fire';
 import { PK } from './fx';
 import type { GunCtl } from './weapons';
-import type { Run } from './run';
-
-type Src = 'gun' | 'shot';
+import { Stage } from './stage';
 
 /** a round you can see fly */
 interface Round {
@@ -31,9 +29,6 @@ interface Round {
   hit?: Set<Enemy>;
   dead?: boolean;
 }
-/** something drawn for a while */
-interface Scene { t: number; dur: number; floor: boolean; draw: (g: Gfx, k: number, t: number) => void }
-
 /** the seven pieces as cells round their middle */
 const PIECES: [number, number][][] = [
   [[-1.5, 0], [-0.5, 0], [0.5, 0], [1.5, 0]],
@@ -47,41 +42,11 @@ const PIECES: [number, number][][] = [
 /** pieces a foe can carry before they give way */
 const LOCK = 4;
 
-export class Arsenal {
+export class Arsenal extends Stage {
   private rounds: Round[] = [];
-  private scenes: Scene[] = [];
-  private later: { t: number; f: () => void }[] = [];
   /** pieces lodged in a foe: count, when the last one landed, where they sit */
   private lodged = new Map<Enemy, { n: number; t: number; at: { a: number; p: number; r: number }[] }>();
   private shotN = 0;
-
-  constructor(private run: Run) {}
-
-  // ---------------- helpers ----------------
-  private after(t: number, f: () => void) {
-    this.later.push({ t, f });
-  }
-  private scene(dur: number, floor: boolean, draw: Scene['draw']) {
-    if (this.scenes.length > 90) this.scenes.shift();
-    this.scenes.push({ t: 0, dur, floor, draw });
-  }
-  private area(x: number, y: number, r: number, dmg: number, src: Src, knock: number, crit: boolean, puppet: boolean, met?: Set<Enemy>) {
-    if (puppet) return 0;
-    let n = 0;
-    for (const e of this.run.enemies) {
-      if (e.dead || met?.has(e)) continue;
-      const dx = e.x - x, dy = e.y - y, d = Math.hypot(dx, dy) || 1;
-      if (d - e.r > r) continue;
-      met?.add(e);
-      n++;
-      this.run.damageEnemy(e, dmg, (dx / d) * knock, (dy / d) * knock, crit, src);
-    }
-    return n;
-  }
-  private seen(x: number, y: number, pad: number) {
-    const g = this.run.g;
-    return Math.abs(x - this.run.camX) < g.w / 2 + pad && Math.abs(y - this.run.camY) < g.h / 2 + pad;
-  }
 
   // ---------------- guns ----------------
   /** a round leaves the muzzle; false: this gun fires plain bullets */
@@ -212,18 +177,6 @@ export class Arsenal {
     if (nxt === e) r.a += rand(-0.5, 0.5); // straight through, then it curves home
     else r.a = Math.atan2(nxt.y - r.y, nxt.x - r.x);
     sfx.cue('moon_skip');
-  }
-  private next(x: number, y: number, range: number, skip: Set<Enemy>): Enemy | undefined {
-    let b: Enemy | undefined, bd = range;
-    for (const e of this.run.enemies) {
-      if (e.dead || skip.has(e) || e.untouchable()) continue;
-      const d = Math.hypot(e.x - x, e.y - y) - e.r;
-      if (d < bd) {
-        bd = d;
-        b = e;
-      }
-    }
-    return b;
   }
 
   /** a golden piece locks onto a foe; the fourth brings them all down */
@@ -467,17 +420,7 @@ export class Arsenal {
 
   // ---------------- every step ----------------
   update(dt: number) {
-    const due = this.later;
-    if (due.length) {
-      this.later = [];
-      for (const l of due) {
-        l.t -= dt;
-        if (l.t <= 0) l.f();
-        else this.later.push(l);
-      }
-    }
-    for (const s of this.scenes) s.t += dt;
-    if (this.scenes.length) this.scenes = this.scenes.filter((s) => s.t < s.dur);
+    super.update(dt);
     for (const [e, L] of this.lodged) {
       L.t += dt;
       if (e.dead || L.t > 3) this.lodged.delete(e);
@@ -524,10 +467,6 @@ export class Arsenal {
   }
 
   // ---------------- drawing ----------------
-  drawFloor(g: Gfx) {
-    for (const s of this.scenes) if (s.floor) s.draw(g, s.t / s.dur, s.t);
-  }
-
   draw(g: Gfx) {
     for (const [e, L] of this.lodged) {
       // pieces sit where they struck, a little deeper with each new one
@@ -539,7 +478,7 @@ export class Arsenal {
       }
     }
     for (const r of this.rounds) this.drawRound(g, r);
-    for (const s of this.scenes) if (!s.floor) s.draw(g, s.t / s.dur, s.t);
+    super.draw(g);
   }
 
   private piece(g: Gfx, x: number, y: number, p: number, rot: number, c: number, col: number) {

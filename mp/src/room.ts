@@ -61,9 +61,9 @@ export class Room {
     }
     load = {
       gun: String(load.gun ?? 'g_pistol').slice(0, 24),
-      gunLvl: Math.max(0, Math.min(5, Number(load.gunLvl) || 0)),
+      gunLvl: Math.max(0, Math.min(6, Number(load.gunLvl) || 0)),
       sword: String(load.sword ?? 's_dagger').slice(0, 24),
-      swordLvl: Math.max(0, Math.min(5, Number(load.swordLvl) || 0)),
+      swordLvl: Math.max(0, Math.min(6, Number(load.swordLvl) || 0)),
       skin: String(load.skin ?? 'k_basic').slice(0, 24),
       job: String(load.job ?? 'j_merc').slice(0, 24),
       name: String(load.name ?? '플레이어').slice(0, 16),

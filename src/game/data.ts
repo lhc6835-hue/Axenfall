@@ -1,3 +1,5 @@
+import type { Awaken } from './awaken';
+
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic' | 'transcendent' | 'relic';
 
 export const RARITY: Record<Rarity, { name: string; color: string; weight: number; stock: [number, number] }> = {
@@ -21,6 +23,8 @@ export interface Edge {
   drain?: number;
   /** a relic: which king of the last world leaves it behind (0..3) */
   king?: number;
+  /** set on the awakened form of a weapon (awaken.ts) */
+  awake?: Awaken;
   /** once the last world is open, the shop always has one of these in stock */
   supply?: boolean;
 }

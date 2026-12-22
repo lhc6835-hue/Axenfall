@@ -2,10 +2,12 @@ import { Gfx, Xf } from '../engine/gfx';
 import { TAU, angDiff, clamp, ease, lerp, rand, rayCircle, seg, segDist, spring, mix } from '../engine/math';
 import { sfx, type SfxName } from '../engine/audio';
 import type { Cue } from '../engine/sounds';
-import { ENHANCE_BONUS, gunLook, swordLook, type GunDef, type GunKind, type GunLook, type SwordDef, type SwordKind, type SwordLook } from './data';
-import { BLADE_LEN, MUZZLE, PORT, blankPose, drawGun, drawSword, hand, type GunPose } from './art';
+import { gunLook, swordLook, type GunDef, type GunKind, type GunLook, type SwordDef, type SwordKind, type SwordLook } from './data';
+import { BLADE_LEN, MUZZLE, PORT, blankPose, hand, type GunPose } from './art';
 import { PK } from './fx';
 import { Fuel, fuelOf } from './fire';
+import { gunAt, levelMul, swordAt } from './awaken';
+import { AW_BARREL, drawGunOf, drawSwordOf } from './awakenArt';
 import type { Run } from './run';
 import type { Enemy } from './enemies';
 
@@ -118,8 +120,11 @@ export class GunCtl {
   drum = 0;
   private drumTo = 0;
 
+  /** > 0: neither fires nor reloads (an awakened shot is being lined up) */
+  steady = 0;
+
   constructor(def: GunDef, lvl: number, private run: Run) {
-    this.def = def;
+    def = this.def = gunAt(def, lvl);
     this.hold = HOLD[def.kind];
     this.lvl = lvl;
     this.ammo = this.magSize();
@@ -129,7 +134,7 @@ export class GunCtl {
     return Math.max(1, Math.round(this.def.mag * this.run.mods.mag));
   }
   dmg() {
-    return this.def.dmg * this.run.mods.gunDmg * (1 + this.lvl * ENHANCE_BONUS);
+    return this.def.dmg * this.run.mods.gunDmg * levelMul(this.lvl);
   }
 
   startReload() {
@@ -230,6 +235,8 @@ export class GunCtl {
         this.reloading = false;
         this.ammo = this.magSize();
       }
+    } else if (this.steady > 0) {
+      this.steady -= dt; // held on target: a special shot is on its way
     } else if (this.ammo < 1 && this.burstLeft <= 0 && this.delayT < 0) {
       this.startReload();
     } else if (t && this.cycle < 0 && this.burstLeft <= 0 && this.delayT < 0 && !run.noGun) {
@@ -279,7 +286,15 @@ export class GunCtl {
   muzzle(): [number, number] {
     const [mu, mv] = MUZZLE[gunLook(this.def)];
     const x = new Xf(null as unknown as Gfx, this.hx, this.hy, this.aim, this.fy);
-    return x.pt(mu - this.kick, mv);
+    return x.pt(mu + (this.def.awake ? AW_BARREL[this.def.id] ?? 0 : 0) - this.kick, mv);
+  }
+
+  /** the gun jumps without a round leaving it the usual way */
+  buck(k: number) {
+    this.kick = this.hold.kick * k;
+    this.climb = this.hold.climb * k;
+    this.kickV = this.climbV = 0;
+    this.firing = 0.25;
   }
 
   /** pull the trigger: bursts and the flintlock's delay are handled here */
@@ -324,6 +339,7 @@ export class GunCtl {
       // a bullet keeps going to the edge of the screen; only shells (splash) burst at their set range
       const reach = def.splash ? def.range : Math.max(def.range, this.screenReach(mx, my, a));
       if (run.arms.fire(this, mx, my, a, crit, run.mods.ricochet)) continue;
+      if (def.awake && run.awake.fire(this, mx, my, a, crit)) continue;
       if (this.ray(mx, my, a, reach, pierce, crit, run.mods.ricochet + (def.bounce ?? 0), def.tracer)) anyKill = true;
     }
     if (this.critShots > 0) this.critShots--;
@@ -422,6 +438,7 @@ export class GunCtl {
       const { e, t } = hits[i];
       const hx = x + dx * t, hy = y + dy * t;
       if (!this.puppet && run.damageEnemy(e, dmg, dx * this.def.knock, dy * this.def.knock, crit, 'gun')) killed = true;
+      if (this.def.awake) run.awake.landed(this, e, hx, hy);
       run.fx.sparks(hx, hy, a + Math.PI, 0.9, crit ? 6 : 3, 120, crit ? 0xffe04a : 0xffa040, 0xffffff, 0.18);
       run.fx.light(hx, hy, 14, 0xffa050, 0.5, 0.06);
       if (i === n - 1) endT = t;
@@ -477,6 +494,7 @@ export class GunCtl {
       run.shake(6);
       run.hitstop(0.05);
     }
+    if (this.def.awake) run.awake.burst(this, x, y);
     if (gunLook(this.def) === 'meteor') run.arms.meteors(x, y, this.dmg() * 0.4, this.puppet);
     sfx.explode(gunLook(this.def));
     return killed;
@@ -1089,7 +1107,7 @@ export class GunCtl {
     const h2 = this.pose.hand2;
     if (part !== 'hands') {
       if (part === 'gun') this.pose.hand2 = null;
-      drawGun(X, gunLook(this.def), this.pose, time);
+      drawGunOf(X, this.def, this.pose, time);
       this.pose.hand2 = h2;
     }
     if (part !== 'gun') {
@@ -1370,7 +1388,7 @@ export class SwordCtl {
   hy0 = 0;
 
   constructor(def: SwordDef, lvl: number, private run: Run) {
-    this.def = def;
+    def = this.def = swordAt(def, lvl);
     this.lvl = lvl;
     this.move = MOVES[def.kind][0];
   }
@@ -1382,7 +1400,7 @@ export class SwordCtl {
     return this.def.reach * this.run.mods.reach;
   }
   dmg() {
-    return this.def.dmg * this.run.mods.swordDmg * (1 + this.lvl * ENHANCE_BONUS);
+    return this.def.dmg * this.run.mods.swordDmg * levelMul(this.lvl);
   }
   parryWindow() {
     return this.def.parry + this.run.mods.parryWin;
@@ -1734,6 +1752,7 @@ export class SwordCtl {
           if (mv.hop === 1) this.hop = 1;
           if (mo === 'whip') this.resetChain();
           if (this.run.player && !this.puppet) this.run.player.swingFeel(this.aim, this.side, !!HEAVY[k], !!mv.fin);
+          if (def.awake) this.run.awake.cut(this, px, py, this.aim, this.side, this.dmg() * (mv.dmg ?? 1), !!mv.fin);
           const wk = def.waveKind;
           if (def.wave && wk && wk !== 'rift' && wk !== 'stars') this.run.arms.cut(wk, px, py, this.aim, this.dmg() * def.wave * (mv.dmg ?? 1), def.color, this.puppet);
           else if (def.wave && !this.puppet) {
@@ -2112,7 +2131,7 @@ export class SwordCtl {
       const sx = this.hx0 + Math.cos(rest.hand) * rest.dist, sy = this.hy0 + Math.sin(rest.hand) * rest.dist;
       const Sx = new Xf(g, sx, sy, rest.ang, this.faceK >= 0 ? 1 : -1);
       if (this.state === 'rest') {
-        drawSword(Sx, swordLook(def), def.color, time, true);
+        drawSwordOf(Sx, def, time, true);
         if (showHand) hand(Sx, GRIP[swordLook(this.def)], 0, handC);
         return;
       }
@@ -2122,7 +2141,7 @@ export class SwordCtl {
     }
     const X = new Xf(g, this.hx, this.hy, this.ang, fy);
     const extended = this.move.m === 'whip' && this.ext > 0.05 && this.chain.length === WHIP_N && this.state !== 'deflect';
-    drawSword(X, swordLook(def), def.color, time, false, extended ? 0 : this.ext, extended);
+    drawSwordOf(X, def, time, false, extended ? 0 : this.ext, extended);
     if (extended) this.drawChain(g);
     if (showHand) hand(X, GRIP[swordLook(this.def)], 0, handC);
     // a cold glint along the edge while guarding or in the perfect window

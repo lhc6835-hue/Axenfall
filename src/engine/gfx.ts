@@ -413,6 +413,8 @@ export class Gfx {
 
 /** Helper for drawing parts in a rotated, optionally mirrored local frame. */
 export class Xf {
+  /** while set, every colour drawn through a local frame goes through it (awakened weapons change their metal) */
+  static grade: ((c: number) => number) | null = null;
   constructor(
     public g: Gfx,
     public x: number,
@@ -421,7 +423,7 @@ export class Xf {
     public fy = 1,
   ) {}
   q(lx: number, ly: number, lw: number, lh: number, c: number, a = 1) {
-    this.g.quad(this.x, this.y, this.ang, lx, ly, lw, lh, c, a, this.fy);
+    this.g.quad(this.x, this.y, this.ang, lx, ly, lw, lh, Xf.grade ? Xf.grade(c) : c, a, this.fy);
   }
   /** local point -> world */
   pt(u: number, v: number): [number, number] {
@@ -431,11 +433,11 @@ export class Xf {
   }
   tri(u0: number, v0: number, u1: number, v1: number, u2: number, v2: number, c: number, a = 1) {
     const [ax, ay] = this.pt(u0, v0), [bx, by] = this.pt(u1, v1), [cx, cy] = this.pt(u2, v2);
-    this.g.tri(ax, ay, bx, by, cx, cy, c, a);
+    this.g.tri(ax, ay, bx, by, cx, cy, Xf.grade ? Xf.grade(c) : c, a);
   }
   disc(u: number, v: number, r: number, c: number, a = 1) {
     const [x, y] = this.pt(u, v);
-    this.g.disc(x, y, r, c, a);
+    this.g.disc(x, y, r, Xf.grade ? Xf.grade(c) : c, a);
   }
   glow(u: number, v: number, r: number, c: number, k: number) {
     const [x, y] = this.pt(u, v);

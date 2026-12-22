@@ -2,12 +2,14 @@ import { Gfx, Xf } from '../engine/gfx';
 import { sfx } from '../engine/audio';
 import { BLADE_LEN, MUZZLE, blankPose, drawCube, drawGun, drawSword } from '../game/art';
 import {
-  ENHANCE_BONUS, ENHANCE_MAX, GUNS, JOBS, RARITY, RARITY_ORDER, SKINS, SWORDS, UPGRADES,
+  ENHANCE_MAX, GUNS, JOBS, RARITY, RARITY_ORDER, SKINS, SWORDS, UPGRADES,
   gunById, gunLook, jobById, skinById, swordById, swordLook, type GunDef, type JobDef, type SkinDef, type SwordDef, type Upgrade, type Edge,
 } from '../game/data';
-import { buy, catalog, checkTimedRestock, persist, priceOf, purchasable, rerollCost, reroll, resetSave, save, type ShopCat, type Slot, type Spoil } from '../game/save';
+import { awaken, buy, catalog, checkTimedRestock, persist, priceOf, purchasable, rerollCost, reroll, resetSave, save, type ShopCat, type Slot, type Spoil } from '../game/save';
 import type { RunResult } from '../game/run';
 import { drawWorn } from '../game/jobs';
+import { AWAKEN_COUNT, AWAKEN_LV, awakenCost, awakenOf, gunAt, levelMul, swordAt } from '../game/awaken';
+import { drawGunOf, drawSwordOf } from '../game/awakenArt';
 import { hex } from '../engine/math';
 import { LAST_WORLD, WORLDS, worldById } from '../game/worlds';
 import type { TutView } from '../game/tutorial';
@@ -57,7 +59,9 @@ const jobG = new Gfx(JOB_W, JOB_H);
 jobG.vignette = 0;
 jobG.buildVignette();
 
-type Item = { cat: ShopCat; id: string };
+type Item = { cat: ShopCat; id: string; awake?: boolean; /** no card behind it */ bare?: boolean };
+/** the level this player's copy of a weapon has */
+const lvOf = (cat: ShopCat, id: string) => (cat === 'gun' ? save.guns[id] : cat === 'sword' ? save.swords[id] : undefined) ?? 0;
 const animated: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; item: Item }[] = [];
 // only cards that are actually on screen keep animating
 const onScreen = new WeakSet<Element>();
@@ -75,16 +79,16 @@ function paintPreview(ctx: CanvasRenderingContext2D, item: Item, time: number) {
   const g = item.cat === 'job' ? jobG : pvG;
   g.ox = 0;
   g.oy = 0;
-  g.clear(0x15121f);
-  for (let x = 0; x < g.w; x += 4) g.rect(x, g.h - 3, 2, 1, 0x1f1a2e);
+  g.clear(item.bare ? 0 : 0x15121f);
+  if (!item.bare) for (let x = 0; x < g.w; x += 4) g.rect(x, g.h - 3, 2, 1, 0x1f1a2e);
   if (item.cat === 'gun') {
-    const def = gunById(item.id);
+    const def = gunAt(gunById(item.id), item.awake ? AWAKEN_LV : 0);
     const look = gunLook(def);
-    const L = MUZZLE[look][0];
+    const L = MUZZLE[look][0] + (item.awake ? 2 : 0);
     const x = new Xf(g, PV_W / 2 - L / 2 + 3, PV_H / 2 + 3, 0, 1);
-    drawGun(x, look, blankPose(), time);
+    drawGunOf(x, def, blankPose(), time);
   } else if (item.cat === 'sword') {
-    const def = swordById(item.id);
+    const def = swordAt(swordById(item.id), item.awake ? AWAKEN_LV : 0);
     const k = swordLook(def);
     const L = BLADE_LEN[k];
     // long polearms sit diagonally so the whole weapon fits the card
@@ -101,7 +105,7 @@ function paintPreview(ctx: CanvasRenderingContext2D, item: Item, time: number) {
       : k === 'glaive' ? PV_W / 2 - 3
       : PV_W / 2 - L / 2 + 1;
     const x = new Xf(g, cx, PV_H / 2 + (diag ? 1 : 0), ang, 1);
-    drawSword(x, k, def.color, time, false);
+    drawSwordOf(x, def, time);
   } else if (item.cat === 'job') {
     const def = jobById(item.id), x = JOB_W / 2, y = JOB_H / 2 + 1;
     g.glow(x, y, 30, def.a, 0.16);
@@ -115,6 +119,15 @@ function paintPreview(ctx: CanvasRenderingContext2D, item: Item, time: number) {
     drawCube(g, def, PV_W / 2, PV_H / 2, 12, Math.sin(time * 1.5) * 0.12, time);
   }
   g.present(ctx);
+  if (item.bare) {
+    // black is empty: what is lit stands alone on the page
+    const im = ctx.getImageData(0, 0, g.w, g.h), d = im.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const m = Math.max(d[i], d[i + 1], d[i + 2]);
+      d[i + 3] = m < 3 ? 0 : Math.min(255, m * 3.2);
+    }
+    ctx.putImageData(im, 0, 0);
+  }
 }
 
 function previewCanvas(item: Item) {
@@ -123,7 +136,7 @@ function previewCanvas(item: Item) {
   c.height = job ? JOB_H : PV_H;
   const ctx = cardCtx(c);
   paintPreview(ctx, item, 0);
-  if (item.cat !== 'gun') {
+  if (item.cat !== 'gun' || item.awake) {
     animated.push({ canvas: c, ctx, item });
     if (watcher) watcher.observe(c);
     else onScreen.add(c);
@@ -159,7 +172,7 @@ const edgeStats = (d: Edge & { poise?: number; mend?: number }) => [
 const WAVE_NAME: Record<string, string> = { rift: '균열', stars: '별 조각', bolt: '벼락', blocks: '블록', moons: '참격', spikes: '얼음 가시', line: '줄 지우기' };
 const WAVE_N: Record<string, string> = { stars: '×3', bolt: '×3', moons: '×2' };
 function gunStats(d: GunDef, lvl = 0) {
-  const dmg = d.dmg * (1 + lvl * ENHANCE_BONUS);
+  const dmg = d.dmg * levelMul(lvl);
   return [
     ['피해', d.pellets > 1 ? `${dmg.toFixed(0)}×${d.pellets}` : dmg.toFixed(0)],
     ['연사', `${d.rate}/초`],
@@ -173,7 +186,7 @@ function gunStats(d: GunDef, lvl = 0) {
 }
 function swordStats(d: SwordDef, lvl = 0) {
   return [
-    ['피해', (d.dmg * (1 + lvl * ENHANCE_BONUS)).toFixed(0)],
+    ['피해', (d.dmg * levelMul(lvl)).toFixed(0)],
     ['사거리', `${d.reach}`],
     ['쿨타임', `${d.cooldown}초`],
     ['패리', `${d.parry.toFixed(2)}초`],
@@ -321,8 +334,8 @@ export class UI {
       </div>
       <div class="eqline">
         <span class="tag job" style="--jc:${hex(jobById(eq.job).a)}"><i></i>${jobById(eq.job).name}</span>
-        <span class="tag gun"><i></i>${gunById(eq.gun).name}</span>
-        <span class="tag sword"><i></i>${swordById(eq.sword).name}</span>
+        <span class="tag gun"><i></i>${gunAt(gunById(eq.gun), lvOf('gun', eq.gun)).name}</span>
+        <span class="tag sword"><i></i>${swordAt(swordById(eq.sword), lvOf('sword', eq.sword)).name}</span>
         <span class="tag skin"><i></i>${skinById(eq.skin).name}</span>
       </div>
       <div class="worlds">${WORLDS.map((wd) => {
@@ -454,7 +467,7 @@ export class UI {
         <button class="btn small" data-a="reroll">새로고침 <b class="coin"></b>${fmt(rerollCost())}</button>
       </div>
       <div class="odds">입고 확률 ${odds}</div>
-      <div class="hint">${tab === 'job' ? '카드나 스킬을 누르면 큐브가 시연 · 등급이 높은 직업일수록 드물게 입고된다' : `카드를 선택하면 큐브가 시연 · 보유한 무기를 다시 구매하면 강화(+${Math.round(ENHANCE_BONUS * 100)}% 피해, 최대 +${ENHANCE_MAX})`}</div>`;
+      <div class="hint">${tab === 'job' ? '카드나 스킬을 누르면 큐브가 시연 · 등급이 높은 직업일수록 드물게 입고된다' : `카드를 선택하면 큐브가 시연 · 보유한 무기를 다시 구매하면 강화(+${Math.round(levelMul(1) * 100 - 100)}% 피해, 최대 +${ENHANCE_MAX})`}</div>`;
     const grid = p.querySelector('.grid')!;
     grid.classList.toggle('jobs', tab === 'job');
     const slots: Slot[] = save.shop[tab];
@@ -501,7 +514,7 @@ export class UI {
     if (cat === 'skin' || cat === 'job') owned = (cat === 'job' ? save.jobs : save.skins).includes(slot.id) ? '보유 중' : '';
     else {
       const lv = (cat === 'sword' ? save.swords : save.guns)[slot.id];
-      if (lv !== undefined) owned = lv >= ENHANCE_MAX ? '최대 강화' : `보유 · 강화 +${lv}`;
+      if (lv !== undefined) owned = lv >= AWAKEN_LV ? '각성 완료' : lv >= ENHANCE_MAX ? (awakenOf(slot.id) ? '최대 강화 · 장비에서 각성' : '최대 강화') : `보유 · 강화 +${lv}`;
     }
     if (soldOut) card.classList.add('soldout');
     const hold = cat === 'skin' || cat === 'job' ? (def as SkinDef | JobDef).desc : (def as GunDef | SwordDef).hold;
@@ -516,7 +529,7 @@ export class UI {
         <span class="stock ${soldOut ? 'none' : ''}">${soldOut ? '재고 없음' : `재고 ${slot.stock}/${slot.max}`}</span>
         <span class="own">${owned}</span>
       </div>
-      <button class="buy" ${soldOut || !canBuy ? 'disabled' : ''}>${soldOut ? '재고 없음' : !canBuy ? owned : `<b class="coin"></b>${fmt(priceOf(cat, slot.id))}${owned && cat !== 'skin' && cat !== 'job' ? ' · 강화' : ''}`}</button>
+      <button class="buy" ${soldOut || !canBuy ? 'disabled' : ''}>${soldOut ? '재고 없음' : !canBuy ? owned.split(' · ')[0] : `<b class="coin"></b>${fmt(priceOf(cat, slot.id))}${owned && cat !== 'skin' && cat !== 'job' ? ' · 강화' : ''}`}</button>
       ${soldOut ? '<div class="stamp">재고 없음</div>' : ''}`;
     card.querySelector('.pvbox')!.appendChild(previewCanvas({ cat, id: slot.id }));
     card.onclick = (e) => {
@@ -566,6 +579,7 @@ export class UI {
         ${this.goldChip()}
       </div>
       <section class="lo-sec"><h3>직업<span data-n="job"></span></h3><div class="list" data-c="job"></div><div class="locked-strip" data-l="job"></div></section>
+      <div class="aw-hint"><b>무기 각성</b><span>+5까지 강화한 무기는 새 모습과 힘을 얻는다. 지금은 일반·고급 등급 ${AWAKEN_COUNT}종</span></div>
       <section class="lo-sec"><h3>총<span data-n="gun"></span></h3><div class="list" data-c="gun"></div><div class="locked-strip" data-l="gun"></div></section>
       <section class="lo-sec"><h3>검<span data-n="sword"></span></h3><div class="list" data-c="sword"></div><div class="locked-strip" data-l="sword"></div></section>
       <section class="lo-sec"><h3>큐브 스킨<span data-n="skin"></span></h3><div class="list" data-c="skin"></div><div class="locked-strip" data-l="skin"></div></section>
@@ -594,15 +608,23 @@ export class UI {
       for (const d of all) {
         const has = ownedIds.includes(d.id);
         if (!has) continue;
-        const row = el('div', `row r-${d.rarity} ${d.id === eqId ? 'eq' : ''} ${has ? '' : 'locked'}`);
         const lv = cat === 'gun' ? save.guns[d.id] : cat === 'sword' ? save.swords[d.id] : undefined;
-        row.innerHTML = `<div class="pvbox"></div><div class="rinfo"><div class="nm"><span style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}</span> ${has ? d.name : '???'}${lv ? ` <em>+${lv}</em>` : ''}</div>
-          <div class="hold">${has ? (cat === 'job' ? jobHtml(d as JobDef) : cat === 'skin' ? (d as SkinDef).desc : (d as GunDef | SwordDef).hold) : '상점에서 구매 가능'}</div></div>
+        const aw = lv !== undefined && lv >= AWAKEN_LV ? awakenOf(d.id) : undefined, ready = lv === ENHANCE_MAX && !!awakenOf(d.id);
+        const row = el('div', `row r-${d.rarity} ${d.id === eqId ? 'eq' : ''} ${has ? '' : 'locked'}${aw ? ' aw' : ''}`);
+        if (aw) row.style.setProperty('--ac', hex(aw.c));
+        row.innerHTML = `<div class="pvbox"></div><div class="rinfo"><div class="nm"><span style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}</span> ${aw ? aw.name : d.name}${aw ? ' <em class="awk">각성</em>' : lv ? ` <em>+${lv}</em>` : ''}</div>
+          <div class="hold">${cat === 'job' ? jobHtml(d as JobDef) : cat === 'skin' ? (d as SkinDef).desc : aw ? `<b class="awp">${aw.power}</b> ${aw.desc}` : (d as GunDef | SwordDef).hold}</div></div>
+          ${ready ? '<button class="awbtn" data-aw>각성</button>' : ''}
           <div class="eqmark">${d.id === eqId ? '장착 중' : has ? '장착' : ''}</div>`;
-        if (has) row.querySelector('.pvbox')!.appendChild(previewCanvas({ cat, id: d.id }));
+        if (has) row.querySelector('.pvbox')!.appendChild(previewCanvas({ cat, id: d.id, awake: !!aw }));
         else row.querySelector('.pvbox')!.innerHTML = '<div class="lockbox">?</div>';
         if (has)
           row.onclick = (e) => {
+            if ((e.target as HTMLElement).closest('[data-aw]')) {
+              this.loScroll = p.scrollTop;
+              sfx.cue('ui_open');
+              return this.awakenView(cat as 'gun' | 'sword', d.id);
+            }
             sfx.cue(`eq_${cat}`);
             const sk = (e.target as HTMLElement).closest<HTMLElement>('[data-s]');
             if (cat === 'gun') save.eq.gun = d.id;
@@ -627,9 +649,97 @@ export class UI {
     fill('gun');
     fill('sword');
     fill('skin');
-    p.querySelector<HTMLElement>('[data-a=back]')!.onclick = () => { sfx.cue('ui_close'); this.lobby(); };
+    p.querySelector<HTMLElement>('[data-a=back]')!.onclick = () => { sfx.cue('ui_close'); this.loScroll = 0; this.lobby(); };
     w.appendChild(p);
     root().appendChild(w);
+    if (this.loScroll) {
+      p.style.animation = 'none';
+      p.scrollTop = this.loScroll;
+    }
+  }
+
+  // ---------------- awakening ----------------
+  /** where the loadout list was before stepping into the awakening of one weapon */
+  private loScroll = 0;
+
+  /** the weapon as it is and as it could be; the showcase cube already swings the awakened one */
+  private awakenView(cat: 'gun' | 'sword', id: string) {
+    const base = cat === 'gun' ? gunById(id) : swordById(id), aw = awakenOf(id)!;
+    const next = cat === 'gun' ? gunAt(base as GunDef, AWAKEN_LV) : swordAt(base as SwordDef, AWAKEN_LV);
+    const cost = awakenCost(base.rarity), poor = save.gold < cost;
+    this.clear();
+    this.current = 'loadout';
+    this.app.setPanelSide('right');
+    this.app.preview(cat === 'gun' ? { gun: next as GunDef } : { sword: next as SwordDef });
+    const was = cat === 'gun' ? gunStats(base as GunDef, ENHANCE_MAX) : swordStats(base as SwordDef, ENHANCE_MAX);
+    const now = cat === 'gun' ? gunStats(next as GunDef, AWAKEN_LV) : swordStats(next as SwordDef, AWAKEN_LV);
+    const rows = now.map(([k, v]) => {
+      const o = was.find((r) => r[0] === k)?.[1];
+      return `<tr class="${o === v ? 'same' : ''}"><th>${k}</th><td>${o ?? '-'}</td><td class="ar">→</td><td class="to">${v}</td></tr>`;
+    });
+    const w = el('div', 'panel-wrap'), p = el('div', 'panel awaken');
+    p.style.setProperty('--ac', hex(aw.c));
+    p.innerHTML = `
+      <div class="phead"><button class="btn back" data-a="back">← 장비</button><h2>무기 각성</h2>${this.goldChip()}</div>
+      <div class="aw-pair">
+        <figure><div class="pvbox" data-p="0"></div><figcaption>${base.name} <em>+${ENHANCE_MAX}</em></figcaption></figure>
+        <span class="aw-ar">▶</span>
+        <figure class="to"><div class="pvbox" data-p="1"></div><figcaption>${aw.name}</figcaption></figure>
+      </div>
+      <div class="aw-power"><small>각성 능력</small><b>${aw.power}</b><p>${aw.desc}</p></div>
+      <table class="aw-stats">${rows.join('')}</table>
+      <button class="btn aw-go" data-a="go" ${poor ? 'disabled' : ''}><b class="coin"></b>${fmt(cost)} · ${poor ? '골드 부족' : '각성'}</button>
+      <div class="hint">각성하면 원래 모습으로 되돌릴 수 없다. 왼쪽 큐브가 각성한 무기를 미리 휘두르고 있다</div>`;
+    p.querySelector('[data-p="0"]')!.appendChild(previewCanvas({ cat, id }));
+    p.querySelector('[data-p="1"]')!.appendChild(previewCanvas({ cat, id, awake: true }));
+    p.querySelector<HTMLElement>('[data-a=back]')!.onclick = () => {
+      sfx.cue('ui_close');
+      this.app.refreshDemo();
+      this.loadout();
+    };
+    const go = p.querySelector<HTMLButtonElement>('[data-a=go]')!;
+    go.onclick = () => {
+      go.disabled = true;
+      if (awaken(cat, id) !== 'ok') return void sfx.deny();
+      if (cat === 'gun') save.eq.gun = id;
+      else save.eq.sword = id;
+      persist();
+      this.awakenShow(cat, id);
+    };
+    w.appendChild(p);
+    root().appendChild(w);
+  }
+
+  /** the old shape shakes, gathers light and breaks open into the new one */
+  private awakenShow(cat: 'gun' | 'sword', id: string) {
+    const aw = awakenOf(id)!, m = el('div', 'aw-show');
+    m.style.setProperty('--ac', hex(aw.c));
+    m.innerHTML = `<div class="aw-stage"><span class="aw-rays"></span><span class="aw-ring"></span><span class="aw-ring b"></span><div class="aw-old"></div><div class="aw-new"></div></div>
+      <div class="aw-name"><small>각성</small><b>${aw.name}</b><p>${aw.power}</p></div><div class="aw-tap">화면을 누르면 계속</div>`;
+    m.querySelector('.aw-old')!.appendChild(previewCanvas({ cat, id, bare: true }));
+    m.querySelector('.aw-new')!.appendChild(previewCanvas({ cat, id, awake: true, bare: true }));
+    // blocks fly in, then out
+    const st = m.querySelector<HTMLElement>('.aw-stage')!;
+    for (let i = 0; i < 22; i++) {
+      const b = el('i', 'aw-bit'), a = (i / 22) * Math.PI * 2 + (i % 3) * 0.2, r = 120 + (i % 5) * 34;
+      b.style.cssText = `--x:${(Math.cos(a) * r).toFixed(0)}px;--y:${(Math.sin(a) * r * 0.7).toFixed(0)}px;--d:${((i % 7) * 0.07).toFixed(2)}s;--s:${4 + (i % 3) * 3}px`;
+      st.appendChild(b);
+    }
+    document.querySelector('.panel-wrap')?.after(m);
+    sfx.cue('awaken_rise');
+    let done = false;
+    setTimeout(() => {
+      if (!m.isConnected) return;
+      m.classList.add('open');
+      sfx.cue('awaken_done');
+      setTimeout(() => (done = true), 500);
+    }, 1250);
+    m.onclick = () => {
+      if (!done) return;
+      sfx.cue('ui_close');
+      this.app.refreshDemo();
+      this.loadout();
+    };
   }
 
   // ---------------- in-run overlays ----------------
@@ -1057,7 +1167,7 @@ export class UI {
       <h2 class="win">튜토리얼 완료</h2>
       <p class="sub">이동 · 자동 사격 · 베기 · 패리 · 반사 · PERFECT · 대시 · 레벨업</p>
       ${reward ? `<div class="total"><b class="coin"></b> +${fmt(reward)} <span>보유 ${fmt(save.gold)}</span></div>` : ''}
-      <p class="sub">상점에서 무기를 사고, 출격해서 10분을 버티거나 최종 보스를 쓰러뜨리자.</p>
+      <p class="sub">상점에서 무기를 사고, 출격해서 최종 보스를 쓰러뜨리자. +5까지 강화한 무기는 각성할 수 있다.</p>
       <button class="btn primary" data-a="ok">로비로</button>
     </div>`;
     m.querySelector<HTMLElement>('[data-a=ok]')!.onclick = () => {

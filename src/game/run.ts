@@ -1,4 +1,5 @@
 import { Arsenal } from './arsenal';
+import { Awakening } from './awakenFx';
 import { Gfx } from '../engine/gfx';
 import { TAU, angDiff, clamp, hash2, mix, rand, randi } from '../engine/math';
 import { drawAir, drawGround } from './floor/draw';
@@ -164,6 +165,7 @@ export class Run {
   bossDone: boolean[];
   /** what the weapons of the last world let loose */
   arms = new Arsenal(this);
+  awake = new Awakening(this);
   /** how much health weapons that drain may still give back right now; refills by 5 a second */
   private drainLeft = 4;
   private mendAt = 0;
@@ -1122,6 +1124,7 @@ export class Run {
     }
     this.updateRifts(dt);
     this.arms.update(dt);
+    this.awake.update(dt);
     this.drainLeft = Math.min(4, this.drainLeft + dt * 5);
 
     // drops
@@ -1291,6 +1294,7 @@ export class Run {
     this.drawWaves();
     this.drawRifts();
     this.arms.drawFloor(g);
+    this.awake.drawFloor(g);
     this.drawLobMarks();
     this.drawDrops();
     for (const m of this.coop?.mates ?? []) m?.job.drawFloor(g);
@@ -1314,6 +1318,7 @@ export class Run {
     drawZones(g, this.zones, this.clock, true);
     this.drawShots();
     this.arms.draw(g);
+    this.awake.draw(g);
     for (const m of this.coop?.mates ?? []) m?.job.drawOver(g);
     this.player.job.drawOver(g);
     this.fx.draw(g);
