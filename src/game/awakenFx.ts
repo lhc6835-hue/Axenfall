@@ -1,4 +1,4 @@
-// What awakened weapons do: one power each, none of them alike. A teammate's weapon plays the same scenes with
+// What awakened weapons do: one power each, none of them alike (rare and epic ones: awakenRare.ts). A teammate's weapon plays the same scenes with
 // `puppet` set and hurts nothing on this screen.
 import { Xf } from '../engine/gfx';
 import { TAU, angDiff, clamp, ease, mix, rand, segDist } from '../engine/math';
@@ -8,13 +8,13 @@ import { drawGunOf } from './awakenArt';
 import type { Enemy } from './enemies';
 import { Fuel } from './fire';
 import { PK } from './fx';
-import { Stage } from './stage';
+import { RareAwakening } from './awakenRare';
 import type { GunCtl, SwordCtl } from './weapons';
 
 type Ramp = readonly [number, number, number, number];
 interface Twin { x: number; y: number; a: number; idle: number; kick: number; pose: GunPose }
 
-export class Awakening extends Stage {
+export class Awakening extends RareAwakening {
   private counts = new WeakMap<GunCtl, number>();
   private bees = 0;
   private twins = new Map<GunCtl, Twin>();
@@ -45,11 +45,12 @@ export class Awakening extends Stage {
         return false;
       case 'g_mpistol': this.twinShot(gun, dmg * 0.8, crit); return false;
     }
-    return false;
+    return super.fire(gun, x, y, a, crit);
   }
   /** a bullet struck a foe */
   landed(gun: GunCtl, e: Enemy, x: number, y: number) {
     if (gun.def.id === 'g_smg' && this.tally(gun) % 5 === 0 && this.bees < 12) this.bee(gun, x, y, e);
+    super.landed(gun, e, x, y);
   }
   /** a shell went off */
   burst(gun: GunCtl, x: number, y: number) {
@@ -447,7 +448,7 @@ export class Awakening extends Stage {
   // ====================================================================
   // blades
   // ====================================================================
-  cut(sw: SwordCtl, px: number, py: number, a: number, side: number, dmg: number, fin: boolean) {
+  cut(sw: SwordCtl, px: number, py: number, a: number, side: number, dmg: number, fin: boolean): void {
     const r = sw.def.awake!.ramp;
     switch (sw.def.id) {
       case 's_dagger': return this.daggers(sw, a, dmg * 0.5, r);
@@ -461,6 +462,7 @@ export class Awakening extends Stage {
       case 's_spear': return this.javelin(sw, px, py, a, dmg * 0.7, r);
       case 's_axe': return this.boomerang(sw, px, py, a, side, dmg * 0.7, r);
     }
+    super.cut(sw, px, py, a, side, dmg, fin);
   }
 
   /** four daggers rise behind the back and leave one by one */

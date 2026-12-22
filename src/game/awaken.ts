@@ -46,11 +46,55 @@ export const AWAKEN_GUNS: Record<string, G> = {
   },
   g_mpistol: {
     name: '쌍둥이 기관권총', power: '도플갱어', desc: '총이 하나 더 떠오른다. 내가 쏠 때마다 다른 적을 노려 같이 쏘고, 보스가 있으면 둘이 함께 노린다.',
-    ramp: [0x141430, 0x44409a, 0x9a8cff, 0xf0ecff], c: 0xa090ff, gun: { dmg: 18, rate: 9.5, mag: 32, tracer: 0xc8c0ff, boss: BOSS },
+    ramp: [0x141430, 0x44409a, 0x9a8cff, 0xf0ecff], c: 0xa090ff, gun: { dmg: 18, rate: 9.5, mag: 32, range: 190, tracer: 0xc8c0ff, boss: BOSS },
   },
   g_flare: {
     name: '공습 신호탄', power: '융단 폭격', desc: '신호탄이 터진 자리로 폭격기가 지나가며 폭탄 다섯 발을 떨어뜨린다.',
     ramp: [0x301010, 0xa82a1a, 0xff7038, 0xffe08a], c: 0xff5a3a, gun: { dmg: 80, rate: 1.5, splash: 30, tracer: 0xff6a3a, boss: BOSS },
+  },
+  g_shotgun: {
+    name: '만유인력 산탄총', power: '되돌아오는 산탄', desc: '산탄이 허공에 멈췄다가 총으로 되돌아온다. 갈 때 한 번, 올 때 한 번 적을 꿰뚫는다.',
+    ramp: [0x180e34, 0x5230a8, 0xa88aff, 0xf4ecff], c: 0x9a6aff, gun: { dmg: 14, pellets: 8, rate: 1.45, reload: 0.28, range: 185, tracer: 0xb89aff, boss: BOSS },
+  },
+  g_sniper: {
+    name: '궤도 저격총', power: '위성 조사', desc: '쏜 자리를 따라 하늘에서 광선이 내려와, 먼 곳부터 내 앞까지 태우며 훑는다.',
+    ramp: [0x0c1c30, 0x2a5a80, 0x8ad0f0, 0xffffff], c: 0x5ad4ff, gun: { dmg: 112, rate: 1.05, reload: 1.7, tracer: 0xaeeaff, boss: BOSS },
+  },
+  g_dbarrel: {
+    name: '얼음과 불의 쌍발', power: '빙화', desc: '첫 발은 적을 얼리고, 둘째 발은 얼어붙은 적을 불길로 깨뜨려 주변까지 터뜨린다.',
+    ramp: [0x10283c, 0x3a7aa0, 0xa8e0f4, 0xffffff], c: 0x7ad8ff, gun: { dmg: 14, reload: 0.6, spread: 0.36, pierce: 2, range: 185, tracer: 0xffa060, boss: BOSS },
+  },
+  g_laser: {
+    name: '임계 광자포', power: '임계 방출', desc: '과열되는 순간 쌓인 열을 굵은 광선으로 한꺼번에 뿜는다. 광선은 조준을 따라 움직인다.',
+    ramp: [0x24103c, 0x8a3aa0, 0xff8ae0, 0xffffff], c: 0xff6ad8, gun: { dmg: 21, rate: 8, tracer: 0xff9ae8, boss: BOSS },
+  },
+  g_cannon: {
+    name: '구르는 공성포', power: '포환', desc: '탄환 대신 쇠공이 굴러간다. 적을 칠 때마다 커지고, 다 구르면 커진 만큼 크게 터진다.',
+    ramp: [0x1c1c26, 0x5a5a6e, 0xc0a878, 0xfff0c8], c: 0xffb050, gun: { dmg: 106, rate: 1.15, tracer: 0xffd08a, boss: BOSS },
+  },
+  g_musket: {
+    name: '유령 연대의 머스킷', power: '일제 사격', desc: '쏠 때마다 옛 연대의 유령 여섯이 뒤에 늘어서서 함께 사격한다.',
+    ramp: [0x10302e, 0x2e706a, 0x8ae0cc, 0xf0fff8], c: 0x5af0d8, gun: { dmg: 165, reload: 1.9, tracer: 0xc8fff0, boss: BOSS },
+  },
+  g_nail: {
+    name: '회로 못총', power: '합선', desc: '못 아홉 발마다 못 박힌 적들이 회로로 이어지고, 전류가 두 번 흘러 선에 닿은 적까지 태운다.',
+    ramp: [0x0c2c1c, 0x1e6a40, 0xe09a4a, 0xf0ffe8], c: 0x4aff9a, gun: { dmg: 20, rate: 8, reload: 1.4, tracer: 0xa8ffc8, boss: BOSS },
+  },
+  g_crossbow: {
+    name: '가시숲 석궁', power: '가시덩굴', desc: '화살이 박힌 자리에서 가시덩굴이 자라나 적을 묶고 세 번 조인다.',
+    ramp: [0x14240c, 0x3a6a24, 0x9ad85a, 0xf4ffd8], c: 0x8aff5a, gun: { dmg: 80, rate: 1.6, mag: 6, reload: 1.5, tracer: 0xd0ff9a, boss: BOSS },
+  },
+  g_harpoon: {
+    name: '해일의 작살포', power: '해일', desc: '작살 뒤로 바다가 밀려온다. 넓은 파도가 적을 한꺼번에 쓸어 간다.',
+    ramp: [0x0a1c3c, 0x1c5a9a, 0x5ac0f0, 0xf0fcff], c: 0x3aa8f0, gun: { dmg: 172, reload: 1.7, tracer: 0xa0e4ff, boss: BOSS },
+  },
+  g_blunder: {
+    name: '종말의 나팔총', power: '종말의 나팔', desc: '총성이 세 번의 나팔 소리가 되어 부채꼴로 퍼져 나가며 앞의 적을 모두 때리고 밀어낸다.',
+    ramp: [0x2c1408, 0x8a4a12, 0xf0b43a, 0xfff4c8], c: 0xffb83a, gun: { dmg: 15, reload: 1.5, range: 185, tracer: 0xffd070, boss: BOSS },
+  },
+  g_slayer: {
+    name: '신을 겨눈 대물총', power: '왕관 사냥', desc: '맞힐 때마다 적 머리 위에 왕관의 뿔이 하나씩 서고, 네 번째에 왕관이 부서지며 큰 피해를 준다.',
+    ramp: [0x240c14, 0x8a2430, 0xf0c04a, 0xfff8d8], c: 0xffc84a, gun: { dmg: 104, rate: 1.05, reload: 1.7, boss: 3, tracer: 0xffd86a },
   },
 };
 
@@ -95,6 +139,42 @@ export const AWAKEN_SWORDS: Record<string, S> = {
     name: '돌아오는 도끼', power: '회귀', desc: '내리찍을 때마다 도끼의 혼이 빙글빙글 날아갔다가 휘어져 손으로 돌아온다.',
     ramp: [0x141c2c, 0x44607a, 0xa8d0e0, 0xffffff], c: 0x8ad0f0, sword: { dmg: 72, reach: 26, parry: 0.18, color: 0xc0e8f8, boss: BOSS },
   },
+  s_katana: {
+    name: '그믐달 카타나', power: '잔월', desc: '벤 자리가 그믐달처럼 허공에 남았다가 한 박자 뒤에 다시 베인다. 마지막 베기는 달을 셋으로 가른다.',
+    ramp: [0x10162e, 0x3a4a8a, 0xb0c4ff, 0xffffff], c: 0x9ab8ff, sword: { dmg: 64, reach: 36, parry: 0.21, color: 0xd8e4ff, boss: BOSS },
+  },
+  s_greatsword: {
+    name: '거신의 대검', power: '거신의 일격', desc: '휘두른 뒤 거인의 대검이 같은 궤적을 따라 훨씬 넓게 휩쓴다.',
+    ramp: [0x2a1810, 0x7a4a30, 0xe0b088, 0xfff4e4], c: 0xffa860, sword: { dmg: 108, reach: 42, parry: 0.23, color: 0xf0d0b0, boss: BOSS },
+  },
+  s_nodachi: {
+    name: '태풍의 노다치', power: '용오름', desc: '벨 때마다 용오름이 일어나 적을 쫓아가 빨아들이며 계속 벤다.',
+    ramp: [0x0e2834, 0x2e6e88, 0x8ae0f0, 0xffffff], c: 0x7ae0ff, sword: { dmg: 68, reach: 48, parry: 0.21, color: 0xc0f0ff, boss: BOSS },
+  },
+  s_twinblade: {
+    name: '쌍성검', power: '공전', desc: '두 칼날이 갈라져 나와 내 주위를 돌며 넓게 퍼졌다가 돌아온다.',
+    ramp: [0x2a1420, 0x8a4430, 0xffb070, 0xfff6e0], c: 0xff9a5a, sword: { dmg: 27, reach: 25, parry: 0.23, color: 0xffd0a0, boss: BOSS },
+  },
+  s_whip: {
+    name: '천 갈래 사복검', power: '꿰어 조이기', desc: '칼끝이 혼자 달려 나가 적 여섯을 차례로 꿰고, 줄을 당겨 한데 조이며 벤다.',
+    ramp: [0x0c2a24, 0x1e7a5e, 0x7af0b8, 0xf4fff8], c: 0x5af0b0, sword: { dmg: 68, reach: 64, parry: 0.2, color: 0xb0ffd8, boss: BOSS },
+  },
+  s_halberd: {
+    name: '근위대장의 미늘창', power: '사방 봉쇄', desc: '근위대의 미늘창 네 자루가 사방에서 찔러 들어와 적을 그 자리에 묶는다.',
+    ramp: [0x141a34, 0x40508a, 0xb8c4f0, 0xffffff], c: 0x7a9aff, sword: { dmg: 68, reach: 54, parry: 0.23, color: 0xd0dcff, boss: BOSS },
+  },
+  s_hammer: {
+    name: '대지를 깨우는 망치', power: '지진', desc: '내려친 자리부터 바닥이 고리 모양으로 차례차례 튀어 올라 적을 날려 버린다.',
+    ramp: [0x161c30, 0x46587e, 0xa0b8e0, 0xffffff], c: 0x8ab8ff, sword: { dmg: 118, reach: 37, parry: 0.23, color: 0xc0d0f0, boss: BOSS },
+  },
+  s_flamberge: {
+    name: '불사조 플랑베르주', power: '불사조', desc: '벨 때마다 불새가 날아올라 적을 꿰뚫고, 스친 적은 계속 불탄다. 마지막 베기의 새는 더 크다.',
+    ramp: [0x3a0c08, 0xc83a14, 0xffa03a, 0xfff0b0], c: 0xff7a2a, sword: { dmg: 58, reach: 37, parry: 0.2, color: 0xffc070, boss: BOSS },
+  },
+  s_mace: {
+    name: '왕좌를 부순 철퇴', power: '압쇄', desc: '내려친 적을 양쪽에서 돌벽이 덮쳐 으깬다. 패리할 때마다 왕의 자세를 한 칸 더 깎는다.',
+    ramp: [0x241c14, 0x7a6038, 0xe8c878, 0xfffbe0], c: 0xffd070, sword: { dmg: 84, reach: 30, parry: 0.21, color: 0xf0dca8, boss: 1.8 },
+  },
 };
 
 export const awakenOf = (id: string): (Awaken & { gun?: Partial<GunDef>; sword?: Partial<SwordDef> }) | undefined => AWAKEN_GUNS[id] ?? AWAKEN_SWORDS[id];
@@ -112,5 +192,5 @@ export function swordAt(def: SwordDef, lvl: number): SwordDef {
 /** damage multiplier of a level; awakening changes the weapon itself, not this */
 export const levelMul = (lvl: number) => 1 + Math.min(lvl, ENHANCE_MAX) * ENHANCE_BONUS;
 
-const COST: Partial<Record<Rarity, number>> = { common: 9000, uncommon: 12000 };
-export const awakenCost = (r: Rarity) => COST[r] ?? 20000;
+const COST: Partial<Record<Rarity, number>> = { common: 9000, uncommon: 12000, rare: 16000, epic: 22000 };
+export const awakenCost = (r: Rarity) => COST[r] ?? 30000;

@@ -579,7 +579,7 @@ export class UI {
         ${this.goldChip()}
       </div>
       <section class="lo-sec"><h3>직업<span data-n="job"></span></h3><div class="list" data-c="job"></div><div class="locked-strip" data-l="job"></div></section>
-      <div class="aw-hint"><b>무기 각성</b><span>+5까지 강화한 무기는 새 모습과 힘을 얻는다. 지금은 일반·고급 등급 ${AWAKEN_COUNT}종</span></div>
+      <div class="aw-hint"><b>무기 각성</b><span>+5까지 강화한 무기는 새 모습과 힘을 얻는다. 지금은 일반부터 영웅 등급까지 ${AWAKEN_COUNT}종</span></div>
       <section class="lo-sec"><h3>총<span data-n="gun"></span></h3><div class="list" data-c="gun"></div><div class="locked-strip" data-l="gun"></div></section>
       <section class="lo-sec"><h3>검<span data-n="sword"></span></h3><div class="list" data-c="sword"></div><div class="locked-strip" data-l="sword"></div></section>
       <section class="lo-sec"><h3>큐브 스킨<span data-n="skin"></span></h3><div class="list" data-c="skin"></div><div class="locked-strip" data-l="skin"></div></section>
