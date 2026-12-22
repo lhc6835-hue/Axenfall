@@ -3,6 +3,7 @@ import { TAU, clamp, ease, mix, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
 import type { Run } from './run';
 import { PK } from './fx';
+import { Fuel } from './fire';
 
 export type EType =
   | 'grunt' | 'runner' | 'archer' | 'dasher' | 'brute' | 'caster' | 'warden' | 'overlord' | 'dummy'
@@ -507,6 +508,10 @@ export class Enemy {
             run.fx.dust(this.x, this.y + 6, 18);
             run.fx.shards(this.x, this.y, 10, 0x5a4038, 0x2a1c18, 1.1);
             run.fx.light(this.x, this.y, 80, 0xff7a2a, 1, 0.25);
+            for (let i = 0; i < 22; i++) {
+              const a = (i / 22) * TAU;
+              run.fx.flame(this.x + Math.cos(a) * 14, this.y + 8 + Math.sin(a) * 9, Math.cos(a) * 110, Math.sin(a) * 75, rand(0.3, 0.55), rand(4, 6), Fuel.Fire, { floor: true, drag: 3.5 });
+            }
             run.shake(7);
             sfx.slam();
             run.wave(this.x, this.y, this.r, 95 + this.sub * 10, 210, this.dmg * 0.7, 0xff8a3a);

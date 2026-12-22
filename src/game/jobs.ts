@@ -11,6 +11,7 @@ import type { Enemy } from './enemies';
 import type { Player } from './player';
 import type { Run } from './run';
 import { PK } from './fx';
+import { Fuel, flameTongue, fuelOf, tileNoise } from './fire';
 
 interface Ent {
   t: number;
@@ -50,27 +51,102 @@ function starLines(g: Gfx, x: number, y: number, r: number, n: number, k: number
     g.line(x + cos(a0) * r, y + sin(a0) * r, x + cos(a1) * r, y + sin(a1) * r, c, a);
   }
 }
-/** a jagged bolt; it re-forks every frame it is drawn */
+/** a jagged bolt; it re-forks every frame it is drawn. Big ones carry a thick white core */
 function boltLine(g: Gfx, x0: number, y0: number, x1: number, y1: number, amp: number, c: number, k: number, fork = true) {
-  const d = Math.hypot(x1 - x0, y1 - y0) || 1;
+  const d = Math.hypot(x1 - x0, y1 - y0) || 1, big = amp >= 10 && fork;
   const n = Math.max(3, Math.round(d / 12));
   const nx = -(y1 - y0) / d, ny = (x1 - x0) / d;
   let px = x0, py = y0;
   for (let i = 1; i <= n; i++) {
     const t = i / n;
-    const o = i === n ? 0 : rand(-amp, amp);
+    const o = i === n ? 0 : rand(-amp, amp) * (big ? 0.45 + 0.55 * sin(t * PI) : 1);
     const qx = x0 + (x1 - x0) * t + nx * o, qy = y0 + (y1 - y0) * t + ny * o;
-    g.line(px, py, qx, qy, 0xffffff, k);
-    g.line(px + 1, py, qx + 1, qy, c, k * 0.8);
-    if (fork && i < n && Math.random() < 0.25) {
-      const a = Math.atan2(y1 - y0, x1 - x0) + rand(-1, 1);
-      const L = rand(6, 14);
-      g.line(qx, qy, qx + cos(a) * L, qy + sin(a) * L, c, k * 0.6);
+    if (big) {
+      g.beam(px, py, qx, qy, 4.4 * k, c, 0.75 * k);
+      g.beam(px, py, qx, qy, 2.4 * k, 0xffffff, 1);
+    } else {
+      g.line(px + 1, py, qx + 1, qy, c, k * 0.8);
+      g.line(px, py, qx, qy, 0xffffff, k);
+    }
+    if (fork && i < n && Math.random() < (big ? 0.4 : 0.25)) {
+      // a side branch wanders off and thins out
+      let a = Math.atan2(y1 - y0, x1 - x0) + rand(-1, 1), bx = qx, by = qy;
+      for (let j = 0; j < (big ? 4 : 1); j++) {
+        const L = rand(6, 14), ex = bx + cos(a) * L, ey = by + sin(a) * L;
+        g.line(bx, by, ex, ey, j < 2 && big ? 0xffffff : c, k * (0.8 - j * 0.18));
+        bx = ex;
+        by = ey;
+        a += rand(-0.8, 0.8);
+      }
     }
     px = qx;
     py = qy;
   }
-  g.glowLine(x0, y0, x1, y1, 9, c, 0.34 * k);
+  g.glowLine(x0, y0, x1, y1, big ? 16 : 9, c, 0.34 * k);
+}
+/** a cut that hangs in the air: pointed at both ends, white inside */
+function slash(g: Gfx, ax: number, ay: number, bx: number, by: number, w: number, c: number, k: number) {
+  const d = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / d, ny = (bx - ax) / d, mx = (ax + bx) / 2, my = (ay + by) / 2;
+  for (const [q, col] of [[w, c], [w * 0.5, 0xffffff]] as const) {
+    g.tri(ax, ay, bx, by, mx + nx * q, my + ny * q, col, k, true);
+    g.tri(ax, ay, bx, by, mx - nx * q, my - ny * q, col, k, true);
+  }
+  g.line(ax, ay, bx, by, 0xffffff, k);
+  g.glowLine(ax, ay, bx, by, w * 2 + 4, c, 0.22 * k);
+}
+/** the streaked wake behind a blade swinging round (x, y) */
+function wake(g: Gfx, x: number, y: number, r0: number, r1: number, head: number, span: number, hot: number, cool: number, k: number) {
+  const X0 = Math.max(Math.floor(x - r1), Math.floor(-g.ox)), X1 = Math.min(Math.ceil(x + r1), g.w - Math.floor(g.ox));
+  const Y0 = Math.max(Math.floor(y - r1), Math.floor(-g.oy)), Y1 = Math.min(Math.ceil(y + r1), g.h - Math.floor(g.oy));
+  for (let iy = Y0; iy <= Y1; iy++)
+    for (let ix = X0; ix <= X1; ix++) {
+      const dx = ix + 0.5 - x, dy = iy + 0.5 - y, d = Math.hypot(dx, dy);
+      if (d < r0 || d > r1) continue;
+      let q = (head - Math.atan2(dy, dx)) % TAU;
+      if (q < 0) q += TAU;
+      if (q > span) continue;
+      const u = q / span, v = (d - r0) / (r1 - r0);
+      // long streaks along the swing, strongest out at the tip
+      const st = tileNoise(d * 5, (head - q) * 9 + d);
+      const al = (1 - u) * (0.25 + 0.75 * v) * (0.4 + 1.1 * st) * k;
+      if (al < 0.05) continue;
+      const c = u < 0.08 && v > 0.55 ? 0xffffff : mix(hot, cool, Math.min(1, u * 1.5));
+      g.blend(ix, iy, c, Math.min(1, al));
+      g.lit(ix, iy, cool, al * 0.18);
+    }
+}
+/** a puddle with a lit rim and slow currents; cols = deep, body, light, foam */
+function liquid(g: Gfx, x: number, y: number, R: number, seed: number, t: number, k: number, cols: number[]) {
+  const M = R * 1.2;
+  for (let iy = Math.floor(y - M * 0.82); iy <= y + M * 0.82; iy++)
+    for (let ix = Math.floor(x - M); ix <= x + M; ix++) {
+      const dx = ix + 0.5 - x, dy = (iy + 0.5 - y) / 0.82, d = Math.hypot(dx, dy);
+      if (d > M) continue;
+      const ux = dx / (d || 1), uy = dy / (d || 1);
+      const edge = R * (0.8 + 0.36 * tileNoise(ux * 13 + seed * 9 + 40, uy * 13 + t * 1.5 + 40)) - d;
+      if (edge < 0) continue;
+      const n = tileNoise(ix + t * 7, iy * 1.4 - t * 5 + seed) + tileNoise(ix * 1.3 - t * 6, iy * 1.7 + t * 4 + 60);
+      const c = edge < 1.2 ? cols[2] : edge < 3 ? cols[0] : n > 1.5 ? cols[3] : n > 1.34 ? cols[2] : n > 0.98 ? cols[1] : mix(cols[0], cols[1], 0.45);
+      g.blend(ix, iy, c, (edge < 3 ? 0.85 : 0.72) * k);
+      g.lit(ix, iy, cols[1], (n > 1.34 ? 0.14 : 0.04) * k);
+    }
+}
+/** ground that burned: black in the middle, embers creeping along the noise */
+function scorched(g: Gfx, x: number, y: number, R: number, heat: number, k: number, t: number, hot = 0xff7a1e) {
+  for (let iy = Math.floor(y - R * 0.84); iy <= y + R * 0.84; iy++)
+    for (let ix = Math.floor(x - R); ix <= x + R; ix++) {
+      const d = Math.hypot(ix + 0.5 - x, (iy + 0.5 - y) / 0.84) / R, n = tileNoise(ix * 1.2, iy * 1.4);
+      const e = 1.08 - d - n * 0.42;
+      if (e <= 0) continue;
+      g.blend(ix, iy, 0x0a0608, Math.min(0.5, e * 1.2) * k);
+      // veins glow where the noise folds
+      const v = 1 - Math.abs(tileNoise(ix * 0.9 + 50, iy * 1.1 + 20) - 0.5) * 15;
+      if (v > 0 && heat > 0.02) {
+        const q = v * heat * Math.min(1, e * 2) * (0.6 + 0.6 * tileNoise(ix * 0.6, iy * 0.6 + t * 16));
+        g.blend(ix, iy, q > 0.6 ? 0xffe08a : hot, Math.min(1, q * 1.3) * k);
+        g.lit(ix, iy, hot, q * 0.35 * k);
+      }
+    }
 }
 
 /** heat → colour of glowing gas: indigo, violet, rose, gold, white */
@@ -354,34 +430,29 @@ export class JobCtl {
   }
 
   private boom(x: number, y: number, r: number, c: number, hot: number, k = 1) {
-    const fx = this.run.fx;
+    const fx = this.run.fx, fuel = fuelOf(c);
     fx.flare(x, y, 8 + r * 0.2, 0xffffff, 0.09);
-    fx.ring(x, y, r * 0.2, r, 0.32, hot, 3);
-    fx.ring(x, y, r * 0.1, r * 0.7, 0.42, c, 2);
-    fx.light(x, y, r * 2.4, c, 1.3 * k, 0.3);
-    fx.sparks(x, y, 0, PI, Math.round(18 * k), 230, c, 0xffffff, 0.35);
-    fx.smoke(x, y, Math.round(7 * k), mix(c, 0x1a1620, 0.8), 5, 0.8);
-    for (let i = 0; i < 10 * k; i++) {
-      const a = rand(0, TAU), v = rand(20, 110);
-      fx.spawn(PK.Ember, x, y, cos(a) * v, sin(a) * v, rand(0.3, 0.7), hot, { c2: c });
+    fx.ring(x, y, r * 0.2, r * 1.15, 0.34, hot, 3);
+    fx.light(x, y, r * 2.3, c, 0.62 * k, 0.4);
+    fx.fireball(x, y, r * 0.85, fuel, Math.min(1.3, 0.55 + k * 0.45));
+    fx.sparks(x, y, 0, PI, Math.round(16 * k), 260, c, 0xffffff, 0.4);
+    for (let i = 0; i < 12 * k; i++) {
+      const a = rand(0, TAU), v = rand(30, 150);
+      fx.spawn(PK.Ember, x, y, cos(a) * v, sin(a) * v - 20, rand(0.5, 1.1), c, { c2: hot });
     }
-    this.scar(x, y, r * 0.6, c);
+    // the smoke comes once the fire has thrown itself out
+    this.later(0.16, () => fx.smoke(x, y - r * 0.15, Math.round(7 * k), mix(c, 0x1a1620, 0.86), 3 + r * 0.09, 1.2));
+    this.scar(x, y, r * 0.7, c);
     this.shake(5 * k);
     sfx.explode();
   }
 
   /** a burnt mark that cools down */
   private scar(x: number, y: number, r: number, c: number) {
-    const rot = rand(0, TAU);
-    this.add(1.6, {
+    this.add(2.2, {
       floor: (g, e) => {
         const k = 1 - e.t / e.dur;
-        g.poly(gon(x, y, r, 9, rot, 0.8), 0x000000, 0.3 * k, true);
-        g.poly(gon(x, y, r * 0.55, 7, -rot, 0.8), c, 0.22 * k * k, true);
-        for (let i = 0; i < 5; i++) {
-          const a = rot + (i / 5) * TAU;
-          g.line(x + cos(a) * r * 0.3, y + sin(a) * r * 0.25, x + cos(a + 0.2) * r, y + sin(a + 0.2) * r * 0.8, mix(0x100c14, c, k * k), 0.6 * k);
-        }
+        scorched(g, x, y, r, k * k * 1.2, Math.min(1, k * 2), e.t, c);
       },
     });
   }
@@ -394,13 +465,16 @@ export class JobCtl {
   }
 
   private fireRing(x: number, y: number, r: number) {
-    const fx = this.run.fx;
-    fx.ring(x, y, 4, r, 0.3, 0xffc060, 3);
-    fx.light(x, y, r * 2, 0xff7a2a, 1, 0.3);
-    for (let i = 0; i < 26; i++) {
-      const a = (i / 26) * TAU + rand(-0.1, 0.1), v = r * rand(3, 5);
-      fx.spawn(PK.Ember, x, y, cos(a) * v, sin(a) * v, rand(0.25, 0.5), 0xffd060, { c2: 0xff4a1a });
-    }
+    const fx = this.run.fx, n = Math.round(16 + r * 0.35);
+    fx.ring(x, y, 4, r * 1.1, 0.32, 0xffc060, 3);
+    fx.light(x, y, r * 2, 0xff7a2a, 0.45, 0.4);
+    // a wall of fire rolls outward, with a slower one behind it
+    for (let j = 0; j < 2; j++)
+      for (let i = 0; i < n; i++) {
+        const a = ((i + j * 0.5) / n) * TAU + rand(-0.08, 0.08), v = r * (j ? 2.4 : 3.9) * rand(0.9, 1.1);
+        fx.flame(x + cos(a) * 5, y + sin(a) * 4, cos(a) * v, sin(a) * v * 0.86, rand(0.3, 0.55), r * rand(0.1, 0.16) + 1.5, Fuel.Fire, { drag: 3.6, heat: j ? 1 : 1.3, floor: sin(a) < 0 });
+      }
+    fx.sparks(x, y, 0, PI, 14, r * 5, 0xffb040, 0xffffff, 0.35);
     sfx.foley('ignite', 0.8, 1);
   }
 
@@ -452,8 +526,9 @@ export class JobCtl {
     this.add(0.55, {
       floor: (g, e) => {
         const k = e.t / e.dur;
+        g.disc(tx, ty, 42, 0xff6a2a, 0.05 + 0.11 * k, true);
         g.ring(tx, ty, 42, 1, 0xff9a4a, 0.3 + k * 0.5);
-        g.ring(tx, ty, 42 * (1 - k), 1, 0xffe0a0, 0.7);
+        g.ring(tx, ty, 42 * (1 - k), 2, 0xffe0a0, 0.6);
         g.ellipse(sx + (tx - sx) * k, sy + (ty - sy) * k + 3, 3, 1.4, 0, 0.35, true);
       },
       over: (g, e) => {
@@ -461,12 +536,21 @@ export class JobCtl {
         g.quad(x, y, e.t * 16, -3.5, -3, 7, 6, 0x0c0a14);
         g.quad(x, y, e.t * 16, -2.5, -2, 5, 4, 0x6a7a4a);
         g.quad(x, y, e.t * 16, -0.5, -4, 1.5, 2, 0xc8c8d0);
-        if (sin(e.t * 60) > 0) g.glow(x, y, 9, 0xff3a2a, 0.9);
-        if (Math.random() < 0.5) this.run.fx.spawn(PK.Smoke, x, y, 0, -6, 0.3, 0x5a5462, { s: 1.6 });
+        // the fuse spits
+        const fx2 = x + cos(e.t * 16 - PI / 2) * 4, fy2 = y + sin(e.t * 16 - PI / 2) * 4;
+        g.glow(fx2, fy2, 10, 0xff9a3a, 0.8);
+        g.disc(fx2, fy2, 1.2, 0xffffff);
+        if (Math.random() < 0.7) this.run.fx.sparks(fx2, fy2, -PI / 2, 1.4, 1, 70, 0xffc060, 0xffffff, 0.2);
+        if (Math.random() < 0.5) this.run.fx.spawn(PK.Smoke, fx2, fy2, 0, -8, 0.45, 0x4a4452, { s: 1.6 });
       },
       end: () => {
         this.boom(tx, ty, 42, 0xff7a2a, 0xffe0a0);
         this.run.fx.shards(tx, ty, 14, 0xb0b0b8, 0x4a4a54, 1.4);
+        // red-hot fragments fly past the blast
+        for (let i = 0; i < 14; i++) {
+          const a = (i / 14) * TAU + rand(-0.2, 0.2), L = rand(34, 62);
+          this.run.fx.tracer(tx + cos(a) * 12, ty + sin(a) * 12, tx + cos(a) * L, ty + sin(a) * L, 0xffb060, 1, rand(0.1, 0.2));
+        }
         this.run.hitstop(this.puppet ? 0 : 0.05);
         this.area(tx, ty, 42, 3.2, 200);
       },
@@ -484,18 +568,20 @@ export class JobCtl {
     this.add(6, {
       floor: (g, e) => {
         const k = Math.min(1, (e.dur - e.t) * 2);
-        // chevrons climb outward in four directions
-        for (let q = 0; q < 4; q++) {
-          const a = e.t * 1.2 + (q / 4) * TAU, r = 13 + ((e.t * 20 + q * 3) % 9);
-          const x = p.x + cos(a) * r, y = p.y + 3 + sin(a) * r * 0.75;
-          g.line(x - cos(a - 0.7) * 4, y - sin(a - 0.7) * 4, x, y, 0xffc080, 0.8 * k);
-          g.line(x - cos(a + 0.7) * 4, y - sin(a + 0.7) * 4, x, y, 0xffc080, 0.8 * k);
+        // the ground keeps ringing, streaks of heat climb around the body
+        for (let q = 0; q < 2; q++) {
+          const u = (e.t * 1.1 + q / 2) % 1;
+          g.ring(p.x, p.y + 4, 8 + u * 15, 1.5, 0xffa050, 0.7 * (1 - u) * k, 0.7);
         }
-        g.ring(p.x, p.y + 3, 12 + sin(e.t * 10), 1, 0xff9a4a, 0.5 * k, 0.75);
+        g.ring(p.x, p.y + 4, 13, 1, 0xffd090, 0.55 * k, 0.7);
         g.glow(p.x, p.y, 26, 0xff7a2a, 0.3 * k);
       },
       upd: (dt) => {
-        if (Math.random() < dt * 24) run.fx.spawn(PK.Ember, p.x + rand(-8, 8), p.y + 5, rand(-4, 4), rand(-60, -30), 0.5, 0xffb060, { c2: 0xff5a2a });
+        if (Math.random() < dt * 20) run.fx.spawn(PK.Ember, p.x + rand(-9, 9), p.y + 5, rand(-4, 4), rand(-70, -30), 0.6, 0xff8a3a, { c2: 0xffe0a0 });
+        if (Math.random() < dt * 46) {
+          const a = rand(0, TAU);
+          run.fx.flame(p.x + cos(a) * 11, p.y + 5 + sin(a) * 6, 0, rand(-34, -14), rand(0.3, 0.5), rand(2.6, 4.2), Fuel.Fire, { floor: true, heat: 1 });
+        }
       },
     });
   }
@@ -563,10 +649,17 @@ export class JobCtl {
     const [cx, cy] = this.crowd(160, 46), R = 48, run = this.run;
     let acc = 0, tk = 0;
     sfx.foley('swing_h1', 0.8, 1.2);
+    // the volley leaves the bow first
+    for (let i = 0; i < 9; i++)
+      this.later(i * 0.018, () => {
+        const x = this.p.x + rand(-5, 5), y = this.p.y - 6, l = (cx - x) * 0.14 + rand(-8, 8);
+        run.fx.tracer(x, y, x + l, y - 170, 0xc8ff8a, 1, 0.14);
+      });
     this.add(1.9, {
       floor: (g, e) => {
         const k = Math.min(1, e.t * 5, (e.dur - e.t) * 4);
-        g.disc(cx, cy, R, 0x5a8a2a, 0.12 * k, true);
+        g.disc(cx, cy, R, 0x5a8a2a, 0.14 * k, true);
+        g.ring(cx, cy, R - 4, 7, 0x8ad05a, 0.12 * k);
         g.ring(cx, cy, R, 1, 0xe8ffb0, 0.8 * k);
         for (let q = 0; q < 4; q++) {
           const a = e.t * 1.4 + (q / 4) * TAU;
@@ -591,15 +684,33 @@ export class JobCtl {
     });
   }
   private arrow(x: number, y: number) {
-    this.add(0.85, {
+    let landed = false;
+    this.add(0.95, {
+      upd: (_dt, e) => {
+        if (landed || e.t < 0.12) return;
+        landed = true;
+        this.run.fx.dust(x, y, 2);
+        this.run.fx.sparks(x, y, -PI / 2, 1, 2, 90, 0xc8ff8a, 0xffffff, 0.18);
+      },
+      floor: (g, e) => {
+        const f = clamp(e.t / 0.12, 0, 1), q = clamp((e.t - 0.12) / 0.22, 0, 1);
+        g.ellipse(x, y, 1 + f * 2.4, 0.6 + f, 0x000000, 0.35 * Math.min(1, (e.dur - e.t) * 3), true);
+        if (f >= 1 && q < 1) g.ring(x, y, 2 + q * 7, 1, 0xe8ffb0, 0.7 * (1 - q), 0.6);
+      },
       over: (g, e) => {
-        const f = clamp(e.t / 0.12, 0, 1), up = (1 - f) * 90, fade = Math.min(1, (e.dur - e.t) * 3);
-        const hx = x - up * 0.25, hy = y - up;
-        g.line(hx, hy, hx - 2.5, hy - 9, 0xb08a5a, fade);
-        g.line(hx - 2.5, hy - 9, hx - 4, hy - 11, 0xe8ffb0, fade);
-        g.line(hx - 2.5, hy - 9, hx - 1, hy - 12, 0xe8ffb0, fade);
-        if (f < 1) g.glowLine(hx, hy, hx - 7, hy - 26, 3, 0x8ad05a, 0.5);
-        else if (e.t < 0.2) g.glow(x, y, 7, 0xe8ffb0, 0.5);
+        const f = clamp(e.t / 0.12, 0, 1), up = (1 - f) * 110, fade = Math.min(1, (e.dur - e.t) * 3);
+        // it shivers for a moment where it stuck
+        const sh = f < 1 ? 0 : sin(e.t * 90) * 1.6 * Math.exp(-(e.t - 0.12) * 14);
+        const hx = x - up * 0.25, hy = y - up, tx = hx - 2.6 + sh, ty = hy - 9;
+        if (f < 1) {
+          g.beam(hx, hy, hx - 9, hy - 36, 1.6, 0xb8ff7a, 0.35);
+          g.glowLine(hx, hy, hx - 8, hy - 32, 4, 0x8ad05a, 0.5);
+        }
+        g.line(hx, hy, tx, ty, 0x8a6a44, fade);
+        g.line(hx + 1, hy, tx + 1, ty, 0xd8b080, fade);
+        g.line(tx, ty, tx - 1.6, ty - 3, 0xe8ffb0, fade);
+        g.line(tx + 1, ty, tx + 1.4, ty - 3.4, 0x9ad86a, fade);
+        if (f >= 1 && e.t < 0.2) g.glow(x, y, 8, 0xe8ffb0, 0.5);
       },
     });
   }
@@ -641,7 +752,11 @@ export class JobCtl {
           }
         },
         over: (g, e) => {
-          for (let q = 2; q < trail.length; q += 2) g.line(trail[q - 2], trail[q - 1], trail[q], trail[q + 1], 0xa884ff, (q / trail.length) * 0.55);
+          for (let q = 2; q < trail.length; q += 2) {
+            const u = q / trail.length;
+            g.beam(trail[q - 2], trail[q - 1], trail[q], trail[q + 1], 0.6 + u * 3, mix(0x3a1a8a, 0xa884ff, u), u * 0.6);
+          }
+          g.ring(s.x, s.y, 5, 1.4, 0xe8dcff, 0.16);
           const rot = e.t * 32;
           g.poly(starPts(s.x, s.y, 5.4, 0.42, 4, rot), 0x0c0a14);
           g.poly(starPts(s.x, s.y, 4.4, 0.36, 4, rot), 0xd8d0f0);
@@ -701,11 +816,11 @@ export class JobCtl {
           const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
           const dx = (bx - ax) * 0.16, dy = (by - ay) * 0.16;
           if (after > 0) {
-            g.beam(ax - dx, ay - dy, bx + dx, by + dy, 5 * (1 - after), 0xffffff, 1 - after);
-            g.glowLine(ax - dx, ay - dy, bx + dx, by + dy, 14, 0xa884ff, 1 - after);
+            slash(g, ax - dx, ay - dy, bx + dx, by + dy, 3.4 * (1 - after), 0x8a5aff, 1 - after * after);
           } else {
+            g.beam(ax, ay, bx, by, 2.4, 0x6a3ae0, 0.4);
             g.line(ax - dx, ay - dy, bx + dx, by + dy, 0xe8dcff, 0.9);
-            g.glowLine(ax, ay, bx, by, 5, 0x8a5aff, 0.4);
+            g.glowLine(ax, ay, bx, by, 5, 0x8a5aff, 0.35);
           }
         }
       },
@@ -713,7 +828,7 @@ export class JobCtl {
     this.later(total + 0.2, () => {
       if (!this.puppet) {
         run.g.mono = Math.max(run.g.mono, 0.9);
-        run.flash(0.35, 0xe8dcff);
+        run.flash(0.14, 0xb8a0ff);
         run.hitstop(0.1);
       }
       this.shake(7);
@@ -722,9 +837,10 @@ export class JobCtl {
       for (const e of path) {
         if (e.dead) continue;
         const a = rand(0, TAU);
-        for (const o of [0, 1.3]) run.fx.tracer(e.x - cos(a + o) * 24, e.y - sin(a + o) * 24, e.x + cos(a + o) * 24, e.y + sin(a + o) * 24, 0xffffff, 3, 0.16);
+        for (const o of [0, 1.3]) run.fx.tracer(e.x - cos(a + o) * 24, e.y - sin(a + o) * 24, e.x + cos(a + o) * 24, e.y + sin(a + o) * 24, 0xa884ff, 1.6, 0.18);
         run.fx.sparks(e.x, e.y, a, 0.5, 9, 230, 0xc8a8ff, 0xffffff, 0.3);
         run.fx.ring(e.x, e.y, 3, 22, 0.25, 0xa884ff, 2);
+        for (let q = 0; q < 5; q++) run.fx.spawn(PK.Smoke, e.x + rand(-6, 6), e.y + rand(-6, 6), rand(-30, 30), rand(-30, 6), rand(0.4, 0.8), 0x2a1a52, { s: rand(2, 4) });
         this.hit(e, 3.8, cos(a) * 60, sin(a) * 60, { crit: true });
       }
     });
@@ -733,7 +849,7 @@ export class JobCtl {
   // ---------------- berserker ----------------
   private whirl() {
     const p = this.p, run = this.run, R = 38;
-    let tk = 0, snd = 0;
+    let tk = 0, snd = 0, fire = 0;
     this.buff(2.2, 0.3, 0);
     this.add(2.2, {
       upd: (dt, e) => {
@@ -752,7 +868,14 @@ export class JobCtl {
           }
         }
         const a = e.t * 19;
-        run.fx.spawn(PK.Ember, p.x + cos(a) * R, p.y + sin(a) * R, -sin(a) * 60, cos(a) * 60, 0.35, 0xff7a4a, { c2: 0xffe0a0 });
+        // both edges are hot enough to leave fire behind
+        fire += dt * 130;
+        while (fire > 1) {
+          fire--;
+          const b = a - rand(0, 0.3) + (Math.random() < 0.5 ? PI : 0), r = R * rand(0.72, 1);
+          run.fx.flame(p.x + cos(b) * r, p.y + sin(b) * r, -sin(b) * 90 + cos(b) * 30, cos(b) * 90 + sin(b) * 30, rand(0.18, 0.36), rand(2.4, 4), Fuel.Fire, { heat: 1.05, drag: 4 });
+        }
+        if (Math.random() < 0.3) run.fx.spawn(PK.Ember, p.x + cos(a) * R, p.y + sin(a) * R, -sin(a) * 120, cos(a) * 120, 0.45, 0xff5a2a, { c2: 0xffe0a0 });
         if (Math.random() < 0.15) run.fx.dust(p.x + cos(a) * 20, p.y + sin(a) * 20, 1);
       },
       floor: (g, e) => {
@@ -765,7 +888,7 @@ export class JobCtl {
         // two great blades and the red wake behind them
         for (let s = 0; s < 2; s++) {
           const b = a + s * PI;
-          for (let q = 0; q < 5; q++) g.arc(p.x, p.y, R - 5 - q, 9 - q * 1.6, b - 0.42 * (q + 1), b - 0.42 * q, mix(0xffe0c0, 0xc81a1a, q / 4), 0.75 * k * (1 - q / 6));
+          wake(g, p.x, p.y, 11, R * k, b, 2.3, 0xffd8b0, 0xd8201a, k);
           g.quad(p.x, p.y, b, 11, -3, R * k - 9, 6, 0x0c0a14);
           g.quad(p.x, p.y, b, 12, -2, R * k - 11, 4, 0xd8d0d4);
           g.quad(p.x, p.y, b, 12, 0.6, R * k - 11, 1.4, 0xffffff);
@@ -786,27 +909,35 @@ export class JobCtl {
         const seed = rand(0, 100), big = 1 + i * 0.07;
         this.area(x, y, 17, 2.7, 130, { stun: 0.9 });
         run.fx.dust(x, y, 7);
-        run.fx.shards(x, y, 5, 0x9a7058, 0x4a3428, 1);
-        run.fx.light(x, y, 34, 0xff5a2a, 0.9, 0.25);
+        run.fx.shards(x, y, 6, 0x9a7058, 0x4a3428, 1.2);
+        run.fx.light(x, y, 34, 0xff5a2a, 0.7, 0.3);
+        // magma spurts out of the crack
+        for (let q = 0; q < 9; q++) run.fx.flame(x + rand(-7, 7), y + rand(-2, 4), rand(-26, 26), rand(-150, -50), rand(0.3, 0.6), rand(3, 5.4) * big, Fuel.Fire, { heat: 1.3, drag: 3 });
+        run.fx.sparks(x, y, -PI / 2, 0.7, 5, 200, 0xff9a3a, 0xffffff, 0.45);
         this.shake(4);
         sfx.play('slam2', { vol: 0.5, rate: rand(0.8, 1.1), gate: 40 });
-        this.add(1.1, {
-          floor: (g, e) => {
-            const f = Math.min(1, (e.dur - e.t) * 2);
-            g.poly(gon(x, y + 1, 12 * big, 7, seed, 0.6), 0x120a0a, 0.7 * f, true);
-            g.line(x - cos(aim) * 10, y - sin(aim) * 10, x + cos(aim) * 10, y + sin(aim) * 10, 0xff6a2a, f);
-            g.glow(x, y, 18, 0xff4a1a, 0.4 * f);
-          },
+        // three slabs, back to front
+        const slabs = [0, 1, 2].map((q) => ({ dx: (q - 1) * 7.5 + (hash2(seed, q) - 0.5) * 4, dy: q === 1 ? 4 : hash2(q, seed) * 3 - 1, w: 4.4 + hash2(q + 3, seed) * 2, h: (q === 1 ? 21 : 13) + hash2(seed, q + 7) * 8, d: hash2(q, seed + 2) * 0.05 })).sort((u, v) => u.dy - v.dy);
+        this.add(1.4, {
+          floor: (g, e) => scorched(g, x, y + 2, 17 * big, (1 - e.t / e.dur) * 1.5, Math.min(1, (e.dur - e.t) * 2), e.t, 0xff5a1a),
           over: (g, e) => {
-            const up = e.t < 0.1 ? ease.outCubic(e.t / 0.1) : 1 - ease.inQuad(clamp((e.t - 0.6) / 0.5, 0, 1));
-            for (let q = 0; q < 4; q++) {
-              const h = hash2(seed * 10 + q, i), bx = x + (q - 1.5) * 5.5, by = y + 2 + (q % 2) * 2;
-              const H = (12 + h * 13) * big * up, lean = (q - 1.5) * 3 + cos(aim) * 5;
-              if (H < 1) continue;
-              g.tri(bx - 4.5, by + 1, bx + 4.5, by + 1, bx + lean, by - H - 1.5, 0x0c0a14);
-              g.tri(bx - 3.5, by, bx + 3.5, by, bx + lean, by - H, 0x7a5444);
-              g.tri(bx, by, bx + 3.5, by, bx + lean, by - H, 0x4a3028);
-              g.line(bx - 1, by - 1, bx + lean * 0.6, by - H * 0.6, 0xff8a4a, up);
+            for (const b of slabs) {
+              const q = e.t - b.d;
+              if (q <= 0) continue;
+              // up past its height, settle, then sink back
+              const up = q < 0.09 ? ease.outCubic(q / 0.09) * 1.18 : q < 0.2 ? 1.18 - 0.18 * ((q - 0.09) / 0.11) : 1 - ease.inQuad(clamp((q - 0.85) / 0.45, 0, 1));
+              const H = b.h * big * up, bx = x + b.dx, by = y + b.dy, w = b.w * big, lean = b.dx * 0.42 + cos(aim) * 6;
+              if (H < 2) continue;
+              const tx = bx + lean, ty = by - H, mx = bx + lean * 0.35 + w * 0.15, my = by - H * 0.45;
+              g.poly([bx - w - 1, by + 2, bx + w + 1, by + 2, bx + w * 0.8 + lean * 0.5 + 1, by - H * 0.55, tx + 1, ty - 1.6, tx - 1.4, ty - 0.6, bx - w * 0.8 + lean * 0.4 - 1, by - H * 0.45], 0x0c0a14);
+              g.poly([bx - w, by + 1, mx, by + 1, mx, my, tx, ty, bx - w * 0.8 + lean * 0.4, by - H * 0.45], 0x8a6452);
+              g.poly([mx, by + 1, bx + w, by + 1, bx + w * 0.8 + lean * 0.5, by - H * 0.55, tx, ty, mx, my], 0x4a322c);
+              g.line(bx - w * 0.8 + lean * 0.4, by - H * 0.45, tx, ty, 0xc89a7c);
+              // the foot is still molten, cooling upward
+              const hot = Math.max(0, 1 - q / 0.9);
+              g.line(mx, by, mx, by - H * 0.42 * hot, mix(0x6a2a1a, 0xffc050, hot));
+              g.line(bx - w + 1, by + 1, bx + w - 1, by + 1, 0xff8a2a, hot);
+              g.glow(bx, by, 11, 0xff5a1a, 0.4 * hot);
             }
           },
         });
@@ -834,6 +965,10 @@ export class JobCtl {
           run.fx.shards(tx, ty, 8, 0xd8f0e8, 0x9ac8b8, 0.9);
           run.fx.sparks(tx, ty, 0, PI, 12, 130, 0x7aff6a, 0xf0ffd0, 0.35);
           run.fx.ring(tx, ty, 3, 26, 0.25, 0xb8ff8a, 2);
+          for (let q = 0; q < 10; q++) {
+            const b = (q / 10) * TAU, v = rand(50, 120);
+            run.fx.flame(tx, ty, cos(b) * v, sin(b) * v * 0.8 - 20, rand(0.25, 0.5), rand(3, 5), Fuel.Acid, { heat: 1, drag: 5 });
+          }
           this.pool(tx, ty);
         },
       });
@@ -852,26 +987,24 @@ export class JobCtl {
         if (Math.random() < dt * 14) {
           const a = rand(0, TAU), r = Math.sqrt(Math.random()) * R * 0.9;
           this.run.fx.spawn(PK.Mote, x + cos(a) * r, y + sin(a) * r * 0.8, 0, rand(-26, -12), rand(0.4, 0.8), 0x7aff6a, { c2: 0xf0ffb0 });
+          this.run.fx.flame(x + cos(a) * r, y + sin(a) * r * 0.8, rand(-6, 6), rand(-14, -4), rand(0.6, 1), rand(3, 5), Fuel.Acid, { heat: 0.3 });
         }
       },
       floor: (g, e) => {
-        const k = Math.min(1, e.t * 6, (e.dur - e.t) * 1.5), pts: number[] = [], in2: number[] = [];
-        for (let i = 0; i < 14; i++) {
-          const a = (i / 14) * TAU, w = 0.86 + hash2(i, seed) * 0.22 + sin(e.t * 3 + i * 1.7) * 0.05;
-          pts.push(x + cos(a) * R * w * k, y + sin(a) * R * w * k * 0.85);
-          in2.push(x + cos(a) * R * w * k * 0.72, y + sin(a) * R * w * k * 0.6);
-        }
-        g.poly(pts, 0x2a8a3a, 0.55, true);
-        g.poly(in2, 0x6aff5a, 0.35, true);
+        const k = Math.min(1, e.t * 6, (e.dur - e.t) * 1.5);
+        liquid(g, x, y, R * (0.3 + 0.7 * ease.outCubic(Math.min(1, e.t * 5))), seed, e.t, k, [0x14502a, 0x2f9a3a, 0x7ae85a, 0xe0ffa0]);
         // bubbles swell and pop
         for (let i = 0; i < 6; i++) {
           const ph = (e.t * 0.9 + hash2(i, seed + 3)) % 1, cyc = Math.floor(e.t * 0.9 + hash2(i, seed + 3));
           const a = hash2(i + cyc * 7, seed) * TAU, r = hash2(i, seed + cyc) * R * 0.7 * k;
           const bx = x + cos(a) * r, by = y + sin(a) * r * 0.8;
-          if (ph < 0.85) g.disc(bx, by, ph * 3.2, 0xc8ff9a, 0.7);
-          else g.ring(bx, by, 4, 1, 0xf0ffd0, 0.8);
+          if (ph < 0.85) {
+            g.disc(bx, by, ph * 3.4, 0x4ac840, 0.9 * k);
+            g.ring(bx, by, ph * 3.4, 1, 0xc8ff9a, 0.9 * k);
+            g.px(bx - ph, by - ph, 0xffffff, k);
+          } else g.ring(bx, by, 4 + (ph - 0.85) * 20, 1, 0xf0ffd0, (1 - ph) * 5 * k);
         }
-        g.glow(x, y, R * 1.5, 0x4aff4a, 0.3 * k);
+        g.glow(x, y, R * 1.4, 0x4aff4a, 0.12 * k);
       },
     });
   }
@@ -883,6 +1016,7 @@ export class JobCtl {
     this.add(0.5, {
       floor: (g, e) => {
         const k = ease.outCubic(e.t / e.dur), r = R * k, a = 1 - e.t / e.dur;
+        g.ring(x, y, r - 9, 18, 0xffc83a, 0.22 * a);
         g.ring(x, y, r, 4, 0xffe46a, a);
         g.ring(x, y, r * 0.85, 1, 0xffffff, a);
         starLines(g, x, y, r * 0.85, 7, 3, e.t * 2, 0xffd24a, a * 0.8);
@@ -903,7 +1037,8 @@ export class JobCtl {
             if (e.dead) q.t = q.dur;
           },
           over: (g, q) => {
-            const f = Math.min(1, (q.dur - q.t) * 4), r = e.r + 2.5;
+            // the metal closes over it, then holds
+            const f = Math.min(1, (q.dur - q.t) * 4), r = (e.r + 2.5) * (q.t < 0.12 ? 0.3 + 0.8 * (q.t / 0.12) : q.t < 0.2 ? 1.1 - (q.t - 0.12) * 1.25 : 1);
             g.poly(gon(e.x, e.y - e.z, r + 1, 8, rot), 0x5a3a08, 0.9 * f);
             g.poly(gon(e.x, e.y - e.z, r, 8, rot), 0xe8a82a, 0.95 * f);
             g.poly(gon(e.x - 1, e.y - e.z - 1, r * 0.72, 8, rot), 0xffd65a, 0.95 * f);
@@ -912,7 +1047,10 @@ export class JobCtl {
             g.line(e.x + s * r - 2, e.y - e.z + r * 0.6, e.x + s * r + 2, e.y - e.z - r * 0.6, 0xffffff, 0.8 * f * (1 - Math.abs(s)));
             g.glow(e.x, e.y - e.z, r * 1.8, 0xffc23a, 0.3 * f);
           },
-          end: () => run.fx.shards(e.x, e.y, 6, 0xffe08a, 0xb87a1a, 0.8),
+          end: () => {
+            run.fx.shards(e.x, e.y, 12, 0xffe08a, 0xb87a1a, 1);
+            run.fx.ring(e.x, e.y, 2, e.r + 12, 0.25, 0xffe08a, 2);
+          },
         });
       });
     }
@@ -945,14 +1083,25 @@ export class JobCtl {
             g.beam(x, y - 200, x, y, 11 * w, 0xfff4c8, 0.85);
             g.beam(x, y - 200, x, y, 5 * w, 0xffffff, 1);
             g.glowLine(x, y - 200, x, y, 24, 0xffd060, 0.8 * w);
-            g.ellipse(x, y, 16 * w, 7 * w, 0xffffff, 0.7, true);
+            g.ellipse(x, y, 18 * w, 8 * w, 0xffe08a, 0.6, true);
+            g.ellipse(x, y, 11 * w, 4.6 * w, 0xffffff, 0.9, true);
+            // rings of light run down the pillar
+            for (let i = 0; i < 4; i++) {
+              const u = (q.t * 2.4 + i / 4) % 1;
+              g.ring(x, y - 150 * (1 - u), 13 * w, 1.4, 0xfff4c8, 0.8 * w * u, 0.36);
+            }
           },
         });
         this.later(0.35, () => {
           this.area(x, y, 19, 3, 60, { stun: 0.8 });
           run.fx.ring(x, y, 4, 28, 0.35, 0xfff0b0, 3);
           for (let q = 0; q < 14; q++) run.fx.spawn(PK.Mote, x + rand(-10, 10), y + rand(-5, 5), rand(-20, 20), rand(-90, -30), rand(0.4, 0.9), 0xffe08a, { c2: 0xffffff });
-          run.fx.light(x, y, 60, 0xffd878, 1, 0.3);
+          for (let q = 0; q < 14; q++) {
+            const b = (q / 14) * TAU, v = rand(60, 110);
+            run.fx.flame(x + cos(b) * 5, y + sin(b) * 3, cos(b) * v, sin(b) * v * 0.6 - 14, rand(0.3, 0.6), rand(3, 5), Fuel.Holy, { heat: 1.1, drag: 4, floor: sin(b) < 0 });
+          }
+          this.scar(x, y, 15, 0xffc850);
+          run.fx.light(x, y, 60, 0xffd878, 0.8, 0.3);
           this.shake(3.5);
           sfx.play('hit_h1', { vol: 0.6, rate: 1.3, gate: 40 });
           sfx.foley('parry_perfect', 0.25, 1.2);
@@ -984,7 +1133,11 @@ export class JobCtl {
       },
       floor: (g, e) => {
         const k = Math.min(1, e.t * 4, (e.dur - e.t) * 2), r = R * ease.outCubic(k);
-        g.disc(x, y, r, 0xffe8a0, 0.13, true);
+        g.disc(x, y, r, 0xffe8a0, 0.1, true);
+        g.ring(x, y, r - 5, 10, 0xffd878, 0.12 * k);
+        // light washes outward over the floor
+        const u = (e.t * 0.55) % 1;
+        g.ring(x, y, r * u, 5, 0xfff0c0, 0.22 * k * (1 - u));
         g.ring(x, y, r, 2, 0xfff0c0, 0.9 * k);
         g.ring(x, y, r - 5, 1, 0xffd878, 0.7 * k);
         g.ring(x, y, r * 0.45, 1, 0xffd878, 0.7 * k);
@@ -1003,7 +1156,9 @@ export class JobCtl {
           g.tri(sx - 2.5, sy - 15 - d, sx + 2.5, sy - 15 - d, sx, sy + 2 - d, 0xfff8dc, k);
           g.rect(sx - 5, sy - 17 - d, 10, 2, 0xffd060, k);
           g.rect(sx - 1, sy - 22 - d, 2, 5, 0xffd060, k);
-          g.glow(sx, sy - 9 - d, 14, 0xffe08a, 0.6 * k);
+          g.line(sx, sy - 14 - d, sx, sy - 2 - d, 0xffd878, k);
+          g.glow(sx, sy - 9 - d, 14, 0xffe08a, 0.5 * k);
+          flameTongue(g, sx, sy + 3, 6, 9 * k, e.t, i + 3, Fuel.Holy);
         }
       },
       end: () => {
@@ -1029,14 +1184,26 @@ export class JobCtl {
             if (q.t > 0.07 && q.t < 0.11) return;
             boltLine(g, top, y - 210, x, y, 11, 0x6ac8ff, k);
             boltLine(g, top + 6, y - 210, x, y, 15, 0x3a8aff, k * 0.6, false);
-            g.ellipse(x, y, 17 * k, 7 * k, 0xffffff, 0.8, true);
-            g.glow(x, y, 42, 0x6ac8ff, k);
+            g.ellipse(x, y, 15 * k, 6.5 * k, 0x6ac8ff, 0.7, true);
+            g.ellipse(x, y, 9 * k, 3.8 * k, 0xffffff, 0.95, true);
+            g.glow(x, y, 40, 0x6ac8ff, 0.7 * k);
           },
         });
         this.area(x, y, 22, 3.1, 110, { stun: 0.5 });
         run.fx.ring(x, y, 3, 30, 0.28, 0xbfe8ff, 2);
         run.fx.sparks(x, y, 0, PI, 16, 260, 0x6ac8ff, 0xffffff, 0.3);
-        this.scar(x, y, 13, 0x4aa8ff);
+        this.scar(x, y, 16, 0x4aa8ff);
+        // the charge keeps crawling over the ground
+        this.add(0.7, {
+          floor: (g, q) => {
+            const k = 1 - q.t / q.dur;
+            for (let j = 0; j < 4; j++) {
+              if (Math.random() < 0.35) continue;
+              const b = rand(0, TAU), L = rand(10, 26) * (0.5 + 0.5 * k);
+              boltLine(g, x, y, x + cos(b) * L, y + sin(b) * L * 0.75, 3, 0x6ac8ff, k, false);
+            }
+          },
+        });
         this.shake(5);
         if (!this.puppet) run.flash(0.16, 0xd8f0ff);
         sfx.foley('rail', 0.5, rand(1.1, 1.4));
@@ -1065,7 +1232,13 @@ export class JobCtl {
       },
       floor: (g, e) => {
         const k = Math.min(1, (e.dur - e.t) * 3);
-        g.ring(p.x, p.y + 2, 82, 1, 0x3a8ac8, 0.3 * k);
+        g.ring(p.x, p.y + 2, 82, 1, 0x3a8ac8, 0.35 * k);
+        g.ring(p.x, p.y + 2, 77, 10, 0x3a8ac8, 0.06 * k);
+        // arcs jump along the rim
+        for (let q = 0; q < 2; q++) {
+          const a = rand(0, TAU), b = a + rand(0.2, 0.45);
+          boltLine(g, p.x + cos(a) * 82, p.y + 2 + sin(a) * 82, p.x + cos(b) * 82, p.y + 2 + sin(b) * 82, 3, 0x4aa8ff, 0.7 * k, false);
+        }
         g.glow(p.x, p.y, 46, 0x4aa8ff, (0.35 + rand(0, 0.15)) * k);
       },
       over: (g, e) => {
@@ -1101,7 +1274,12 @@ export class JobCtl {
         g.ring(x, y, R * k, 2, 0x5affa8, k);
         g.ring(x, y, R * k * 0.8, 1, 0x2a9a6a, k);
         starLines(g, x, y, R * k * 0.8, 5, 2, -PI / 2 + e.t, 0x5affa8, 0.9 * k);
-        g.glow(x, y, R * 1.4, 0x2aff8a, 0.45 * k);
+        g.glow(x, y, R * 1.4, 0x2aff8a, 0.3 * k);
+        // grave candles on the rim, the far ones first
+        for (let i = 0; i < 10; i++) {
+          const a = -PI / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (TAU / 10);
+          flameTongue(g, x + cos(a) * R * k, y + sin(a) * R * k + 1, 7, 15 * k, e.t, i, Fuel.Soul);
+        }
       },
     });
     for (let i = 0; i < n; i++) {
@@ -1110,6 +1288,8 @@ export class JobCtl {
       this.later(0.15 + i * 0.07, () => {
         run.fx.dust(s.x, s.y + 3, 6);
         run.fx.ring(s.x, s.y, 2, 14, 0.3, 0x5affa8, 2);
+        run.fx.shards(s.x, s.y, 5, 0x4a4438, 0x2a2620, 0.8);
+        for (let q = 0; q < 8; q++) run.fx.flame(s.x + rand(-5, 5), s.y + 4, rand(-12, 12), rand(-90, -30), rand(0.3, 0.6), rand(2.6, 4.4), Fuel.Soul, { heat: 1.2 });
         this.add(12, {
           upd: (dt, e) => {
             if (e.t < 0.35) return;
@@ -1153,6 +1333,7 @@ export class JobCtl {
           },
           end: () => {
             run.fx.shards(s.x, s.y, 7, 0xe0dcc8, 0x8a8674, 0.8);
+            for (let q = 0; q < 7; q++) run.fx.flame(s.x + rand(-4, 4), s.y + rand(-4, 4), rand(-20, 20), rand(-60, -20), rand(0.3, 0.6), rand(2.4, 4), Fuel.Soul);
             run.fx.light(s.x, s.y, 24, 0x5affa8, 0.7, 0.2);
           },
         });
@@ -1170,7 +1351,7 @@ export class JobCtl {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + rand(-0.15, 0.15), s = { x: p.x, y: p.y, vx: cos(a) * 190, vy: sin(a) * 190 };
       const trail: number[] = [];
-      let tgt: Enemy | null = null;
+      let tgt: Enemy | null = null, acc = 0;
       this.add(3, {
         upd: (dt, e) => {
           if (e.t < 0.28) {
@@ -1192,21 +1373,29 @@ export class JobCtl {
           s.y += s.vy * dt;
           trail.push(s.x, s.y);
           if (trail.length > 32) trail.splice(0, 2);
+          acc += dt * 42;
+          if (acc > 1) {
+            acc--;
+            run.fx.flame(s.x, s.y, s.vx * 0.12 + rand(-8, 8), s.vy * 0.12 + rand(-8, 8), rand(0.2, 0.38), rand(3, 4.4), Fuel.Soul, { heat: 1 });
+          }
         },
         over: (g, e) => {
           for (let q = 2; q < trail.length; q += 2) {
             const k = q / trail.length;
             g.beam(trail[q - 2], trail[q - 1], trail[q], trail[q + 1], k * 3.4, mix(0x0a4a30, 0x5affa8, k), k * 0.7);
           }
-          const w = sin(e.t * 26) * 0.6;
-          g.disc(s.x, s.y, 3.6 + w, 0x5affa8, 0.8);
-          g.disc(s.x, s.y, 2, 0xf0fff8);
-          g.glow(s.x, s.y, 13, 0x3aff9a, 0.75);
+          // a wisp: a pointed head with a pale heart
+          const w = sin(e.t * 26) * 0.5, d = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / d, uy = s.vy / d;
+          g.tri(s.x - uy * 3.4, s.y + ux * 3.4, s.x + uy * 3.4, s.y - ux * 3.4, s.x - ux * 11, s.y - uy * 11, 0x2fc884, 0.8);
+          g.disc(s.x, s.y, 3.7 + w, 0x7affbc);
+          g.disc(s.x + ux, s.y + uy, 2.1, 0xffffff);
+          g.glow(s.x, s.y, 13, 0x3aff9a, 0.55);
         },
         end: () => {
           if (tgt && !tgt.dead) this.area(s.x, s.y, 15, 2, 70);
           run.fx.ring(s.x, s.y, 2, 18, 0.25, 0x9affc8, 2);
-          run.fx.sparks(s.x, s.y, 0, PI, 8, 150, 0x5affa8, 0xffffff, 0.3);
+          run.fx.sparks(s.x, s.y, 0, PI, 6, 150, 0x5affa8, 0xffffff, 0.3);
+          run.fx.fireball(s.x, s.y, 13, Fuel.Soul, 0.45);
           run.fx.light(s.x, s.y, 34, 0x3aff9a, 0.9, 0.18);
           this.shake(1.5);
           sfx.play('kill1', { vol: 0.5, rate: 1.3, gate: 50 });
@@ -1217,18 +1406,44 @@ export class JobCtl {
 
   // ---------------- dragoon ----------------
   private breath() {
-    const p = this.p, run = this.run, L = 98, W = 0.46;
-    let tk = 0, acc = 0, snd = 0;
-    this.add(1.5, {
-      upd: (dt) => {
-        const a = p.swordAim;
-        acc += dt * 190;
-        while (acc > 1) {
-          acc--;
-          const b = a + rand(-W, W) * 0.85, v = rand(150, 300);
-          run.fx.spawn(PK.Ember, p.x + cos(a) * 9, p.y + sin(a) * 9, cos(b) * v, sin(b) * v, rand(0.3, 0.5), 0xffe080, { c2: 0xff3a10, drag: 1.6 });
+    const p = this.p, run = this.run, L = 98, W = 0.46, T0 = 0.14;
+    let tk = 0, acc = 0, snd = 0, rest = 0, dir = p.swordAim;
+    this.add(1.64, {
+      upd: (dt, e) => {
+        // the head swings round to the aim, it does not jump there
+        const turn = angDiff(dir, p.swordAim);
+        dir += clamp(turn, -4.5 * dt, 4.5 * dt);
+        const a = dir, c = cos(a), n = sin(a);
+        if (e.t < T0) {
+          // a breath in: sparks are drawn to the mouth
+          const b = a + rand(-1, 1), d = rand(16, 34);
+          if (Math.random() < 0.8) run.fx.spawn(PK.Ember, p.x + cos(b) * d, p.y + sin(b) * d, -cos(b) * d * 7, -sin(b) * d * 7, 0.13, 0xff8a2a, { c2: 0xffe8a0, drag: 0.5 });
+          return;
         }
-        if (Math.random() < dt * 20) run.fx.smoke(p.x + cos(a) * L * 0.8, p.y + sin(a) * L * 0.8, 1, 0x3a2a2a, 4, 0.7);
+        if (e.t < e.dur - 0.12) {
+          acc += dt * 330;
+          while (acc > 1) {
+            acc--;
+            // a white-hot jet down the middle, slower rolling fire around it
+            const core = Math.random() < 0.34, b = a + rand(-1, 1) * W * (core ? 0.36 : 1.05), v = core ? rand(290, 360) : rand(190, 340);
+            run.fx.flame(p.x + c * 9, p.y + n * 9, cos(b) * v + p.vx * 0.4, sin(b) * v + p.vy * 0.4, core ? rand(0.24, 0.34) : rand(0.36, 0.58), core ? rand(4.5, 6.5) : rand(8, 12.5), Fuel.Fire, { heat: core ? 0.75 : 0.6, drag: core ? 1 : 2.2 });
+          }
+          if (Math.random() < dt * 60) {
+            const b = a + rand(-W, W), v = rand(220, 340);
+            run.fx.spawn(PK.Ember, p.x + c * 9, p.y + n * 9, cos(b) * v, sin(b) * v, rand(0.5, 0.9), 0xff7a1a, { c2: 0xffe8a0, drag: 2 });
+          }
+        }
+        if (Math.random() < dt * 16) {
+          const b = a + rand(-W, W);
+          run.fx.spawn(PK.Smoke, p.x + cos(b) * L, p.y + sin(b) * L, c * 30, n * 30 - 24, rand(0.7, 1.2), 0x2a2226, { s: rand(4, 7), drag: 2 });
+        }
+        // where it licks the floor, the floor keeps burning
+        rest -= dt;
+        if (rest <= 0) {
+          rest = 0.11;
+          const b = a + rand(-W, W) * 0.9, d = rand(0.45, 0.95) * L;
+          this.embers(p.x + cos(b) * d, p.y + sin(b) * d, rand(7, 11));
+        }
         snd -= dt;
         if (snd <= 0) {
           snd = 0.25;
@@ -1237,27 +1452,34 @@ export class JobCtl {
         tk -= dt;
         if (tk <= 0) {
           tk = this.run.coop ? 0.3 : 0.15;
-          for (const e of this.foes(p.x, p.y, L)) {
-            if (Math.abs(angDiff(a, Math.atan2(e.y - p.y, e.x - p.x))) > W + 0.15) continue;
-            this.hit(e, 6 * tk, cos(a) * 45, sin(a) * 45);
+          for (const v of this.foes(p.x, p.y, L)) {
+            if (Math.abs(angDiff(a, Math.atan2(v.y - p.y, v.x - p.x))) > W + 0.15) continue;
+            this.hit(v, 6 * tk, c * 45, n * 45);
           }
           this.shake(2);
         }
       },
+      floor: (g, e) => {
+        // the light it throws ahead of itself
+        const a = dir, k = clamp((e.t - T0) * 8, 0, 1) * Math.min(1, (e.dur - e.t) * 5);
+        g.glow(p.x + cos(a) * L * 0.55, p.y + sin(a) * L * 0.55, L * 0.85, 0xff5a14, 0.42 * k);
+      },
       over: (g, e) => {
-        const a = p.swordAim, k = Math.min(1, e.t * 7, (e.dur - e.t) * 6);
-        // tongues of flame, hottest at the mouth
-        const layers: [number, number, number][] = [[1, 0xd83a10, 0.34], [0.82, 0xff7a1a, 0.42], [0.6, 0xffc040, 0.5], [0.36, 0xfff4c0, 0.75]];
-        for (const [f, c, al] of layers) {
-          const pts = [p.x + cos(a) * 8, p.y + sin(a) * 8];
-          for (let i = 0; i <= 8; i++) {
-            const u = i / 8 - 0.5, b = a + u * 2 * W * (0.6 + f * 0.4);
-            const r = L * f * k * (0.82 + 0.2 * sin(e.t * 38 + i * 2.1) + (i % 2 ? 0.1 : -0.06)) * (1 - Math.abs(u) * 0.35);
-            pts.push(p.x + cos(b) * r, p.y + sin(b) * r);
-          }
-          g.poly(pts, c, al, true);
-        }
-        g.glowLine(p.x, p.y, p.x + cos(a) * L * 0.8, p.y + sin(a) * L * 0.8, 40, 0xff6a1a, 0.6 * k);
+        const a = dir, u = clamp(e.t / T0, 0, 1), k = Math.min(1, (e.dur - e.t) * 6);
+        const mx = p.x + cos(a) * 9, my = p.y + sin(a) * 9;
+        g.disc(mx, my, 1 + u * 2 + rand(0, 0.6), 0xfff6cc, k);
+        g.glow(mx, my, 9 + u * 9, 0xffa030, 0.8 * k * u);
+      },
+    });
+  }
+  /** a patch of floor that burns for a moment and goes out */
+  private embers(x: number, y: number, r: number) {
+    const seed = rand(0, 99), n = 3;
+    this.add(rand(1, 1.5), {
+      floor: (g, e) => {
+        const k = Math.min(1, e.t * 8, (e.dur - e.t) * 1.8);
+        scorched(g, x, y, r, k, Math.min(1, (e.dur - e.t) * 3), e.t);
+        for (let i = 0; i < n; i++) flameTongue(g, x + (i - 1) * r * 0.42 + (hash2(seed, i) - 0.5) * 4, y + (i === 2 ? 3 : i), r * (i === 1 ? 1.25 : 0.8), r * (i === 1 ? 1.9 : 0.9 + hash2(i, seed) * 0.5) * k, e.t, seed + i * 7, Fuel.Fire);
       },
     });
   }
@@ -1277,13 +1499,19 @@ export class JobCtl {
           p.inv = Math.max(p.inv, 0.3);
         }
         p.lift = k < 0.8 ? ease.outCubic(k / 0.8) * 62 : 62 * (1 - ease.inQuad((k - 0.8) / 0.2));
-        if (Math.random() < 0.6) run.fx.spawn(PK.Ember, p.x + rand(-5, 5), p.y - p.lift, rand(-14, 14), rand(10, 50), 0.4, 0xffc050, { c2: 0xff3a10 });
+        // on the way down the whole body is alight
+        const fall = k > 0.78;
+        for (let q = 0; q < (fall ? 4 : 1); q++)
+          run.fx.flame(p.x + rand(-6, 6), p.y - p.lift + rand(-4, 6), rand(-16, 16), fall ? rand(-150, -60) : rand(10, 60), rand(0.25, 0.45), fall ? rand(5, 8) : rand(3, 4.6), Fuel.Fire, { heat: fall ? 1.2 : 0.9 });
+        if (Math.random() < 0.4) run.fx.spawn(PK.Ember, p.x + rand(-5, 5), p.y - p.lift, rand(-14, 14), rand(10, 50), 0.6, 0xff7a1a, { c2: 0xffe8a0 });
       },
       floor: (g, e) => {
         const k = e.t / T;
-        g.disc(tx, ty, 56 * k, 0xff4a1a, 0.18, true);
+        g.disc(tx, ty, 56, 0xff4a1a, 0.05 + 0.07 * k, true);
+        g.disc(tx, ty, 56 * k, 0xff4a1a, 0.13, true);
         g.ring(tx, ty, 56, 1, 0xffb060, 0.8);
-        g.ring(tx, ty, 56 * (1.6 - 0.6 * k), 1, 0xffffff, k * 0.6);
+        // the shadow gathers under the dive
+        g.ellipse(tx, ty, 6 + 14 * k, 4 + 9 * k, 0x000000, 0.35 * k, true);
       },
       over: (g) => {
         g.glow(p.x - 16, p.y - p.lift - 4, 22, 0xff6a1a, 0.45);
@@ -1295,7 +1523,7 @@ export class JobCtl {
         if (!this.puppet) {
           p.inv = Math.max(p.inv, 0.5);
           run.hitstop(0.09);
-          run.flash(0.3, 0xffd8a0);
+          run.flash(0.16, 0xffc080);
         }
         this.boom(x, y, 56, 0xff6a1a, 0xffe080, 1.4);
         this.fireRing(x, y, 60);
@@ -1304,6 +1532,18 @@ export class JobCtl {
         this.shake(10);
         this.area(x, y, 56, 4.6, 260, { stun: 1 });
         let tk = 0.3;
+        // where the fires stand: thick in the middle, sorted so the near ones overlap the far
+        const beds = Array.from({ length: 24 }, (_, i) => {
+          const a = i * 2.4 + rand(-0.3, 0.3), r = Math.sqrt((i + 0.6) / 24) * 40;
+          return { dx: cos(a) * r, dy: sin(a) * r * 0.84, w: rand(8, 13) * (1.15 - r / 90), h: rand(13, 24) * (1.2 - r / 62), s: rand(0, 99), out: rand(0, 0.9), on: r / 190 };
+        }).sort((u, v) => u.dy - v.dy);
+        const burnBed = (g: Gfx, e: Ent, front: boolean) => {
+          for (const b of beds) {
+            if (y + b.dy > p.y + 5 !== front) continue;
+            const f = clamp((e.t - b.on) * 7, 0, 1) * clamp((e.dur - b.out - e.t) * 1.6, 0, 1);
+            if (f > 0.05) flameTongue(g, x + b.dx, y + b.dy, b.w * (0.5 + 0.5 * f), b.h * f, e.t, b.s, Fuel.Fire);
+          }
+        };
         this.add(3, {
           upd: (dt, e) => {
             tk -= dt;
@@ -1311,22 +1551,19 @@ export class JobCtl {
               tk = this.tick * 2;
               this.area(x, y, 42, 1.1 * tk, 0);
             }
-            if (Math.random() < dt * 60 * Math.min(1, e.dur - e.t)) {
-              const a = rand(0, TAU), r = Math.sqrt(Math.random()) * 42;
-              run.fx.spawn(PK.Ember, x + cos(a) * r, y + sin(a) * r * 0.85, rand(-5, 5), rand(-55, -25), rand(0.3, 0.6), 0xffc050, { c2: 0xff3a10 });
+            if (Math.random() < dt * 34 * Math.min(1, e.dur - e.t)) {
+              const a = rand(0, TAU), r = Math.sqrt(Math.random()) * 40;
+              run.fx.spawn(PK.Ember, x + cos(a) * r, y + sin(a) * r * 0.85, rand(-8, 8), rand(-60, -25), rand(0.5, 1.1), 0xff7a1a, { c2: 0xffe8a0 });
             }
+            if (Math.random() < dt * 7) run.fx.spawn(PK.Smoke, x + rand(-28, 28), y + rand(-28, 10), rand(-6, 6), rand(-34, -18), rand(0.9, 1.5), 0x241e22, { s: rand(4, 7), drag: 1 });
           },
           floor: (g, e) => {
             const f = Math.min(1, e.dur - e.t);
-            g.ellipse(x, y, 42, 36, 0x3a0e06, 0.5 * f, true);
-            for (let i = 0; i < 14; i++) {
-              const a = hash2(i, 5) * TAU, r = Math.sqrt(hash2(5, i)) * 38, fx2 = x + cos(a) * r, fy = y + sin(a) * r * 0.85;
-              const h = (6 + hash2(i, 9) * 7) * (0.75 + 0.35 * sin(e.t * 17 + i * 2)) * f;
-              g.tri(fx2 - 3.4, fy, fx2 + 3.4, fy, fx2 + sin(e.t * 9 + i) * 2, fy - h, 0xff6a1a, 0.85, true);
-              g.tri(fx2 - 1.7, fy, fx2 + 1.7, fy, fx2 + sin(e.t * 9 + i), fy - h * 0.6, 0xffe080, 0.9, true);
-            }
-            g.glow(x, y, 58, 0xff5a1a, 0.4 * f);
+            scorched(g, x, y, 46, f * 1.2, f, e.t);
+            g.glow(x, y, 62, 0xff5a1a, (0.26 + rand(0, 0.05)) * f);
+            burnBed(g, e, false);
           },
+          over: (g, e) => burnBed(g, e, true),
         });
       },
     });
@@ -1383,6 +1620,21 @@ export class JobCtl {
       end: () => {
         run.fx.ring(x, y, 10, 200, 0.4, 0xfff0b8, 3);
         if (!this.puppet) run.flash(0.35, 0xfff0b8);
+        // time breaks like glass
+        const cr = Array.from({ length: 13 }, (_, i) => ({ a: (i / 13) * TAU + rand(-0.15, 0.15), L: rand(70, 170), b: rand(-0.35, 0.35) }));
+        this.add(0.5, {
+          over: (g, q) => {
+            const u = q.t / q.dur, k = 1 - u;
+            cr.forEach((c, i) => {
+              const m = c.L * 0.45 * Math.min(1, u * 9), n = c.L * Math.min(1, u * 6), nx = cr[(i + 1) % cr.length];
+              const ax = x + cos(c.a) * m, ay = y + sin(c.a) * m;
+              g.line(x, y, ax, ay, 0xffffff, k);
+              g.line(ax, ay, x + cos(c.a + c.b * 0.5) * n, y + sin(c.a + c.b * 0.5) * n, 0xbff8f0, k);
+              g.line(ax, ay, x + cos(nx.a) * nx.L * 0.45 * Math.min(1, u * 9), y + sin(nx.a) * nx.L * 0.45 * Math.min(1, u * 9), 0x7ae8e0, 0.7 * k);
+            });
+          },
+        });
+        run.fx.shards(x, y, 26, 0xe8fffc, 0x7ae8e0, 1.9);
         this.shake(7);
         sfx.slam();
         for (const e of held) {
@@ -1401,7 +1653,7 @@ export class JobCtl {
     if (path.length < 2) path.unshift({ x: p.x - cos(p.swordAim) * 60, y: p.y - sin(p.swordAim) * 60, hp: p.hp });
     path.push({ x: p.x, y: p.y, hp: p.hp });
     const past = path[0], n = path.length - 1, T = 0.45;
-    let last = n + 1;
+    let last = n + 1, lx = 1e9, ly = 1e9;
     sfx.play('charge', { vol: 0.6, rate: 1.9 });
     this.hist = [];
     this.add(T, {
@@ -1422,6 +1674,10 @@ export class JobCtl {
           const bx = x, by = y;
           this.later(0.12, () => {
             this.area(bx, by, 24, 1.4, 120);
+            // standing still must not pile the light up in one spot
+            if (Math.hypot(bx - lx, by - ly) < 9) return;
+            lx = bx;
+            ly = by;
             run.fx.ring(bx, by, 3, 24, 0.3, 0x7ae8e0, 2);
             run.fx.sparks(bx, by, 0, PI, 7, 150, 0xfff0b8, 0xffffff, 0.3);
             run.fx.light(bx, by, 36, 0x7ae8e0, 0.8, 0.2);
@@ -1465,6 +1721,7 @@ export class JobCtl {
         this.later(0.05 + row * 0.1 + Math.abs(i - (n - 1) / 2) * 0.02, () => {
           this.area(x, y, 11, 2.3, 20, { stun: 1 });
           run.fx.sparks(x, y, -PI / 2, 0.7, 5, 150, 0xff2a4a, 0xffb0b8, 0.3);
+          for (let q = 0; q < 5; q++) run.fx.flame(x + rand(-4, 4), y + 1, rand(-34, 34), rand(-90, -20), rand(0.22, 0.42), rand(2.4, 4), Fuel.Blood, { heat: 0.95, drag: 4 });
           const H = rand(24, 34), lean = cos(a) * 8 + rand(-2, 2);
           this.add(0.9, {
             floor: (g, e) => {
@@ -1473,7 +1730,7 @@ export class JobCtl {
               g.ellipse(x, y + 1, 4.5, 2.2, 0xc8102a, 0.6 * f, true);
             },
             over: (g, e) => {
-              const up = e.t < 0.07 ? e.t / 0.07 : 1, f = Math.min(1, (e.dur - e.t) * 4), h = H * up;
+              const up = e.t < 0.07 ? (e.t / 0.07) * 1.2 : e.t < 0.16 ? 1.2 - ((e.t - 0.07) / 0.09) * 0.2 : 1, f = Math.min(1, (e.dur - e.t) * 4), h = H * up;
               const tx = x + lean * up, ty = y - h;
               g.tri(x - 3.6, y + 2, x + 3.6, y + 2, tx, ty - 2, 0x1a0208, f);
               g.tri(x - 2.6, y + 1, x + 2.6, y + 1, tx, ty, 0xc8102a, f);
@@ -1484,7 +1741,14 @@ export class JobCtl {
                 g.line(bx, by, bx - 4, by + 4, 0xff2a4a, f);
                 g.line(bx, by, bx + 4, by + 4, 0x8a0a1a, f);
               }
-              g.glowLine(x, y, tx, ty, 6, 0xff1a3a, 0.55 * f);
+              // a gleam runs up the shaft
+              const s1 = clamp((e.t - 0.12) * 4, 0, 1);
+              if (s1 > 0 && s1 < 1) g.disc(x + lean * s1, y - h * s1, 1.3, 0xffe0e4);
+              g.glowLine(x, y, tx, ty, 6, 0xff1a3a, 0.4 * f);
+            },
+            end: () => {
+              // it falls apart into blood
+              for (let q = 0; q < 6; q++) run.fx.spawn(PK.Shard, x + (lean * q) / 6, y, rand(-14, 14), rand(-8, 8), rand(0.4, 0.7), 0xe01a34, { c2: 0x7a0a18, z: (H * q) / 6, vz: rand(-10, 30), g: 420, s: rand(1, 2) });
             },
           });
         });
@@ -1506,6 +1770,11 @@ export class JobCtl {
     this.add(D, {
       upd: (dt) => {
         if (!this.puppet) this.drain = Math.min(12, this.drain + dt * 6);
+        // red mist crawls around the feet
+        if (Math.random() < dt * 30) {
+          const a = rand(0, TAU), r = rand(8, 26);
+          run.fx.flame(p.x + cos(a) * r, p.y + 5 + sin(a) * r * 0.6, -sin(a) * 26, cos(a) * 14, rand(0.5, 0.9), rand(3.5, 6), Fuel.Blood, { heat: 0.5, floor: true });
+        }
         tk -= dt;
         if (tk > 0) return;
         tk = 0.6;
@@ -1810,7 +2079,18 @@ export class JobCtl {
       this.later(0.25 + i * 0.15, () => {
         const l = this.foes(p.x, p.y, 175), t = l.length ? l[Math.floor(Math.random() * l.length)] : null;
         const a = rand(0, TAU), o = t ? rand(0, 10) : rand(20, 100), x = (t ? t.x : p.x) + cos(a) * o, y = (t ? t.y : p.y) + sin(a) * o, c = cs[i % 4], F = 0.42;
+        const fuel = i % 4 ? Fuel.Star : Fuel.Holy;
+        let ox = x + 95, oy = y - 190;
         this.add(F, {
+          upd: (_dt, e) => {
+            // it burns up as it comes: the tail is real fire
+            const u = 1 - ease.inQuad(e.t / F), mx = x + u * 95, my = y - u * 190;
+            const gap = Math.hypot(mx - ox, my - oy), n = Math.min(4, Math.floor(gap / 4 + Math.random()));
+            for (let q = 0; q < n; q++) run.fx.flame(ox + ((mx - ox) * q) / n + rand(-2, 2), oy + ((my - oy) * q) / n + rand(-2, 2), rand(5, 45), rand(-90, -10), rand(0.16, 0.34), rand(3.4, 5.2), fuel, { heat: 1.25, drag: 2 });
+            ox = mx;
+            oy = my;
+            if (Math.random() < 0.3) run.fx.spawn(PK.Star, mx, my, rand(-20, 30), rand(-40, 10), rand(0.3, 0.6), c, { s: rand(1, 2) });
+          },
           floor: (g, e) => {
             const k = e.t / F;
             g.ring(x, y, 21, 1, c, 0.4 + k * 0.5);
@@ -1818,17 +2098,16 @@ export class JobCtl {
           },
           over: (g, e) => {
             const u = 1 - ease.inQuad(e.t / F), mx = x + u * 95, my = y - u * 190;
-            const L = 52;
-            for (const [w, col, al] of [[9, c, 0.35], [5.5, mix(c, 0xffffff, 0.5), 0.6], [2.4, 0xffffff, 0.95]] as const)
-              g.tri(mx - w * 0.45, my - w * 0.22, mx + w * 0.45, my + w * 0.22, mx + L * 0.45, my - L * 0.9, col, al, true);
-            g.glowLine(mx, my, mx + L * 0.4, my - L * 0.8, 13, c, 0.8);
+            const L = 40;
+            g.glowLine(mx, my, mx + L * 0.4, my - L * 0.8, 12, c, 0.55);
             g.poly(starPts(mx, my, 7.5, 0.45, 5, e.t * 14), 0xffffff);
             g.poly(starPts(mx, my, 5.5, 0.45, 5, e.t * 14), c);
           },
           end: () => {
             run.fx.flare(x, y, 11, 0xffffff, 0.08);
             run.fx.ring(x, y, 3, 28, 0.3, c, 3);
-            run.fx.light(x, y, 56, c, 1.1, 0.25);
+            run.fx.light(x, y, 56, c, 0.8, 0.25);
+            run.fx.fireball(x, y, 19, fuel, 0.6);
             run.fx.sparks(x, y, 0, PI, 10, 220, c, 0xffffff, 0.35);
             for (let q = 0; q < 8; q++) {
               const b = rand(0, TAU), v = rand(30, 130);
@@ -2166,11 +2445,8 @@ export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, b
       if (back) {
         // fury burns off the body, higher the more it bleeds
         for (let i = 0; i < 11; i++) {
-          const u = i / 5 - 1, ph = t * (5 + hash2(i, 2) * 3) + i * 2.1, h = (17 + 14 * rage) * (1 - u * u * 0.45) * (0.65 + 0.35 * sin(ph));
-          const bx = x + u * 10.5, by = y + 6, tx = bx + sin(ph * 0.7) * 2.2 - w.vx * 0.05, ty = by - h - w.vy * 0.03;
-          g.tri(bx - 4, by, bx + 4, by, tx, ty, 0xa01822);
-          g.tri(bx - 2.2, by, bx + 2.2, by, bx + (tx - bx) * 0.78, by + (ty - by) * 0.78, 0xff4a2a);
-          g.tri(bx - 1.4, by, bx + 1.4, by, bx + (tx - bx) * 0.55, by + (ty - by) * 0.55, 0xffc060);
+          const u = i / 5 - 1, h = (19 + 15 * rage) * (1 - u * u * 0.45);
+          flameTongue(g, x + u * 10.5, y + 6, 9, h, t, i + 1, Fuel.Fire, -w.vx * 0.05, 0.25);
         }
         for (let i = 0; i < 6; i++) {
           const u = (t * (0.8 + hash2(i, 8) * 0.5) + hash2(i, 4)) % 1;
@@ -2342,9 +2618,8 @@ export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, b
           g.line(x + cos(a0) * 16, gy + sin(a0) * 6.4, x + cos(a1) * 16, gy + sin(a1) * 6.4, 0x2f9a6c, 0.8);
         }
         for (let i = 0; i < 9; i++) {
-          const a = PI + (i / 8) * PI, ph = t * 5 + i * 1.9, h = 9 + 5 * sin(ph), bx = x + cos(a) * 15, by = gy + sin(a) * 6;
-          g.tri(bx - 2.4, by, bx + 2.4, by, bx + sin(ph * 0.6) * 2 + wx, by - h, 0x1a6a4a);
-          g.tri(bx - 1.3, by, bx + 1.3, by, bx + sin(ph * 0.6) * 1.2 + wx, by - h * 0.6, c);
+          const a = PI + (i / 8) * PI;
+          flameTongue(g, x + cos(a) * 15, gy + sin(a) * 6 + 1, 5.5, 11 + 4 * hash2(i, 3), t, i + 20, Fuel.Soul, wx, 0.4);
         }
         cloak(5.8, 8.6, 9.5, 2.4, cloth, dark, 9, 0x2f9a6c);
       } else {

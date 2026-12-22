@@ -2,8 +2,6 @@
 // Two buffers: `col` holds opaque pixel colours, `L` holds additive light (glow).
 // Everything is drawn at 1px = 1 game unit and scaled up with nearest-neighbour.
 
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
-
 export class Gfx {
   w = 0;
   h = 0;
@@ -60,7 +58,8 @@ export class Gfx {
   }
   private putA(ix: number, iy: number, c: number, a: number) {
     if (ix < 0 || iy < 0 || ix >= this.w || iy >= this.h) return;
-    if (a >= 1 || a > BAYER[((iy & 3) << 2) | (ix & 3)]) this.col[iy * this.w + ix] = c;
+    if (a >= 1) this.col[iy * this.w + ix] = c;
+    else if (a > 0) this.putBlend(ix, iy, c, a);
   }
   private putBlend(ix: number, iy: number, c: number, a: number) {
     if (ix < 0 || iy < 0 || ix >= this.w || iy >= this.h) return;
@@ -207,6 +206,20 @@ export class Gfx {
 
   /** band of a ring between angles a0..a1 (a0<a1), width w */
   arc(x: number, y: number, r: number, w: number, a0: number, a1: number, c: number, a = 1) {
+    if (a < 1) {
+      const cx = x + this.ox, cy = y + this.oy, ro = r + w / 2, ri = Math.max(0, r - w / 2), span = a1 - a0, T = Math.PI * 2;
+      const xa = Math.max(0, Math.floor(cx - ro)), xb = Math.min(this.w - 1, Math.ceil(cx + ro));
+      const ya = Math.max(0, Math.floor(cy - ro)), yb = Math.min(this.h - 1, Math.ceil(cy + ro));
+      for (let iy = ya; iy <= yb; iy++)
+        for (let ix = xa; ix <= xb; ix++) {
+          const dx = ix + 0.5 - cx, dy = iy + 0.5 - cy, d2 = dx * dx + dy * dy;
+          if (d2 > ro * ro || d2 < ri * ri) continue;
+          let q = (Math.atan2(dy, dx) - a0) % T;
+          if (q < 0) q += T;
+          if (q <= span) this.putA(ix, iy, c, a);
+        }
+      return;
+    }
     const steps = Math.max(4, Math.ceil(Math.abs(a1 - a0) * r * 0.9));
     for (let i = 0; i < steps; i++) {
       const t0 = a0 + ((a1 - a0) * i) / steps, t1 = a0 + ((a1 - a0) * (i + 1)) / steps;

@@ -4,6 +4,7 @@ import { sfx } from '../engine/audio';
 import { ENHANCE_BONUS, gunLook, swordLook, type GunDef, type GunKind, type GunLook, type SwordDef, type SwordKind, type SwordLook } from './data';
 import { BLADE_LEN, MUZZLE, PORT, blankPose, drawGun, drawSword, hand, type GunPose } from './art';
 import { PK } from './fx';
+import { Fuel, fuelOf } from './fire';
 import type { Run } from './run';
 import type { Enemy } from './enemies';
 
@@ -313,6 +314,11 @@ export class GunCtl {
     }
     if (this.critShots > 0) this.critShots--;
     // muzzle
+    if (def.look === 'dragon')
+      for (let i = 0; i < 3; i++) {
+        const b = this.aim + rand(-0.16, 0.16), v = rand(110, 210);
+        run.fx.flame(mx, my, Math.cos(b) * v, Math.sin(b) * v, rand(0.14, 0.26), rand(2.6, 4.2), Fuel.Fire, { heat: 1.4, drag: 4 });
+      }
     run.fx.flare(mx + Math.cos(this.aim) * 2, my + Math.sin(this.aim) * 2, def.kind === 'railgun' ? 9 : def.kind === 'shotgun' || def.kind === 'sniper' ? 7 : 4.5, def.tracer, def.kind === 'railgun' ? 0.12 : 0.05);
     run.fx.light(mx, my, def.kind === 'railgun' ? 60 : 34, 0xffc46a, def.kind === 'railgun' ? 1.1 : 0.65, 0.08);
     const k = def.kind;
@@ -449,8 +455,9 @@ export class GunCtl {
     fx.ring(x, y, 2, R * 0.6, 0.18, 0xffffff, 2);
     fx.sparks(x, y, 0, Math.PI, 22, 220, 0xffa040, 0xffffff, 0.45);
     fx.shards(x, y, 8, 0x5a4a40, 0x2a2420, 1.1);
-    for (let i = 0; i < 6; i++) fx.spawn(PK.Ember, x + rand(-6, 6), y + rand(-6, 6), rand(-30, 30), rand(-50, -10), rand(0.5, 1), 0xff8a2a, { c2: 0xffe080 });
-    fx.smoke(x, y, 8, 0x3a3030, 5, 1.3);
+    fx.fireball(x, y, R * 0.8, fuelOf(this.def.tracer), 0.8);
+    for (let i = 0; i < 8; i++) fx.spawn(PK.Ember, x + rand(-6, 6), y + rand(-6, 6), rand(-50, 50), rand(-70, -10), rand(0.5, 1), 0xff8a2a, { c2: 0xffe080 });
+    fx.smoke(x, y - 4, 8, 0x2c2628, 5, 1.4);
     fx.light(x, y, R * 2.6, 0xffa050, 1.3, 0.3);
     if (!this.puppet) {
       run.shake(6);

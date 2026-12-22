@@ -1,6 +1,7 @@
 import { Gfx } from '../engine/gfx';
 import { TAU, rand, mix, ease } from '../engine/math';
 import { sfx } from '../engine/audio';
+import { Fuel, HeatField } from './fire';
 
 export const enum PK {
   Spark,
@@ -12,6 +13,8 @@ export const enum PK {
   Star,
   Dust,
   Mote,
+  /** a puff of burning gas: s = size, w = fuel, h = heat, z > 0 = burns on the floor layer */
+  Flame,
 }
 
 export interface Part {
@@ -51,6 +54,10 @@ export class FX {
   flares: Flare[] = [];
   crescents: Crescent[] = [];
   pops: Pop[] = [];
+  /** gathered while a frame is drawn: `heat` above the cubes, `low` on the floor */
+  heat = new HeatField();
+  low = new HeatField();
+  time = 0;
 
   spawn(k: PK, x: number, y: number, vx: number, vy: number, life: number, c: number, o: Partial<Part> = {}) {
     if (this.parts.length > 1600) this.parts.shift();
@@ -94,6 +101,23 @@ export class FX {
     for (let i = 0; i < n; i++)
       this.spawn(PK.Smoke, x + rand(-2, 2), y + rand(-2, 2), rand(-15, 15), rand(-25, -5), life * rand(0.6, 1.2), c, { s: size * rand(0.6, 1.2), drag: 3 });
   }
+  flame(x: number, y: number, vx: number, vy: number, life: number, size: number, fuel = Fuel.Fire, o: { heat?: number; floor?: boolean; drag?: number } = {}) {
+    this.spawn(PK.Flame, x, y, vx, vy, life, 0, { s: size, w: fuel, h: o.heat ?? 1, z: o.floor ? 1 : 0, drag: o.drag ?? 3, va: rand(0, TAU) });
+  }
+  /** a rolling ball of fire: a hot heart, billows thrown out from it, then smoke */
+  fireball(x: number, y: number, r: number, fuel = Fuel.Fire, k = 1) {
+    for (let i = 0; i < 5; i++) this.flame(x + rand(-1, 1) * r * 0.15, y + rand(-1, 1) * r * 0.15, rand(-10, 10), rand(-20, 0), rand(0.2, 0.36), r * 0.52, fuel, { heat: 0.9 });
+    const n = Math.round((12 + r * 0.55) * k);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + rand(-0.25, 0.25), v = r * rand(1.6, 5.2);
+      this.flame(x + Math.cos(a) * r * 0.12, y + Math.sin(a) * r * 0.12, Math.cos(a) * v, Math.sin(a) * v * 0.86, rand(0.4, 0.95), r * rand(0.17, 0.34), fuel, { drag: 6, heat: rand(0.7, 1.15) });
+    }
+    // burning scraps arc out and trail sparks
+    for (let i = 0; i < 9 * k; i++) {
+      const a = rand(0, TAU), v = rand(2, 5) * r;
+      this.flame(x, y, Math.cos(a) * v, Math.sin(a) * v - r, rand(0.4, 0.8), rand(1.8, 3), fuel, { drag: 2.6, heat: 1.5 });
+    }
+  }
   dust(x: number, y: number, n: number, ang = -Math.PI / 2, spread = Math.PI) {
     for (let i = 0; i < n; i++) {
       const a = ang + rand(-spread, spread), sp = rand(20, 70);
@@ -119,6 +143,7 @@ export class FX {
   }
 
   update(dt: number) {
+    this.time += dt;
     const P = this.parts;
     for (let i = P.length - 1; i >= 0; i--) {
       const p = P[i];
@@ -154,6 +179,12 @@ export class FX {
         }
       }
       if (p.k === PK.Ember) p.vy -= 30 * dt;
+      else if (p.k === PK.Flame) {
+        // hot gas climbs and curls
+        const t = 1 - p.life / p.max;
+        p.vy -= (40 + 130 * t) * dt;
+        p.vx += Math.sin(p.y * 0.13 + this.time * 8 + p.va) * 90 * t * dt;
+      }
     }
     const step = <T extends { life: number }>(arr: T[]) => {
       for (let i = arr.length - 1; i >= 0; i--) if ((arr[i].life -= dt) <= 0) arr.splice(i, 1);
@@ -184,11 +215,25 @@ export class FX {
     }
   }
 
+  /** fire on the ground: under the cubes, over scorch marks and pools */
+  drawFloorFire(g: Gfx) {
+    for (const p of this.parts) if (p.k === PK.Flame && p.z > 0) this.puff(g, p, this.low);
+    this.low.resolve(g, this.time);
+  }
+  private puff(g: Gfx, p: Part, to: HeatField) {
+    const t = 1 - p.life / p.max, r = p.s * (0.55 + 1.15 * ease.outQuad(t)) * (t > 0.7 ? 1 - (t - 0.7) * 1.6 : 1);
+    to.splat(g, p.x, p.y, r, p.h * Math.min(1, t * 12 + 0.4) * Math.pow(1 - t, 0.85), p.w);
+  }
+
   draw(g: Gfx) {
+    for (const p of this.parts) if (p.k === PK.Flame && p.z <= 0) this.puff(g, p, this.heat);
+    this.heat.resolve(g, this.time);
     for (const r of this.rings) {
       const t = 1 - r.life / r.max;
       const e = ease.outCubic(t);
-      g.ring(r.x, r.y, r.r0 + (r.r1 - r.r0) * e, Math.max(1, r.th * (1 - t)), t < 0.15 ? 0xffffff : r.c, 1 - t * 0.6, r.sy);
+      const R = r.r0 + (r.r1 - r.r0) * e, W = Math.max(1, r.th * (1 - t));
+      if (r.th > 1.5) g.ring(r.x, r.y, R - W * 1.6, W * 3, r.c, 0.2 * (1 - t), r.sy);
+      g.ring(r.x, r.y, R, W, t < 0.15 ? 0xffffff : r.c, (1 - t) * (1.6 - t * 0.6) > 1 ? 1 : (1 - t) * (1.6 - t * 0.6), r.sy);
       g.glow(r.x, r.y, r.r0 + (r.r1 - r.r0) * e + 6, r.c, 0.25 * (1 - t));
     }
     for (const p of this.parts) {
@@ -220,8 +265,9 @@ export class FX {
         }
         case PK.Smoke: {
           const r = p.s * (1 + (1 - t) * 1.4);
-          g.disc(p.x, p.y, r, p.c, 0.45 * t, true);
-          g.disc(p.x - r * 0.25, p.y - r * 0.3, r * 0.55, mix(p.c, 0xffffff, 0.15), 0.3 * t, true);
+          const al = t * Math.min(1, (1 - t) * 6 + 0.25);
+          g.disc(p.x, p.y, r, p.c, 0.45 * al, true);
+          g.disc(p.x - r * 0.25, p.y - r * 0.3, r * 0.55, mix(p.c, 0xffffff, 0.15), 0.3 * al, true);
           break;
         }
         case PK.Ember: {

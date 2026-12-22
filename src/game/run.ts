@@ -3,6 +3,7 @@ import { TAU, angDiff, clamp, hash2, mix, rand, randi } from '../engine/math';
 import { sfx } from '../engine/audio';
 import type { Input } from '../engine/input';
 import { FX, PK } from './fx';
+import { Fuel, fuelOf } from './fire';
 import { Enemy, drawSaw, type EType } from './enemies';
 import { worldById, type WorldDef } from './worlds';
 import type { Tutorial } from './tutorial';
@@ -700,6 +701,7 @@ export class Run {
     fx.ring(L.tx, L.ty, 2, 16, 0.25, s.c, 2);
     fx.sparks(L.tx, L.ty, 0, Math.PI, 10, 150, s.c, 0xffffff, 0.3);
     fx.dust(L.tx, L.ty, 6);
+    if (fuelOf(s.c) === Fuel.Fire) fx.fireball(L.tx, L.ty, 15, Fuel.Fire, 0.6);
     fx.light(L.tx, L.ty, 40, s.c, 0.9, 0.18);
     this.shake(2);
     sfx.play('slam2', { vol: 0.35, rate: 1.4, jitter: 0.1, gate: 60 });
@@ -978,6 +980,7 @@ export class Run {
         s.x = L.sx + (L.tx - L.sx) * k;
         s.y = L.sy + (L.ty - L.sy) * k;
         L.z = Math.sin(k * Math.PI) * 60;
+        if (fuelOf(s.c) === Fuel.Fire && Math.random() < 0.5) this.fx.flame(s.x, s.y - L.z, rand(-6, 6), rand(-6, 6), rand(0.25, 0.4), rand(3, 4.4), Fuel.Fire, { heat: 1.2 });
         if (Math.random() < 0.4) this.fx.spawn(PK.Ember, s.x, s.y - L.z, rand(-8, 8), rand(-8, 8), 0.3, s.c, { c2: 0xffe080 });
         if (k >= 1) {
           s.life = 0;
@@ -1223,6 +1226,7 @@ export class Run {
     this.drawDrops();
     for (const m of this.coop?.mates ?? []) m?.job.drawFloor(g);
     this.player.job.drawFloor(g);
+    this.fx.drawFloorFire(g);
     for (const e of this.enemies) e.drawFloor(g, this.clock);
     const p = this.player;
     // draw back-to-front so overlaps read right
