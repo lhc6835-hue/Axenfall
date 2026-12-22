@@ -13,6 +13,7 @@ export const RECONNECT_MS = 45_000;
 export const ETYPES: EType[] = [
   'grunt', 'runner', 'archer', 'dasher', 'brute', 'caster', 'warden', 'overlord', 'dummy',
   'lancer', 'shield', 'sniper', 'mortar', 'splitter', 'shard', 'sawyer', 'golem', 'duelist',
+  'blinker', 'orbiter', 'prism', 'frost', 'crystal', 'crown',
 ];
 export const ESTATES = ['chase', 'windup', 'strike', 'recover', 'stun', 'air'] as const;
 

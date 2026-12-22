@@ -6,7 +6,8 @@ import { PK } from './fx';
 
 export type EType =
   | 'grunt' | 'runner' | 'archer' | 'dasher' | 'brute' | 'caster' | 'warden' | 'overlord' | 'dummy'
-  | 'lancer' | 'shield' | 'sniper' | 'mortar' | 'splitter' | 'shard' | 'sawyer' | 'golem' | 'duelist';
+  | 'lancer' | 'shield' | 'sniper' | 'mortar' | 'splitter' | 'shard' | 'sawyer' | 'golem' | 'duelist'
+  | 'blinker' | 'orbiter' | 'prism' | 'frost' | 'crystal' | 'crown';
 type EState = 'chase' | 'windup' | 'strike' | 'recover' | 'stun' | 'air';
 
 interface Spec {
@@ -42,10 +43,17 @@ export const SPECS: Record<EType, Spec> = {
   shard: { r: 3.5, hp: 6, spd: 70, dmg: 6, range: 10, windup: 0.32, color: 0xff8ae0, xp: 1, gold: 0.1, mass: 0.6 },
   golem: { r: 18, hp: 3400, spd: 22, dmg: 26, range: 60, windup: 0.9, color: 0xff7a2a, xp: 80, gold: 220, mass: 40 },
   duelist: { r: 12, hp: 7200, spd: 56, dmg: 24, range: 40, windup: 0.5, color: 0xb08aff, xp: 150, gold: 520, mass: 30 },
+  // ---- world 3 ----
+  blinker: { r: 5, hp: 30, spd: 34, dmg: 14, range: 120, windup: 0.75, color: 0x7af0ff, xp: 3, gold: 0.5, mass: 1 },
+  orbiter: { r: 6, hp: 34, spd: 28, dmg: 10, range: 160, windup: 0.6, color: 0xa8c8ff, xp: 3, gold: 0.55, mass: 1.4 },
+  prism: { r: 6, hp: 28, spd: 26, dmg: 9, range: 190, windup: 1.0, color: 0xd8a8ff, xp: 3, gold: 0.55, mass: 1.3 },
+  frost: { r: 9, hp: 90, spd: 22, dmg: 14, range: 70, windup: 0.9, color: 0x9adfff, xp: 5, gold: 1, mass: 3.5 },
+  crystal: { r: 17, hp: 4600, spd: 28, dmg: 28, range: 50, windup: 0.8, color: 0x8af0ff, xp: 100, gold: 300, mass: 40 },
+  crown: { r: 16, hp: 9600, spd: 32, dmg: 30, range: 44, windup: 0.6, color: 0xe0e8ff, xp: 180, gold: 700, mass: 40 },
 };
 
-const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist'];
-const RANGED: EType[] = ['archer', 'caster', 'sniper', 'mortar', 'sawyer'];
+const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown'];
+const RANGED: EType[] = ['archer', 'caster', 'sniper', 'mortar', 'sawyer', 'orbiter', 'prism'];
 const JABBER: EType[] = ['grunt', 'runner', 'splitter', 'shard'];
 
 /** the duelist's guard lasts this long before it answers with a cut */
@@ -183,6 +191,10 @@ export class Enemy {
       return;
     }
     if (this.type === 'golem') return this.golemUpdate(run, dt, d, toP);
+    if (this.type === 'crystal') return this.crystalUpdate(run, dt, d, toP);
+    if (this.type === 'crown') return this.crownUpdate(run, dt, d, toP);
+    if (this.type === 'blinker') return this.blinkerUpdate(run, dt, d, toP);
+    if (this.type === 'frost') return this.frostUpdate(run, dt, d, toP);
     if (this.type === 'duelist') return this.duelistUpdate(run, dt, d, toP);
     if (this.boss) return this.bossUpdate(run, dt, d, toP);
 
@@ -196,7 +208,7 @@ export class Enemy {
         let mv = 1;
         if (ranged) {
           // hold a comfortable distance and strafe
-          const keep = this.type === 'archer' ? 105 : this.type === 'sniper' ? 165 : this.type === 'mortar' ? 140 : this.type === 'sawyer' ? 115 : 125;
+          const keep = this.type === 'archer' ? 105 : this.type === 'sniper' ? 165 : this.type === 'mortar' ? 140 : this.type === 'sawyer' ? 115 : this.type === 'orbiter' ? 120 : this.type === 'prism' ? 150 : 125;
           mv = d > keep + 15 ? 1 : d < keep - 15 ? -0.8 : 0;
           const strafe = Math.sin(this.bob * 0.15 + this.id) * 0.6;
           this.x += (Math.cos(toP) * mv - Math.sin(toP) * strafe) * sp * dt;
@@ -235,7 +247,7 @@ export class Enemy {
           ? this.t < wu0 * 0.6 ? 1 : 0
           : this.type === 'lancer'
             ? this.t < wu0 * 0.65 ? 1 : 0
-            : this.type === 'sniper'
+            : this.type === 'sniper' || this.type === 'prism'
               ? this.t < wu0 * 0.75 ? 1.4 : 0
               : ranged ? 1 : 0.35;
         this.atk += angleTo(this.atk, toP) * Math.min(1, dt * 6 * track);
@@ -299,6 +311,33 @@ export class Enemy {
           if (this.t > dur) this.toRecover(0.7);
         } else if (this.type === 'brute') {
           if (this.t > 0.35) this.toRecover(0.7);
+        } else if (this.type === 'orbiter') {
+          // its satellites peel off one after another, each aimed afresh
+          const n = this.elite ? 5 : 3;
+          if (this.sub < n && this.t >= this.sub * 0.14) {
+            const a = Math.atan2(p.y - this.y, p.x - this.x) + rand(-0.08, 0.08);
+            const oa = this.spin * 1.2 + (this.sub * TAU) / n;
+            const ox = this.x + Math.cos(oa) * (this.r + 5), oy = this.y + Math.sin(oa) * (this.r + 5);
+            run.enemyShot(ox, oy, Math.cos(a) * 118, Math.sin(a) * 118, this.dmg, 2.5, s.color);
+            run.fx.flare(ox, oy, 4, 0xe0f0ff, 0.06);
+            if (this.sub === 0) sfx.enemyShot();
+            this.sub++;
+          }
+          if (this.sub >= n && this.t > n * 0.14 + 0.1) this.toRecover(0.5);
+        } else if (this.type === 'prism') {
+          // a beam: a tight stream of fast shards along the line it locked
+          const n = this.elite ? 9 : 7;
+          if (this.sub < n && this.t >= this.sub * 0.045) {
+            const mx = this.x + Math.cos(this.atk) * 7, my = this.y + Math.sin(this.atk) * 7;
+            run.enemyShot(mx, my, Math.cos(this.atk) * 245, Math.sin(this.atk) * 245, this.dmg * 0.6, 2, 0xf0d8ff);
+            if (this.sub === 0) {
+              run.fx.flare(mx, my, 6, 0xffffff, 0.08);
+              run.fx.light(mx, my, 30, s.color, 0.8, 0.12);
+              sfx.enemyShot();
+            }
+            this.sub++;
+          }
+          if (this.sub >= n && this.t > n * 0.045 + 0.15) this.toRecover(0.6);
         } else {
           if (this.t > 0.3) this.toRecover(0.2);
         }
@@ -316,6 +355,8 @@ export class Enemy {
             : this.type === 'mortar' ? rand(4.5, 6.2)
             : this.type === 'sawyer' ? rand(1.6, 2.4)
             : this.type === 'lancer' ? rand(1.4, 2.2)
+            : this.type === 'orbiter' ? rand(2.6, 3.6)
+            : this.type === 'prism' ? rand(3.4, 4.6)
             : rand(1.0, 1.8);
         }
         break;
@@ -383,6 +424,10 @@ export class Enemy {
         sfx.enemyShot();
         break;
       }
+      case 'orbiter':
+      case 'prism':
+        this.sub = 0;
+        break;
       case 'lancer':
         sfx.swing('spear');
         break;
@@ -632,6 +677,396 @@ export class Enemy {
     }
   }
 
+  // ---------------- world 3 ----------------
+  /** whether this enemy may start an attack now (the shared attack budget) */
+  private mayAttack(run: Run) {
+    return run.attackers() < run.attackCap();
+  }
+
+  /** blinker: picks a spot just past the player, fades out, reappears there and cuts at once */
+  blinkerUpdate(run: Run, dt: number, d: number, toP: number) {
+    const p = run.player;
+    const s = this.spec;
+    switch (this.state) {
+      case 'chase': {
+        this.cd -= dt;
+        this.face = toP;
+        const mv = d > 70 ? 1 : d < 50 ? -0.5 : 0;
+        const strafe = Math.sin(this.bob * 0.18 + this.id) * 0.5;
+        if (!this.still) {
+          this.x += (Math.cos(toP) * mv - Math.sin(toP) * strafe) * s.spd * dt;
+          this.y += (Math.sin(toP) * mv + Math.cos(toP) * strafe) * s.spd * dt;
+        }
+        if (d < s.range && this.cd <= 0) {
+          if (!this.mayAttack(run)) {
+            this.cd = rand(0.3, 0.7);
+            break;
+          }
+          // the landing spot: beyond the player, a little to one side
+          const a = toP + rand(-1, 1);
+          this.tx = p.x + Math.cos(a) * 22;
+          this.ty = p.y + Math.sin(a) * 22;
+          this.state = 'windup';
+          this.t = 0;
+          this.atk = toP;
+        }
+        break;
+      }
+      case 'windup': {
+        const wu = s.windup * (this.elite ? 0.9 : 1) * this.wuMul;
+        if (this.t >= wu) {
+          run.fx.sparks(this.x, this.y, 0, Math.PI, 6, 90, s.color, 0xffffff, 0.2);
+          this.x = this.tx;
+          this.y = this.ty;
+          this.atk = Math.atan2(p.y - this.y, p.x - this.x);
+          this.face = this.atk;
+          run.fx.ring(this.x, this.y, 2, 14, 0.18, 0xe0ffff, 2);
+          run.fx.flare(this.x, this.y, 6, 0xe0ffff, 0.08);
+          sfx.dash();
+          this.state = 'strike';
+          this.t = 0;
+          this.struck = false;
+        }
+        break;
+      }
+      case 'strike': {
+        // a beat to read it, then the cut
+        if (this.t < 0.12) this.atk += angleTo(this.atk, toP) * Math.min(1, dt * 10);
+        if (!this.struck && this.t >= 0.16) {
+          this.struck = true;
+          run.fx.crescent(this.x, this.y, this.r + 9, this.atk - 1.1, this.atk + 1.1, 2, 0xbff8ff, 0.12);
+          sfx.swing('katana');
+          if (d < 27 && Math.abs(angleTo(this.atk, toP)) < 1.3) run.meleeStrike(this, this.dmg, this.x + Math.cos(this.atk) * (this.r + 4), this.y + Math.sin(this.atk) * (this.r + 4));
+        }
+        if (this.state === 'strike' && this.t > 0.32) this.toRecover(0.55);
+        break;
+      }
+      case 'recover':
+        if (this.t >= this.sub) {
+          this.state = 'chase';
+          this.t = 0;
+          this.cd = this.cdFix || rand(2.2, 3.2);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** frost: a slow, heavy octagon that sends a ring of frost rolling out along the floor */
+  frostUpdate(run: Run, dt: number, d: number, toP: number) {
+    const s = this.spec;
+    switch (this.state) {
+      case 'chase': {
+        this.cd -= dt;
+        this.face = toP;
+        if (!this.still) {
+          this.x += Math.cos(toP) * s.spd * dt;
+          this.y += Math.sin(toP) * s.spd * dt;
+        }
+        if (d < s.range && this.cd <= 0) {
+          if (!this.mayAttack(run)) {
+            this.cd = rand(0.3, 0.7);
+            break;
+          }
+          this.state = 'windup';
+          this.t = 0;
+          this.atk = toP;
+        }
+        break;
+      }
+      case 'windup': {
+        if (this.t >= s.windup * this.wuMul) {
+          run.fx.ring(this.x, this.y, 4, 26, 0.3, 0xe0f8ff, 3, 0.6);
+          run.fx.shards(this.x, this.y, 8, 0xbfefff, 0x4a7a9a, 0.9);
+          run.fx.light(this.x, this.y, 60, s.color, 0.9, 0.2);
+          run.shake(4);
+          sfx.slam();
+          run.wave(this.x, this.y, this.r, 105, this.elite ? 120 : 96, this.dmg, 0x9adfff);
+          this.state = 'strike';
+          this.t = 0;
+        }
+        break;
+      }
+      case 'strike':
+        if (this.t > 0.3) this.toRecover(0.8);
+        break;
+      case 'recover':
+        if (this.t >= this.sub) {
+          this.state = 'chase';
+          this.t = 0;
+          this.cd = this.cdFix || rand(2.8, 3.8);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** step length of the crystal's blink-slam and the crown's mirror cuts */
+  blinkStep() {
+    if (this.type === 'crystal') return this.hp < this.max * 0.5 ? 0.7 : 0.82;
+    return this.hp < this.max * 0.5 ? 0.5 : 0.62;
+  }
+  blinkHits() {
+    return this.hp < this.max * 0.5 ? 4 : 3;
+  }
+
+  /** crystal: fans of ice blades, a chain of blink-slams, rotating prism beams, falling crystals */
+  crystalUpdate(run: Run, dt: number, d: number, toP: number) {
+    const p = run.player;
+    const s = this.spec;
+    const enraged = this.hp < this.max * 0.5;
+    switch (this.state) {
+      case 'chase': {
+        this.cd -= dt;
+        this.face = toP;
+        const mv = d > 80 ? 1 : d < 55 ? -0.5 : 0;
+        const strafe = Math.sin(this.bob * 0.12) * 0.6;
+        this.x += (Math.cos(toP) * mv - Math.sin(toP) * strafe) * s.spd * dt;
+        this.y += (Math.sin(toP) * mv + Math.cos(toP) * strafe) * s.spd * dt;
+        if (this.cd <= 0) {
+          const k = this.pickPattern(enraged ? [0, 1, 2, 3] : [0, 1, 2]);
+          this.startWindup(k, toP, run);
+          this.marks = [];
+          if (k === 2) this.tx = Math.random() < 0.5 ? 1 : -1; // which way the beams turn
+          if (k === 3) {
+            for (let i = 0; i < 6; i++) {
+              const a = rand(0, TAU), R = i === 0 ? 0 : rand(18, 54);
+              this.marks.push(p.x + Math.cos(a) * R, p.y + Math.sin(a) * R);
+            }
+          }
+          if (k === 1 || k === 2) sfx.warn();
+        }
+        break;
+      }
+      case 'windup': {
+        const wu = [0.7, 0.45, 0.9, 0.8][this.pattern];
+        this.face = toP;
+        if (this.pattern === 0) this.atk += angleTo(this.atk, toP) * Math.min(1, dt * 5);
+        if (this.t >= wu) {
+          this.state = 'strike';
+          this.t = 0;
+          this.sub = 0;
+          this.struck = false;
+          if (this.pattern === 1) {
+            this.marks = [p.x + p.vx * 0.15, p.y + p.vy * 0.15];
+          }
+        }
+        break;
+      }
+      case 'strike': {
+        if (this.pattern === 0) {
+          const fans = enraged ? 4 : 3;
+          if (this.sub < fans && this.t >= this.sub * 0.32) {
+            const n = 7;
+            const off = this.sub % 2 ? 0.5 : 0;
+            const a0 = Math.atan2(p.y - this.y, p.x - this.x);
+            for (let i = 0; i < n; i++) {
+              const a = a0 + ((i + off) / (n - 1) - 0.5) * 1.05;
+              run.enemyShot(this.x, this.y, Math.cos(a) * 120, Math.sin(a) * 120, this.dmg * 0.5, 3, 0xbff6ff, 'blade');
+            }
+            run.fx.ring(this.x, this.y, this.r, this.r + 10, 0.2, s.color, 2);
+            sfx.enemyShot();
+            this.sub++;
+          }
+          if (this.sub >= fans && this.t > fans * 0.32 + 0.2) this.toRecover(0.9);
+        } else if (this.pattern === 1) {
+          // vanish, the next landing spot glows on the floor, reappear on it with a slam
+          const step = this.blinkStep();
+          const k = this.t - this.sub * step;
+          if (!this.struck && k >= step * 0.55) {
+            this.struck = true;
+            run.fx.sparks(this.x, this.y, 0, Math.PI, 10, 120, s.color, 0xffffff, 0.25);
+            this.x = this.marks[0] ?? p.x;
+            this.y = this.marks[1] ?? p.y;
+            this.z = 0;
+            run.fx.ring(this.x, this.y, 6, 44, 0.32, 0xe0ffff, 3, 0.6);
+            run.fx.shards(this.x, this.y, 12, 0xbfefff, 0x3a6a8a, 1.1);
+            run.fx.light(this.x, this.y, 80, s.color, 1, 0.22);
+            run.shake(7);
+            run.hitstop(0.04);
+            sfx.slam();
+            run.wave(this.x, this.y, this.r, 150, 64, this.dmg * 0.6, 0x9af0ff);
+            if (Math.hypot(p.x - this.x, p.y - this.y) < this.r + 14) run.meleeStrike(this, this.dmg, this.x, this.y);
+            if (this.state !== 'strike') break;
+          }
+          if (k >= step) {
+            this.sub++;
+            this.struck = false;
+            if (this.sub >= this.blinkHits()) {
+              this.marks = [];
+              this.toRecover(1.0);
+              break;
+            }
+            this.marks = [p.x + p.vx * 0.15, p.y + p.vy * 0.15];
+          }
+        } else if (this.pattern === 2) {
+          // prism beams: arms of shards that sweep around
+          const arms = enraged ? 6 : 4;
+          const dur = 1.8;
+          const turn = (enraged ? 0.85 : 0.6) * (this.tx >= 0 ? 1 : -1);
+          if (this.t < dur && this.t >= this.sub * 0.09) {
+            for (let i = 0; i < arms; i++) {
+              const a = this.atk + (i * TAU) / arms + this.t * turn;
+              run.enemyShot(this.x + Math.cos(a) * this.r, this.y + Math.sin(a) * this.r, Math.cos(a) * 150, Math.sin(a) * 150, this.dmg * 0.4, 2.5, 0xd8f8ff, undefined, true);
+            }
+            if (this.sub % 4 === 0) sfx.enemyShot();
+            this.sub++;
+          }
+          if (this.t > dur + 0.2) this.toRecover(1.0);
+        } else {
+          if (this.sub === 0) {
+            this.sub = 1;
+            for (let i = 0; i < this.marks.length; i += 2)
+              run.lobShot(this.x, this.y - this.r, this.marks[i], this.marks[i + 1], this.dmg * 0.55, 0.85 + i * 0.03, 0x8af0ff, 4);
+            run.fx.flare(this.x, this.y - this.r, 8, 0xe0ffff, 0.1);
+            sfx.enemyShot();
+          }
+          if (this.t > 1.3) {
+            this.marks = [];
+            this.toRecover(0.9);
+          }
+        }
+        break;
+      }
+      case 'recover':
+        this.z = 0;
+        this.bossRecover(enraged, [1.1, 1.7], [0.6, 1.1]);
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** crown: thrown satellites, frost novas, mirror cuts from every side, a falling ring of stars */
+  crownUpdate(run: Run, dt: number, d: number, toP: number) {
+    const p = run.player;
+    const s = this.spec;
+    const enraged = this.hp < this.max * 0.5;
+    switch (this.state) {
+      case 'chase': {
+        this.cd -= dt;
+        this.face = toP;
+        const mv = d > 75 ? 1 : d < 45 ? -0.6 : 0;
+        const strafe = Math.sin(this.bob * 0.16) * 0.7;
+        this.x += (Math.cos(toP) * mv - Math.sin(toP) * strafe) * s.spd * dt;
+        this.y += (Math.sin(toP) * mv + Math.cos(toP) * strafe) * s.spd * dt;
+        if (this.cd <= 0) {
+          const k = this.pickPattern(enraged ? [0, 1, 2, 2, 3] : [0, 1, 2, 3]);
+          this.startWindup(k, toP, run);
+          this.marks = [];
+          if (k === 3) {
+            const n = enraged ? 12 : 10;
+            const off = rand(0, TAU);
+            for (let i = 0; i < n; i++) {
+              const a = off + (i / n) * TAU;
+              this.marks.push(p.x + Math.cos(a) * 82, p.y + Math.sin(a) * 82);
+            }
+          }
+          if (k === 2 || k === 3) sfx.warn();
+        }
+        break;
+      }
+      case 'windup': {
+        const wu = [0.6, 0.8, 0.4, 1.0][this.pattern];
+        this.face = toP;
+        if (this.pattern === 0) this.atk += angleTo(this.atk, toP) * Math.min(1, dt * 6);
+        if (this.t >= wu) {
+          this.state = 'strike';
+          this.t = 0;
+          this.sub = 0;
+          this.struck = false;
+          if (this.pattern === 2) {
+            const a = rand(0, TAU);
+            this.marks = [p.x + Math.cos(a) * 30, p.y + Math.sin(a) * 30];
+          }
+        }
+        break;
+      }
+      case 'strike': {
+        if (this.pattern === 0) {
+          if (this.sub === 0) {
+            this.sub = 1;
+            const spread = enraged ? [-0.9, -0.45, 0, 0.45, 0.9] : [-0.5, 0, 0.5];
+            for (const o of spread) run.sawShot(this, this.atk + o);
+            run.fx.ring(this.x, this.y, this.r, this.r + 12, 0.2, s.color, 2);
+            sfx.swing('scythe');
+          }
+          if (this.t > 1.6) this.toRecover(0.6);
+        } else if (this.pattern === 1) {
+          const waves = enraged ? 4 : 3;
+          if (this.sub < waves && this.t >= this.sub * 0.5) {
+            run.fx.ring(this.x, this.y, 6, 40, 0.3, 0xe8f0ff, 3, 0.6);
+            run.fx.light(this.x, this.y, 80, 0xb0d8ff, 1, 0.22);
+            run.shake(5);
+            sfx.slam();
+            run.wave(this.x, this.y, this.r, 120, 150, this.dmg * 0.6, 0xc8e0ff);
+            const n = enraged ? 16 : 12;
+            for (let i = 0; i < n; i++) {
+              const a = (i / n) * TAU + this.sub * 0.2;
+              run.enemyShot(this.x, this.y, Math.cos(a) * 75, Math.sin(a) * 75, this.dmg * 0.4, 2.5, 0xe0e8ff, undefined, true);
+            }
+            this.sub++;
+          }
+          if (this.sub >= waves && this.t > waves * 0.5 + 0.3) this.toRecover(1.0);
+        } else if (this.pattern === 2) {
+          // mirror cuts: blink to a spot beside the player, then cut toward them
+          const step = this.blinkStep();
+          const k = this.t - this.sub * step;
+          if (this.marks.length && k >= step * 0.36) {
+            run.fx.sparks(this.x, this.y, 0, Math.PI, 6, 90, s.color, 0xffffff, 0.2);
+            this.x = this.marks[0];
+            this.y = this.marks[1];
+            this.marks = [];
+            this.atk = Math.atan2(p.y - this.y, p.x - this.x);
+            run.fx.flare(this.x, this.y, 7, 0xffffff, 0.08);
+            sfx.dash();
+          }
+          if (!this.marks.length && k < step * 0.36 + 0.2) this.atk += angleTo(this.atk, toP) * Math.min(1, dt * 8);
+          if (!this.struck && !this.marks.length && k >= step * 0.36 + 0.24) {
+            this.struck = true;
+            const side = this.sub % 2 ? -1 : 1;
+            run.fx.crescent(this.x, this.y, 30, this.atk - 1.3 * side, this.atk + 1.3 * side, 4, 0xffffff, 0.15);
+            sfx.swing('katana');
+            if (d < 42 && Math.abs(angleTo(this.atk, toP)) < 1.35) run.meleeStrike(this, this.dmg * 0.85, p.x, p.y);
+            if (this.state !== 'strike') break;
+          }
+          if (k >= step) {
+            this.sub++;
+            this.struck = false;
+            if (this.sub >= this.blinkHits()) {
+              this.toRecover(0.9);
+              break;
+            }
+            const a = rand(0, TAU);
+            this.marks = [p.x + Math.cos(a) * 30, p.y + Math.sin(a) * 30];
+          }
+        } else {
+          if (this.sub === 0) {
+            this.sub = 1;
+            for (let i = 0; i < this.marks.length; i += 2) {
+              const mx = this.marks[i], my = this.marks[i + 1];
+              const a = Math.atan2(this.ty - my, this.tx - mx);
+              run.enemyShot(mx, my, Math.cos(a) * 150, Math.sin(a) * 150, this.dmg * 0.5, 3, 0xf0f4ff, 'blade', true);
+              run.fx.flare(mx, my, 5, 0xe8f0ff, 0.08);
+            }
+            run.lobShot(this.x, this.y - this.r, this.tx, this.ty, this.dmg * 0.6, 0.9, 0xc8e0ff, 6);
+            this.marks = [];
+            sfx.enemyShot();
+          }
+          if (this.t > 1.0) this.toRecover(1.0);
+        }
+        break;
+      }
+      case 'recover':
+        this.bossRecover(enraged, [0.9, 1.5], [0.5, 0.9]);
+        break;
+      default:
+        break;
+    }
+  }
+
   // ---------------- bosses ----------------
   bossUpdate(run: Run, dt: number, d: number, toP: number) {
     const p = run.player;
@@ -760,8 +1195,77 @@ export class Enemy {
     }
     if (this.type === 'duelist' && this.state === 'strike' && this.pattern === 2 && this.t > GUARD_T - 0.4)
       g.ring(this.x, this.y, 46, 1, blink ? 0xffffff : 0xa070ff, 0.9);
+    // world 3: landing spots that show while the attack is already running
+    if (this.state === 'strike' && (this.type === 'crystal' || this.type === 'crown') && this.pattern === (this.type === 'crystal' ? 1 : 2) && this.marks.length >= 2) {
+      const step = this.blinkStep();
+      const ph = clamp((this.t - this.sub * step) / (step * (this.type === 'crystal' ? 0.55 : 0.36)), 0, 1);
+      const mx = this.marks[0], my = this.marks[1];
+      const R = this.type === 'crystal' ? this.r + 14 : 12;
+      g.disc(mx, my, R, this.type === 'crystal' ? 0x40c8ff : 0xb0c0ff, 0.08 + ph * 0.18, true);
+      g.ring(mx, my, R * (1 - ph) + 3, 1, 0xe0ffff, 0.9);
+      g.ring(mx, my, R, 1, blink && ph > 0.6 ? 0xffffff : 0x4a8ab0, 1);
+    }
+    if (this.type === 'blinker' && this.state === 'windup') {
+      const k3 = clamp(this.t / (this.spec.windup * this.wuMul), 0, 1);
+      const R = 9;
+      g.poly([this.tx, this.ty - R, this.tx + R * 0.7, this.ty, this.tx, this.ty + R, this.tx - R * 0.7, this.ty], 0x40c8ff, 0.1 + k3 * 0.2);
+      g.ring(this.tx, this.ty, R * (1.6 - k3) + 2, 1, blink && k3 > 0.6 ? 0xffffff : 0x7af0ff, 0.8);
+      g.line(this.x, this.y, this.tx, this.ty, 0x3a8ab0, 0.25 + k3 * 0.25);
+    }
     if (this.state !== 'windup' && !(this.state === 'air')) return;
     const k = clamp(this.t / this.spec.windup, 0, 1);
+    if (this.type === 'prism') {
+      const L = 210;
+      const ex = this.x + Math.cos(this.atk) * L, ey = this.y + Math.sin(this.atk) * L;
+      g.line(this.x, this.y, ex, ey, blink && k > 0.7 ? 0xffffff : 0x8a5ac0, 0.25 + k * 0.6);
+      g.glowLine(this.x, this.y, ex, ey, 2, 0xd8a8ff, 0.08 + 0.18 * k);
+      return;
+    }
+    if (this.type === 'frost') {
+      const R = this.elite ? 120 : 96;
+      g.disc(this.x, this.y, this.r + 8 + k * 10, 0x40b0ff, 0.06 + k * 0.12, true);
+      g.ring(this.x, this.y, this.r + 4 + k * (R - this.r), 1, blink && k > 0.6 ? 0xe0ffff : 0x3a7aa0, 0.7);
+      return;
+    }
+    if (this.type === 'crystal') {
+      const wu = [0.7, 0.45, 0.9, 0.8][this.pattern];
+      const k2 = clamp(this.t / wu, 0, 1);
+      if (this.pattern === 0) sector(g, this.x, this.y, 70, this.atk, 0.55, k2, blink);
+      else if (this.pattern === 2) {
+        const arms = this.hp < this.max * 0.5 ? 6 : 4;
+        for (let i = 0; i < arms; i++) {
+          const a = this.atk + (i * TAU) / arms;
+          g.line(this.x, this.y, this.x + Math.cos(a) * 120, this.y + Math.sin(a) * 120, blink && k2 > 0.6 ? 0xffffff : 0x3a8ab0, 0.3 + k2 * 0.5);
+        }
+      } else if (this.pattern === 3) {
+        for (let i = 0; i < this.marks.length; i += 2) {
+          g.disc(this.marks[i], this.marks[i + 1], 9, 0x40c8ff, 0.06 + k2 * 0.12, true);
+          g.ring(this.marks[i], this.marks[i + 1], 9, 1, blink && k2 > 0.6 ? 0xe0ffff : 0x3a7aa0, 0.9);
+        }
+      } else g.ring(this.x, this.y, this.r + 6 + k2 * 10, 1, blink ? 0xe0ffff : 0x3a7aa0, 0.8);
+      return;
+    }
+    if (this.type === 'crown') {
+      const wu = [0.6, 0.8, 0.4, 1.0][this.pattern];
+      const k2 = clamp(this.t / wu, 0, 1);
+      if (this.pattern === 0) {
+        const spread = this.hp < this.max * 0.5 ? [-0.9, -0.45, 0, 0.45, 0.9] : [-0.5, 0, 0.5];
+        for (const o of spread) {
+          const a = this.atk + o;
+          g.line(this.x, this.y, this.x + Math.cos(a) * 90, this.y + Math.sin(a) * 90, blink && k2 > 0.6 ? 0xffffff : 0x6a7ab0, 0.25 + k2 * 0.5);
+        }
+      } else if (this.pattern === 1) {
+        g.ring(this.x, this.y, this.r + 8 + k2 * 24, 1, blink ? 0xe8f0ff : 0x5a6aa0, 0.8);
+        g.disc(this.x, this.y, this.r + 10, 0x8aa8ff, 0.06 + k2 * 0.12, true);
+      } else if (this.pattern === 3) {
+        g.ring(this.tx, this.ty, 10 + (1 - k2) * 20, 1, blink ? 0xffffff : 0x8a9ad0, 0.9);
+        for (let i = 0; i < this.marks.length; i += 2) {
+          const mx = this.marks[i], my = this.marks[i + 1];
+          g.line(mx, my, mx + (this.tx - mx) * k2, my + (this.ty - my) * k2, 0x6a7ab0, 0.35 + k2 * 0.4);
+        }
+      }
+      return;
+    }
     if (this.type === 'golem') {
       const wu = [0.8, 0.95, 0.7][this.pattern];
       const k2 = clamp(this.t / wu, 0, 1);
@@ -1047,6 +1551,118 @@ export class Enemy {
             g.poly(rhomb(mx, my - 6 + bob2, 7, 1.8, 4, da), 0xf0ecff);
             g.glow(mx, my - 6 + bob2, 8, 0xb08aff, 0.5);
           }
+        break;
+      }
+      case 'blinker': {
+        // a thin crystal; it thins out to nothing while it blinks
+        let rr = r;
+        if (wind) rr = r * (1 - k * 0.75);
+        const a = this.state === 'strike' || wind ? this.atk : f;
+        if (rr > 0.6) {
+          g.poly(rhomb(x, y, rr * 1.6 + 1.2, rr * 0.75 + 1.2, rr * 1.1 + 1.2, a), outline);
+          g.poly(rhomb(x, y, rr * 1.6, rr * 0.75, rr * 1.1, a), body);
+          g.poly(rhomb(x, y, rr * 0.7, rr * 0.3, rr * 0.45, a), flash ? 0xffffff : 0xe8ffff);
+        }
+        if (this.state === 'strike' && this.t < 0.16) g.glow(x, y, 12, 0xe0ffff, 0.6);
+        g.glow(x, y, r * 2, c, 0.15);
+        break;
+      }
+      case 'orbiter': {
+        const rot = this.spin * 0.3;
+        ngon(g, x, y, r + 1.4, 6, rot, outline);
+        ngon(g, x, y, r, 6, rot, body);
+        ngon(g, x, y, r * 0.5, 6, -rot, dark);
+        g.px(x - 1, y - 2, lite);
+        // satellites: they leave one by one when it fires and grow back while it rests
+        const n = this.elite ? 5 : 3;
+        let shown = n;
+        if (this.state === 'strike') shown = Math.max(0, n - Math.floor(this.t / 0.14) - 1);
+        const grow = this.state === 'recover' ? clamp(this.t / Math.max(0.1, this.sub), 0, 1) : 1;
+        for (let i = 0; i < shown; i++) {
+          const oa = this.spin * 1.2 + (i * TAU) / n;
+          const ox = x + Math.cos(oa) * (r + 5), oy = y + Math.sin(oa) * (r + 5);
+          const sz = 1.6 * (this.state === 'recover' ? grow : 1) + (wind ? k * 0.6 : 0);
+          if (sz < 0.4) continue;
+          g.rect(ox - sz - 0.6, oy - sz - 0.6, sz * 2 + 1.2, sz * 2 + 1.2, outline);
+          g.rect(ox - sz, oy - sz, sz * 2, sz * 2, wind ? mix(lite, 0xffffff, k) : lite);
+        }
+        break;
+      }
+      case 'prism': {
+        const a = wind || this.state === 'strike' ? this.atk : f;
+        tri(g, x, y, r + 1.6, a, outline);
+        tri(g, x, y, r, a, body);
+        tri(g, x, y, r * 0.5, a, flash ? 0xffffff : 0xfff0ff);
+        if (wind) g.glow(x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8, 6 + k * 6, 0xf0d8ff, 0.3 + k * 0.5);
+        break;
+      }
+      case 'frost': {
+        const rot = this.spin * 0.05;
+        const swell = wind ? k * 1.5 : 0;
+        ngon(g, x, y, r + 1.8 + swell, 8, rot, outline);
+        ngon(g, x, y, r + swell, 8, rot, body);
+        ngon(g, x, y, r * 0.72, 8, rot + Math.PI / 8, dark);
+        star(g, x, y, r * 0.55, flash ? 0xffffff : 0xe8fbff, rot * 2);
+        g.glow(x, y, r * 1.6, c, 0.12 + swell * 0.15);
+        break;
+      }
+      case 'crystal': {
+        // a great faceted diamond; it shrinks to a glint when it blinks
+        const enr = this.hp < this.max * 0.5;
+        let rr = r;
+        if (this.state === 'strike' && this.pattern === 1) {
+          const step = this.blinkStep();
+          const ph = (this.t - this.sub * step) / step;
+          rr = ph < 0.55 ? r * Math.max(0.12, 1 - ph / 0.4) : r * Math.min(1, 0.3 + (ph - 0.55) * 4);
+        }
+        const hue = enr ? 0xbff8ff : c;
+        const rot = Math.sin(time * 0.8) * 0.15;
+        const dm = (R: number) => {
+          const ca = Math.cos(rot), sa = Math.sin(rot);
+          const pts = [0, -R * 1.25, R * 0.85, 0, 0, R * 1.25, -R * 0.85, 0];
+          const out: number[] = [];
+          for (let i = 0; i < 8; i += 2) out.push(x + pts[i] * ca - pts[i + 1] * sa, y + pts[i] * sa + pts[i + 1] * ca);
+          return out;
+        };
+        g.poly(dm(rr + 2), outline);
+        g.poly(dm(rr), flash ? 0xffffff : this.state === 'stun' ? 0x5a6a7a : 0x1c3a52);
+        g.poly(dm(rr * 0.82), flash ? 0xffffff : hue);
+        g.poly(dm(rr * 0.52), flash ? 0xffffff : 0x2a5a7a);
+        g.poly(dm(rr * 0.26), flash ? 0xffffff : 0xf0ffff);
+        // facet lines
+        g.line(x - rr * 0.85, y, x + rr * 0.85, y, mix(hue, 0xffffff, 0.4), 0.6);
+        // shards hovering around it
+        for (let i = 0; i < (enr ? 6 : 4); i++) {
+          const oa = time * (enr ? 1.6 : 1.1) + (i * TAU) / (enr ? 6 : 4);
+          const ox = x + Math.cos(oa) * (rr + 9), oy = y + Math.sin(oa) * (rr + 9) * 0.7;
+          diamond(g, ox, oy, 2.6, hue);
+        }
+        g.glow(x, y, rr * 1.8, hue, 0.2 + (wind ? 0.3 : 0));
+        break;
+      }
+      case 'crown': {
+        // a dark octagonal core in a ring of orbiting cubes
+        const enr = this.hp < this.max * 0.5;
+        const hue = enr ? 0xffb0d8 : c;
+        const rot = this.spin * 0.06;
+        ngon(g, x, y, r + 2, 8, rot, outline);
+        ngon(g, x, y, r, 8, rot, flash ? 0xffffff : this.state === 'stun' ? 0x4a4a5a : 0x22263a);
+        ngonRing(g, x, y, r - 1, 8, rot, hue, 0.9);
+        ngon(g, x, y, r * 0.55, 4, -rot * 2 + Math.PI / 4, flash ? 0xffffff : hue);
+        ngon(g, x, y, r * 0.25, 4, rot * 3, flash ? 0xffffff : 0xffffff);
+        // the satellites: fewer while they're out as saws
+        const n = 6;
+        const out = this.state === 'strike' && this.pattern === 0 && this.t < 1.4 ? (enr ? 5 : 3) : 0;
+        const spin = time * (enr ? 1.5 : 1);
+        for (let i = out; i < n; i++) {
+          const oa = spin + (i * TAU) / n;
+          const ox = x + Math.cos(oa) * (r + 9), oy = y + Math.sin(oa) * (r + 9) * 0.75;
+          g.rect(ox - 2.6, oy - 2.6, 5.2, 5.2, outline);
+          g.rect(ox - 2, oy - 2, 4, 4, flash ? 0xffffff : hue);
+          g.px(ox - 1, oy - 1, 0xffffff);
+        }
+        if (this.state === 'strike' && this.pattern === 2 && this.struck) g.glowLine(x, y, x + Math.cos(this.atk) * r * 2, y + Math.sin(this.atk) * r * 2, 3, hue, 0.4);
+        g.glow(x, y, r * 2, hue, 0.15 + (wind ? 0.3 : 0));
         break;
       }
       case 'dummy': {

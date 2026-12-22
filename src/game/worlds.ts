@@ -65,6 +65,29 @@ export const WORLDS: WorldDef[] = [
     swarm: ['splitter', 'lancer'],
     floor: { a: 0x1c1614, b: 0x201916, line: 0x0e0a09, hi: 0x2c221d, seam: 0xff6a20, glow: 0xff7a2a },
   },
+  {
+    id: 3,
+    name: '서리 첨탑',
+    sub: '빛이 얼어붙은 수정 탑 꼭대기',
+    hp: 2.0,
+    gold: 2.4,
+    boss1: { type: 'crystal', name: '서리 수정', color: '#bff8ff', bar: '#5ad8ff', hp: 4600 },
+    boss2: { type: 'crown', name: '빙결의 왕관', color: '#e8ecff', bar: '#9aa8ff', hp: 9600 },
+    music: { battle: 'battle', boss1: 'boss3', boss2: 'boss2' },
+    pool: [
+      ['shard', 0, 8, 0],
+      ['runner', 0, 3, 0],
+      ['blinker', 20, 4, 0.6],
+      ['orbiter', 45, 2.6, 0.5],
+      ['prism', 80, 1.6, 0.45],
+      ['frost', 120, 1.2, 0.4],
+      ['lancer', 150, 2, 0.4],
+      ['brute', 230, 0.6, 0.3],
+    ],
+    elites: (t) => (t > 200 ? ['frost', 'blinker', 'orbiter', 'prism', 'lancer'] : t > 90 ? ['blinker', 'orbiter', 'frost'] : ['shard', 'blinker']),
+    swarm: ['shard', 'blinker'],
+    floor: { a: 0x141a26, b: 0x172030, line: 0x0a0e18, hi: 0x22304a, seam: 0x7ae8ff, glow: 0x5ad0ff },
+  },
 ];
 
 export const worldById = (id: number) => WORLDS.find((w) => w.id === id) ?? WORLDS[0];

@@ -15,7 +15,7 @@ export class Matchmaker {
 
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
-    const world = Math.max(1, Math.min(2, Number(url.searchParams.get('world')) || 1));
+    const world = Math.max(1, Math.min(3, Number(url.searchParams.get('world')) || 1));
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
     server.accept();

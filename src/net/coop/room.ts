@@ -48,7 +48,7 @@ export class RoomCore {
       seat = this.seats.findIndex((s) => !s);
       if (seat < 0) return { error: 'full' };
       // the first one in picks the world
-      if (this.seats.every((s) => !s) && this.phase === 'waiting') this.world = Math.max(1, Math.min(2, world || 1));
+      if (this.seats.every((s) => !s) && this.phase === 'waiting') this.world = Math.max(1, Math.min(3, world || 1));
       this.seats[seat] = { token: token(), load, online: true, droppedAt: 0 };
     }
     const info = this.seats[seat]!;
