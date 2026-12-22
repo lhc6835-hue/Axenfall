@@ -93,7 +93,7 @@ export type CMsg =
   | { k: 'atk'; a: number }
   | { k: 'skill'; i: number; a: number }
   | { k: 'hit'; id: number; d: number; kx: number; ky: number; st?: number }
-  | { k: 'parry'; id: number; pf: boolean; d: number; a: number }
+  | { k: 'parry'; id: number; pf: boolean; d: number; a: number; /** extra stance this blade breaks off a king */ x?: number }
   | { k: 'refl'; sid: number; pf: boolean }
   | { k: 'shit'; sid: number }
   | { k: 'down' }

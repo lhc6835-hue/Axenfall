@@ -376,3 +376,42 @@ def ui():
     r('start_3', lambda: [S('bell/bell1', .6, .6, d=2.6), S('amb/eerie_wind', .6, 1.1, ss=3, d=2.8, fi=.4, fo=1), S('kit/shimmer-long-soft', .6, .9, at=.3), S('kar/frame_drum_16', .7, .8, at=.9, d=1.2)], .17, room=(.4, 1.2))
     r('down_mate', lambda: [S('oga/shade7', .3, .8, d=.8), S('sk/muffled-sub-drop', .8, 1.0, d=1.2), B([330, 392], 1.1, .6, dec=.4, seed=205)], .16)
     r('revive', lambda: [S('sk/magical-appearance-poof', .5, 1.0, d=1.0), B([523, 784, 1047, 1568], 1.5, .8, a=.03, dec=.55, seed=206), S('pl/heal-2', .4, 1.0, d=1.4)], .15, room=(.3, .8))
+    # ------------------------------------------------------------------ weapons for the last world
+    # slayer: a vault door slammed by gunpowder
+    r('shot_slayer', lambda: [S('bang/cannon_03', .9, 1.15, d=.7), S('cur/shot_sniper', .8, .7, d=.7), S('k/impactMetal_heavy_002', .45, .8, at=.01, d=.3), S('sfx1/gong_01', .22, 1.3, at=.02, d=1.2), T(130, 34, .4, 1, dec=.11)], .23, room=(.2, .7))
+    for i, (a, b) in enumerate(((1.0, 'slime/slime_01'), (1.1, 'slime/slime_05')), 1):
+        r(f'shot_leech{i}', lambda a=a, b=b: [S('cur/shot_smg', .8, .82 * a, hp=250), S(b, .5, 1.7 * a, d=.12), T(300 * a, 120, .07, .6, dec=.025)], .13)
+    r('shot_meteor', lambda: [S('pl/grenade-launch-1', .6, .75), S('rpg/spell_fire_03', .8, .8, d=.5), S('bang/cannon_04', .9, .85, d=.45, lp=1600), S('bfh/rock_falling_03', .3, 1.3, d=.3)], .21)
+    r('shot_lord', lambda: [S('kit/cinematic-drum-big', .9, 1.3, d=.6), S('k/impactPlank_medium_000', .7, .7, d=.3), S('cur/shot_cannon', .7, .85, d=.5), T(150, 40, .3, 1, wave='sq', dec=.08)], .22, lp=6500)
+    r('shot_dusk', lambda: [S('oga/sword-unsheathe5', .6, 1.5, d=.3), S('cur/shot_revolver', .55, 1.25, d=.3), B([1245, 1865, 2794], .5, .4, dec=.14, seed=601), S('woosh/Whistle 5', .4, 1.4, d=.25)], .17, room=(.15, .35))
+    for i, a in enumerate((1.0, 1.06), 1):
+        r(f'shot_rime{i}', lambda a=a: [T(1850 * a, 1760 * a, .13, .5, wave='tri', a=.006, dec=.12, vib=.02, vibr=46), T(620 * a, 600 * a, .13, .5, wave='saw', a=.006, dec=.12), N(.13, .35, a=.01, hp=4200, dec=.1, seed=602), S('k/impactGlass_light_001', .2, 1.7 * a, d=.1)], .08, lp=9000)
+    r('shot_origin_gun', lambda: [S('sk/crisp-block-click', .8, .7, d=.12), S('cur/shot_rifle', .6, .8, d=.2), B([587, 880, 1175], .45, .55, dec=.13, seed=603), T(210, 80, .12, .8, dec=.04)], .16, room=(.12, .3))
+    r('boom_lord', lambda: [S('bfh/rock_breaking_01', .7, .9, d=.6), S('bang/bang_04', .8, 1.1, d=.6), T(110, 32, .4, 1, dec=.12), S('k/impactPlank_medium_000', .5, .6, at=.05, d=.3)], .2)
+    r('boom_origin', lambda: [B([784, 988, 1175, 1568], 1.0, .7, dec=.28, seed=604), S('kit/cinematic-drum-massive', .7, 1.4, d=.5), S('k/impactGlass_heavy_002', .35, 1.2, d=.4), S('sk/crisp-block-click', .6, .6, d=.12)], .19, room=(.2, .6))
+    r('moon_skip', lambda: [S('wf/ric1', .5, 1.3, d=.2), B([1865, 2489], .3, .5, dec=.09, seed=605)], .1)
+    r('piece_lock', lambda: [S('sk/crisp-block-click', .9, .9, d=.1), B([1175, 1568], .3, .4, dec=.1, seed=606)], .11)
+    r('meteor_tail', lambda: [S('bang/bang_06', .8, 1.25, d=.4, lp=3000), S('rpg/spell_fire_05', .5, 1.2, d=.35), T(140, 50, .2, .7, dec=.06)], .16)
+    r('thunder_arc', lambda: [S('wf/electrobolt_strong', .8, 1.2, d=.4), crackle(.3, .7, rate_=160, dec=.1, seed=607), T(3200, 140, .16, .6, wave='saw', dec=.05), S('bang/fw_05', .4, .9, d=.4)], .17, room=(.15, .5))
+    r('block_rise', lambda: [T(95, 210, .14, .9, a=.01, dec=.08), S('bfh/rock_falling_05', .7, .9, d=.3), S('sk/crisp-block-click', .4, .6, d=.1)], .16)
+    r('moon_cut', lambda: [S('woosh/Whistle 6', .8, 1.15, d=.45), S('woosh/Twirl 2', .5, 1.2, at=.08, d=.35), B([932, 1397], .5, .3, at=.05, dec=.18, seed=608)], .12, room=(.2, .4))
+    r('spike_crown', lambda: [S('bfh/glass_breaking_03', .7, 1.3, d=.5), S('bfh/glass_breaking_06', .4, 1.6, at=.05, d=.5), N(.3, .5, sweep=(1200, 7000), dec=.12, seed=609), T(260, 90, .16, .6, dec=.05)], .15, room=(.2, .5))
+    r('line_wipe', lambda: [B([1047, 1319, 1568, 2093], .7, .7, dec=.22, seed=610), S('kit/whoosh-fast-medium', .6, 1.2), S('sk/crisp-block-click', .5, .8, d=.1), T(170, 60, .18, .7, dec=.05)], .16, room=(.2, .5))
+    # blades
+    for i in (1, 2):
+        k = 1 + (i - 1) * .06
+        r(f'sw_mace{i}', lambda i=i, k=k: [S(f'chair/Woom {i + 2}', 1, 1.0 * k, d=.4, lp=1200), S('rpg/chain_02', .3, 1.2 * k, at=.02, d=.3), S(f'woosh/Twirl {i}', .4, .85, d=.35)], .17)
+        r(f'sw_fang{i}', lambda i=i, k=k: [S('knife/Big Knife - Unsheath 2', .6, 1.6 * k, d=.22, hp=1500), S(f'woosh/Classic Swish {i + 1}', .7, 1.6 * k, d=.2), S('oga/shade7', .16, 1.9, d=.25)], .13)
+        r(f'sw_thunder{i}', lambda i=i, k=k: [S(f'woosh/Twirl {i}', .9, 1.0 * k, d=.45), crackle(.36, .5, at=.03, rate_=70, dec=.2, seed=620 + i), T(110 * k, 170 * k, .3, .4, wave='saw', a=.05, dec=.2, vib=.05, vibr=50)], .15, lp=8000)
+        r(f'sw_lordblade{i}', lambda i=i, k=k: [S(f'chair/Woom {i}', 1, .7 * k, d=.6, lp=900), S('kar/big_metal_rods', .16, .8 * k, at=.05, d=.5), S(f'woosh/Classic Swish {i}', .7, .6, d=.5), T(70, 45, .4, .5, dec=.2)], .19)
+        r(f'sw_duskblade{i}', lambda i=i, k=k: [S('oga/sword-unsheathe', .6, 1.3 * k, d=.4), S(f'woosh/Whistle {i + 4}', .5, 1.1, d=.35), B([698 * k, 1047 * k, 1568 * k], .6, .3, at=.03, dec=.22, seed=630 + i)], .15, room=(.2, .4))
+        r(f'sw_rimespear{i}', lambda i=i, k=k: [S(f'woosh/Classic Swish {i + 1}', .8, 1.0, d=.3), S('k/impactGlass_light_001', .5, 1.2 * k, at=.02, d=.2), S('kit/shimmer-short-soft', .4, 1.4 * k, at=.02)], .14, room=(.15, .35))
+        r(f'sw_originblade{i}', lambda i=i, k=k: [S('kit/swish-medium', .8, .85), B([523 * k, 784 * k, 1047 * k], .5, .55, dec=.17, seed=640 + i), S('sk/crisp-block-click', .4, .9, d=.08)], .15, room=(.15, .35))
+    # reloads: a vial, a block of ice, a stick of cells
+    r('rl_vial_out', lambda: [S('bottle/Plop - Airy 1', .8, 1.0, d=.3), S('k/impactGlass_light_001', .5, 1.0, d=.2)], .1)
+    r('rl_vial_in', lambda: [S('k/impactGlass_light_001', .7, .8, d=.2), S('slime/slime_01', .5, 1.2, at=.04, d=.3), S('sk/crisp-block-click', .3, 1.2, d=.08)], .1)
+    r('rl_ice_out', lambda: [S('misc/Hiss1', .6, 1.4, d=.5), S('k/impactGlass_medium_001', .4, .8, d=.3)], .1)
+    r('rl_ice_in', lambda: [S('kit/shimmer-short-sparkle', .5, 1.0, d=.5), S('k/impactGlass_medium_003', .4, .7, d=.3)], .1)
+    r('rl_cell_out', lambda: [S('sk/crisp-block-click', .9, .6, d=.12), S('k/impactMetal_medium_003', .3, .8, d=.15)], .1)
+    r('rl_cell_in', lambda: [S('sk/crisp-block-click', .9, .8, d=.12), B([880, 1175], .35, .4, at=.02, dec=.12, seed=650)], .11)
+    r('relic_get', lambda: [S('sfx1/gong_01', .5, .9, d=2.0), B([523, 784, 1047, 1319, 1568], 2.0, .8, at=.1, dec=.7, seed=651), S('kit/shimmer-long-sparkle', .5, .9, at=.1), S('kit/cinematic-drum-massive', .6, 1.1)], .2, room=(.35, 1.2), fo=.6)

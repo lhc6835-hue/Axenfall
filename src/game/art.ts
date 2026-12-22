@@ -3,6 +3,7 @@
 import { Gfx, Xf } from '../engine/gfx';
 import { TAU, hash2, hsv, mix } from '../engine/math';
 import type { GunLook, SkinDef, SwordLook } from './data';
+import { drawRelicGun, drawRelicSword } from './relicArt';
 
 // palette
 const K = {
@@ -55,6 +56,13 @@ export const blankPose = (): GunPose => ({
 });
 
 export const MUZZLE: Record<GunLook, [number, number]> = {
+  slayer: [31.5, -3.4],
+  leech: [16, -2.9],
+  meteor: [20.5, -4.6],
+  lord: [15.2, -5],
+  dusk: [15, -4.2],
+  rime: [14.5, -3.1],
+  origin: [18.5, -2.9],
   mpistol: [12, -3],
   flare: [10.5, -3.2],
   nailgun: [13.5, -2.8],
@@ -84,6 +92,7 @@ export const MUZZLE: Record<GunLook, [number, number]> = {
 };
 /** where casings leave the gun */
 export const PORT: Record<GunLook, [number, number]> = {
+  slayer: [-1, -5], leech: [5, -5], meteor: [2, -5], lord: [4, -7], dusk: [1, -3], rime: [2, -5], origin: [3, -5],
   mpistol: [3, -4], flare: [1, -4], nailgun: [5, -4], crossbow: [3, -3], harpoon: [-1, -5], blunder: [-1, -5], tesla: [2, -5],
   drum: [3, -5], dragon: [-2, -2], nova: [-4, -4], void: [-1, -4],
   pistol: [3, -4], revolver: [1, -3], smg: [4, -4], shotgun: [1, -4], sniper: [-1, -4], minigun: [-2, -2], railgun: [-4, -4],
@@ -100,6 +109,10 @@ export function hand(x: Xf, u: number, v: number, c: number) {
 
 export function drawGun(x: Xf, kind: GunLook, p: GunPose, time: number) {
   const g = x.g;
+  if (drawRelicGun(x, kind, p, time)) {
+    if (p.hand2) hand(x, p.hand2[0], p.hand2[1], p.handC);
+    return;
+  }
   switch (kind) {
     case 'mpistol': {
       const s = -p.slide * 3;
@@ -654,6 +667,13 @@ export function drawGun(x: Xf, kind: GunLook, p: GunPose, time: number) {
 
 // ---------------- swords ----------------
 export const BLADE_LEN: Record<SwordLook, number> = {
+  mace: 21,
+  fang: 25,
+  thunder: 24,
+  lordblade: 30,
+  duskblade: 24,
+  rimespear: 34,
+  originblade: 25,
   tanto: 10,
   gladius: 16,
   axe: 16,
@@ -684,6 +704,7 @@ export const BLADE_LEN: Record<SwordLook, number> = {
 export function drawSword(x: Xf, kind: SwordLook, color: number, time: number, sheathed = false, amt = 1, chainOut = false) {
   const hi = mix(color, 0xffffff, 0.6);
   const lo = mix(color, 0x202030, 0.45);
+  if (drawRelicSword(x, kind, color, time, sheathed)) return;
   switch (kind) {
     case 'tanto': {
       x.q(-4.5, -1, 4.5, 2, 0x2a1e2a);

@@ -72,6 +72,37 @@ export const CUES = rows({
   land_bolt: ['land_bolt', 2, 'tick', 0.42, 60, 2, 0.12],
   land_arc: ['land_arc', 2, 'tick', 0.42, 60, 2, 0.12],
   land_void: ['land_void', 1, 'tick', 0.42, 60, 2, 0.12],
+  shot_slayer: ['shot_slayer', 1, 'gun', 0.72, 35, 4, 0.04],
+  shot_meteor: ['shot_meteor', 1, 'gun', 0.72, 35, 4, 0.04],
+  shot_lord: ['shot_lord', 1, 'gun', 0.72, 35, 4, 0.04],
+  shot_dusk: ['shot_dusk', 1, 'gun', 0.72, 35, 4, 0.04],
+  shot_leech: ['shot_leech', 2, 'gun', 0.55, 45, 4, 0.04],
+  shot_rime: ['shot_rime', 2, 'gun', 0.5, 45, 3, 0.02],
+  shot_origin_gun: ['shot_origin_gun', 1, 'gun', 0.6, 45, 4, 0.04],
+  boom_lord: ['boom_lord', 1, 'boom', 0.8, 60, 3, 0.06],
+  boom_origin: ['boom_origin', 1, 'boom', 0.8, 60, 2, 0.03],
+  moon_skip: ['moon_skip', 1, 'tick', 0.6, 50, 3, 0.12],
+  piece_lock: ['piece_lock', 1, 'tick', 0.7, 40, 3, 0.02],
+  meteor_tail: ['meteor_tail', 1, 'boom', 0.7, 60, 3, 0.08],
+  thunder_arc: ['thunder_arc', 1, 'sword', 0.75, 40, 3, 0.06],
+  block_rise: ['block_rise', 1, 'sword', 0.7, 35, 4, 0.03],
+  moon_cut: ['moon_cut', 1, 'sword', 0.6, 60, 2, 0.04],
+  spike_crown: ['spike_crown', 1, 'sword', 0.75, 60, 2, 0.05],
+  line_wipe: ['line_wipe', 1, 'sword', 0.7, 60, 2, 0.02],
+  sw_mace: ['sw_mace', 2, 'sword', 0.85, 30, 3, 0.04],
+  sw_fang: ['sw_fang', 2, 'sword', 0.85, 30, 3, 0.04],
+  sw_thunder: ['sw_thunder', 2, 'sword', 0.85, 30, 3, 0.04],
+  sw_lordblade: ['sw_lordblade', 2, 'sword', 0.85, 30, 3, 0.04],
+  sw_duskblade: ['sw_duskblade', 2, 'sword', 0.85, 30, 3, 0.04],
+  sw_rimespear: ['sw_rimespear', 2, 'sword', 0.85, 30, 3, 0.04],
+  sw_originblade: ['sw_originblade', 2, 'sword', 0.85, 30, 3, 0.04],
+  rl_vial_out: ['rl_vial_out', 1, 'foley', 0.8, 60, 2, 0.03],
+  rl_vial_in: ['rl_vial_in', 1, 'foley', 0.8, 60, 2, 0.03],
+  rl_ice_out: ['rl_ice_out', 1, 'foley', 0.8, 60, 2, 0.03],
+  rl_ice_in: ['rl_ice_in', 1, 'foley', 0.8, 60, 2, 0.03],
+  rl_cell_out: ['rl_cell_out', 1, 'foley', 0.8, 60, 2, 0.03],
+  rl_cell_in: ['rl_cell_in', 1, 'foley', 0.8, 60, 2, 0.03],
+  relic_get: ['relic_get', 1, 'big', 0.9, 500, 1, 0],
   sw_dagger: ['sw_dagger', 2, 'sword', 0.85, 30, 3, 0.04],
   sw_tanto: ['sw_tanto', 2, 'sword', 0.85, 30, 3, 0.04],
   sw_longsword: ['sw_longsword', 2, 'sword', 0.85, 30, 3, 0.04],
@@ -271,11 +302,12 @@ const GUN_LOOKS: Record<string, Cue> = {
   derringer: 'gun_derringer', lever: 'gun_lever', rifle: 'gun_rifle', laser: 'gun_laser', dbarrel: 'gun_dbarrel', cannon: 'gun_cannon', musket: 'gun_musket',
   launcher: 'shot_launcher', mpistol: 'shot_mpistol', flare: 'shot_flare', nailgun: 'shot_nail', crossbow: 'shot_crossbow', harpoon: 'shot_harpoon',
   blunder: 'shot_blunder', tesla: 'shot_tesla', drum: 'shot_drum', dragon: 'shot_dragon', nova: 'shot_nova', void: 'shot_void',
+  slayer: 'shot_slayer', leech: 'shot_leech', meteor: 'shot_meteor', lord: 'shot_lord', dusk: 'shot_dusk', rime: 'shot_rime', origin: 'shot_origin_gun',
 };
 export const gunCue = (look: string): Cue => GUN_LOOKS[look] ?? 'gun_pistol';
 
 const LAND: Record<string, Cue> = {
-  nailgun: 'land_bolt', crossbow: 'land_bolt', harpoon: 'land_bolt', tesla: 'land_arc', laser: 'land_arc', railgun: 'land_arc', nova: 'land_arc', void: 'land_void',
+  nailgun: 'land_bolt', crossbow: 'land_bolt', harpoon: 'land_bolt', tesla: 'land_arc', laser: 'land_arc', railgun: 'land_arc', nova: 'land_arc', void: 'land_void', rime: 'land_arc',
 };
 export const landCue = (look: string): Cue => LAND[look] ?? 'land_lead';
 
@@ -288,6 +320,7 @@ const CUTS: Record<string, Cue> = {
   greatsword: 'cut_heavy', halberd: 'cut_heavy', hammer: 'cut_blunt', axe: 'cut_chop', cleaver: 'cut_chop',
   rapier: 'cut_stab', katar: 'cut_stab', spear: 'cut_stab', chainsword: 'cut_saw', whip: 'cut_whip',
   flamberge: 'cut_burn', plasma: 'cut_burn', voidblade: 'cut_void', starblade: 'cut_star',
+  mace: 'cut_blunt', fang: 'cut_stab', thunder: 'cut_light', lordblade: 'cut_heavy', duskblade: 'cut_long', rimespear: 'cut_stab', originblade: 'cut_star',
 };
 export const cutCue = (look: string): Cue => CUTS[look] ?? 'cut_long';
 

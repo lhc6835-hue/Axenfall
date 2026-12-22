@@ -244,6 +244,8 @@ class Sfx {
   explode(look: string) {
     if (look === 'flare') this.cue('boom_flare');
     else if (look === 'nova') this.cue('boom_nova');
+    else if (look === 'lord') this.cue('boom_lord');
+    else if (look === 'origin') this.cue('boom_origin');
     else this.cue('boom_shell');
     this.duckMusic(0.3, 0.15);
   }

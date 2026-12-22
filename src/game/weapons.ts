@@ -54,6 +54,9 @@ const FLOURISH = 0.85;
 const PARTS: Partial<Record<GunLook, Partial<Record<SfxName, Cue | null>>>> = {
   nailgun: { smg_out: 'rl_nail_out', smg_in: 'rl_nail_in' },
   crossbow: { bolt_up: null, bolt_back: 'rl_bow_draw', clip: 'rl_bow_load', shell_in: null, bolt_fwd: 'rl_bow_set', bolt_down: null },
+  leech: { smg_out: 'rl_vial_out', smg_in: 'rl_vial_in' },
+  rime: { vent: 'rl_ice_out', cool: 'rl_ice_in' },
+  origin: { ar_out: 'rl_cell_out', ar_in: 'rl_cell_in' },
   tesla: { vent: 'rl_coil_out', cool: 'rl_coil_in' },
   dragon: { box_out: 'rl_fuel_out', box_in: 'rl_fuel_in', belt: null },
   void: { bolt_up: null, bolt_back: 'rl_void_a', clip: null, shell_in: null, bolt_fwd: 'rl_void_b', bolt_down: null },
@@ -320,6 +323,7 @@ export class GunCtl {
       const crit = this.critShots > 0 || Math.random() < def.crit + run.mods.crit;
       // a bullet keeps going to the edge of the screen; only shells (splash) burst at their set range
       const reach = def.splash ? def.range : Math.max(def.range, this.screenReach(mx, my, a));
+      if (run.arms.fire(this, mx, my, a, crit, run.mods.ricochet)) continue;
       if (this.ray(mx, my, a, reach, pierce, crit, run.mods.ricochet + (def.bounce ?? 0), def.tracer)) anyKill = true;
     }
     if (this.critShots > 0) this.critShots--;
@@ -473,6 +477,7 @@ export class GunCtl {
       run.shake(6);
       run.hitstop(0.05);
     }
+    if (gunLook(this.def) === 'meteor') run.arms.meteors(x, y, this.dmg() * 0.4, this.puppet);
     sfx.explode(gunLook(this.def));
     return killed;
   }
@@ -1154,6 +1159,12 @@ const MOVES_LOOK: Partial<Record<SwordLook, Move[]>> = {
     // the big one: raised high, a pause at the top, then the whole weight comes down
     { m: 'arc', dir: 'down', span: 2.2, bias: -0.1, cock: 0.55, rIn: 3, rOut: 10, tw: 1.6, ts: 1.15, dmg: 1.8, fin: true },
   ],
+  // a square head on a short haft: up, over, and through
+  mace: [
+    { m: 'arc', dir: 'down', span: 1.8, bias: -0.1, cock: 0.35, rIn: 4, rOut: 9, bulge: 1 },
+    { m: 'arc', dir: 'up', span: 1.8, bias: -0.05, cock: 0.25, rIn: 5, rOut: 9, bulge: 2 },
+    { m: 'arc', dir: 'down', span: 2.2, bias: -0.1, cock: 0.6, rIn: 3, rOut: 10, tw: 1.4, dmg: 1.7, fin: true },
+  ],
   axe: [
     { m: 'arc', dir: 'down', span: 1.6, bias: -0.1, cock: 0.35, rIn: 5, rOut: 9, bulge: 1 },
     { m: 'arc', dir: 'alt', span: 1.7, bias: -0.05, cock: 0.25, rIn: 6, rOut: 9, bulge: 2 },
@@ -1241,6 +1252,7 @@ const LEAN: Record<SwordKind, number> = {
 };
 /** where the hand sits on the weapon (local x) */
 const GRIP: Record<SwordLook, number> = {
+  mace: -3.5, fang: -2.5, thunder: 0, lordblade: -3.5, duskblade: -3.5, rimespear: 0, originblade: -2.8,
   tanto: -2.5, gladius: -2.5, axe: -3.5, halberd: 0, hammer: -3, flamberge: -3, chainsword: -2.5, glaive: -2, voidblade: -3, starblade: -2,
   dagger: -2.5, longsword: -2.5, rapier: -2.5, katana: -3, greatsword: -3, scythe: -2,
   saber: -2.5, cleaver: -2.5, katar: -1, spear: 0, nodachi: -4, twinblade: 0, whip: -2.5, plasma: -2,
@@ -1275,7 +1287,7 @@ const PULL_T = 0.14;
 const SHEATH_T = 0.34;
 
 /** looks that eject nothing when cycled or reloaded */
-const NO_BRASS: Partial<Record<GunLook, true>> = { crossbow: true, harpoon: true, tesla: true, nailgun: true, nova: true, flare: true };
+const NO_BRASS: Partial<Record<GunLook, true>> = { crossbow: true, harpoon: true, tesla: true, nailgun: true, nova: true, flare: true, leech: true, meteor: true, lord: true, dusk: true, rime: true, origin: true };
 
 const HEAVY: Partial<Record<SwordKind, true>> = { greatsword: true, scythe: true, cleaver: true, nodachi: true };
 const WHIP_N = 10;
@@ -1722,7 +1734,9 @@ export class SwordCtl {
           if (mv.hop === 1) this.hop = 1;
           if (mo === 'whip') this.resetChain();
           if (this.run.player && !this.puppet) this.run.player.swingFeel(this.aim, this.side, !!HEAVY[k], !!mv.fin);
-          if (def.wave && !this.puppet) {
+          const wk = def.waveKind;
+          if (def.wave && wk && wk !== 'rift' && wk !== 'stars') this.run.arms.cut(wk, px, py, this.aim, this.dmg() * def.wave * (mv.dmg ?? 1), def.color, this.puppet);
+          else if (def.wave && !this.puppet) {
             const wd = this.dmg() * def.wave * (mv.dmg ?? 1);
             if (def.waveKind === 'rift') this.run.rift(px, py, this.aim, wd, def.color);
             else if (def.waveKind === 'stars') this.run.starShards(px, py, this.aim, wd, def.color);
@@ -1988,7 +2002,7 @@ export class SwordCtl {
     }
     if ((k === 'katana' || k === 'nodachi' || k === 'plasma') && mv.span < 6) {
       const [from, to] = this.path();
-      fx.crescent(px, py, this.reach() * 0.8, this.aim + from, this.aim + to, k === 'nodachi' ? 4 : 3, k === 'plasma' ? def.color : 0xbfe4ff, 0.28);
+      fx.crescent(px, py, this.reach() * 0.8, this.aim + from, this.aim + to, k === 'nodachi' ? 4 : 3, k === 'plasma' || def.look === 'duskblade' ? def.color : 0xbfe4ff, 0.28);
     }
     // spinning finishers leave a ring of wind behind
     if (mv.span >= 6 && mv.m !== 'whip') fx.ring(px, py, this.reach() * 0.5, this.reach() * (mv.reach ?? 1) * 1.05, 0.28, def.color, 2);

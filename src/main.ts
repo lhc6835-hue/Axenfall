@@ -4,7 +4,7 @@ import { cloud, initCloud, submitScore } from './net/cloud';
 import { sfx } from './engine/audio';
 import { clamp, hex } from './engine/math';
 import { GUNS, SWORDS, gunById, jobById, skinById, swordById, type GunDef, type JobDef, type SkinDef, type SwordDef } from './game/data';
-import { persist, restock, save } from './game/save';
+import { claimRelics, persist, restock, save } from './game/save';
 import { Run, type Loadout, type RunResult } from './game/run';
 import { drawHud, type Banner } from './ui/hud';
 import { bossInfo, LAST_WORLD, WORLDS, worldById } from './game/worlds';
@@ -361,6 +361,9 @@ function finishRun(r: RunResult) {
     } else if (r.world === LAST_WORLD) note = '모든 월드 클리어 · 이야기가 끝났다';
   }
   save.gold += r.gold + bonus;
+  // the kings of the last world leave their relics behind, even when the run is lost afterwards
+  const spoils = r.world === LAST_WORLD ? claimRelics(run.bossDone.map((d, i) => d || (r.won && i === run.bossDone.length - 1))) : [];
+  if (spoils.length) sfx.cue('relic_get', 1, 1, 0.5);
   save.runs++;
   if (r.time > save.best.time) save.best.time = r.time;
   if (r.kills > save.best.kills) save.best.kills = r.kills;
@@ -385,6 +388,7 @@ function finishRun(r: RunResult) {
     r,
     bonus,
     note,
+    spoils,
     toLobby,
     coop && link === coop
       ? {

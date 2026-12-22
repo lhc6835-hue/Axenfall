@@ -212,7 +212,7 @@ export class CoopSim {
         if (!e || e.untouchable()) break;
         if (e.risen && e.boss) {
           // a risen king keeps its feet until its stance is broken
-          e.poise -= m.pf ? 2 : 1;
+          e.poise -= (m.pf ? 2 : 1) + (m.x ? 1 : 0);
           if (e.poise <= 0) {
             e.stun = BROKEN_T;
             e.state = 'stun';

@@ -1,3 +1,4 @@
+import { Arsenal } from './arsenal';
 import { Gfx } from '../engine/gfx';
 import { TAU, angDiff, clamp, hash2, mix, rand, randi } from '../engine/math';
 import { drawAir, drawGround } from './floor/draw';
@@ -161,6 +162,11 @@ export class Run {
   won = false;
   boss: Enemy | null = null;
   bossDone: boolean[];
+  /** what the weapons of the last world let loose */
+  arms = new Arsenal(this);
+  /** how much health weapons that drain may still give back right now; refills by 5 a second */
+  private drainLeft = 4;
+  private mendAt = 0;
   private bossRest = 0;
   spawnAcc = 0;
   eliteT = 55;
@@ -284,6 +290,10 @@ export class Run {
     }
     const job = this.player.job;
     dmg = job.modDmg(e, dmg);
+    // weapons made for kings, and weapons that drink
+    const arm = src === 'gun' ? this.player.gun.def : src === 'skill' ? null : this.player.sword.def;
+    if (arm?.boss && e.boss) dmg *= arm.boss;
+    if (arm?.drain && this.drainLeft > 0 && e.type !== 'dummy') this.drink(Math.min(this.drainLeft, dmg * arm.drain), e.x, e.y);
     // a broken stance is the time to hit a king
     if (e.risen && e.boss && e.state === 'stun') dmg *= OPENED;
     let stunned = 0;
@@ -340,6 +350,15 @@ export class Run {
   }
 
   /** the duelist cuts a bullet out of the air and sends one back */
+  /** health comes back to the player, with a drop flying home now and then */
+  private drink(v: number, x: number, y: number) {
+    const p = this.player;
+    if (p.dead || p.hp >= this.mods.maxHp) return;
+    this.drainLeft -= v;
+    p.hp = Math.min(this.mods.maxHp, p.hp + v);
+    if (Math.random() < 0.3) this.fx.spawn(PK.Mote, x, y, (p.x - x) * 3, (p.y - y) * 3, 0.32, 0xff3a54, { c2: 0xffa0b0, drag: 0.2 });
+  }
+
   guardBlock(e: Enemy, from: number) {
     const bx = e.x + Math.cos(from) * (e.r + 5), by = e.y + Math.sin(from) * (e.r + 5);
     this.fx.sparks(bx, by, from, 0.8, 3, 140, 0xd8c8ff, 0xffffff, 0.15);
@@ -463,14 +482,14 @@ export class Run {
     void hx; void hy;
     const dmg = s.dmg() * (perfect ? 3 : 1.6);
     // a risen king keeps its feet until its stance is broken; a perfect parry counts twice
-    const king = e.risen && e.boss, holds = king && (e.poise -= perfect ? 2 : 1) > 0;
+    const king = e.risen && e.boss, holds = king && (e.poise -= (perfect ? 2 : 1) + (s.def.poise ?? 0)) > 0;
     if (this.coop) {
       // the room stuns and damages it; show it reel here straight away
       if (!holds) {
         e.state = 'stun';
         e.t = 0;
       }
-      this.coop.parry(e, perfect, dmg, a);
+      this.coop.parry(e, perfect, dmg, a, s.def.poise ?? 0);
       this.fx.pop(e.x, e.y - e.r - 3, String(Math.round(dmg)), perfect ? '#ffe04a' : '#ffffff', perfect ? 1.3 : 1.1);
     } else if (holds) this.damageEnemy(e, dmg, Math.cos(a) * 160, Math.sin(a) * 160, perfect, 'parry');
     else {
@@ -514,6 +533,13 @@ export class Run {
 
   afterParry(perfect: boolean, x: number, y: number) {
     const p = this.player;
+    const mend = p.sword.def.mend;
+    // a storm of parries mends once, not a dozen times over
+    if (mend && !p.dead && p.hp < this.mods.maxHp && this.clock > this.mendAt) {
+      this.mendAt = this.clock + 0.6;
+      p.hp = Math.min(this.mods.maxHp, p.hp + mend);
+      this.fx.pop(p.x, p.y - 12, '+' + mend, '#6aff9a', 1);
+    }
     // riposte: the sword is ready again immediately
     p.sword.cd = 0;
     p.job.onParry(perfect);
@@ -1095,6 +1121,8 @@ export class Run {
       updateZones(this, dt);
     }
     this.updateRifts(dt);
+    this.arms.update(dt);
+    this.drainLeft = Math.min(4, this.drainLeft + dt * 5);
 
     // drops
     const mag = this.mods.magnet;
@@ -1262,6 +1290,7 @@ export class Run {
     drawZones(g, this.zones, this.clock, false);
     this.drawWaves();
     this.drawRifts();
+    this.arms.drawFloor(g);
     this.drawLobMarks();
     this.drawDrops();
     for (const m of this.coop?.mates ?? []) m?.job.drawFloor(g);
@@ -1284,6 +1313,7 @@ export class Run {
     this.coop?.drawMates(g, this.clock);
     drawZones(g, this.zones, this.clock, true);
     this.drawShots();
+    this.arms.draw(g);
     for (const m of this.coop?.mates ?? []) m?.job.drawOver(g);
     this.player.job.drawOver(g);
     this.fx.draw(g);

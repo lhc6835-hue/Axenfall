@@ -715,3 +715,21 @@ button { font-family: inherit; cursor: pointer; }
 .tbtn.skill.ready { color: #fff; border-color: var(--jc); background: color-mix(in srgb, var(--jc) 28%, transparent); box-shadow: 0 0 14px color-mix(in srgb, var(--jc) 45%, transparent); }
 #t-s1 { right: 116px; bottom: 106px; }
 #t-s2 { right: 40px; bottom: 138px; }
+
+/* ---------- relics ---------- */
+.card.r-relic, .row.r-relic { border-color: #8a7038; box-shadow: inset 0 0 26px #ffe9b02e; }
+.relic-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 14px; margin-top: 8px; padding: 9px 12px; border-radius: 8px; border: 1px solid #6a5630; background: linear-gradient(#2a2214, #17131f); font-size: 12px; }
+.relic-strip > b { color: #ffe9b0; font-size: 13px; }
+.relic-strip > small { grid-column: 1 / -1; grid-row: 2; color: #a89a78; font-size: 11px; margin-bottom: 3px; }
+.relic-strip > b { grid-column: 1 / -1; }
+.relic-strip span { color: #d8cba8; display: flex; align-items: center; gap: 6px; }
+.relic-strip span i { width: 9px; height: 9px; border: 1px solid #ffe9b0; background: #3a2e14; flex: none; }
+.relic-strip em { font-style: normal; color: #8d8168; font-size: 11px; margin-left: auto; text-align: right; }
+.spoils { margin: 12px 0 0; padding: 10px; border: 1px solid #8a7038; border-radius: 8px; background: linear-gradient(#2c2414, #17131f); }
+.spoils h3 { margin: 0 0 8px; font-size: 14px; color: #ffe9b0; }
+.sp-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.spoil { display: flex; align-items: center; gap: 10px; text-align: left; }
+.spoil .pvbox { width: 84px; flex: none; display: flex; justify-content: center; }
+.spoil .pvbox canvas { width: 100%; height: auto; image-rendering: pixelated; }
+.spoil b { display: block; font-size: 13px; color: #fff4d8; }
+.spoil small { color: #b8a680; font-size: 11px; }

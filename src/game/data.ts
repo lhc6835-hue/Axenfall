@@ -1,4 +1,4 @@
-export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic' | 'transcendent';
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic' | 'transcendent' | 'relic';
 
 export const RARITY: Record<Rarity, { name: string; color: string; weight: number; stock: [number, number] }> = {
   common: { name: '일반', color: '#c9cbd6', weight: 51, stock: [2, 3] },
@@ -8,8 +8,22 @@ export const RARITY: Record<Rarity, { name: string; color: string; weight: numbe
   legendary: { name: '전설', color: '#ffb32e', weight: 2, stock: [1, 1] },
   mythic: { name: '신화', color: '#ff4a5e', weight: 0.75, stock: [1, 1] },
   transcendent: { name: '초월', color: '#7af6ff', weight: 0.25, stock: [1, 1] },
+  // never sold: only the kings of the last world leave these behind
+  relic: { name: '유물', color: '#ffe9b0', weight: 0, stock: [1, 1] },
 };
-export const RARITY_ORDER: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic', 'transcendent'];
+export const RARITY_ORDER: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic', 'transcendent', 'relic'];
+
+/** what weapons made for the last world bring to it */
+export interface Edge {
+  /** damage multiplier against bosses */
+  boss?: number;
+  /** share of the damage dealt that comes back as health (the run caps it per second) */
+  drain?: number;
+  /** a relic: which king of the last world leaves it behind (0..3) */
+  king?: number;
+  /** once the last world is open, the shop always has one of these in stock */
+  supply?: boolean;
+}
 
 // ---------------- guns ----------------
 export type GunKind =
@@ -18,9 +32,10 @@ export type GunKind =
 /** how a gun looks: its own art, while `kind` picks the handling, reload and sound it shares */
 export type GunLook =
   | GunKind
-  | 'mpistol' | 'flare' | 'nailgun' | 'crossbow' | 'harpoon' | 'blunder' | 'tesla' | 'drum' | 'dragon' | 'nova' | 'void';
+  | 'mpistol' | 'flare' | 'nailgun' | 'crossbow' | 'harpoon' | 'blunder' | 'tesla' | 'drum' | 'dragon' | 'nova' | 'void'
+  | 'slayer' | 'leech' | 'meteor' | 'lord' | 'dusk' | 'rime' | 'origin';
 
-export interface GunDef {
+export interface GunDef extends Edge {
   id: string;
   kind: GunKind;
   look?: GunLook;
@@ -187,6 +202,43 @@ export const GUNS: GunDef[] = [
     desc: '공간째로 꿰뚫는 탄. 모든 것을 관통하고 맞힌 적에게서 두 번 더 튄다.', hold: '두 손 · 노리쇠',
     dmg: 140, rate: 1.05, mag: 6, reload: 1.8, range: 420, spread: 0, pellets: 1, pierce: 999, crit: 0.4, knock: 200, stop: 0.07, shake: 5, tracer: 0xc89aff, bounce: 2,
   },
+  // ---- made for the last world: sold in the shop
+  {
+    id: 'g_slayer', kind: 'sniper', look: 'slayer', name: '왕사냥꾼 대물총', rarity: 'epic', price: 9200, supply: true, boss: 3,
+    desc: '오직 왕을 겨누고 만든 대물 저격총. 보스에게 세 배의 피해를 준다.', hold: '두 손 · 볼트 장전 · 왕 사냥',
+    dmg: 84, rate: 0.95, mag: 5, reload: 2.0, range: 360, spread: 0, pellets: 1, pierce: 4, crit: 0.3, knock: 180, stop: 0.06, shake: 6, tracer: 0xffc84a,
+  },
+  {
+    id: 'g_leech', kind: 'smg', look: 'leech', name: '수혈 기관단총', rarity: 'legendary', price: 21000, supply: true, boss: 1.6, drain: 0.02,
+    desc: '맞힌 만큼 피를 되돌려 받는 기관단총. 탄창 대신 붉은 유리병을 끼운다.', hold: '한 손 · 혈액병 교체 · 흡혈',
+    dmg: 12, rate: 12, mag: 40, reload: 1.35, range: 190, spread: 0.1, pellets: 1, pierce: 0, crit: 0.08, knock: 20, stop: 0.008, shake: 0.7, tracer: 0xff5a72,
+  },
+  {
+    id: 'g_meteor', kind: 'launcher', look: 'meteor', name: '유성 발사기', rarity: 'mythic', price: 47000, supply: true, boss: 1.6,
+    desc: '별똥별을 쏘는 유탄 발사기. 터진 자리로 작은 유성이 잇따라 떨어진다.', hold: '두 손 · 회전 탄창 · 유성 낙하',
+    dmg: 115, rate: 1.4, mag: 6, reload: 0.3, range: 230, spread: 0.02, pellets: 1, pierce: 0, crit: 0.12, knock: 150, stop: 0.07, shake: 6, tracer: 0xff8a3a, splash: 42,
+  },
+  // ---- relics: each king of the last world leaves its own
+  {
+    id: 'g_lord', kind: 'cannon', look: 'lord', name: '붉은 군주의 포문', rarity: 'relic', price: 120000, king: 0, boss: 1.5,
+    desc: '군주의 갑주를 깎은 대구경 권총. 붉은 블록이 박히면 사방으로 갈라지며 터진다.', hold: '한 손 · 십자 폭발',
+    dmg: 130, rate: 1.7, mag: 8, reload: 1.3, range: 300, spread: 0.01, pellets: 1, pierce: 0, crit: 0.2, knock: 220, stop: 0.07, shake: 6, tracer: 0xff4a3a,
+  },
+  {
+    id: 'g_dusk', kind: 'revolver', look: 'dusk', name: '황혼의 쌍월', rarity: 'relic', price: 120000, king: 1, boss: 1.5,
+    desc: '초승달 탄환이 적과 적 사이를 튕긴다. 혼자 남은 적에게는 되돌아와 다시 벤다.', hold: '한 손 · 총 돌리기 장전 · 도탄 5회',
+    dmg: 76, rate: 2.7, mag: 8, reload: 1.1, range: 300, spread: 0.02, pellets: 1, pierce: 0, crit: 0.25, knock: 60, stop: 0.03, shake: 2.4, tracer: 0xffa05a, bounce: 4,
+  },
+  {
+    id: 'g_rime', kind: 'laser', look: 'rime', name: '빙결 광선포', rarity: 'relic', price: 120000, king: 2, boss: 1.5,
+    desc: '끊기지 않는 냉기 광선. 닿은 적의 몸에서 세 갈래로 꺾여 뒤쪽까지 꿰뚫는다.', hold: '한 손 · 과열 냉각 · 굴절 광선',
+    dmg: 17, rate: 13, mag: 60, reload: 1.3, range: 320, spread: 0, pellets: 1, pierce: 1, crit: 0.12, knock: 14, stop: 0.01, shake: 0.5, tracer: 0xa8f0ff, heat: true,
+  },
+  {
+    id: 'g_origin', kind: 'rifle', look: 'origin', name: '태초의 조각포', rarity: 'relic', price: 150000, king: 3, boss: 1.6,
+    desc: '황금 조각을 쏜다. 적의 몸에 네 조각이 맞물리면 한꺼번에 무너져 내린다.', hold: '두 손 · 조각 맞물림',
+    dmg: 60, rate: 4.6, mag: 28, reload: 1.45, range: 360, spread: 0.03, pellets: 1, pierce: 0, crit: 0.18, knock: 60, stop: 0.03, shake: 2.4, tracer: 0xffd86a,
+  },
 ];
 
 // ---------------- swords ----------------
@@ -196,16 +248,21 @@ export type SwordKind =
 /** how a blade looks: its own art, while `kind` picks the combo, carry and parry handling it shares */
 export type SwordLook =
   | SwordKind
-  | 'tanto' | 'gladius' | 'axe' | 'halberd' | 'hammer' | 'flamberge' | 'chainsword' | 'glaive' | 'voidblade' | 'starblade';
+  | 'tanto' | 'gladius' | 'axe' | 'halberd' | 'hammer' | 'flamberge' | 'chainsword' | 'glaive' | 'voidblade' | 'starblade'
+  | 'mace' | 'fang' | 'thunder' | 'lordblade' | 'duskblade' | 'rimespear' | 'originblade';
 
-export interface SwordDef {
+export interface SwordDef extends Edge {
+  /** extra stance a parry with this blade breaks off a risen king */
+  poise?: number;
+  /** health a parry gives back */
+  mend?: number;
   id: string;
   kind: SwordKind;
   look?: SwordLook;
   /** each cut also lets loose something for this share of the blade's damage */
   wave?: number;
   /** what it lets loose: a delayed rift that splits the space ahead, or homing star shards */
-  waveKind?: 'rift' | 'stars';
+  waveKind?: 'rift' | 'stars' | 'bolt' | 'blocks' | 'moons' | 'spikes' | 'line';
   name: string;
   rarity: Rarity;
   price: number;
@@ -349,6 +406,43 @@ export const SWORDS: SwordDef[] = [
     id: 's_star', kind: 'plasma', look: 'starblade', name: '별의 검', rarity: 'transcendent', price: 90000,
     desc: '별빛으로 된 칼날. 벨 때마다 별 조각 세 개가 흩어졌다가 각자 적을 쫓아간다.', hold: '허리 · 점화 베기',
     dmg: 60, reach: 38, arc: 3.2, windup: 0.03, swing: 0.07, hold_: 0.04, recover: 0.2, cooldown: 0.4, parry: 0.24, knock: 140, stop: 0.06, color: 0xfff0a8, wave: 0.45, waveKind: 'stars',
+  },
+  // ---- made for the last world: sold in the shop
+  {
+    id: 's_mace', kind: 'cleaver', look: 'mace', name: '파쇄 철퇴', rarity: 'epic', price: 9000, supply: true, boss: 1.8, poise: 1,
+    desc: '모난 쇳덩이 철퇴. 패리할 때마다 왕의 자세를 한 칸 더 깎고, 보스를 더 세게 때린다.', hold: '한 손 · 내려찍기 · 자세 파괴',
+    dmg: 68, reach: 27, arc: 1.6, windup: 0.1, swing: 0.07, hold_: 0.05, recover: 0.22, cooldown: 0.62, parry: 0.2, knock: 260, stop: 0.08, color: 0xd8c49a,
+  },
+  {
+    id: 's_fang', kind: 'rapier', look: 'fang', name: '흡혈귀의 레이피어', rarity: 'legendary', price: 22500, supply: true, boss: 1.6, drain: 0.03, mend: 5,
+    desc: '찌른 만큼 피를 마시고, 패리할 때마다 상처가 아문다. 패리 판정이 아주 넉넉하다.', hold: '한 손 · 빠른 찌르기 · 흡혈',
+    dmg: 38, reach: 42, arc: 0.8, windup: 0.045, swing: 0.05, hold_: 0.05, recover: 0.12, cooldown: 0.3, parry: 0.3, knock: 80, stop: 0.04, color: 0xff6a80,
+  },
+  {
+    id: 's_thunder', kind: 'twinblade', look: 'thunder', name: '천둥 쌍날검', rarity: 'mythic', price: 48000, supply: true, boss: 1.6, wave: 0.7, waveKind: 'bolt',
+    desc: '돌릴 때마다 벼락이 적 셋을 잇는다. 적이 하나뿐이면 같은 곳에 거듭 떨어진다.', hold: '두 손 · 회전 베기 · 연쇄 벼락',
+    dmg: 44, reach: 27, arc: Math.PI * 2, windup: 0.04, swing: 0.26, hold_: 0.02, recover: 0.16, cooldown: 0.6, parry: 0.24, knock: 110, stop: 0.04, color: 0x8ab8ff,
+  },
+  // ---- relics: each king of the last world leaves its own
+  {
+    id: 's_lord', kind: 'greatsword', look: 'lordblade', name: '붉은 군주의 대검', rarity: 'relic', price: 120000, king: 0, boss: 1.5, poise: 1, mend: 3, wave: 0.8, waveKind: 'blocks',
+    desc: '벨 때마다 붉은 블록 다섯이 앞으로 줄지어 솟구친다. 패리가 왕의 자세를 한 칸 더 깎는다.', hold: '두 손 · 땅을 여는 일격 · 자세 파괴',
+    dmg: 96, reach: 42, arc: 3.4, windup: 0.12, swing: 0.12, hold_: 0.05, recover: 0.28, cooldown: 0.85, parry: 0.26, knock: 320, stop: 0.09, color: 0xff5a48,
+  },
+  {
+    id: 's_dusk', kind: 'katana', look: 'duskblade', name: '황혼 검객의 태도', rarity: 'relic', price: 120000, king: 1, boss: 1.5, mend: 3, wave: 0.8, waveKind: 'moons',
+    desc: '벨 때마다 두 줄기 참격이 양옆에서 휘어 들어와 앞에서 엇갈린다.', hold: '한 손 · 발도 · 엇갈린 참격',
+    dmg: 80, reach: 37, arc: 3.6, windup: 0.02, swing: 0.055, hold_: 0.1, recover: 0.22, cooldown: 0.5, parry: 0.26, knock: 140, stop: 0.065, color: 0xffa860,
+  },
+  {
+    id: 's_rime', kind: 'spear', look: 'rimespear', name: '빙결 왕관의 창', rarity: 'relic', price: 120000, king: 2, boss: 1.5, mend: 3, wave: 0.7, waveKind: 'spikes',
+    desc: '찌른 자리에서 얼음 가시가 왕관처럼 부채꼴로 돋아난다. 아주 멀리 닿는다.', hold: '두 손 · 찌르기 · 얼음 가시',
+    dmg: 64, reach: 56, arc: 0.5, windup: 0.1, swing: 0.06, hold_: 0.05, recover: 0.18, cooldown: 0.52, parry: 0.28, knock: 150, stop: 0.05, color: 0xb8f4ff,
+  },
+  {
+    id: 's_origin', kind: 'longsword', look: 'originblade', name: '태초의 검', rarity: 'relic', price: 150000, king: 3, boss: 1.6, poise: 1, mend: 4, wave: 0.75, waveKind: 'line',
+    desc: '벤 방향으로 빛의 칸이 열 개 채워지고, 줄이 완성되는 순간 그 줄의 모든 것이 지워진다.', hold: '한 손 · 줄 지우기 · 자세 파괴',
+    dmg: 62, reach: 36, arc: 2.6, windup: 0.04, swing: 0.08, hold_: 0.03, recover: 0.16, cooldown: 0.42, parry: 0.3, knock: 130, stop: 0.055, color: 0xffe08a,
   },
 ];
 

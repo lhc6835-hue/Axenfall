@@ -384,8 +384,8 @@ export class CoopDriver {
     this.run.kill(e, kx, ky);
     e.dead = true;
   }
-  parry(e: Enemy, perfect: boolean, dmg: number, a: number) {
-    this.link.send({ k: 'parry', id: e.id, pf: perfect, d: r1(dmg), a: r3(a) });
+  parry(e: Enemy, perfect: boolean, dmg: number, a: number, chip = 0) {
+    this.link.send({ k: 'parry', id: e.id, pf: perfect, d: r1(dmg), a: r3(a), x: chip || undefined });
   }
   reflect(sid: number, perfect: boolean) {
     this.link.send({ k: 'refl', sid, pf: perfect });

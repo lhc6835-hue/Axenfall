@@ -1,4 +1,5 @@
 import { GUNS, JOBS, SKINS, SWORDS, RARITY, RARITY_ORDER, ENHANCE_MAX, type Rarity } from './data';
+import { LAST_WORLD } from './worlds';
 
 export type ShopCat = 'sword' | 'gun' | 'skin' | 'job';
 export interface Slot {
@@ -127,7 +128,7 @@ interface Item { id: string; rarity: Rarity; starter?: boolean }
 
 export function catalog(cat: ShopCat): Item[] {
   const list: Item[] = cat === 'sword' ? SWORDS : cat === 'gun' ? GUNS : cat === 'job' ? JOBS : SKINS;
-  return list.filter((i) => !i.starter);
+  return list.filter((i) => !i.starter && i.rarity !== 'relic');
 }
 
 /** can this item still be bought at all (not maxed / not owned skin)? */
@@ -143,6 +144,15 @@ function rollCategory(s: Save, cat: ShopCat): Slot[] {
   const chosen: Slot[] = [];
   let guard = 0;
   const slots = cat === 'job' ? JOB_SLOTS : SLOTS_PER_CAT;
+  // whoever has reached the last world always finds one weapon made for its kings
+  if (s.cleared >= LAST_WORLD - 1 && (cat === 'gun' || cat === 'sword')) {
+    const own = cat === 'gun' ? s.guns : s.swords;
+    const odds: Partial<Record<Rarity, number>> = { epic: 5, legendary: 3, mythic: 1 };
+    const pool = (cat === 'gun' ? GUNS : SWORDS).filter((d) => d.supply && (own[d.id] ?? -1) < ENHANCE_MAX);
+    let x = Math.random() * pool.reduce((n, d) => n + (odds[d.rarity] ?? 1), 0);
+    const it = pool.find((d) => (x -= odds[d.rarity] ?? 1) <= 0);
+    if (it) chosen.push({ id: it.id, stock: 1, max: 1 });
+  }
   while (chosen.length < slots && guard++ < 200) {
     const rar = rollRarity();
     let pool = items.filter((i) => i.rarity === rar && !chosen.some((c) => c.id === i.id));
@@ -197,6 +207,31 @@ export function reroll(): boolean {
 export function priceOf(cat: ShopCat, id: string) {
   const it = (cat === 'sword' ? SWORDS : cat === 'gun' ? GUNS : cat === 'job' ? JOBS : SKINS).find((i) => i.id === id)!;
   return it.price;
+}
+
+/** what a fallen king left behind: a relic (new, or one level up), or gold once both of its relics are complete */
+export interface Spoil { king: number; cat?: 'gun' | 'sword'; id?: string; lv: number; gold: number }
+
+/** `done[i]`: king i of the last world fell this run. Unowned relics come first, then the lesser of the two grows */
+export function claimRelics(done: boolean[]): Spoil[] {
+  const out: Spoil[] = [];
+  done.forEach((d, king) => {
+    if (!d) return;
+    const pair = [
+      ...GUNS.filter((w) => w.king === king).map((w) => ({ cat: 'gun' as const, id: w.id, lv: save.guns[w.id] ?? -1 })),
+      ...SWORDS.filter((w) => w.king === king).map((w) => ({ cat: 'sword' as const, id: w.id, lv: save.swords[w.id] ?? -1 })),
+    ].filter((w) => w.lv < ENHANCE_MAX);
+    if (!pair.length) {
+      save.gold += 3000;
+      out.push({ king, lv: 0, gold: 3000 });
+      return;
+    }
+    const low = Math.min(...pair.map((w) => w.lv)), best = pair.filter((w) => w.lv === low);
+    const w = best[Math.floor(Math.random() * best.length)];
+    (w.cat === 'gun' ? save.guns : save.swords)[w.id] = w.lv + 1;
+    out.push({ king, cat: w.cat, id: w.id, lv: w.lv + 1, gold: 0 });
+  });
+  return out;
 }
 
 export type BuyResult = 'ok' | 'gold' | 'stock' | 'owned';

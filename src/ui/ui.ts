@@ -3,13 +3,13 @@ import { sfx } from '../engine/audio';
 import { BLADE_LEN, MUZZLE, blankPose, drawCube, drawGun, drawSword } from '../game/art';
 import {
   ENHANCE_BONUS, ENHANCE_MAX, GUNS, JOBS, RARITY, RARITY_ORDER, SKINS, SWORDS, UPGRADES,
-  gunById, gunLook, jobById, skinById, swordById, swordLook, type GunDef, type JobDef, type SkinDef, type SwordDef, type Upgrade,
+  gunById, gunLook, jobById, skinById, swordById, swordLook, type GunDef, type JobDef, type SkinDef, type SwordDef, type Upgrade, type Edge,
 } from '../game/data';
-import { buy, catalog, checkTimedRestock, persist, priceOf, purchasable, rerollCost, reroll, resetSave, save, type ShopCat, type Slot } from '../game/save';
+import { buy, catalog, checkTimedRestock, persist, priceOf, purchasable, rerollCost, reroll, resetSave, save, type ShopCat, type Slot, type Spoil } from '../game/save';
 import type { RunResult } from '../game/run';
 import { drawWorn } from '../game/jobs';
 import { hex } from '../engine/math';
-import { WORLDS } from '../game/worlds';
+import { LAST_WORLD, WORLDS, worldById } from '../game/worlds';
 import type { TutView } from '../game/tutorial';
 import { canFullscreen, enterFullscreen, exitFullscreen } from './fullscreen';
 import { cloud, errorText, fetchRanking, isFresh, rankingUsable, signIn, signOut, syncNow, type Board, type ConflictChoice, type RankRow, type ScoreResult, type Summary, type SwitchInfo } from '../net/cloud';
@@ -88,10 +88,13 @@ function paintPreview(ctx: CanvasRenderingContext2D, item: Item, time: number) {
     const k = swordLook(def);
     const L = BLADE_LEN[k];
     // long polearms sit diagonally so the whole weapon fits the card
-    const diag = k === 'spear' || k === 'twinblade' || k === 'nodachi' || k === 'halberd' || k === 'flamberge' || k === 'hammer';
+    const diag = k === 'spear' || k === 'twinblade' || k === 'nodachi' || k === 'halberd' || k === 'flamberge' || k === 'hammer' || k === 'rimespear' || k === 'thunder' || k === 'lordblade';
     const ang = k === 'scythe' || k === 'glaive' ? 0.35 : diag ? -0.4 : -0.25;
     const cx =
-      k === 'spear' || k === 'halberd' ? PV_W / 2 - 5
+      k === 'rimespear' ? PV_W / 2 - 7
+      : k === 'thunder' ? PV_W / 2
+      : k === 'lordblade' ? PV_W / 2 - 10
+      : k === 'spear' || k === 'halberd' ? PV_W / 2 - 5
       : k === 'twinblade' ? PV_W / 2
       : k === 'nodachi' || k === 'flamberge' ? PV_W / 2 - 9
       : k === 'hammer' ? PV_W / 2 - 7
@@ -146,6 +149,15 @@ export function tickPreviews(dt: number) {
 }
 
 // ---------------- stat lines ----------------
+/** the lines only weapons for the last world have */
+const edgeStats = (d: Edge & { poise?: number; mend?: number }) => [
+  ...(d.boss ? [['보스', `×${d.boss}`]] : []),
+  ...(d.drain ? [['흡혈', `${d.drain * 100}%`]] : []),
+  ...(d.mend ? [['패리 회복', `${d.mend}`]] : []),
+  ...(d.poise ? [['자세 파괴', `+${d.poise}`]] : []),
+];
+const WAVE_NAME: Record<string, string> = { rift: '균열', stars: '별 조각', bolt: '벼락', blocks: '블록', moons: '참격', spikes: '얼음 가시', line: '줄 지우기' };
+const WAVE_N: Record<string, string> = { stars: '×3', bolt: '×3', moons: '×2' };
 function gunStats(d: GunDef, lvl = 0) {
   const dmg = d.dmg * (1 + lvl * ENHANCE_BONUS);
   return [
@@ -156,6 +168,7 @@ function gunStats(d: GunDef, lvl = 0) {
     d.pierce > 0 ? ['관통', d.pierce > 100 ? '무한' : `${d.pierce}`] : ['치명', `${Math.round(d.crit * 100)}%`],
     ...(d.splash ? [['폭발', `${d.splash}`]] : []),
     ...(d.bounce ? [['연쇄', `${d.bounce}회`]] : []),
+    ...edgeStats(d),
   ];
 }
 function swordStats(d: SwordDef, lvl = 0) {
@@ -164,7 +177,8 @@ function swordStats(d: SwordDef, lvl = 0) {
     ['사거리', `${d.reach}`],
     ['쿨타임', `${d.cooldown}초`],
     ['패리', `${d.parry.toFixed(2)}초`],
-    ...(d.wave ? [[d.waveKind === 'rift' ? '균열' : d.waveKind === 'stars' ? '별 조각' : '검기', `${Math.round(d.wave * 100)}%${d.waveKind === 'stars' ? '×3' : ''}`]] : []),
+    ...(d.wave ? [[WAVE_NAME[d.waveKind ?? ''] ?? '검기', `${Math.round(d.wave * 100)}%${WAVE_N[d.waveKind ?? ''] ?? ''}`]] : []),
+    ...edgeStats(d),
   ];
 }
 const statHtml = (rows: string[][]) => `<div class="stats">${rows.map(([k, v]) => `<span><i>${k}</i>${v}</span>`).join('')}</div>`;
@@ -174,6 +188,9 @@ const jobHtml = (d: JobDef, m = 1) => `<div class="jobinfo" style="--jc:${hex(d.
   <p class="trait"><b>특성 · ${d.trait.name}</b>${d.trait.desc}</p>
   ${d.skills.map((s, i) => `<button class="sk" data-s="${i}"><i>${s.icon}</i><span><b>${s.name}</b><em>${Math.round(s.cd * m * 10) / 10}초</em><small>${s.desc}</small></span></button>`).join('')}
 </div>`;
+
+/** who holds a relic: a king of the last world */
+const kingName = (i: number) => worldById(LAST_WORLD).bosses[i]?.name ?? '';
 
 function defOf(cat: ShopCat, id: string): GunDef | SwordDef | SkinDef | JobDef {
   return cat === 'job' ? jobById(id) : cat === 'gun' ? gunById(id) : cat === 'sword' ? swordById(id) : skinById(id);
@@ -418,7 +435,7 @@ export class UI {
     this.app.setPanelSide('right');
     const w = el('div', 'panel-wrap');
     const p = el('div', 'panel');
-    const odds = RARITY_ORDER.map((r) => `<span style="color:${RARITY[r].color}">${RARITY[r].name} ${RARITY[r].weight}%</span>`).join(' · ');
+    const odds = RARITY_ORDER.filter((r) => RARITY[r].weight > 0).map((r) => `<span style="color:${RARITY[r].color}">${RARITY[r].name} ${RARITY[r].weight}%</span>`).join(' · ');
     p.innerHTML = `
       <div class="phead">
         <button class="btn back" data-a="back">← 로비</button>
@@ -558,8 +575,9 @@ export class UI {
       const all = cat === 'gun' ? GUNS : cat === 'sword' ? SWORDS : cat === 'job' ? JOBS : SKINS;
       const ownedIds = cat === 'skin' ? save.skins : cat === 'job' ? save.jobs : Object.keys(cat === 'gun' ? save.guns : save.swords);
       const eqId = cat === 'gun' ? save.eq.gun : cat === 'sword' ? save.eq.sword : cat === 'job' ? save.eq.job : save.eq.skin;
-      const missing = all.filter((d) => !ownedIds.includes(d.id));
-      p.querySelector(`[data-n=${cat}]`)!.textContent = `${all.length - missing.length} / ${all.length}`;
+      const missing = all.filter((d) => !ownedIds.includes(d.id) && d.rarity !== 'relic');
+      const relics = all.filter((d) => d.rarity === 'relic' && !ownedIds.includes(d.id)) as (GunDef | SwordDef)[];
+      p.querySelector(`[data-n=${cat}]`)!.textContent = `${all.length - missing.length - relics.length} / ${all.length}`;
       // what isn't owned yet: one small tile each, coloured by rarity
       const strip = p.querySelector<HTMLElement>(`[data-l=${cat}]`)!;
       if (missing.length) {
@@ -568,6 +586,11 @@ export class UI {
           .map((d) => `<i title="${RARITY[d.rarity].name}" style="--rc:${RARITY[d.rarity].color}"></i>`)
           .join('')}`;
       } else strip.remove();
+      // relics aren't sold: say who holds each one
+      if (relics.length) {
+        const box = el('div', 'relic-strip', `<b>유물</b><small>상점에 없다. 월드 ${LAST_WORLD}의 왕을 쓰러뜨리면 하나씩 얻는다</small>${relics.map((d) => `<span><i></i>${d.name}<em>${kingName(d.king!)}</em></span>`).join('')}`);
+        list.after(box);
+      }
       for (const d of all) {
         const has = ownedIds.includes(d.id);
         if (!has) continue;
@@ -689,7 +712,7 @@ export class UI {
     root().appendChild(m);
   }
 
-  result(r: RunResult, bonus: number, note: string, onDone: () => void, coop?: { again: () => void; votes: () => boolean[]; seat: number; alone: () => boolean }) {
+  result(r: RunResult, bonus: number, note: string, spoils: Spoil[], onDone: () => void, coop?: { again: () => void; votes: () => boolean[]; seat: number; alone: () => boolean }) {
     this.clear();
     const m = el('div', 'modal');
     this.current = coop ? 'coop-result' : 'result';
@@ -706,11 +729,20 @@ export class UI {
       </div>
       <div class="total"><b class="coin"></b> +${fmt(r.gold + bonus)} <span>보유 ${fmt(save.gold)}</span></div>
       ${note ? `<p class="unlock">${note}</p>` : ''}
+      ${spoils.length ? `<div class="spoils"><h3>왕의 유물</h3><div class="sp-list"></div></div>` : ''}
       <p class="rank-note"></p>
       <p class="sub">상점에 새 물품 입고</p>
       ${coop ? '<button class="btn primary" data-a="again">한 판 더</button><p class="votes"></p>' : ''}
       <button class="btn ${coop ? '' : 'primary'}" data-a="ok">로비로</button>
     </div>`;
+    const sp = m.querySelector('.sp-list');
+    for (const s of spoils) {
+      const d = s.id && s.cat ? (defOf(s.cat, s.id) as GunDef | SwordDef) : null;
+      const row = el('div', 'spoil', `<div class="pvbox"></div><div><b>${d ? d.name : `골드 ${fmt(s.gold)}`}</b><small>${kingName(s.king)} · ${!d ? '유물 모두 최대 강화' : s.lv ? `강화 +${s.lv}` : '새로 얻음'}</small></div>`);
+      if (d) row.querySelector('.pvbox')!.appendChild(previewCanvas({ cat: s.cat!, id: s.id! }));
+      else row.querySelector('.pvbox')!.innerHTML = '<b class="coin"></b>';
+      sp!.appendChild(row);
+    }
     m.querySelector<HTMLElement>('[data-a=ok]')!.onclick = () => {
       sfx.cue('ui_close');
       onDone();
