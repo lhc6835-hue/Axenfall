@@ -134,6 +134,7 @@ export class CoopDriver {
       e.max = row[9];
       e.elite = !!(row[10] & 1);
       e.sawOut = row[10] & 2 ? 1 : 0;
+      e.phase = row[10] >> 2;
       e.z = lerp(ra[11], row[11], f);
       e.spawnT = row[12] / 100;
       if (row.length > 13) {
@@ -152,8 +153,10 @@ export class CoopDriver {
       }
     }
     run.enemies = [...this.puppets.values()].filter((e) => !e.dead && !this.predicted.has(e.id));
+    const had = run.boss;
     run.boss = b.b ? this.puppets.get(b.b) ?? null : null;
     run.bossDone = b.bd;
+    if (run.boss && run.boss !== had && run.boss.type === 'origin') run.finale?.open(run.boss);
     // teammates
     const pa = new Map<number, PSnap>();
     for (const q of a.p) pa.set(q.s, q);
@@ -249,6 +252,9 @@ export class CoopDriver {
         run.wave(ev.x, ev.y, ev.r0 + ev.v * this.age(ev.t), ev.v, ev.max, ev.dmg, ev.c);
         break;
       }
+      case 'zone':
+        run.zone(ev.z, this.age(ev.t));
+        break;
       case 'gone': {
         for (const s of run.shots) if (s.sid === ev.sid && !s.friendly) s.life = 0;
         break;
@@ -325,9 +331,10 @@ export class CoopDriver {
         run.pending++;
         break;
       case 'banner':
+        // the last one brings its own title
+        if (ev.boss === 'origin') break;
         run.hooks?.banner(ev.text, ev.sub, ev.color);
-        if (ev.text === '보스 출현') sfx.bossAppear(run.world.boss1.type);
-        else if (ev.text === '최종 보스') sfx.bossAppear(run.world.boss2.type);
+        if (ev.boss) sfx.bossAppear(ev.boss);
         break;
       case 'down': {
         if (ev.s === this.seat) break;

@@ -5,12 +5,11 @@
 // and, for practice against a bot, in the browser.
 import { TAU, rand } from '../../engine/math';
 import { Enemy, SPECS, type EType } from '../../game/enemies';
-import { worldById, type WorldDef } from '../../game/worlds';
+import type { Zone } from '../../game/zones';
+import { fallen, pickFoe, swarmOf, thin, worldById, type WorldDef } from '../../game/worlds';
 import { ESTATES, ETYPES, MAX_PLAYERS, r1, type CMsg, type ESnap, type Ev, type Loadout, type PSnap, type Snap } from './protocol';
 
 export const WIN_TIME = 600;
-export const BOSS1_AT = 240;
-export const BOSS2_AT = 480;
 
 /** two cubes: a little more of everything */
 const HP_MUL = 1.35;
@@ -61,6 +60,9 @@ interface EnemyHost {
   lobShot(sx: number, sy: number, tx: number, ty: number, dmg: number, dur: number, c: number, n: number): void;
   sawShot(e: Enemy, a: number): void;
   wave(x: number, y: number, r0: number, v: number, max: number, dmg: number, c: number): void;
+  zone(z: Omit<Zone, 't' | 'hit' | 'cd'>): void;
+  clearSky(): void;
+  bossFell(e: Enemy): void;
   meleeStrike(e: Enemy, dmg: number, hx: number, hy: number): void;
   shake(a: number): void;
   hitstop(t: number): void;
@@ -80,12 +82,13 @@ export class CoopSim {
   xpNeed = 6;
   kills = 0;
   boss: Enemy | null = null;
-  bossDone: [boolean, boolean] = [false, false];
+  bossDone: boolean[];
+  private bossRest = 0;
   over = false;
   won = false;
   private spawnAcc = 0;
   private eliteT = 55;
-  private swarms = [180, 400];
+  private swarms: number[];
   private sid = 1;
   private events: Ev[] = [];
   private host: EnemyHost;
@@ -93,6 +96,8 @@ export class CoopSim {
 
   constructor(worldId: number, private now: () => number) {
     this.world = worldById(worldId);
+    this.bossDone = this.world.bosses.map(() => false);
+    this.swarms = this.world.swarms.slice();
     for (let i = 0; i < MAX_PLAYERS; i++) this.seats.push(null);
     const sim = this;
     this.host = {
@@ -125,6 +130,17 @@ export class CoopSim {
       },
       wave(x, y, r0, v, max, dmg, c) {
         sim.emit({ k: 'wave', t: 0, x: r1(x), y: r1(y), r0, v, max, dmg: r1(dmg), c });
+      },
+      zone(z) {
+        sim.emit({ k: 'zone', t: 0, z: { ...z, x: r1(z.x), y: r1(z.y), a: Math.round(z.a * 1000) / 1000, dmg: r1(z.dmg) } });
+      },
+      clearSky() {
+        // every screen clears its own when it sees the scene begin
+        sim.shots = [];
+        for (const e of sim.enemies) if (!e.boss) e.dead = true;
+      },
+      bossFell(e) {
+        sim.kill(e, 0);
       },
       meleeStrike(e, dmg, hx, hy) {
         sim.emit({ k: 'blow', t: 0, id: e.id, to: this.player.s, dmg: r1(dmg), hx: r1(hx), hy: r1(hy) });
@@ -177,7 +193,7 @@ export class CoopSim {
         break;
       case 'hit': {
         const e = this.find(m.id);
-        if (!e || !Number.isFinite(m.d)) break;
+        if (!e || !Number.isFinite(m.d) || e.untouchable()) break;
         const mass = Math.sqrt(e.spec.mass);
         e.kx += m.kx / mass;
         e.ky += m.ky / mass;
@@ -192,7 +208,7 @@ export class CoopSim {
       }
       case 'parry': {
         const e = this.find(m.id);
-        if (!e) break;
+        if (!e || e.untouchable()) break;
         // the blow is turned: the enemy is thrown off balance, exactly as in a solo run
         e.stun = (e.boss ? 1.6 : 1.8) * (m.pf ? 1.5 : 1);
         e.state = 'stun';
@@ -235,7 +251,7 @@ export class CoopSim {
 
   private damage(e: Enemy, d: number, by: number) {
     if (e.dead) return;
-    e.hp -= d;
+    e.lose(d);
     if (e.hp <= 0) this.kill(e, by);
   }
 
@@ -258,14 +274,14 @@ export class CoopSim {
       }
     }
     if (e.boss) {
-      const W = this.world;
+      const W = this.world, i = W.bosses.findIndex((b) => b.type === e.type), B = W.bosses[i];
       this.boss = null;
-      if (e.type === W.boss1.type) {
-        this.bossDone[0] = true;
-        this.emit({ k: 'banner', t: 0, text: `${W.boss1.name} 격파`, sub: '보상 골드 획득', color: W.boss1.color });
-      } else {
-        this.bossDone[1] = true;
-        this.emit({ k: 'banner', t: 0, text: `${W.boss2.name} 격파`, sub: '승리', color: '#ffd25a' });
+      if (!B) return;
+      this.bossDone[i] = true;
+      this.bossRest = W.rest ?? 0;
+      if (i < W.bosses.length - 1) this.emit({ k: 'banner', t: 0, text: `${B.name} 격파`, sub: W.toTheEnd ? `봉인 ${fallen(this.bossDone)} / ${W.bosses.length - 1}` : '보상 골드 획득', color: B.color });
+      else {
+        if (!W.toTheEnd) this.emit({ k: 'banner', t: 0, text: `${B.name} 격파`, sub: '승리', color: '#ffd25a' });
         this.finish(true);
       }
     }
@@ -325,53 +341,47 @@ export class CoopSim {
     const W = this.world;
     const ps = this.alive();
     if (!ps.length) return;
-    if (!this.boss && !this.bossDone[0] && t >= BOSS1_AT) {
-      this.boss = this.spawn(W.boss1.type);
-      this.boss.hp = this.boss.max = W.boss1.hp * (1 + this.level * 0.03) * BOSS_HP_MUL;
-      this.emit({ k: 'banner', t: 0, text: '보스 출현', sub: W.boss1.name, color: W.boss1.color });
+    const n = fallen(this.bossDone), B = W.bosses[n];
+    this.bossRest -= dt;
+    if (!this.boss && B && t >= B.at && this.bossRest <= 0) {
+      const last = n === W.bosses.length - 1;
+      if (B.type === 'origin') {
+        // born between the two of them; everything lesser is swept off the stage
+        const mx = ps.reduce((a, p) => a + p.x, 0) / ps.length, my = ps.reduce((a, p) => a + p.y, 0) / ps.length;
+        this.host.clearSky();
+        this.boss = this.spawn(B.type, false, mx, my - 58);
+      } else this.boss = this.spawn(B.type);
+      this.boss.hp = this.boss.max = B.hp * (1 + this.level * 0.03) * BOSS_HP_MUL;
+      if (B.dmg) this.boss.dmg = B.dmg;
+      this.emit({ k: 'banner', t: 0, text: last ? '최종 보스' : '보스 출현', sub: B.name, color: B.color, boss: B.type });
     }
-    if (!this.boss && !this.bossDone[1] && t >= BOSS2_AT) {
-      this.boss = this.spawn(W.boss2.type);
-      this.boss.hp = this.boss.max = W.boss2.hp * (1 + this.level * 0.03) * BOSS_HP_MUL;
-      this.emit({ k: 'banner', t: 0, text: '최종 보스', sub: W.boss2.name, color: W.boss2.color });
-    }
+    if (this.boss?.scene()) return;
+    if (this.boss?.type === 'origin') this.swarms = [];
     if (this.swarms.length && t >= this.swarms[0]) {
       this.swarms.shift();
+      const kinds = swarmOf(W, n);
       for (const p of ps) {
         for (let i = 0; i < 10; i++) {
           const a = (i / 10) * TAU;
-          this.spawn(i % 3 === 0 ? W.swarm[1] : W.swarm[0], false, p.x + Math.cos(a) * 150, p.y + Math.sin(a) * 150);
+          this.spawn(kinds[i % 3 === 0 ? 1 : 0], false, p.x + Math.cos(a) * 150, p.y + Math.sin(a) * 150);
         }
       }
       this.emit({ k: 'banner', t: 0, text: '포위', sub: '사방에서 몰려온다', color: '#ff8a5a' });
     }
     this.eliteT -= dt;
-    if (this.eliteT <= 0) {
+    if (this.eliteT <= 0 && this.boss?.type !== 'origin') {
       this.eliteT = rand(40, 55);
-      const types = W.elites(t);
+      const types = W.elites(t, n);
       this.spawn(types[Math.floor(Math.random() * types.length)], true);
     }
-    const cap = (22 + t * 0.11) * CAP_MUL;
+    const cap = this.boss?.type === 'origin' ? 22 : (22 + t * 0.11) * CAP_MUL;
     if (this.enemies.length > cap) return;
-    const rate = (0.75 + t / 50) * (this.boss ? 0.35 : 1) * RATE_MUL;
+    const rate = (0.75 + t / 50) * thin(W, this.boss?.type) * RATE_MUL;
     this.spawnAcc += rate * dt;
     while (this.spawnAcc >= 1) {
       this.spawnAcc--;
-      this.spawn(this.pickType());
+      this.spawn(pickFoe(W, t, n));
     }
-  }
-
-  private pickType(): EType {
-    const t = this.time;
-    const w = this.world.pool.map(([k, at, base, grow]) => [k, t >= at ? base + (grow * t) / 100 : 0] as const);
-    let total = 0;
-    for (const [, v] of w) total += v;
-    let x = Math.random() * total;
-    for (const [k, v] of w) {
-      x -= v;
-      if (x <= 0) return k;
-    }
-    return w[0][0];
   }
 
   tick(dt: number) {
@@ -403,7 +413,7 @@ export class CoopSim {
     if (this.boss && this.boss.dead) this.boss = null;
     this.updateShots(dt);
     this.updateRevives(dt);
-    if (this.time >= WIN_TIME) this.finish(true);
+    if (this.time >= WIN_TIME && !this.world.toTheEnd) this.finish(true);
     const present = this.seats.filter((p): p is Seat => !!p && p.online);
     if (present.length && present.every((p) => p.down)) this.finish(false);
   }
@@ -500,7 +510,7 @@ export class CoopSim {
       const row: ESnap = [
         n.id, ETYPES.indexOf(n.type), Math.round(n.x * 10), Math.round(n.y * 10), ESTATES.indexOf(n.state),
         Math.round(n.t * 1000), Math.round(n.atk * 1000), Math.round(n.face * 1000), Math.ceil(n.hp), Math.round(n.max),
-        (n.elite ? 1 : 0) | (n.sawOut > 0 ? 2 : 0), Math.round(n.z), Math.round(n.spawnT * 100),
+        (n.elite ? 1 : 0) | (n.sawOut > 0 ? 2 : 0) | (n.phase << 2), Math.round(n.z), Math.round(n.spawnT * 100),
       ];
       if (n.boss) row.push(n.pattern, Math.round(n.sub * 100), Math.round(n.tx), Math.round(n.ty), Math.round(n.guardCd * 100), ...n.marks.map((v) => Math.round(v)));
       e.push(row);

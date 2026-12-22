@@ -1,6 +1,21 @@
-// Worlds: each one has its own floor (floor/), enemy mix, two bosses and music.
+// Worlds: each one has its own floor (floor/), enemy mix, bosses and music. The last boss in the list is the final one.
 import type { EType } from './enemies';
 import type { Track } from '../engine/audio';
+
+export interface BossDef {
+  /** match time (s) at which it may appear; it waits for the one before it to fall */
+  at: number;
+  type: EType;
+  name: string;
+  color: string;
+  bar: string;
+  hp: number;
+  music: Track;
+  /** a fixed blow strength instead of the usual one that grows with time */
+  dmg?: number;
+}
+/** spawn weight by time: type, start time, base weight, growth per 100s */
+type PoolRow = [EType, number, number, number];
 
 export interface WorldDef {
   id: number;
@@ -10,13 +25,18 @@ export interface WorldDef {
   hp: number;
   /** gold multiplier for drops and the clear bonus */
   gold: number;
-  boss1: { type: EType; name: string; color: string; bar: string; hp: number };
-  boss2: { type: EType; name: string; color: string; bar: string; hp: number };
-  music: { battle: Track; boss1: Track; boss2: Track };
-  /** spawn weights by time: [type, start time, base weight, growth per 100s] */
-  pool: [EType, number, number, number][];
-  elites: (t: number) => EType[];
-  swarm: [EType, EType];
+  bosses: BossDef[];
+  battle: Track;
+  /** surviving the clock is not enough here: the final boss has to fall */
+  toTheEnd?: boolean;
+  /** quiet seconds between a boss falling and the next one */
+  rest?: number;
+  /** when the ring of foes closes in */
+  swarms: number[];
+  /** who comes, by how many bosses have fallen (the last mix stays) */
+  pools: PoolRow[][];
+  elites: (t: number, fallen: number) => EType[];
+  swarm: [EType, EType][];
 }
 
 export const WORLDS: WorldDef[] = [
@@ -26,19 +46,22 @@ export const WORLDS: WorldDef[] = [
     sub: '보라빛 석판 위의 첫 출격',
     hp: 1,
     gold: 1,
-    boss1: { type: 'warden', name: '감시자 큐브', color: '#8adfff', bar: '#6aa8ff', hp: 2200 },
-    boss2: { type: 'overlord', name: '붉은 군주', color: '#ff8aa0', bar: '#ff4a6a', hp: 5600 },
-    music: { battle: 'battle', boss1: 'boss1', boss2: 'boss2' },
-    pool: [
+    bosses: [
+      { at: 240, type: 'warden', name: '감시자 큐브', color: '#8adfff', bar: '#6aa8ff', hp: 2200, music: 'boss1' },
+      { at: 480, type: 'overlord', name: '붉은 군주', color: '#ff8aa0', bar: '#ff4a6a', hp: 5600, music: 'boss2' },
+    ],
+    battle: 'battle',
+    swarms: [180, 400],
+    pools: [[
       ['grunt', 0, 10, 0],
       ['runner', 20, 6, 0],
       ['archer', 50, 2, 0.5],
       ['dasher', 90, 2, 0.5],
       ['brute', 130, 0.8, 0.33],
       ['caster', 200, 0.8, 0.33],
-    ],
+    ]],
     elites: (t) => (t > 200 ? ['brute', 'dasher', 'caster', 'archer'] : t > 100 ? ['dasher', 'archer', 'grunt'] : ['grunt', 'runner']),
-    swarm: ['grunt', 'runner'],
+    swarm: [['grunt', 'runner']],
   },
   {
     id: 2,
@@ -46,10 +69,13 @@ export const WORLDS: WorldDef[] = [
     sub: '쇳물이 흐르는 주조소 밑바닥',
     hp: 1.45,
     gold: 1.7,
-    boss1: { type: 'golem', name: '용광로 골렘', color: '#ffb070', bar: '#ff7a2a', hp: 3400 },
-    boss2: { type: 'duelist', name: '황혼 검객', color: '#d8c8ff', bar: '#a88aff', hp: 7200 },
-    music: { battle: 'battle2', boss1: 'boss3', boss2: 'boss4' },
-    pool: [
+    bosses: [
+      { at: 240, type: 'golem', name: '용광로 골렘', color: '#ffb070', bar: '#ff7a2a', hp: 3400, music: 'boss3' },
+      { at: 480, type: 'duelist', name: '황혼 검객', color: '#d8c8ff', bar: '#a88aff', hp: 7200, music: 'boss4' },
+    ],
+    battle: 'battle2',
+    swarms: [180, 400],
+    pools: [[
       ['splitter', 0, 8, 0],
       ['runner', 0, 4, 0],
       ['lancer', 25, 5, 0.6],
@@ -58,9 +84,9 @@ export const WORLDS: WorldDef[] = [
       ['mortar', 65, 1.6, 0.5],
       ['sniper', 100, 1.2, 0.4],
       ['brute', 200, 0.7, 0.3],
-    ],
+    ]],
     elites: (t) => (t > 200 ? ['shield', 'lancer', 'mortar', 'sniper', 'sawyer', 'brute'] : t > 90 ? ['lancer', 'shield', 'sawyer'] : ['splitter', 'lancer']),
-    swarm: ['splitter', 'lancer'],
+    swarm: [['splitter', 'lancer']],
   },
   {
     id: 3,
@@ -68,10 +94,13 @@ export const WORLDS: WorldDef[] = [
     sub: '빛이 얼어붙은 수정 탑 꼭대기',
     hp: 2.0,
     gold: 2.4,
-    boss1: { type: 'crystal', name: '서리 수정', color: '#bff8ff', bar: '#5ad8ff', hp: 4600 },
-    boss2: { type: 'crown', name: '빙결의 왕관', color: '#e8ecff', bar: '#9aa8ff', hp: 9600 },
-    music: { battle: 'battle3', boss1: 'boss5', boss2: 'boss6' },
-    pool: [
+    bosses: [
+      { at: 240, type: 'crystal', name: '서리 수정', color: '#bff8ff', bar: '#5ad8ff', hp: 4600, music: 'boss5' },
+      { at: 480, type: 'crown', name: '빙결의 왕관', color: '#e8ecff', bar: '#9aa8ff', hp: 9600, music: 'boss6' },
+    ],
+    battle: 'battle3',
+    swarms: [180, 400],
+    pools: [[
       ['shard', 0, 8, 0],
       ['runner', 0, 3, 0],
       ['blinker', 20, 4, 0.6],
@@ -80,10 +109,57 @@ export const WORLDS: WorldDef[] = [
       ['frost', 120, 1.2, 0.4],
       ['lancer', 150, 2, 0.4],
       ['brute', 230, 0.6, 0.3],
-    ],
+    ]],
     elites: (t) => (t > 200 ? ['frost', 'blinker', 'orbiter', 'prism', 'lancer'] : t > 90 ? ['blinker', 'orbiter', 'frost'] : ['shard', 'blinker']),
-    swarm: ['shard', 'blinker'],
+    swarm: [['shard', 'blinker']],
+  },
+  {
+    id: 4,
+    name: '종언의 옥좌',
+    sub: '세 왕 너머, 마지막 전장',
+    hp: 2.3,
+    gold: 3.2,
+    // the final boss of each world stands guard once more; what they leave behind wakes the last one
+    bosses: [
+      { at: 120, type: 'overlord', name: '붉은 군주', color: '#ff8aa0', bar: '#ff4a6a', hp: 3400, music: 'boss2' },
+      { at: 240, type: 'duelist', name: '황혼 검객', color: '#d8c8ff', bar: '#a88aff', hp: 5800, music: 'boss4' },
+      { at: 360, type: 'crown', name: '빙결의 왕관', color: '#e8ecff', bar: '#9aa8ff', hp: 8400, music: 'boss6' },
+      { at: 480, type: 'origin', name: '태초의 큐브', color: '#ffe09a', bar: '#f0b848', hp: 15000, music: 'boss7', dmg: 62 },
+    ],
+    battle: 'battle4',
+    toTheEnd: true,
+    rest: 14,
+    swarms: [80, 200, 320, 440],
+    // the foes of each world come before its king, then all of them together
+    pools: [
+      [['grunt', 0, 8, 0], ['runner', 0, 5, 0], ['archer', 15, 3, 0], ['dasher', 35, 3, 0], ['brute', 60, 1, 0], ['caster', 75, 1.6, 0]],
+      [['splitter', 0, 7, 0], ['lancer', 0, 5, 0], ['shield', 0, 3, 0], ['sawyer', 0, 3, 0], ['mortar', 150, 2, 0], ['sniper', 180, 1.5, 0]],
+      [['shard', 0, 7, 0], ['blinker', 0, 5, 0], ['orbiter', 0, 3, 0], ['prism', 270, 2, 0], ['frost', 290, 2, 0], ['lancer', 0, 2, 0]],
+      [['grunt', 0, 4, 0], ['shard', 0, 4, 0], ['dasher', 0, 3, 0], ['lancer', 0, 4, 0], ['blinker', 0, 4, 0], ['shield', 0, 2, 0], ['caster', 0, 1.4, 0], ['sawyer', 0, 2, 0], ['orbiter', 0, 2, 0], ['prism', 0, 1.6, 0], ['frost', 0, 1.4, 0], ['brute', 0, 1, 0]],
+    ],
+    elites: (_t, n) => ([['brute', 'dasher', 'caster'], ['shield', 'lancer', 'sawyer'], ['frost', 'blinker', 'orbiter']] as EType[][])[n] ?? ['frost', 'shield', 'brute', 'lancer', 'blinker'],
+    swarm: [['grunt', 'runner'], ['splitter', 'lancer'], ['shard', 'blinker'], ['shard', 'dasher']],
   },
 ];
 
 export const worldById = (id: number) => WORLDS.find((w) => w.id === id) ?? WORLDS[0];
+export const LAST_WORLD = WORLDS[WORLDS.length - 1].id;
+
+// ---------------- shared by the solo run and the co-op room ----------------
+export const bossInfo = (W: WorldDef, type: EType) => W.bosses.find((b) => b.type === type) ?? W.bosses[W.bosses.length - 1];
+export const fallen = (done: boolean[]) => done.filter(Boolean).length;
+const upTo = <T>(list: T[], n: number) => list[Math.min(n, list.length - 1)];
+
+/** one of the lesser foes, by the clock and by how many bosses have fallen */
+export function pickFoe(W: WorldDef, t: number, n: number): EType {
+  const w = upTo(W.pools, n).map(([k, at, base, grow]) => [k, t >= at ? base + (grow * t) / 100 : 0] as const);
+  let x = Math.random() * w.reduce((a, [, v]) => a + v, 0);
+  for (const [k, v] of w) {
+    x -= v;
+    if (v > 0 && x <= 0) return k;
+  }
+  return w[0][0];
+}
+export const swarmOf = (W: WorldDef, n: number) => upTo(W.swarm, n);
+/** how much the stream of lesser foes thins out while a boss stands */
+export const thin = (W: WorldDef, boss: EType | undefined) => (!boss ? 1 : boss === 'origin' ? 0.16 : 0.35);

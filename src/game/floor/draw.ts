@@ -1,5 +1,6 @@
 // Draws the ground of each world from squares baked by bakers.ts, and lights them every frame.
 import type { Gfx } from '../../engine/gfx';
+import type { Mood } from '../finale';
 import { bakers } from './bakers';
 import { DEEP, rnd, S, type Chunk } from './common';
 import { bakeMelt, MOLTEN } from './forge';
@@ -10,10 +11,10 @@ const KEEP = 320;
 // ---------------- squares ----------------
 const chunks = new Map<number, Chunk>();
 const asked = new Set<number>();
-const keyOf = (world: number, cx: number, cy: number) => ((cx + 32768) * 65536 + (cy + 32768)) * 4 + world;
+const keyOf = (world: number, cx: number, cy: number) => ((cx + 32768) * 65536 + (cy + 32768)) * 8 + world;
 /** bare ground, shown for the moment before a square is ready */
 const bare = (c: number): Chunk => ({ px: new Uint32Array(S * S).fill(c >>> 0), vein: new Uint16Array(0), phase: new Float32Array(0), grain: [] });
-const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036) };
+const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d) };
 
 function keep(k: number, c: Chunk) {
   asked.delete(k);
@@ -283,10 +284,82 @@ function drawSnow(g: Gfx, clock: number) {
   }
 }
 
-export function drawGround(g: Gfx, world: number, clock: number) {
+// ---------------- world 4: an eclipse in black marble ----------------
+const CALM: Mood = { act: 0, dark: 0, dawn: 0, heat: 0 };
+/** for every spot of the screen: how strongly the ring of fire stands there, and in which direction it lies */
+let sunK = new Uint8Array(0), sunA = new Uint8Array(0), sunW = 0;
+const flare = new Float32Array(256);
+function drawThrone(g: Gfx, clock: number, mood: Mood = CALM) {
+  const { w, h, col, L } = g;
+  if (sunK.length !== w * h || sunW !== w) {
+    // so far away that it never moves, however far you walk
+    sunK = new Uint8Array(w * h);
+    sunA = new Uint8Array(w * h);
+    sunW = w;
+    const R = h * 0.37;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const dx = x - w / 2, dy = y - h * 0.5, r = Math.hypot(dx, dy) - R;
+        sunK[y * w + x] = r < 0 ? 255 * 0.55 * Math.exp(r / 3) : 255 * Math.min(1, 0.5 * Math.exp(-r / 2.6) + 0.5 * Math.exp(-r / 40));
+        sunA[y * w + x] = ((Math.atan2(dy, dx) / (Math.PI * 2) + 1.25) * 256) & 255;
+      }
+  }
+  for (let i = 0; i < 256; i++) {
+    const a = (i / 256) * Math.PI * 2;
+    const ray = 0.5 + 0.22 * Math.sin(a * 7 + clock * 0.21) + 0.16 * Math.sin(a * 13 - clock * 0.33) + 0.12 * Math.sin(a * 29 + clock * 0.5);
+    // a third of the ring lights for each king that falls
+    const f = Math.max(0, Math.min(1, mood.act * (256 / 3) * 0.08 - i * 0.08 + 0.5 * Math.min(1, mood.act)));
+    flare[i] = Math.max(0, ray) ** 1.4 * (0.24 + 0.76 * f) * (1 + mood.heat * 0.5) * (1 - mood.dawn * 0.7);
+  }
+  const red = 1, gr = 0.72 - mood.heat * 0.2, bl = 0.34 - mood.heat * 0.18, dawn = mood.dawn;
+  squares(g, 4, (c, bx, by, ax, ay, ex, ey) => {
+    for (let y = ay; y < ey; y++) {
+      const src = (y - by) * S - bx, row = y * w;
+      for (let x = ax; x < ex; x++) {
+        const p = c.px[src + x], i = row + x, gl = p >>> 24;
+        col[i] = p & 0xffffff;
+        const k = gl * sunK[i] * flare[sunA[i]] * 0.00002;
+        if (k > 0.002) {
+          L[i * 3] += k * red;
+          L[i * 3 + 1] += k * gr;
+          L[i * 3 + 2] += k * bl;
+        }
+        if (dawn > 0.01) {
+          // light comes in low from above and washes over everything
+          const q = dawn * (0.1 + 0.26 * (1 - y / h) + gl * 0.0005);
+          L[i * 3] += q;
+          L[i * 3 + 1] += q * 0.76;
+          L[i * 3 + 2] += q * 0.42;
+        }
+      }
+    }
+    const v = 1 + mood.heat * 0.6 + dawn;
+    runLight(g, c, bx, by, clock * (0.8 + mood.heat * 0.9), 0.72 * v, 0.46 * v, 0.16 * v);
+    glints(g, c, clock, 0xfff2d0, 0xc8a860);
+  });
+}
+const BITS = [[0, 0, 1, 0, 2, 0, 1, 1], [0, 0, 1, 0, 1, 1, 2, 1], [0, 0, 0, 1, 1, 1, 2, 1], [0, 0, 1, 0, 0, 1, 1, 1], [0, 0, 1, 0, 2, 0, 3, 0]];
+/** gold dust and small lost pieces, all of it drawn upward */
+function drawRise(g: Gfx, clock: number, mood: Mood = CALM) {
+  const W = g.w + 40, H = g.h + 40, fast = 1 + mood.heat * 1.6;
+  for (let i = 0; i < 38; i++) {
+    const par = i % 4 ? 1 : 1.2, v = (4 + rnd(i, 1, 450) * 9) * fast;
+    const x = wrap(rnd(i, 2, 450) * W + Math.sin(clock * 0.5 + i) * 8 + g.ox * par, W) - 20 - g.ox, y = wrap(rnd(i, 3, 450) * H - clock * v + g.oy * par, H) - 20 - g.oy;
+    const k = 0.35 + 0.35 * Math.sin(clock * 1.3 + i * 1.9);
+    g.blend(x, y, i % 3 ? 0xd0a050 : 0xfff0c8, k * (1 - mood.dark * 0.5));
+  }
+  for (let i = 0; i < 7; i++) {
+    const x = wrap(rnd(i, 4, 450) * W + g.ox * 1.1, W) - 20 - g.ox, y = wrap(rnd(i, 5, 450) * H - clock * (5 + rnd(i, 6, 450) * 5) * fast + g.oy * 1.1, H) - 20 - g.oy, b = BITS[i % 5];
+    for (let q = 0; q < 8; q += 2) g.rectBlend(x + b[q] * 4, y + b[q + 1] * 4, 3, 3, 0xb08a4a, 0.22 + mood.dawn * 0.4);
+  }
+}
+
+export function drawGround(g: Gfx, world: number, clock: number, mood?: Mood) {
+  if (world === 4) return drawThrone(g, clock, mood);
   (world === 2 ? drawForge : world === 3 ? drawIce : drawStone)(g, clock);
 }
 /** what floats in the air just above it */
-export function drawAir(g: Gfx, world: number, clock: number) {
+export function drawAir(g: Gfx, world: number, clock: number, mood?: Mood) {
+  if (world === 4) return drawRise(g, clock, mood);
   (world === 2 ? drawEmbers : world === 3 ? drawSnow : drawDust)(g, clock);
 }

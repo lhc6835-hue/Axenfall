@@ -31,13 +31,13 @@ function paint(c: number, light = 0, lightC = c) {
   return true;
 }
 
-interface Look {
+export interface Look {
   flash: boolean;
   stun: boolean;
   outline: number;
 }
 /** a colour as it looks right now: white when hit, washed out when stunned */
-function shown(c: number, look: Look) {
+export function shown(c: number, look: Look) {
   if (look.flash) return mix(c, 0xffffff, 0.86);
   if (!look.stun) return c;
   const m = (((c >> 16) & 255) * 3 + ((c >> 8) & 255) * 5 + (c & 255) * 2) / 10 | 0;
@@ -63,7 +63,7 @@ function solid(g: Gfx, x: number, y: number, R: number, rot: number, look: Look,
 // ---------------- cracks, worked out once ----------------
 const CN = 64;
 let crackD: Float32Array | null = null, crackAt = new Float32Array(0);
-function wear() {
+export function wear() {
   if (crackD) return;
   crackD = new Float32Array(CN * CN);
   crackAt = new Float32Array(CN * CN);
@@ -77,7 +77,7 @@ function wear() {
     }
 }
 /** is this spot cracked open; hurt is how much life is gone, 0..1 */
-function crack(u: number, v: number, hurt: number) {
+export function crack(u: number, v: number, hurt: number) {
   const i = ((Math.floor(v) + 32) & 63) * CN + ((Math.floor(u) + 32) & 63);
   return crackAt[i] <= hurt && crackD![i] < 0.62;
 }
@@ -92,7 +92,7 @@ function fold(u: number, v: number, n: number, inr: number) {
   fK = ((k % n) + n) % n;
 }
 /** how far inside a square of half-diagonal R, turned by `a`, this spot is (corner to corner measure) */
-const inDiamond = (u: number, v: number, R: number, a: number) => {
+export const inDiamond = (u: number, v: number, R: number, a: number) => {
   const c = Math.cos(a), s = Math.sin(a);
   return R - Math.abs(u * c + v * s) - Math.abs(-u * s + v * c);
 };

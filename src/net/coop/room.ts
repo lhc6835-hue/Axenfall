@@ -1,6 +1,7 @@
 // A co-op room without its transport: seats and reconnection tokens, the match phases, rematch votes
 // and the fixed-rate tick. The Durable Object drives it over WebSockets; practice mode drives it in the
 // browser with a bot in the second seat.
+import { LAST_WORLD } from '../../game/worlds';
 import { CoopSim } from './sim';
 import { MAX_PLAYERS, RECONNECT_MS, SNAP_EVERY, TICK_HZ, type CMsg, type Loadout, type Phase, type SMsg } from './protocol';
 
@@ -48,7 +49,7 @@ export class RoomCore {
       seat = this.seats.findIndex((s) => !s);
       if (seat < 0) return { error: 'full' };
       // the first one in picks the world
-      if (this.seats.every((s) => !s) && this.phase === 'waiting') this.world = Math.max(1, Math.min(3, world || 1));
+      if (this.seats.every((s) => !s) && this.phase === 'waiting') this.world = Math.max(1, Math.min(LAST_WORLD, world || 1));
       this.seats[seat] = { token: token(), load, online: true, droppedAt: 0 };
     }
     const info = this.seats[seat]!;

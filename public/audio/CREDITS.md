@@ -9,6 +9,8 @@ All clips were trimmed, normalised and re-encoded to MP3 for this game.
   "You can't beat the machine" (`bgm/battle3.mp3`), "Boss 3: This is the time to glisten" (`bgm/boss5.mp3`),
   "Boss 4: Cobblestone in their face" (`bgm/boss6.mp3`).
   Via the SoundSafari CC0-1.0-Music collection.
+- **FreePD.com** — "Kings Trailer" (`bgm/battle4.mp3`), "Epic Boss Battle" (`bgm/boss7.mp3`).
+  Via the same collection; its files name no composer.
 
 ## Sound effects
 

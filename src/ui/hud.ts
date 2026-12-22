@@ -1,5 +1,7 @@
 import { clamp, ease, hex } from '../engine/math';
-import { BOSS1_AT, BOSS2_AT, type Run } from '../game/run';
+import type { Run } from '../game/run';
+import { bossInfo, fallen } from '../game/worlds';
+import type { Finale } from '../game/finale';
 
 const FONT = "'Galmuri11', 'Galmuri9', monospace";
 
@@ -154,6 +156,51 @@ function drawMinimap(ctx: CanvasRenderingContext2D, run: Run, x0: number, y0: nu
   ctx.restore();
 }
 
+/** a king's emblem in small: empty until that king has fallen */
+function pip(ctx: CanvasRenderingContext2D, x: number, y: number, kind: number, on: boolean) {
+  const r = 2.6, pts = kind === 0 ? [[-1, -1], [1, -1], [1, 1], [-1, 1]] : kind === 1 ? [[0, -1.5], [0.85, 0], [0, 1.5], [-0.85, 0]] : [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [Math.cos((i * Math.PI) / 4) * 1.2, Math.sin((i * Math.PI) / 4) * 1.2]);
+  ctx.beginPath();
+  pts.forEach(([a, b], i) => (i ? ctx.lineTo(x + a * r, y + b * r) : ctx.moveTo(x + a * r, y + b * r)));
+  ctx.closePath();
+  ctx.fillStyle = on ? ['#ff5a6e', '#b08aff', '#9ae4ff'][kind] : 'rgba(60,52,92,0.6)';
+  ctx.fill();
+  ctx.lineWidth = 0.6;
+  ctx.strokeStyle = on ? '#ffffff' : 'rgba(140,126,190,0.6)';
+  ctx.stroke();
+}
+
+/** black bars and the titles written between them */
+function drawScene(ctx: CanvasRenderingContext2D, f: Finale, W: number, H: number) {
+  const h = 26 * ease.inOutSine(f.bars);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, h);
+  ctx.fillRect(0, H - h, W, h);
+  const T = f.title;
+  if (!T) return;
+  const inn = ease.outCubic(clamp(T.t / 0.5, 0, 1)), a = Math.min(inn, clamp((T.life - T.t) / 0.5, 0, 1));
+  const size = T.big ? 25 : 12, y = T.big ? H * 0.865 : H - 17, gap = (T.big ? 7 : 3) * (1 + (1 - inn) * 2.5);
+  ctx.globalAlpha = a;
+  ctx.font = `${size}px ${FONT}`;
+  const ch = [...T.text], ws = ch.map((c) => ctx.measureText(c).width), full = ws.reduce((q, w) => q + w + gap, -gap);
+  let x = W / 2 - full / 2;
+  ch.forEach((c, i) => {
+    txt(ctx, c, x + ws[i] / 2, y, size, '#ffe2a0', 'center');
+    x += ws[i] + gap;
+  });
+  // a rule on either side, drawn outward
+  const len = 46 * inn;
+  ctx.fillStyle = '#e0a848';
+  if (T.big) {
+    ctx.fillRect(W / 2 - full / 2 - 12 - len, y - 0.5, len, 1);
+    ctx.fillRect(W / 2 + full / 2 + 12, y - 0.5, len, 1);
+  }
+  if (T.t > 0.3) {
+    ctx.globalAlpha = Math.min(a, (T.t - 0.3) / 0.4);
+    txt(ctx, T.sub, W / 2, T.big ? H * 0.952 : H - 6, T.big ? 7 : 6, '#ffffff', 'center');
+  }
+  ctx.globalAlpha = 1;
+}
+
 const mmss = (t: number) => {
   t = Math.max(0, Math.floor(t));
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
@@ -177,6 +224,11 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, W: number, H: n
   if (run.demo) return;
   // cinematic capture: only the in-world pops (damage numbers, PERFECT!) stay
   if (import.meta.env.DEV && (globalThis as any).__cine) return;
+  // a scene of the last world has the screen to itself
+  if (run.finale && run.finale.bars > 0.02) {
+    drawScene(ctx, run.finale, W, H);
+    if (run.finale.bars > 0.5) return;
+  }
   const p = run.player;
   const m = run.mods;
 
@@ -220,9 +272,15 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, W: number, H: n
     txt(ctx, '튜토리얼', W / 2, 11, 7, '#8ff3ff', 'center');
   } else {
     let next = '';
-    if (!run.bossDone[0] && run.time < BOSS1_AT) next = `보스까지 ${mmss(BOSS1_AT - run.time)}`;
-    else if (!run.bossDone[1] && run.time < BOSS2_AT && !run.boss) next = `최종 보스까지 ${mmss(BOSS2_AT - run.time)}`;
-    const soon = (!run.bossDone[0] && BOSS1_AT - run.time < 10) || (!run.bossDone[1] && run.bossDone[0] && !run.boss && BOSS2_AT - run.time < 10);
+    const W0 = run.world, n = fallen(run.bossDone), B = W0.bosses[n], left = B ? B.at - run.time : 0;
+    if (B && !run.boss && left > 0) next = `${n === W0.bosses.length - 1 ? '최종 보스' : '보스'}까지 ${mmss(left)}`;
+    const soon = !!next && left < 10;
+    if (run.finale) {
+      // the kings' emblems, set one by one
+      const y = next ? 33.5 : 25.5;
+      panel(ctx, W / 2 - 17, y - 5, 34, 10, 5);
+      run.finale.pips().forEach((on, i) => pip(ctx, W / 2 + (i - 1) * 10.5, y, i, on));
+    }
     panel(ctx, W / 2 - 30, 5, 60, next ? 23 : 15, 5, soon ? 'rgba(255,106,122,0.55)' : undefined);
     txt(ctx, mmss(run.time), W / 2, 12.5, 9, '#ffffff', 'center', false);
     if (next) txt(ctx, next, W / 2, 22.5, 4.6, soon ? '#ff9aa8' : '#a89ccf', 'center', false);
@@ -312,10 +370,15 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, W: number, H: n
     const w = Math.min(220, W - 120, touch ? 999 : W - 330);
     // slid over when the skill slots would touch it
     const bcx = touch ? W / 2 : Math.max(W / 2, 163 + w / 2);
-    const info = b.type === run.world.boss1.type ? run.world.boss1 : run.world.boss2;
+    const info = bossInfo(run.world, b.type);
     panel(ctx, bcx - w / 2 - 5, H - 27, w + 10, 22, 5, 'rgba(255,106,122,0.35)');
     txt(ctx, info.name, bcx, H - 20.5, 6, info.color, 'center', false);
     pill(ctx, bcx - w / 2, H - 14, w, 5, b.hp / b.max, info.bar);
+    if (b.type === 'origin')
+      for (const q of [0.34, 0.67]) {
+        ctx.fillStyle = '#0c0a18';
+        ctx.fillRect(bcx - w / 2 + w * q - 0.5, H - 14.5, 1, 6);
+      }
   }
 
   // co-op: the connection, the teammate, and being down

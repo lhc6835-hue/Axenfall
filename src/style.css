@@ -103,6 +103,8 @@ button { font-family: inherit; cursor: pointer; }
 .world.w2 b { color: #ffc090; }
 .world.w3.sel { border-color: #8ae8ff; background: rgba(14, 36, 56, .8); box-shadow: 0 3px 0 #0a0814, 0 0 16px #5ad0ff55; }
 .world.w3 b { color: #c8f4ff; }
+.world.w4.sel { border-color: #f0c060; background: rgba(46, 34, 14, .82); box-shadow: 0 3px 0 #0a0814, 0 0 16px #f0b84855; }
+.world.w4 b { color: #ffe2a0; }
 .world.locked { opacity: .45; cursor: not-allowed; filter: grayscale(.7); }
 @media (max-height: 500px) {
   .worlds { margin-top: 6px; gap: 6px; }
@@ -608,6 +610,7 @@ button { font-family: inherit; cursor: pointer; }
 .world.sel { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 18px rgba(138, 122, 255, .25); }
 .world.w2.sel { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 18px rgba(255, 106, 32, .28); }
 .world.w3.sel { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 18px rgba(90, 208, 255, .3); }
+.world.w4.sel { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 20px rgba(240, 184, 72, .34); }
 
 .menu { flex-direction: column; align-items: center; gap: 10px; margin-top: 12px; }
 .menu-main { display: flex; gap: 10px; }

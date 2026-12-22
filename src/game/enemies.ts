@@ -5,11 +5,13 @@ import { sfx } from '../engine/audio';
 import type { Run } from './run';
 import { PK } from './fx';
 import { Fuel } from './fire';
+import { BIRTH, drawOrigin, FALL, originFloor, originScene, originUpdate, radiusOf, windOf } from './origin';
 
 export type EType =
   | 'grunt' | 'runner' | 'archer' | 'dasher' | 'brute' | 'caster' | 'warden' | 'overlord' | 'dummy'
   | 'lancer' | 'shield' | 'sniper' | 'mortar' | 'splitter' | 'shard' | 'sawyer' | 'golem' | 'duelist'
-  | 'blinker' | 'orbiter' | 'prism' | 'frost' | 'crystal' | 'crown';
+  | 'blinker' | 'orbiter' | 'prism' | 'frost' | 'crystal' | 'crown'
+  | 'origin';
 type EState = 'chase' | 'windup' | 'strike' | 'recover' | 'stun' | 'air';
 
 interface Spec {
@@ -52,9 +54,11 @@ export const SPECS: Record<EType, Spec> = {
   frost: { r: 9, hp: 90, spd: 22, dmg: 14, range: 70, windup: 0.9, color: 0x9adfff, xp: 5, gold: 1, mass: 3.5 },
   crystal: { r: 17, hp: 4600, spd: 28, dmg: 28, range: 50, windup: 0.8, color: 0x8af0ff, xp: 100, gold: 300, mass: 40 },
   crown: { r: 16, hp: 9600, spd: 32, dmg: 30, range: 44, windup: 0.6, color: 0xe0e8ff, xp: 180, gold: 700, mass: 40 },
+  // ---- world 4 ----
+  origin: { r: 30, hp: 15000, spd: 30, dmg: 62, range: 60, windup: 0.6, color: 0xf0b848, xp: 0, gold: 1000, mass: 90 },
 };
 
-const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown'];
+const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin'];
 const RANGED: EType[] = ['archer', 'caster', 'sniper', 'mortar', 'sawyer', 'orbiter', 'prism'];
 const JABBER: EType[] = ['grunt', 'runner', 'splitter', 'shard'];
 
@@ -101,6 +105,8 @@ export class Enemy {
   /** shield / guard reaction cooldown */
   guardCd = 0;
   lastPat = -1;
+  /** the last boss: how many times it has changed */
+  phase = 0;
   /** the sawyer's blade is out on the wing */
   sawOut = 0;
   /** tutorial controls: never attacks / never moves / fixed rest between attacks / slower windup */
@@ -126,6 +132,28 @@ export class Enemy {
     this.dmg = this.spec.dmg * (1 + (scale - 1) * 0.35) * (elite ? 1.3 : 1);
     this.cd = rand(0.5, 1.5);
     if (this.boss) this.cd = 1.5;
+    if (type === 'origin') {
+      // it arrives by being born
+      this.state = 'recover';
+      this.pattern = BIRTH;
+      this.spawnT = 0;
+    }
+  }
+
+  /** the scene being played by the last boss, or 0 */
+  scene() {
+    return this.type === 'origin' && this.state === 'recover' && this.pattern >= BIRTH && this.pattern <= FALL ? this.pattern : 0;
+  }
+  /** nothing can harm it now, and nothing should aim at it */
+  untouchable() {
+    return this.scene() > 0;
+  }
+  /** life it cannot be taken below in one go: each of its changes has to be seen */
+  least() {
+    return this.type !== 'origin' ? -Infinity : this.phase === 0 ? this.max * 0.67 : this.phase === 1 ? this.max * 0.34 : 1;
+  }
+  lose(d: number) {
+    this.hp = Math.max(this.hp - d, Math.min(this.hp, this.least()));
   }
 
   /** a co-op puppet: the room moves it; only its idle animation runs here */
@@ -134,6 +162,7 @@ export class Enemy {
     this.spin += dt * (this.state === 'windup' ? 9 : 1.5);
     this.bob += dt * 6;
     this.guardCd -= dt;
+    if (this.type === 'origin') this.r = radiusOf(this.phase);
   }
 
   get telegraph() {
@@ -182,6 +211,12 @@ export class Enemy {
     this.t += dt;
     this.guardCd -= dt;
 
+    if (this.type === 'origin' && originScene(this, run)) return;
+    // a boss left far behind hurries after
+    if (this.boss && d > 240 && this.stun <= 0) {
+      this.x += Math.cos(toP) * 90 * dt;
+      this.y += Math.sin(toP) * 90 * dt;
+    }
     if (this.stun > 0) {
       this.stun -= dt;
       this.state = 'stun';
@@ -192,6 +227,7 @@ export class Enemy {
       }
       return;
     }
+    if (this.type === 'origin') return originUpdate(this, run, dt, d, toP);
     if (this.type === 'golem') return this.golemUpdate(run, dt, d, toP);
     if (this.type === 'crystal') return this.crystalUpdate(run, dt, d, toP);
     if (this.type === 'crown') return this.crownUpdate(run, dt, d, toP);
@@ -443,14 +479,14 @@ export class Enemy {
   }
 
   // ---------------- world 2 bosses ----------------
-  private pickPattern(pats: number[]) {
+  pickPattern(pats: number[]) {
     let k = pats[Math.floor(Math.random() * pats.length)];
     if (k === this.lastPat) k = pats[Math.floor(Math.random() * pats.length)];
     this.lastPat = k;
     return k;
   }
 
-  private startWindup(k: number, toP: number, run: Run) {
+  startWindup(k: number, toP: number, run: Run) {
     this.pattern = k;
     this.state = 'windup';
     this.t = 0;
@@ -1191,8 +1227,10 @@ export class Enemy {
   // ---------------- draw ----------------
   drawFloor(g: Gfx, time: number) {
     // shadow + floor telegraphs
+    if (this.scene() === BIRTH && this.t < 4.4) return;
     const sh = this.boss ? 0.4 : 0.3;
     g.ellipse(this.x, this.y + this.r * 0.7, this.r * (this.z > 0 ? 1 - this.z / 140 : 1), this.r * 0.35, 0x000000, sh, true);
+    if (this.type === 'origin') return originFloor(g, this, time);
     const blink = Math.sin(time * 40) > 0;
     // the duelist's next cut is shown just before it lands
     if (this.type === 'duelist' && this.state === 'strike' && this.pattern === 0) {
@@ -1320,6 +1358,7 @@ export class Enemy {
   }
 
   draw(g: Gfx, time: number) {
+    if (this.type === 'origin') return drawOrigin(g, this, windOf(this), time, 0x0c0a14);
     const s = this.spec;
     const wind = this.state === 'windup';
     const k = wind ? clamp(this.t / (s.windup * this.wuMul), 0, 1) : 0;

@@ -1,6 +1,7 @@
 // Wire format for 2-player co-op. Shared by the server (Durable Object), the in-browser practice
 // room and the client. Times are server wall-clock milliseconds (Date.now on the server).
 import type { EType } from '../../game/enemies';
+import type { Zone } from '../../game/zones';
 
 export const TICK_HZ = 30;
 /** a snapshot goes out every Nth tick (15 per second); clients render ~110ms in the past */
@@ -13,7 +14,7 @@ export const RECONNECT_MS = 45_000;
 export const ETYPES: EType[] = [
   'grunt', 'runner', 'archer', 'dasher', 'brute', 'caster', 'warden', 'overlord', 'dummy',
   'lancer', 'shield', 'sniper', 'mortar', 'splitter', 'shard', 'sawyer', 'golem', 'duelist',
-  'blinker', 'orbiter', 'prism', 'frost', 'crystal', 'crown',
+  'blinker', 'orbiter', 'prism', 'frost', 'crystal', 'crown', 'origin',
 ];
 export const ESTATES = ['chase', 'windup', 'strike', 'recover', 'stun', 'air'] as const;
 
@@ -29,7 +30,7 @@ export interface Loadout {
 
 /**
  * Enemy snapshot tuple:
- * [id, type, x*10, y*10, state, t*1000, atk*1000, face*1000, hp, max, flags(1 elite, 2 saw out), z,
+ * [id, type, x*10, y*10, state, t*1000, atk*1000, face*1000, hp, max, flags(1 elite, 2 saw out, phase from bit 2 up), z,
  *  spawnT*100, pattern, sub*100, tx, ty, guardCd*100, marks?]  (the last six only for bosses)
  */
 export type ESnap = number[];
@@ -63,7 +64,8 @@ export interface Snap {
   xn: number;
   /** boss id or 0 */
   b: number;
-  bd: [boolean, boolean];
+  /** which bosses have fallen */
+  bd: boolean[];
 }
 
 export type Ev =
@@ -72,6 +74,7 @@ export type Ev =
   | { k: 'lob'; t: number; sid: number; sx: number; sy: number; tx: number; ty: number; dur: number; c: number; o: number }
   | { k: 'saw'; t: number; sid: number; x: number; y: number; vx: number; vy: number; dmg: number; c: number; o: number }
   | { k: 'wave'; t: number; x: number; y: number; r0: number; v: number; max: number; dmg: number; c: number }
+  | { k: 'zone'; t: number; z: Omit<Zone, 't' | 'hit' | 'cd'> }
   | { k: 'gone'; t: number; sid: number }
   | { k: 'refl'; t: number; sid: number; by: number; pf: boolean }
   | { k: 'kill'; t: number; id: number; by: number; x: number; y: number; g: number }
@@ -79,7 +82,7 @@ export type Ev =
   | { k: 'atk'; t: number; s: number; a: number }
   | { k: 'skill'; t: number; s: number; i: number; a: number }
   | { k: 'lvl'; t: number; lv: number }
-  | { k: 'banner'; t: number; text: string; sub: string; color: string }
+  | { k: 'banner'; t: number; text: string; sub: string; color: string; boss?: EType }
   | { k: 'down'; t: number; s: number }
   | { k: 'rev'; t: number; s: number }
   | { k: 'over'; t: number; won: boolean; mt: number; kills: number };

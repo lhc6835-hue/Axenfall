@@ -327,7 +327,7 @@ export function errorText(e: unknown) {
 }
 
 // ---------------- ranking ----------------
-export type Board = '1s' | '2s' | '3s' | '1c' | '2c' | '3c';
+export type Board = '1s' | '2s' | '3s' | '4s' | '1c' | '2c' | '3c' | '4c';
 export interface RankRow {
   rank: number;
   name: string;

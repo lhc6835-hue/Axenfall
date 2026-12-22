@@ -906,7 +906,7 @@ export class UI {
     const tab = (b: Board, label: string, on: boolean) => `<button type="button" data-b="${b}" class="${on ? 'on' : ''}">${label}</button>`;
     m.innerHTML = `<div class="box rank-box">
       <h2>랭킹</h2>
-      <div class="tabs rank-tabs">${WORLDS.map((w) => tab(`${w.id}${coop ? 'c' : 's'}` as Board, `월드 ${w.id} · ${w.name}`, String(w.id) === world)).join('')}</div>
+      <div class="tabs rank-tabs">${WORLDS.map((w) => tab(`${w.id}${coop ? 'c' : 's'}` as Board, w.name, String(w.id) === world)).join('')}</div>
       <div class="tabs rank-tabs mode">${tab(`${world}s` as Board, '혼자', !coop)}${tab(`${world}c` as Board, '협동 2인', coop)}</div>
       <div class="rank-list"><div class="spinner"></div></div>
       <div class="rank-me"></div>

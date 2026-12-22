@@ -7,7 +7,7 @@ import { GUNS, SWORDS, gunById, jobById, skinById, swordById, type GunDef, type 
 import { persist, restock, save } from './game/save';
 import { Run, type Loadout, type RunResult } from './game/run';
 import { drawHud, type Banner } from './ui/hud';
-import { WORLDS, worldById } from './game/worlds';
+import { bossInfo, LAST_WORLD, WORLDS, worldById } from './game/worlds';
 import { Tutorial } from './game/tutorial';
 import { CoopDriver } from './game/coop';
 import { Local, Online, newRoomCode, quickMatch, readResume, type CoopLink } from './net/coop/link';
@@ -298,8 +298,8 @@ function beginRun(tutorial = false, coop: CoopLink | null = null) {
   if (coop) {
     run.coop = new CoopDriver(run, coop);
     const wd = run.world;
-    banner = { text: `협동 · 월드 ${wd.id}`, sub: '둘이서 10분 버티기 · 쓰러진 동료는 곁에서 일으킨다', color: '#8ff3ff', t: 2.4 };
-    sfx.music(wd.music.battle);
+    banner = { text: `협동 · 월드 ${wd.id}`, sub: wd.toTheEnd ? '세 왕을 넘어 최종 보스까지 · 쓰러진 동료는 곁에서 일으킨다' : '둘이서 10분 버티기 · 쓰러진 동료는 곁에서 일으킨다', color: '#8ff3ff', t: 2.4 };
+    sfx.music(wd.battle);
     sfx.runStart(wd.id);
     return;
   }
@@ -311,9 +311,9 @@ function beginRun(tutorial = false, coop: CoopLink | null = null) {
     return;
   }
   const wd = run.world;
-  banner = { text: `월드 ${wd.id} · ${wd.name}`, sub: '10분 생존 또는 최종 보스 처치', color: wd.id === 3 ? '#bff4ff' : wd.id === 2 ? '#ffb070' : '#ffe46a', t: 2.4 };
+  banner = { text: `월드 ${wd.id} · ${wd.name}`, sub: wd.toTheEnd ? '세 왕이 다시 일어선다 · 모두 쓰러뜨려라' : '10분 생존 또는 최종 보스 처치', color: wd.id === 4 ? '#ffd98a' : wd.id === 3 ? '#bff4ff' : wd.id === 2 ? '#ffb070' : '#ffe46a', t: 2.4 };
   touchLayer.classList.toggle('on', isTouch);
-  sfx.music(wd.music.battle);
+  sfx.music(wd.battle);
   sfx.runStart(wd.id);
 }
 
@@ -358,7 +358,7 @@ function finishRun(r: RunResult) {
     if (next) {
       note = `월드 ${next.id} · ${next.name} 해금`;
       save.world = next.id;
-    }
+    } else if (r.world === LAST_WORLD) note = '모든 월드 클리어 · 이야기가 끝났다';
   }
   save.gold += r.gold + bonus;
   save.runs++;
@@ -480,8 +480,8 @@ function step(now: number) {
     if (v.finished) finishTutorial(true);
   }
   if (mode === 'play' && !run.over && !run.tutorial) {
-    const M = run.world.music;
-    sfx.music(run.boss ? (run.boss.type === run.world.boss2.type ? M.boss2 : M.boss1) : M.battle);
+    const wd = run.world;
+    sfx.music(run.finale?.silent() ? null : run.boss ? bossInfo(wd, run.boss.type).music : wd.battle);
   }
   sfx.update(dt);
 

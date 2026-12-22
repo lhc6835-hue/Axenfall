@@ -46,7 +46,7 @@ const SCHEMA = [
 ];
 
 // ---------------- ranking ----------------
-const BOARDS = new Set(['1s', '2s', '3s', '1c', '2c', '3c']);
+const BOARDS = new Set(['1s', '2s', '3s', '4s', '1c', '2c', '3c', '4c']);
 const TOP_N = 50;
 const SUBMIT_GAP_MS = 15_000;
 /** one number to sort by: surviving long matters most, then kills and clean parries, and clearing the world */
