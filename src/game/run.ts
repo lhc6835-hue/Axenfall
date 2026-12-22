@@ -10,7 +10,7 @@ import type { Tutorial } from './tutorial';
 import type { CoopDriver } from './coop';
 import { JobCtl } from './jobs';
 import { Player } from './player';
-import { UPGRADES, baseMods, type GunDef, type JobDef, type Mods, type SkinDef, type SwordDef, type Upgrade } from './data';
+import { UPGRADES, baseMods, gunLook, type GunDef, type JobDef, type Mods, type SkinDef, type SwordDef, type Upgrade } from './data';
 import type { SwordCtl } from './weapons';
 
 export interface Shot {
@@ -271,7 +271,7 @@ export class Run {
           const bx = e.x + Math.cos(from) * (e.r + 3), by = e.y + Math.sin(from) * (e.r + 3);
           this.fx.sparks(bx, by, from, 0.9, 4, 130, 0xdfe8ff, 0xffffff, 0.15);
           this.fx.pop(e.x, e.y - e.r - 4, '막음', '#bcd0ee', 0.8);
-          sfx.click(1.6);
+          sfx.cue('guard_tink');
         }
       }
     }
@@ -300,7 +300,7 @@ export class Run {
       this.hitstop(0.14);
       this.flash(0.3, 0xe8dcff);
       this.shake(6);
-      sfx.parry(true);
+      sfx.cue('guard_break');
     }
     e.hp -= dmg;
     e.flash = src === 'gun' || src === 'skill' ? 0.05 : 0.1;
@@ -311,7 +311,8 @@ export class Run {
     // plain gun hits get small quick numbers; crits, blades and parries get the big ones
     const minor = (src === 'gun' || src === 'skill') && !crit;
     if (!minor || Math.random() < 0.5) this.fx.pop(e.x, e.y - e.r - 3, String(n), crit ? '#ffe04a' : minor ? '#d8c8b8' : '#ffffff', crit ? 1.3 : minor ? 0.7 : 1.1);
-    if (src !== 'gun' && src !== 'skill') sfx.bulletHit();
+    if (src === 'gun') sfx.land(gunLook(this.player.gun.def));
+    else if (src !== 'skill') sfx.body(e.type, src === 'sword');
     job.dealt(e, dmg, src);
     if (this.coop) {
       // the room keeps the score; this screen shows the hit at once
@@ -338,7 +339,7 @@ export class Run {
     e.flash = 0.04;
     this.fx.flare(bx, by, 6, 0xe8dcff, 0.07);
     this.fx.pop(e.x, e.y - e.r - 6, '튕겨냄', '#d8c8ff', 0.9);
-    sfx.reflect();
+    sfx.cue('guard_tink', 1.2);
     // in co-op the room owns every hostile shot: the guard only turns the bullet aside here
     if (this.coop) return;
     const p = this.player;
@@ -365,7 +366,7 @@ export class Run {
     fx.light(e.x, e.y, e.boss ? 120 : 26, c, e.boss ? 1.4 : 0.55, e.boss ? 0.6 : 0.15);
     fx.smoke(e.x, e.y, e.boss ? 14 : 2, 0x3a3448, e.boss ? 6 : 3, 0.8);
     if (e.boss || e.type === 'brute') fx.ring(e.x, e.y, e.r, e.r * 3, 0.35, c, 3);
-    sfx.kill();
+    sfx.kill(e.type, e.boss);
     this.player.job.onKill(e);
     if (this.coop) {
       // drops, shards and boss results are the room's business
@@ -663,7 +664,7 @@ export class Run {
         }
         this.fx.light(r.x, r.y, 70, r.c, 1.1, 0.2);
         this.shake(3);
-        sfx.play('slam2', { vol: 0.3, rate: 1.8, gate: 50 });
+        sfx.cue('rift_tear');
       }
     }
     this.rifts = this.rifts.filter((r) => r.t < 0.42);
@@ -704,7 +705,7 @@ export class Run {
     if (fuelOf(s.c) === Fuel.Fire) fx.fireball(L.tx, L.ty, 15, Fuel.Fire, 0.6);
     fx.light(L.tx, L.ty, 40, s.c, 0.9, 0.18);
     this.shake(2);
-    sfx.play('slam2', { vol: 0.35, rate: 1.4, jitter: 0.1, gate: 60 });
+    sfx.cue(fuelOf(s.c) === Fuel.Fire ? 'foe_mortar_hit' : 'die_ice');
     const off = rand(0, TAU);
     this.shooter = s.owner ?? null;
     for (let i = 0; i < L.n; i++) {
@@ -808,13 +809,13 @@ export class Run {
       this.boss = this.spawn(W.boss1.type);
       this.boss.hp = this.boss.max = W.boss1.hp * (1 + this.level * 0.03);
       this.hooks?.banner('보스 출현', W.boss1.name, W.boss1.color);
-      sfx.bossAppear();
+      sfx.bossAppear(W.boss1.type);
     }
     if (!this.boss && !this.bossDone[1] && t >= BOSS2_AT) {
       this.boss = this.spawn(W.boss2.type);
       this.boss.hp = this.boss.max = W.boss2.hp * (1 + this.level * 0.03);
       this.hooks?.banner('최종 보스', W.boss2.name, W.boss2.color);
-      sfx.bossAppear();
+      sfx.bossAppear(W.boss2.type);
     }
     if (this.swarms.length && t >= this.swarms[0]) {
       this.swarms.shift();

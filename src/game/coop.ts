@@ -326,7 +326,8 @@ export class CoopDriver {
         break;
       case 'banner':
         run.hooks?.banner(ev.text, ev.sub, ev.color);
-        if (ev.text === '보스 출현' || ev.text === '최종 보스') sfx.bossAppear();
+        if (ev.text === '보스 출현') sfx.bossAppear(run.world.boss1.type);
+        else if (ev.text === '최종 보스') sfx.bossAppear(run.world.boss2.type);
         break;
       case 'down': {
         if (ev.s === this.seat) break;
@@ -334,6 +335,7 @@ export class CoopDriver {
         if (m && !m.dead) {
           m.dead = true;
           run.fx.shards(m.x, m.y, 18, m.skin.a, m.skin.b, 1.2);
+          sfx.cue('down_mate');
         }
         break;
       }
@@ -344,7 +346,7 @@ export class CoopDriver {
           me.inv = 2;
           run.fx.ring(me.x, me.y, 4, 30, 0.4, 0x6affa8, 3);
           run.fx.pop(me.x, me.y - 14, '부활!', '#6affa8', 1.4, true);
-          sfx.heal();
+          sfx.cue('revive');
         } else {
           const m = this.mates[ev.s];
           if (m) {
@@ -352,7 +354,7 @@ export class CoopDriver {
             run.fx.ring(m.x, m.y, 4, 30, 0.4, 0x6affa8, 3);
           }
           if (this.link instanceof Local && ev.s === this.link.botSeat) this.botHp = 50;
-          sfx.heal();
+          sfx.cue('revive');
         }
         break;
       }

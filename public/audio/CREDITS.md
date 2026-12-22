@@ -11,15 +11,30 @@ All clips were trimmed, normalised and re-encoded to MP3 for this game.
   Via the SoundSafari CC0-1.0-Music collection.
 
 ## Sound effects
-- **Free Firearm Sound Library** by Ben Jaszczak — CC0 1.0.
-  Gunshots and reload foley: `shot_*`, `mag_*`, `slide`, `cyl_*`, `shell_*`, `smg_*`, `pump_*`, `bolt_*`, `clip`, `box_*`, `belt`.
-- **Kenney** (kenney.nl) — Impact Sounds, Sci-Fi Sounds, Digital Audio, RPG Audio — CC0 1.0.
-  `kill*`, `bhit*`, `slam*`, `eshot*`, `rail`, `charge`, `reflect`, `gem*`, `click`.
-- **Beatscribe** — Homebrew VGM jingles — CC0 1.0. `boss`, `start`.
+
+### Single recordings
+- **Free Firearm Sound Library** by Ben Jaszczak — CC0 1.0. Reload foley: `mag_*`, `slide`, `cyl_*`, `shell_*`, `smg_*`,
+  `pump_*`, `bolt_*`, `clip`, `box_*`, `belt`, and the gunshots inside `gun_*`, `shot_drum`, `shot_blunder`, `shot_mpistol`, `shot_rail`.
+- **Kenney** (kenney.nl) — CC0 1.0. `reflect`, `gem*`, `click`.
 - **"Oculus Audio Pack 01" by Oculus VR, LLC** (https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/),
   licensed under **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/). Files renamed to the UCS naming
-  convention; OGG previews transcoded from the original WAVs. Further trimmed and re-encoded here.
+  convention; OGG previews transcoded from the original WAVs. Further trimmed, layered and re-encoded here.
   `parry` / `parry_perfect` are the sword-clash recording pitched up, high-passed and run through a
   struck-blade resonator, layered with a sword-scrape transient and a Kenney light metal tick.
-  `swing_*`, `blade`, `parry`, `parry_perfect`, `sheathe`, `hit*`, `hurt`, `casing*`, `ui*`, `deny`, `buy`, `coin`,
-  `levelup`, `heal`, `victory`, `defeat`, `dash`.
+  `blade`, `parry`, `parry_perfect`, `sheathe`, `hurt`, `casing*`, `deny`, `buy`, `coin`, `levelup`, `heal`, `victory`, `defeat`;
+  also one layer inside `cut_long*`, `cut_heavy*`, `cut_void*`, `cut_star*`, `j_ninja_iai` and `buy_rare`.
+
+### Mixed for this game
+Everything else is layered from the recordings below plus synthesised tones by `tools/sfx` (`recipes.py` names the
+exact source of every layer). All of these sources are **CC0 1.0 / public domain**:
+- **Kenney** — Impact Sounds, Sci-Fi Sounds, Digital Audio, RPG Audio, Casino Audio, Interface Sounds, UI Audio.
+- **artisticdude** — RPG Sound Pack, Zombies Sound Pack. **Ogrebane** — Battle Sound Effects. (opengameart.org)
+- **Beatscribe** — Homebrew VGM jingles (`start_1`).
+- **lavender.pet CC0 collection** — the numbered packs (100 CC0 SFX, 100 CC0 wood and metal SFX, 100 CC0 SFX #2, 25 CC0 bang,
+  25 CC0 mud, 30 CC0 loops, 40 CC0 water/slime, 50 CC0 sci-fi, 75 CC0 breaking/falling/hit, 80 CC0 RPG, 80 CC0 creature ×2),
+  beast_or_animal, The Motion Monkey — Retro Arcade Sounds Pack, Team Forbidden — Warfork sounds.
+- **Ben Burnes** — Micro Packs (Kitchen Knives, Organic Wooshes, Paper Cutter, Chairmat), Japanese Pull Saw, Novice Cello,
+  Toolbox Rummaging, Smol Mechanisms, Bottle Plops.
+- **Wyzowl** — sfx-kit. **Soundza** and contributors — soundkit audio. **Maximilian Feix** — plinkfx.
+- **Karoryfer Samples** — Big Rusty Drums, Unruly Drums, Swirly Drums (Stargate sample pack).
+- **garsipal** — ambient sounds. **Membeth** — "Bienenkorbglocke 1133 Hz" (Wikimedia Commons).

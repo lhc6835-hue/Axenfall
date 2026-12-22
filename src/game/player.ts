@@ -79,7 +79,7 @@ export class Player {
       this.dashT = 0.16;
       this.dashCd = 1.1 * Math.max(0.3, run.mods.dashCd);
       this.inv = Math.max(this.inv, 0.22);
-      sfx.dash();
+      sfx.cue(this.job.def.id === 'j_ninja' ? 'dash_shade' : 'dash_air');
       this.job.onDash();
       run.fx.dust(this.x, this.y + 5, 6, a + Math.PI, 0.8);
     }

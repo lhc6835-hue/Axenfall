@@ -78,7 +78,7 @@ export async function slash(mid: () => void, opts: { sound?: boolean } = {}) {
     const a = r.querySelector('.wp.a')!, b = r.querySelector('.wp.b')!, seam = r.querySelector('svg')!;
     const fast = reduced();
     const tIn = fast ? 1 : 260, tOut = fast ? 1 : 300;
-    if (opts.sound !== false) sfx.play(['swing_m1', 'swing_m2', 'swing_m3'], { vol: 0.35, rate: 0.85 });
+    if (opts.sound !== false) sfx.cue('door_shut');
     await Promise.all([
       anim(a, [{ transform: 'translateX(-102%)' }, { transform: 'translateX(0)' }], tIn, 'cubic-bezier(.7,0,.3,1)'),
       anim(b, [{ transform: 'translateX(102%)' }, { transform: 'translateX(0)' }], tIn, 'cubic-bezier(.7,0,.3,1)'),
@@ -92,7 +92,7 @@ export async function slash(mid: () => void, opts: { sound?: boolean } = {}) {
       console.error(e);
     }
     await new Promise((res) => setTimeout(res, fast ? 0 : 110));
-    if (opts.sound !== false) sfx.play('sheathe', { vol: 0.18, rate: 1.6 });
+    if (opts.sound !== false) sfx.cue('door_open');
     // keep sliding the same way: the cut halves part along the blade
     await Promise.all([
       anim(a, [{ transform: 'translateX(0)' }, { transform: 'translateX(102%)' }], tOut, 'cubic-bezier(.6,0,.2,1)'),

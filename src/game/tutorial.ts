@@ -162,7 +162,7 @@ export class Tutorial {
             this.marks = [{ x, y }];
             run.wave(x, y, 6, 70, 170, 6, 0xff8a3a);
             run.fx.ring(x, y, 4, 22, 0.3, 0xffc090, 2);
-            sfx.slam();
+            sfx.cue('slam_golem', 0.7, 1.2);
           }
           if (run.hitsTaken > this.lastHits) this.say('충격파의 고리가 닿기 직전에 대시하자.');
           return run.dashDodges - this.base.dodges >= 2;
@@ -311,7 +311,7 @@ export class Tutorial {
       const p = run.player;
       run.fx.pop(p.x, p.y - 16, '좋아!', '#8ff3ff', 1.6, true);
       run.fx.ring(p.x, p.y, 4, 30, 0.35, 0x8ff3ff, 2);
-      sfx.buy();
+      sfx.cue('login_ok');
     }
   }
 

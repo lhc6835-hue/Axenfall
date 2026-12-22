@@ -338,21 +338,21 @@ export class UI {
         <span><kbd>WASD</kbd>이동</span><span><kbd>Space</kbd><kbd>클릭</kbd>베기·패리</span><span><kbd>Shift</kbd>대시</span><span><kbd>Q</kbd><kbd>E</kbd>직업 스킬</span><span><kbd>R</kbd>재장전</span><span><kbd>Esc</kbd>일시정지</span>
         <p>총은 자동 사격 · 적의 <em>!</em> 신호에 맞춰 베면 패리 · 공격 직전에 베면 <em>PERFECT</em></p>
       </div>`;
-    w.querySelector<HTMLElement>('[data-a=go]')!.onclick = () => { sfx.ui(); this.app.startRun(); };
-    w.querySelector<HTMLElement>('[data-a=tut]')!.onclick = () => { sfx.ui(); this.app.startTutorial(); };
-    w.querySelector<HTMLElement>('[data-a=coop]')!.onclick = () => { sfx.ui(); this.coopMenu(); };
-    w.querySelector<HTMLElement>('[data-a=rank]')!.onclick = () => { sfx.ui(); this.ranking(); };
+    w.querySelector<HTMLElement>('[data-a=go]')!.onclick = () => { sfx.cue('ui_go'); this.app.startRun(); };
+    w.querySelector<HTMLElement>('[data-a=tut]')!.onclick = () => { sfx.cue('ui_go'); this.app.startTutorial(); };
+    w.querySelector<HTMLElement>('[data-a=coop]')!.onclick = () => { sfx.cue('ui_open'); this.coopMenu(); };
+    w.querySelector<HTMLElement>('[data-a=rank]')!.onclick = () => { sfx.cue('ui_open'); this.ranking(); };
     w.querySelectorAll<HTMLButtonElement>('.world').forEach((b) => {
       b.onclick = () => {
         if (b.disabled || b.classList.contains('sel')) return;
-        sfx.ui();
+        sfx.cue('ui_world');
         this.app.pickWorld(Number(b.dataset.w));
         w.querySelectorAll('.world').forEach((o) => o.classList.toggle('sel', o === b));
       };
     });
-    w.querySelector<HTMLElement>('[data-a=shop]')!.onclick = () => { sfx.ui(); this.shop(); };
-    w.querySelector<HTMLElement>('[data-a=loadout]')!.onclick = () => { sfx.ui(); this.loadout(); };
-    w.querySelector<HTMLElement>('[data-a=opt]')!.onclick = () => { sfx.ui(); this.options(); };
+    w.querySelector<HTMLElement>('[data-a=shop]')!.onclick = () => { sfx.cue('ui_open'); this.shop(); };
+    w.querySelector<HTMLElement>('[data-a=loadout]')!.onclick = () => { sfx.cue('ui_open'); this.loadout(); };
+    w.querySelector<HTMLElement>('[data-a=opt]')!.onclick = () => { sfx.cue('ui_open'); this.options(); };
     root().appendChild(w);
     decorateLogo(w);
     this.mountAccount(w);
@@ -369,18 +369,20 @@ export class UI {
       ${canFullscreen() ? `<button class="btn" data-a="fs">전체화면: ${save.fullscreen ? '자동' : '끔'}</button>` : ''}
       <button class="btn ghost danger" data-a="reset">저장 데이터 초기화</button>
       <button class="btn" data-a="close">닫기</button>
-      <p class="credits">음악 Komiku (CC0) · 총기 녹음 Free Firearm Sound Library (CC0) · 효과음 Kenney (CC0), Beatscribe (CC0),
+      <p class="credits">음악 Komiku (CC0) · 총기 녹음 Free Firearm Sound Library (CC0) · 효과음 Kenney, artisticdude, Ben Burnes, Wyzowl, Karoryfer 외 (CC0),
       "Oculus Audio Pack 01" by Oculus VR, LLC (CC BY 4.0)</p>
     </div>`;
     m.querySelector<HTMLElement>('[data-a=snd]')!.onclick = (e) => {
       save.sound = !save.sound;
       sfx.setEnabled(save.sound);
+      sfx.cue('ui_toggle');
       persist();
       (e.target as HTMLElement).textContent = `효과음: ${save.sound ? '켜짐' : '꺼짐'}`;
     };
     m.querySelector<HTMLElement>('[data-a=bgm]')!.onclick = (e) => {
       save.music = !save.music;
       sfx.setMusic(save.music);
+      sfx.cue('ui_toggle');
       persist();
       (e.target as HTMLElement).textContent = `배경음: ${save.music ? '켜짐' : '꺼짐'}`;
     };
@@ -440,11 +442,11 @@ export class UI {
     grid.classList.toggle('jobs', tab === 'job');
     const slots: Slot[] = save.shop[tab];
     slots.forEach((slot) => grid.appendChild(this.shopCard(tab, slot)));
-    p.querySelectorAll<HTMLElement>('[data-t]').forEach((b) => (b.onclick = () => { sfx.ui(); this.shop(b.dataset.t as ShopCat); }));
-    p.querySelector<HTMLElement>('[data-a=back]')!.onclick = () => { sfx.ui(); this.lobby(); };
+    p.querySelectorAll<HTMLElement>('[data-t]').forEach((b) => (b.onclick = () => { sfx.cue('ui_tab'); this.shop(b.dataset.t as ShopCat); }));
+    p.querySelector<HTMLElement>('[data-a=back]')!.onclick = () => { sfx.cue('ui_close'); this.lobby(); };
     p.querySelector<HTMLElement>('[data-a=reroll]')!.onclick = () => {
       if (reroll()) {
-        sfx.buy();
+        sfx.cue('shop_restock');
         this.shop(tab);
       } else {
         sfx.deny();
@@ -512,7 +514,8 @@ export class UI {
     card.querySelector<HTMLButtonElement>('.buy')!.onclick = () => {
       const res = buy(cat, slot);
       if (res === 'ok') {
-        sfx.buy();
+        if (['legendary', 'mythic', 'transcendent'].includes(def.rarity)) sfx.cue('buy_rare');
+        else sfx.buy();
         // first copy gets equipped right away, which is what people expect
         if (cat === 'gun' && save.guns[slot.id] === 0) save.eq.gun = slot.id;
         if (cat === 'sword' && save.swords[slot.id] === 0) save.eq.sword = slot.id;
@@ -577,7 +580,7 @@ export class UI {
         else row.querySelector('.pvbox')!.innerHTML = '<div class="lockbox">?</div>';
         if (has)
           row.onclick = (e) => {
-            sfx.ui();
+            sfx.cue(`eq_${cat}`);
             const sk = (e.target as HTMLElement).closest<HTMLElement>('[data-s]');
             if (cat === 'gun') save.eq.gun = d.id;
             else if (cat === 'sword') save.eq.sword = d.id;
@@ -601,7 +604,7 @@ export class UI {
     fill('gun');
     fill('sword');
     fill('skin');
-    p.querySelector<HTMLElement>('[data-a=back]')!.onclick = () => { sfx.ui(); this.lobby(); };
+    p.querySelector<HTMLElement>('[data-a=back]')!.onclick = () => { sfx.cue('ui_close'); this.lobby(); };
     w.appendChild(p);
     root().appendChild(w);
   }
@@ -615,7 +618,7 @@ export class UI {
     m.innerHTML = `<div class="box wide"><h2>레벨 업!</h2><p class="sub">${live ? '게임은 계속된다 · ' : ''}강화 하나 선택 (1 · 2 · 3)</p><div class="choices"></div></div>`;
     const box = m.querySelector('.choices')!;
     const choose = (u: Upgrade) => {
-      sfx.ui();
+      sfx.cue('pick_up');
       this.clear();
       pick(u);
     };
@@ -661,12 +664,14 @@ export class UI {
     m.querySelector<HTMLElement>('[data-a=snd]')!.onclick = (e) => {
       save.sound = !save.sound;
       sfx.setEnabled(save.sound);
+      sfx.cue('ui_toggle');
       persist();
       (e.target as HTMLElement).textContent = `효과음: ${save.sound ? '켜짐' : '꺼짐'}`;
     };
     m.querySelector<HTMLElement>('[data-a=bgm]')!.onclick = (e) => {
       save.music = !save.music;
       sfx.setMusic(save.music);
+      sfx.cue('ui_toggle');
       persist();
       (e.target as HTMLElement).textContent = `배경음: ${save.music ? '켜짐' : '꺼짐'}`;
     };
@@ -707,14 +712,14 @@ export class UI {
       <button class="btn ${coop ? '' : 'primary'}" data-a="ok">로비로</button>
     </div>`;
     m.querySelector<HTMLElement>('[data-a=ok]')!.onclick = () => {
-      sfx.ui();
+      sfx.cue('ui_close');
       onDone();
     };
     if (coop) {
       const btn = m.querySelector<HTMLButtonElement>('[data-a=again]')!;
       const votes = m.querySelector<HTMLElement>('.votes')!;
       btn.onclick = () => {
-        sfx.ui();
+        sfx.cue('ui_go');
         coop.again();
         btn.disabled = true;
         btn.textContent = '동료를 기다리는 중';
@@ -753,10 +758,10 @@ export class UI {
       <p class="coop-note">빠른 매칭은 월드 1에서 한다. 방을 만든 사람이 고른 월드로 시작한다 (지금 로비에서 고른 월드).<br>서버는 미국 서부를 거쳐서 핑이 100ms를 넘는다. 패리는 내 화면 기준으로 판정한다.</p>
       <button class="btn ghost" data-a="close">닫기</button>
     </div>`;
-    m.querySelector<HTMLElement>('[data-a=quick]')!.onclick = () => { sfx.ui(); this.app.coopQuick(); };
-    m.querySelector<HTMLElement>('[data-a=create]')!.onclick = () => { sfx.ui(); this.app.coopCreate(); };
-    m.querySelector<HTMLElement>('[data-a=bot]')!.onclick = () => { sfx.ui(); this.app.coopBot(); };
-    m.querySelector<HTMLElement>('[data-a=close]')!.onclick = () => { sfx.ui(); this.lobby(); };
+    m.querySelector<HTMLElement>('[data-a=quick]')!.onclick = () => { sfx.cue('ui_go'); this.app.coopQuick(); };
+    m.querySelector<HTMLElement>('[data-a=create]')!.onclick = () => { sfx.cue('ui_open'); this.app.coopCreate(); };
+    m.querySelector<HTMLElement>('[data-a=bot]')!.onclick = () => { sfx.cue('ui_go'); this.app.coopBot(); };
+    m.querySelector<HTMLElement>('[data-a=close]')!.onclick = () => { sfx.cue('ui_close'); this.lobby(); };
     const form = m.querySelector<HTMLFormElement>('.coop-join')!;
     form.onsubmit = (e) => {
       e.preventDefault();
@@ -797,7 +802,7 @@ export class UI {
     m.querySelector<HTMLElement>('[data-a=copy]')?.addEventListener('click', () => copy(link, '초대 링크 복사됨'));
     m.querySelector<HTMLElement>('[data-a=copycode]')?.addEventListener('click', () => copy(v.code, '코드 복사됨'));
     m.querySelector<HTMLElement>('[data-a=cancel]')!.onclick = () => {
-      sfx.ui();
+      sfx.cue('ui_close');
       this.app.coopCancel();
     };
   }
@@ -817,7 +822,7 @@ export class UI {
       const dot = st === 'syncing' ? 'sync' : st === 'error' || st === 'nodb' ? 'err' : cloud.user ? 'ok' : '';
       slot.innerHTML = `<button class="acct ${dot}"><i></i>${escapeHtml(label)}</button>`;
       slot.querySelector<HTMLElement>('button')!.onclick = () => {
-        sfx.ui();
+        sfx.cue('ui_open');
         if (cloud.user) this.accountPanel();
         else if (st !== 'nodb') this.loginPanel('login');
       };
@@ -855,12 +860,12 @@ export class UI {
       (b) =>
         (b.onclick = () => {
           if (b.dataset.m === mode) return;
-          sfx.ui();
+          sfx.cue('ui_tab');
           this.loginPanel(b.dataset.m as 'login' | 'signup', first);
         }),
     );
     m.querySelector<HTMLElement>('[data-a=close]')!.onclick = () => {
-      sfx.ui();
+      sfx.cue('ui_close');
       if (first) this.app.playAsGuest();
       m.remove();
     };
@@ -878,7 +883,7 @@ export class UI {
       err.textContent = '';
       try {
         const how = await signIn(mode, id, pw, (info) => this.confirmSwitch(info));
-        sfx.buy();
+        sfx.cue('login_ok');
         m.remove();
         this.toast(signup ? `${cloud.user} 가입 완료 · 처음부터 시작` : how === 'loaded' ? `${cloud.user} 로그인 · 계정 진행 불러옴` : `${cloud.user} 로그인 · 저장된 진행 없음, 처음부터 시작`);
       } catch (x) {
@@ -911,18 +916,18 @@ export class UI {
     m.querySelectorAll<HTMLElement>('[data-b]').forEach((b) => {
       b.onclick = () => {
         if (b.classList.contains('on')) return;
-        sfx.ui();
+        sfx.cue('ui_tab');
         this.ranking(b.dataset.b as Board);
       };
     });
-    m.querySelector<HTMLElement>('[data-a=close]')!.onclick = () => { sfx.ui(); m.remove(); };
+    m.querySelector<HTMLElement>('[data-a=close]')!.onclick = () => { sfx.cue('ui_close'); m.remove(); };
     root().appendChild(m);
     const list = m.querySelector<HTMLElement>('.rank-list')!;
     const mine = m.querySelector<HTMLElement>('.rank-me')!;
     const guestNote = () => {
       if (cloud.user) return;
       mine.innerHTML = `<p class="rank-guest">로그인하면 내 기록이 랭킹에 오른다</p><button class="btn small" data-a="login">로그인 · 회원가입</button>`;
-      mine.querySelector<HTMLElement>('[data-a=login]')!.onclick = () => { sfx.ui(); m.remove(); this.loginPanel('login'); };
+      mine.querySelector<HTMLElement>('[data-a=login]')!.onclick = () => { sfx.cue('ui_open'); m.remove(); this.loginPanel('login'); };
     };
     if (!rankingUsable()) {
       list.innerHTML = '<p class="rank-empty">랭킹 서버에 연결할 수 없다</p>';
@@ -1008,7 +1013,7 @@ export class UI {
       ${v.cleared ? '<p class="tut-ok">좋아! 다음 단계로</p>' : v.hint ? `<p class="tut-hint">${v.hint}</p>` : ''}
       <div class="tut-dots">${dots}</div>`;
     card.querySelector<HTMLElement>('.tut-skip')!.onclick = () => {
-      sfx.ui();
+      sfx.cue('ui_close');
       this.app.skipTutorial();
     };
   }
@@ -1024,7 +1029,7 @@ export class UI {
       <button class="btn primary" data-a="ok">로비로</button>
     </div>`;
     m.querySelector<HTMLElement>('[data-a=ok]')!.onclick = () => {
-      sfx.ui();
+      sfx.cue('ui_close');
       onDone();
     };
     root().appendChild(m);

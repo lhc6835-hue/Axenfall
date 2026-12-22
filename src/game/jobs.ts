@@ -316,6 +316,7 @@ export class JobCtl {
       const x = e.x, y = e.y;
       this.later(0.14, () => {
         this.boom(x, y, 24, 0x7aff6a, 0xe8ffb0, 0.5);
+        sfx.cue('j_alch_pop');
         this.area(x, y, 24, 1.4, 90);
       });
     }
@@ -444,7 +445,6 @@ export class JobCtl {
     this.later(0.16, () => fx.smoke(x, y - r * 0.15, Math.round(7 * k), mix(c, 0x1a1620, 0.86), 3 + r * 0.09, 1.2));
     this.scar(x, y, r * 0.7, c);
     this.shake(5 * k);
-    sfx.explode();
   }
 
   /** a burnt mark that cools down */
@@ -461,7 +461,7 @@ export class JobCtl {
     this.add(dur, { over: (g, e) => boltLine(g, x0, y0, x1, y1, amp, this.def.a, 1 - e.t / e.dur) });
     this.run.fx.sparks(x1, y1, 0, PI, 5, 130, this.def.a, 0xffffff, 0.2);
     this.run.fx.light(x1, y1, 26, this.def.a, 0.8, 0.12);
-    sfx.foley('shot_laser', 0.3, rand(1.3, 1.7));
+    sfx.cue('j_storm_arc');
   }
 
   private fireRing(x: number, y: number, r: number) {
@@ -475,7 +475,7 @@ export class JobCtl {
         fx.flame(x + cos(a) * 5, y + sin(a) * 4, cos(a) * v, sin(a) * v * 0.86, rand(0.3, 0.55), r * rand(0.1, 0.16) + 1.5, Fuel.Fire, { drag: 3.6, heat: j ? 1 : 1.3, floor: sin(a) < 0 });
       }
     fx.sparks(x, y, 0, PI, 14, r * 5, 0xffb040, 0xffffff, 0.35);
-    sfx.foley('ignite', 0.8, 1);
+    sfx.cue('j_drag_ring');
   }
 
   // ---------------- casting ----------------
@@ -522,7 +522,7 @@ export class JobCtl {
   // ---------------- mercenary ----------------
   private grenade() {
     const p = this.p, sx = p.x, sy = p.y, [tx, ty] = this.crowd(150, 40);
-    sfx.foley('hammer', 0.7, 1.2);
+    sfx.cue('j_merc_pin');
     this.add(0.55, {
       floor: (g, e) => {
         const k = e.t / e.dur;
@@ -545,6 +545,7 @@ export class JobCtl {
       },
       end: () => {
         this.boom(tx, ty, 42, 0xff7a2a, 0xffe0a0);
+        sfx.cue('j_merc_boom');
         this.run.fx.shards(tx, ty, 14, 0xb0b0b8, 0x4a4a54, 1.4);
         // red-hot fragments fly past the blast
         for (let i = 0; i < 14; i++) {
@@ -562,7 +563,7 @@ export class JobCtl {
     for (let i = 0; i < 3; i++) this.later(i * 0.09, () => run.fx.ring(p.x, p.y, 6, 58 + i * 10, 0.4, i ? 0xff9a4a : 0xffffff, 3 - i));
     run.fx.dust(p.x, p.y + 4, 18);
     this.shake(5);
-    sfx.play('slam', { vol: 0.8, rate: 0.8 });
+    sfx.cue('j_merc_cry');
     this.area(p.x, p.y, 58, 0.8, 300, { stun: 0.4 });
     this.buff(6, 0.2, 0.35);
     this.add(6, {
@@ -607,7 +608,7 @@ export class JobCtl {
       const x0 = p.x, y0 = p.y, x = p.x + cos(aim + da) * dist, y = p.y + sin(aim + da) * dist;
       const rot = rand(0, TAU);
       let shut = -1;
-      sfx.foley('bolt_back', 0.4, 1.3);
+      sfx.cue('j_hunt_set');
       const me = this.add(14, {
         upd: (_dt, e) => {
           if (e.t < 0.3 || shut >= 0) return;
@@ -620,7 +621,7 @@ export class JobCtl {
           run.fx.ring(x, y, 3, 20, 0.25, 0xe8ffb0, 2);
           run.fx.pop(x, y - 10, '덫!', '#e8ffb0', 1.1, true);
           this.shake(3);
-          sfx.foley('break_shut', 1, 0.8);
+          sfx.cue('j_hunt_snap');
         },
         floor: (g, e) => {
           const k = clamp(e.t / 0.3, 0, 1);
@@ -648,7 +649,7 @@ export class JobCtl {
   private arrowRain() {
     const [cx, cy] = this.crowd(160, 46), R = 48, run = this.run;
     let acc = 0, tk = 0;
-    sfx.foley('swing_h1', 0.8, 1.2);
+    sfx.cue('j_hunt_volley');
     // the volley leaves the bow first
     for (let i = 0; i < 9; i++)
       this.later(i * 0.018, () => {
@@ -677,7 +678,8 @@ export class JobCtl {
         tk -= dt;
         if (tk <= 0) {
           tk = this.tick * 1.2;
-          if (this.area(cx, cy, R, 3.4 * tk, 12)) sfx.slashHit();
+          this.area(cx, cy, R, 3.4 * tk, 12);
+          sfx.cue('j_hunt_rain');
         }
       },
       end: () => run.fx.ring(cx, cy, 10, R + 6, 0.35, 0xe8ffb0, 2),
@@ -718,7 +720,7 @@ export class JobCtl {
   // ---------------- ninja ----------------
   private shuriken(aim: number) {
     const p = this.p, run = this.run;
-    sfx.swing('katar');
+    sfx.cue('j_ninja_throw');
     for (let i = 0; i < 9; i++) {
       const a = aim + (i / 8 - 0.5) * 1.5;
       const s = { x: p.x, y: p.y, vx: cos(a) * 330, vy: sin(a) * 330, back: false };
@@ -805,7 +807,7 @@ export class JobCtl {
         }
         while (done < Math.min(n, Math.ceil(k)) && e.t < total + 0.01) {
           done++;
-          sfx.swing('katar');
+          sfx.cue('j_ninja_dash');
           run.fx.dust(pts[done - 1][0], pts[done - 1][1] + 5, 3);
         }
       },
@@ -832,8 +834,7 @@ export class JobCtl {
         run.hitstop(0.1);
       }
       this.shake(7);
-      sfx.sheathe();
-      sfx.slashHit(true);
+      sfx.cue('j_ninja_iai');
       for (const e of path) {
         if (e.dead) continue;
         const a = rand(0, TAU);
@@ -858,12 +859,12 @@ export class JobCtl {
         snd -= dt;
         if (snd <= 0) {
           snd = 0.2;
-          sfx.swing('greatsword');
+          sfx.cue('j_zerk_spin');
         }
         if (tk <= 0) {
           tk = this.tick;
           if (this.area(p.x, p.y, R, 4.6 * tk, 70)) {
-            sfx.slashHit(true);
+            sfx.slashHit('axe');
             this.shake(2.5);
           }
         }
@@ -901,7 +902,7 @@ export class JobCtl {
     const p = this.p, run = this.run, ox = p.x, oy = p.y;
     run.fx.ring(ox, oy, 4, 26, 0.25, 0xffc08a, 3);
     this.shake(6);
-    sfx.slam();
+    sfx.cue('j_zerk_smash');
     for (let i = 0; i < 8; i++) {
       const d = 18 + i * 17, side = (i % 2 ? 1 : -1) * 4;
       const x = ox + cos(aim) * d - sin(aim) * side, y = oy + sin(aim) * d + cos(aim) * side;
@@ -915,7 +916,7 @@ export class JobCtl {
         for (let q = 0; q < 9; q++) run.fx.flame(x + rand(-7, 7), y + rand(-2, 4), rand(-26, 26), rand(-150, -50), rand(0.3, 0.6), rand(3, 5.4) * big, Fuel.Fire, { heat: 1.3, drag: 3 });
         run.fx.sparks(x, y, -PI / 2, 0.7, 5, 200, 0xff9a3a, 0xffffff, 0.45);
         this.shake(4);
-        sfx.play('slam2', { vol: 0.5, rate: rand(0.8, 1.1), gate: 40 });
+        sfx.cue('j_zerk_split');
         // three slabs, back to front
         const slabs = [0, 1, 2].map((q) => ({ dx: (q - 1) * 7.5 + (hash2(seed, q) - 0.5) * 4, dy: q === 1 ? 4 : hash2(q, seed) * 3 - 1, w: 4.4 + hash2(q + 3, seed) * 2, h: (q === 1 ? 21 : 13) + hash2(seed, q + 7) * 8, d: hash2(q, seed + 2) * 0.05 })).sort((u, v) => u.dy - v.dy);
         this.add(1.4, {
@@ -948,6 +949,7 @@ export class JobCtl {
   // ---------------- alchemist ----------------
   private flasks() {
     const p = this.p, run = this.run, [cx, cy] = this.crowd(150, 40);
+    sfx.cue('j_alch_cork');
     for (let i = 0; i < 3; i++) {
       const a = rand(0, TAU) + (i / 3) * TAU, R = i ? 26 : 0, sx = p.x, sy = p.y;
       const tx = cx + cos(a) * R, ty = cy + sin(a) * R, dur = 0.45 + i * 0.09;
@@ -961,7 +963,8 @@ export class JobCtl {
           g.glow(x, y, 10, 0x5aff5a, 0.6);
         },
         end: () => {
-          sfx.foley('shell_load', 0.8, 1.6);
+          sfx.cue('j_alch_smash');
+          sfx.cue('j_alch_fizz', 1, 1, 0.2);
           run.fx.shards(tx, ty, 8, 0xd8f0e8, 0x9ac8b8, 0.9);
           run.fx.sparks(tx, ty, 0, PI, 12, 130, 0x7aff6a, 0xf0ffd0, 0.35);
           run.fx.ring(tx, ty, 3, 26, 0.25, 0xb8ff8a, 2);
@@ -1012,7 +1015,7 @@ export class JobCtl {
   private gild() {
     const p = this.p, run = this.run, x = p.x, y = p.y, R = 82;
     run.flash(this.puppet ? 0 : 0.25, 0xffe08a);
-    sfx.play('levelup', { vol: 0.6, rate: 0.8 });
+    sfx.cue('j_alch_gild');
     this.add(0.5, {
       floor: (g, e) => {
         const k = ease.outCubic(e.t / e.dur), r = R * k, a = 1 - e.t / e.dur;
@@ -1059,6 +1062,7 @@ export class JobCtl {
   // ---------------- paladin ----------------
   private judgement() {
     const p = this.p, run = this.run, list = this.foes(p.x, p.y, 170);
+    sfx.cue('j_holy_call');
     for (let i = 0; i < 6; i++) {
       const e = list.length ? list[Math.floor((i * list.length) / 6)] : null;
       const a = rand(0, TAU), o = e && list.length >= 6 ? 0 : e ? rand(0, 12) : rand(30, 80);
@@ -1103,8 +1107,7 @@ export class JobCtl {
           this.scar(x, y, 15, 0xffc850);
           run.fx.light(x, y, 60, 0xffd878, 0.8, 0.3);
           this.shake(3.5);
-          sfx.play('hit_h1', { vol: 0.6, rate: 1.3, gate: 40 });
-          sfx.foley('parry_perfect', 0.25, 1.2);
+          sfx.cue('j_holy_strike');
         });
       });
     }
@@ -1113,7 +1116,7 @@ export class JobCtl {
   private sanctuary() {
     const p = this.p, run = this.run, x = p.x, y = p.y, R = 52;
     let tk = 0;
-    sfx.heal();
+    sfx.cue('j_holy_ward');
     this.shake(3);
     run.fx.ring(x, y, 6, R + 12, 0.45, 0xffffff, 3);
     this.add(6, {
@@ -1206,8 +1209,7 @@ export class JobCtl {
         });
         this.shake(5);
         if (!this.puppet) run.flash(0.16, 0xd8f0ff);
-        sfx.foley('rail', 0.5, rand(1.1, 1.4));
-        sfx.play('slam', { vol: 0.5, rate: 1.3, gate: 40 });
+        sfx.cue('j_storm_strike');
       });
   }
 
@@ -1218,7 +1220,7 @@ export class JobCtl {
     run.fx.ring(p.x, p.y, 4, 60, 0.35, 0xbfe8ff, 3);
     this.bolt(p.x + 20, p.y - 200, p.x, p.y, 12, 0.3);
     this.shake(6);
-    sfx.foley('rail', 0.7, 0.9);
+    sfx.cue('j_storm_form');
     this.add(5, {
       upd: (dt) => {
         tk -= dt;
@@ -1265,7 +1267,7 @@ export class JobCtl {
   private raise() {
     const p = this.p, run = this.run, x = p.x, y = p.y;
     const n = 3 + Math.floor((this.puppet ? 4 : this.souls) / 4);
-    sfx.play('boss', { vol: 0.35, rate: 1.5 });
+    sfx.cue('j_necro_raise');
     this.shake(3);
     this.add(1.1, {
       floor: (g, e) => {
@@ -1310,7 +1312,7 @@ export class JobCtl {
               s.swing = 0;
               this.hit(t, 1.1, cos(s.face) * 70, sin(s.face) * 70);
               run.fx.crescent(s.x, s.y, 13, s.face - 1.1, s.face + 1.1, 3, 0x9affc8, 0.14);
-              sfx.slashHit();
+              sfx.cue('j_necro_bite');
             }
             if (Math.random() < dt * 5) run.fx.spawn(PK.Mote, s.x, s.y, rand(-6, 6), rand(-24, -10), 0.5, 0x5affa8, { c2: 0xd8ffe8 });
           },
@@ -1346,7 +1348,7 @@ export class JobCtl {
     const n = 5 + (this.puppet ? 5 : this.souls);
     this.souls = 0;
     run.fx.ring(p.x, p.y, 4, 46, 0.4, 0x5affa8, 3);
-    sfx.play('charge', { vol: 0.6, rate: 1.5 });
+    sfx.cue('j_necro_storm');
     this.shake(3);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + rand(-0.15, 0.15), s = { x: p.x, y: p.y, vx: cos(a) * 190, vy: sin(a) * 190 };
@@ -1398,7 +1400,7 @@ export class JobCtl {
           run.fx.fireball(s.x, s.y, 13, Fuel.Soul, 0.45);
           run.fx.light(s.x, s.y, 34, 0x3aff9a, 0.9, 0.18);
           this.shake(1.5);
-          sfx.play('kill1', { vol: 0.5, rate: 1.3, gate: 50 });
+          sfx.cue('j_necro_soul');
         },
       });
     }
@@ -1444,10 +1446,9 @@ export class JobCtl {
           const b = a + rand(-W, W) * 0.9, d = rand(0.45, 0.95) * L;
           this.embers(p.x + cos(b) * d, p.y + sin(b) * d, rand(7, 11));
         }
-        snd -= dt;
-        if (snd <= 0) {
-          snd = 0.25;
-          sfx.foley('vent', 0.7, 0.7);
+        if (!snd) {
+          snd = 1;
+          sfx.cue('j_drag_breath');
         }
         tk -= dt;
         if (tk <= 0) {
@@ -1488,7 +1489,7 @@ export class JobCtl {
     const p = this.p, run = this.run, sx = p.x, sy = p.y, [tx, ty] = this.crowd(165, 50), T = 0.75;
     run.fx.dust(sx, sy + 4, 16);
     run.fx.ring(sx, sy, 4, 26, 0.3, 0xffe080, 2);
-    sfx.dash();
+    sfx.cue('j_drag_leap');
     this.add(T, {
       upd: (_dt, e) => {
         const k = e.t / T, m = ease.inQuad(clamp(k / 0.85, 0, 1));
@@ -1528,7 +1529,7 @@ export class JobCtl {
         this.boom(x, y, 56, 0xff6a1a, 0xffe080, 1.4);
         this.fireRing(x, y, 60);
         run.fx.shards(x, y, 18, 0x8a6a50, 0x3a2a24, 1.5);
-        sfx.slam();
+        sfx.cue('j_drag_land');
         this.shake(10);
         this.area(x, y, 56, 4.6, 260, { stun: 1 });
         let tk = 0.3;
@@ -1585,8 +1586,7 @@ export class JobCtl {
 
   private stopTime() {
     const p = this.p, run = this.run, x = p.x, y = p.y, D = 3;
-    sfx.foley('bolt_up', 1, 0.6);
-    sfx.play('charge', { vol: 0.6, rate: 0.5 });
+    sfx.cue('j_time_stop');
     if (!this.puppet) {
       run.flash(0.4, 0xd8fff8);
       run.timeStop = Math.max(run.timeStop, D);
@@ -1615,7 +1615,7 @@ export class JobCtl {
       },
       upd: (dt, e) => {
         // the ticking, faster toward the end
-        if (Math.floor(e.t * 2) !== Math.floor((e.t - dt) * 2)) sfx.click(0.8 + (e.t / e.dur) * 0.6);
+        if (Math.floor(e.t * 2) !== Math.floor((e.t - dt) * 2)) sfx.cue('j_time_tick', 1, 0.9 + (e.t / e.dur) * 0.4);
       },
       end: () => {
         run.fx.ring(x, y, 10, 200, 0.4, 0xfff0b8, 3);
@@ -1636,7 +1636,7 @@ export class JobCtl {
         });
         run.fx.shards(x, y, 26, 0xe8fffc, 0x7ae8e0, 1.9);
         this.shake(7);
-        sfx.slam();
+        sfx.cue('j_time_shatter');
         for (const e of held) {
           if (e.dead) continue;
           run.fx.sparks(e.x, e.y, 0, PI, 8, 200, 0x7ae8e0, 0xffffff, 0.3);
@@ -1654,7 +1654,7 @@ export class JobCtl {
     path.push({ x: p.x, y: p.y, hp: p.hp });
     const past = path[0], n = path.length - 1, T = 0.45;
     let last = n + 1, lx = 1e9, ly = 1e9;
-    sfx.play('charge', { vol: 0.6, rate: 1.9 });
+    sfx.cue('j_time_rewind');
     this.hist = [];
     this.add(T, {
       upd: (_dt, e) => {
@@ -1681,7 +1681,7 @@ export class JobCtl {
             run.fx.ring(bx, by, 3, 24, 0.3, 0x7ae8e0, 2);
             run.fx.sparks(bx, by, 0, PI, 7, 150, 0xfff0b8, 0xffffff, 0.3);
             run.fx.light(bx, by, 36, 0x7ae8e0, 0.8, 0.2);
-            sfx.bulletHit();
+            sfx.cue('j_time_tick', 0.8, 1.3);
           });
         }
       },
@@ -1705,7 +1705,7 @@ export class JobCtl {
         run.fx.flare(x, y, 12, 0xd8fff8, 0.1);
         this.area(x, y, 44, 2.4, 220);
         this.shake(5);
-        sfx.foley('break_shut', 0.9, 1.1);
+        sfx.cue('j_time_arrive');
       },
     });
   }
@@ -1755,8 +1755,7 @@ export class JobCtl {
       }
       this.later(0.05 + row * 0.1, () => {
         this.shake(3.5);
-        sfx.play('hit_h2', { vol: 0.6, rate: 0.9 + row * 0.1, gate: 30 });
-        sfx.swing('spear');
+        sfx.cue('j_blood_spear', 1, 0.92 + row * 0.08);
       });
     }
   }
@@ -1764,7 +1763,7 @@ export class JobCtl {
   private bloodMoon() {
     const p = this.p, run = this.run, D = 6;
     let tk = 0.7;
-    sfx.play('boss', { vol: 0.55, rate: 0.9 });
+    sfx.cue('j_blood_moon');
     this.shake(5);
     if (!this.puppet) run.flash(0.35, 0xff2a3a);
     this.add(D, {
@@ -1778,7 +1777,7 @@ export class JobCtl {
         tk -= dt;
         if (tk > 0) return;
         tk = 0.6;
-        sfx.play('hit2', { vol: 0.4, rate: 0.6, gate: 60 });
+        sfx.cue('j_blood_drain');
         for (const e of this.foes(p.x, p.y, 230).slice(0, 26)) {
           this.hit(e, 1.15, 0, 0);
           const x = e.x, y = e.y, bend = rand(-26, 26);
@@ -1829,7 +1828,7 @@ export class JobCtl {
     const run = this.run, p = this.p, [x, y] = this.crowd(150, 60), F = 0.32;
     // a seed of dark matter is thrown there first
     const sx = p.x, sy = p.y - 4;
-    sfx.play('charge', { vol: 0.8, rate: 0.4 });
+    sfx.cue('j_star_seed');
     this.add(F, {
       over: (g, e) => {
         for (let i = 7; i >= 0; i--) {
@@ -1855,7 +1854,7 @@ export class JobCtl {
     let tk = 0, near: Enemy[] = [], fed = 0;
     run.fx.flare(x, y, 13, 0xffffff, 0.1);
     this.shake(5);
-    sfx.foley('ignite', 0.7, 0.45);
+    sfx.cue('j_star_open');
     /** radius of the horizon over the hole's life: snaps open, swells as it feeds, shudders, falls in */
     const size = (t: number) => {
       const u = clamp(t / 0.5, 0, 1), left = D - t;
@@ -2002,6 +2001,8 @@ export class JobCtl {
           run.hitstop(0.12);
         }
         this.boom(x, y, 70, 0x9a6aff, 0xe8f8ff, 1.5);
+        sfx.cue('j_star_nova');
+        sfx.duckMusic(0.6, 0.8);
         for (let i = 0; i < 40; i++) {
           const a = rand(0, TAU), v = rand(60, 280);
           run.fx.spawn(PK.Star, x, y, cos(a) * v, sin(a) * v, rand(0.4, 1.1), [0x9af6ff, 0xffc878, 0xff9ac8, 0xe0c8ff][i % 4], { s: rand(1, 3) });
@@ -2062,6 +2063,7 @@ export class JobCtl {
   private meteors() {
     const p = this.p, run = this.run;
     const cs = [0xffd86a, 0x9af6ff, 0xd8a8ff, 0xff9ac0];
+    sfx.cue('j_star_call');
     this.add(3, {
       floor: (g, e) => {
         const k = Math.min(1, e.t * 3, (e.dur - e.t) * 3);
@@ -2115,7 +2117,7 @@ export class JobCtl {
             }
             this.scar(x, y, 14, c);
             this.shake(4.5);
-            sfx.play(['explode', 'explode2'], { vol: 0.55, rate: rand(1.1, 1.5), gate: 60, max: 3 });
+            sfx.cue('j_star_fall');
             this.area(x, y, 22, 3.4, 130, { stun: 0.4 });
           },
         });
@@ -2138,8 +2140,11 @@ export class JobCtl {
 
   update(dt: number) {
     this.updateWear(dt);
-    this.cds[0] -= dt;
-    this.cds[1] -= dt;
+    for (const i of [0, 1]) {
+      const was = this.cds[i];
+      this.cds[i] = was - dt;
+      if (was > 0 && was <= dt && !this.puppet && !this.run.demo) sfx.cue('j_ready', 1, i ? 1.12 : 1);
+    }
     this.edge -= dt;
     this.chainCd -= dt;
     this.castT -= dt;

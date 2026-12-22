@@ -2,21 +2,19 @@
 // through Web Audio; background music streams through <audio> elements so it can
 // start before the whole file has downloaded. Credits: public/audio/CREDITS.md.
 
-const SFX = [
-  'shot_pistol', 'shot_revolver', 'shot_smg', 'shot_shotgun', 'shot_sniper', 'shot_minigun',
-  'mag_out', 'mag_in', 'slide', 'cyl_open', 'shell_in', 'cyl_close', 'cyl_spin',
-  'smg_out', 'smg_in', 'smg_bolt', 'pump_back', 'pump_fwd', 'shell_load',
-  'bolt_up', 'bolt_back', 'bolt_fwd', 'bolt_down', 'clip', 'box_out', 'box_in', 'belt',
-  'swing_s1', 'swing_s2', 'swing_s3', 'swing_m1', 'swing_m2', 'swing_m3', 'swing_h1', 'swing_h2',
-  'blade', 'parry', 'parry_perfect', 'sheathe', 'hit1', 'hit2', 'hit3', 'hit_h1', 'hit_h2', 'hurt',
-  'casing1', 'casing2', 'ui', 'ui_back', 'deny', 'buy', 'coin', 'levelup', 'heal', 'victory', 'defeat',
-  'kill1', 'kill2', 'kill3', 'bhit1', 'bhit2', 'slam', 'slam2', 'eshot1', 'eshot2', 'rail', 'charge',
-  'reflect', 'gem1', 'gem2', 'dash', 'click', 'boss', 'start',
-  'shot_derringer', 'shot_lever', 'shot_rifle', 'shot_dbarrel', 'shot_cannon', 'shot_musket', 'shot_laser', 'shot_laser2',
-  'explode', 'explode2', 'vent', 'cool', 'ignite', 'lever', 'gate', 'ar_out', 'ar_in', 'ar_bolt', 'breech',
-  'break_open', 'break_shut', 'shell_breech', 'hammer', 'flint',
-] as const;
-export type SfxName = (typeof SFX)[number];
+import { bodyCue, CLIPS, CUES, cutCue, dieCue, GROUP_MAX, gunCue, landCue, swingCue, takesOf, YIELD, type Cue, type Group } from './sounds';
+
+export type SfxName = (typeof CLIPS)[number];
+/** menus and the opening moments first, the rest behind them */
+const FIRST = ['ui', 'door', 'eq', 'shop', 'start'];
+const FILES = [
+  ...(Object.keys(CUES) as Cue[]).filter((c) => FIRST.includes(c.split('_')[0])).flatMap(takesOf),
+  ...CLIPS,
+  ...(Object.keys(CUES) as Cue[]).filter((c) => !FIRST.includes(c.split('_')[0])).flatMap(takesOf),
+];
+/** more than this at once is noise, not sound */
+const VOICES = 22;
+
 export type Track = 'lobby' | 'battle' | 'boss1' | 'boss2' | 'battle2' | 'boss3' | 'boss4' | 'battle3' | 'boss5' | 'boss6';
 
 interface PlayOpts {
@@ -44,6 +42,9 @@ class Sfx {
   private last = new Map<string, number>();
   private voices = new Map<string, number>();
   private loading = false;
+  private total = 0;
+  private groups = new Map<Group, number>();
+  private lastTake = new Map<string, number>();
 
   // ---- music ----
   private decks: HTMLAudioElement[] = [];
@@ -78,18 +79,20 @@ class Sfx {
     if (this.loading || !this.ctx) return;
     this.loading = true;
     const ctx = this.ctx;
-    await Promise.all(
-      SFX.map(async (n) => {
+    let next = 0;
+    // a few at a time: phones choke on three hundred requests at once
+    const worker = async () => {
+      while (next < FILES.length) {
+        const n = FILES[next++];
         try {
           const r = await fetch(`${BASE}sfx/${n}.mp3`);
-          if (!r.ok) return;
-          const b = await ctx.decodeAudioData(await r.arrayBuffer());
-          this.bufs.set(n, b);
+          if (r.ok) this.bufs.set(n, await ctx.decodeAudioData(await r.arrayBuffer()));
         } catch {
           /* a missing clip just stays silent */
         }
-      }),
-    );
+      }
+    };
+    await Promise.all(Array.from({ length: 8 }, worker));
   }
 
   setVolume(v: number) {
@@ -110,26 +113,59 @@ class Sfx {
     else this.kickMusic();
   }
 
-  play(name: SfxName | readonly SfxName[], o: PlayOpts = {}) {
-    if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
-    const n = typeof name === 'string' ? name : name[Math.floor(Math.random() * name.length)];
-    const key = typeof name === 'string' ? name : name[0];
+  /** a take other than the one heard last */
+  private take(key: string, n: number) {
+    if (n < 2) return 0;
+    const last = this.lastTake.get(key);
+    let i = Math.floor(Math.random() * (last === undefined ? n : n - 1));
+    if (last !== undefined && i >= last) i++;
+    this.lastTake.set(key, i);
+    return i;
+  }
+
+  private emit(file: string, key: string, group: Group, o: Required<PlayOpts>) {
+    if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return false;
     const now = performance.now();
-    if (o.gate && now - (this.last.get(key) ?? -1e9) < o.gate) return;
-    if ((this.voices.get(key) ?? 0) >= (o.max ?? 6)) return;
-    const buf = this.bufs.get(n);
-    if (!buf) return;
+    if (o.gate && now - (this.last.get(key) ?? -1e9) < o.gate) return false;
+    if ((this.voices.get(key) ?? 0) >= o.max) return false;
+    const inGroup = this.groups.get(group) ?? 0;
+    if (inGroup >= GROUP_MAX[group]) return false;
+    // when it is crowded only what the player must hear still gets in
+    if (this.total >= VOICES && YIELD[group] > 0) return false;
+    const buf = this.bufs.get(file);
+    if (!buf) return false;
     this.last.set(key, now);
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
-    const j = o.jitter ?? 0.04;
-    src.playbackRate.value = (o.rate ?? 1) * (1 + (Math.random() * 2 - 1) * j);
+    src.playbackRate.value = o.rate * (1 + (Math.random() * 2 - 1) * o.jitter);
     const g = this.ctx.createGain();
-    g.gain.value = o.vol ?? 1;
+    g.gain.value = o.vol / (1 + YIELD[group] * this.total);
     src.connect(g).connect(this.master);
     this.voices.set(key, (this.voices.get(key) ?? 0) + 1);
-    src.onended = () => this.voices.set(key, Math.max(0, (this.voices.get(key) ?? 1) - 1));
-    src.start(this.ctx.currentTime + (o.delay ?? 0));
+    this.groups.set(group, inGroup + 1);
+    this.total++;
+    src.onended = () => {
+      this.voices.set(key, Math.max(0, (this.voices.get(key) ?? 1) - 1));
+      this.groups.set(group, Math.max(0, (this.groups.get(group) ?? 1) - 1));
+      this.total = Math.max(0, this.total - 1);
+    };
+    src.start(this.ctx.currentTime + o.delay);
+    return true;
+  }
+
+  /** play a sound by what it is; `vol` and `rate` scale what the table says */
+  cue(c: Cue, vol = 1, rate = 1, delay = 0) {
+    const [clip, n, group, v, gate, max, jitter] = CUES[c];
+    const file = n === 1 ? clip : `${clip}${this.take(clip, n) + 1}`;
+    if (this.emit(file, clip, group, { vol: v * vol, rate, jitter, delay, gate, max }) && import.meta.env.DEV) {
+      const w = window as any;
+      (w.__cues ??= {})[c] = (w.__cues[c] ?? 0) + 1;
+    }
+  }
+
+  play(name: SfxName | readonly SfxName[], o: PlayOpts = {}, group: Group = 'foley') {
+    const list = typeof name === 'string' ? [name] : name;
+    this.emit(list[this.take(list[0], list.length)], list[0], group, { vol: 1, rate: 1, jitter: 0.04, delay: 0, gate: 0, max: 6, ...o });
   }
 
   // ---------------- music ----------------
@@ -183,36 +219,11 @@ class Sfx {
   }
 
   // ---------------- game sounds ----------------
-  shot(kind: string) {
-    switch (kind) {
-      case 'pistol': return this.play('shot_pistol', { vol: 0.7, gate: 30 });
-      case 'revolver': return this.play('shot_revolver', { vol: 0.85, gate: 30 });
-      case 'smg': return this.play('shot_smg', { vol: 0.5, gate: 55, jitter: 0.08, max: 4 });
-      case 'shotgun': return this.play('shot_shotgun', { vol: 0.95, gate: 40 });
-      case 'sniper': return this.play('shot_sniper', { vol: 1, gate: 40 });
-      case 'minigun': return this.play('shot_minigun', { vol: 0.42, gate: 38, jitter: 0.1, max: 5 });
-      case 'railgun':
-        this.play('rail', { vol: 1 });
-        this.play('slam', { vol: 0.45, rate: 1.4 });
-        return;
-      case 'derringer': return this.play('shot_derringer', { vol: 0.7, gate: 30 });
-      case 'lever': return this.play('shot_lever', { vol: 0.85, gate: 30 });
-      case 'rifle': return this.play('shot_rifle', { vol: 0.6, gate: 40, jitter: 0.06, max: 4 });
-      case 'laser': return this.play(['shot_laser', 'shot_laser2'], { vol: 0.45, gate: 50, jitter: 0.08, max: 4 });
-      case 'dbarrel': return this.play('shot_dbarrel', { vol: 1, gate: 40 });
-      case 'cannon':
-        this.play('shot_cannon', { vol: 1, rate: 0.82, gate: 40, jitter: 0.02 });
-        this.play('slam2', { vol: 0.35, rate: 0.8 });
-        return;
-      case 'musket':
-        this.play('shot_musket', { vol: 1, rate: 0.9, gate: 40 });
-        this.play('slam', { vol: 0.4, rate: 1.2 });
-        return;
-      case 'launcher': return this.play('slam2', { vol: 0.8, rate: 0.7, gate: 40 });
-    }
+  shot(look: string) {
+    this.cue(gunCue(look));
   }
-  charge() {
-    this.play('charge', { vol: 0.6, jitter: 0 });
+  charge(look: string, vol = 1) {
+    this.cue(look === 'nova' ? 'charge_nova' : 'charge_rail', vol);
   }
   /** named reload / action foley */
   foley(n: SfxName, vol = 0.8, rate = 1) {
@@ -228,114 +239,87 @@ class Sfx {
     this.play(['casing1', 'casing2'], { vol: 0.35, gate: 45, jitter: 0.15, max: 4 });
   }
   spin() {
-    this.play(['swing_s1', 'swing_s2', 'swing_s3'], { vol: 0.35, rate: 1.5, gate: 60 });
+    this.cue('twirl');
   }
-  explode() {
-    this.play(['explode', 'explode2'], { vol: 0.95, gate: 50, max: 3 });
-    this.play('slam', { vol: 0.5, gate: 50, max: 2 });
+  explode(look: string) {
+    if (look === 'flare') this.cue('boom_flare');
+    else if (look === 'nova') this.cue('boom_nova');
+    else this.cue('boom_shell');
     this.duckMusic(0.3, 0.15);
   }
-  swing(kind: string) {
-    switch (kind) {
-      case 'saber': return this.play(['swing_s1', 'swing_s2', 'swing_s3'], { vol: 0.8, rate: 1.05 });
-      case 'cleaver': return this.play(['swing_m1', 'swing_m2', 'swing_m3'], { vol: 0.9, rate: 0.75 });
-      case 'katar': return this.play(['swing_s1', 'swing_s2', 'swing_s3'], { vol: 0.7, rate: 1.45, gate: 30 });
-      case 'spear': return this.play(['swing_m1', 'swing_m2', 'swing_m3'], { vol: 0.9, rate: 1.25 });
-      case 'nodachi':
-        this.play(['swing_h1', 'swing_h2'], { vol: 0.9, rate: 1.05 });
-        this.play('blade', { vol: 0.3, rate: 1.05 });
-        return;
-      case 'twinblade': return this.play(['swing_m1', 'swing_m2', 'swing_m3'], { vol: 0.75, rate: 1.35, gate: 40 });
-      case 'whip':
-        this.play(['swing_h1', 'swing_h2'], { vol: 0.85, rate: 1.35 });
-        this.play('click', { vol: 0.5, rate: 0.9, delay: 0.04 });
-        this.play('click', { vol: 0.4, rate: 1.1, delay: 0.09 });
-        return;
-      case 'plasma':
-        this.play(['swing_m1', 'swing_m2', 'swing_m3'], { vol: 0.8, rate: 1.5 });
-        this.play('ignite', { vol: 0.35, rate: 1.6 });
-        return;
-    }
-    if (kind === 'greatsword' || kind === 'scythe') this.play(['swing_h1', 'swing_h2'], { vol: 0.9, rate: kind === 'scythe' ? 1.15 : 0.9 });
-    else if (kind === 'longsword' || kind === 'katana') this.play(['swing_m1', 'swing_m2', 'swing_m3'], { vol: 0.85, rate: kind === 'katana' ? 1.15 : 1 });
-    else this.play(['swing_s1', 'swing_s2', 'swing_s3'], { vol: 0.8, rate: kind === 'rapier' ? 1.3 : 1.15 });
-    if (kind === 'katana') this.play('blade', { vol: 0.35, rate: 1.2 });
+  /** `fin`: the last cut of a chain, fuller and a touch lower */
+  swing(look: string, fin = false) {
+    this.cue(swingCue(look), fin ? 1.2 : 1, fin ? 0.92 : 1);
   }
   sheathe() {
     this.play('sheathe', { vol: 0.32, rate: 1.25 });
     this.play('click', { vol: 0.6, rate: 1.3, delay: 0.06 });
   }
-  slashHit(heavy = false) {
-    if (heavy) this.play(['hit_h1', 'hit_h2'], { vol: 0.9, gate: 30, max: 3 });
-    else this.play(['hit1', 'hit2', 'hit3'], { vol: 0.7, gate: 30, max: 3 });
+  /** a blade biting: by the blade, then by what it bit */
+  slashHit(look: string, heavy = false) {
+    this.cue(cutCue(look), heavy ? 1.15 : 1, heavy ? 0.92 : 1);
   }
-  bulletHit() {
-    this.play(['bhit1', 'bhit2'], { vol: 0.6, gate: 35, jitter: 0.15, max: 3 });
+  land(look: string) {
+    this.cue(landCue(look));
   }
-  kill() {
-    this.play(['kill1', 'kill2', 'kill3'], { vol: 0.55, gate: 40, jitter: 0.12, max: 4 });
+  /** what was struck: `cut` when a blade did it and is already heard */
+  body(type: string, cut = false) {
+    const c = bodyCue(type, cut);
+    if (c) this.cue(c);
+  }
+  kill(type: string, boss: boolean) {
+    this.cue(dieCue(type, boss));
+    if (boss) this.duckMusic(0.7, 1.4);
   }
   /** `soft`: a reflected bullet, quieter so a volley of them doesn't pile up */
   parry(perfect: boolean, soft = false) {
     // clean blade ring, sat just above the gunshots; PERFECT rings longer rather than brighter
     const g = soft ? 0.6 : 1;
-    if (perfect) this.play('parry_perfect', { vol: 0.75 * g, jitter: 0.015, gate: soft ? 110 : 60, max: 2 });
-    else this.play('parry', { vol: 0.66 * g, jitter: 0.03, gate: soft ? 110 : 60, max: 2 });
+    if (perfect) this.play('parry_perfect', { vol: 0.75 * g, jitter: 0.015, gate: soft ? 110 : 60, max: 2 }, 'self');
+    else this.play('parry', { vol: 0.66 * g, jitter: 0.03, gate: soft ? 110 : 60, max: 2 }, 'self');
     this.duckMusic(perfect ? 0.6 : 0.35, perfect ? 0.35 : 0.15);
   }
   reflect() {
     this.play('reflect', { vol: 0.45, gate: 50 });
   }
   hurt() {
-    this.play('hurt', { vol: 0.9, gate: 80 });
+    this.play('hurt', { vol: 0.9, gate: 80 }, 'self');
     this.duckMusic(0.3, 0.12);
   }
-  dash() {
-    this.play('dash', { vol: 0.6, rate: 1.1 });
-  }
   gem() {
-    this.play(['gem1', 'gem2'], { vol: 0.35, gate: 30, jitter: 0.12, max: 3 });
+    this.play(['gem1', 'gem2'], { vol: 0.35, gate: 30, jitter: 0.12, max: 3 }, 'tick');
   }
   coin() {
-    this.play('coin', { vol: 0.45, gate: 45, jitter: 0.1, max: 3 });
+    this.play('coin', { vol: 0.45, gate: 45, jitter: 0.1, max: 3 }, 'tick');
   }
   levelUp() {
-    this.play('levelup', { vol: 0.7, jitter: 0 });
+    this.play('levelup', { vol: 0.7, jitter: 0 }, 'big');
   }
   heal() {
-    this.play('heal', { vol: 0.6, jitter: 0 });
+    this.play('heal', { vol: 0.6, jitter: 0 }, 'big');
   }
-  bossAppear() {
-    this.play('boss', { vol: 0.75, jitter: 0 });
-    this.duckMusic(0.7, 2.5);
+  bossAppear(type: string) {
+    const c = `in_${type}` as Cue;
+    this.cue(c in CUES ? c : 'in_warden');
+    this.duckMusic(0.75, 2.4);
   }
-  runStart() {
-    this.play('start', { vol: 0.5, jitter: 0 });
-  }
-  warn() {
-    this.play('charge', { vol: 0.5, rate: 0.6, jitter: 0, gate: 200 });
-  }
-  enemyShot() {
-    this.play(['eshot1', 'eshot2'], { vol: 0.35, gate: 70, max: 3 });
-  }
-  slam() {
-    this.play('slam', { vol: 0.8, gate: 60, max: 2 });
-    this.play('slam2', { vol: 0.6, gate: 60, max: 2 });
+  runStart(world: number) {
+    this.cue(world === 3 ? 'start_3' : world === 2 ? 'start_2' : 'start_1');
   }
   ui() {
-    this.play('ui', { vol: 0.5, jitter: 0, gate: 40 });
+    this.cue('ui_tap');
   }
   buy() {
-    this.play('buy', { vol: 0.7, jitter: 0 });
+    this.play('buy', { vol: 0.7, jitter: 0 }, 'big');
   }
   deny() {
-    this.play('deny', { vol: 0.6, jitter: 0, gate: 120 });
+    this.play('deny', { vol: 0.6, jitter: 0, gate: 120 }, 'big');
   }
   victory() {
-    this.play('victory', { vol: 0.8, jitter: 0 });
+    this.play('victory', { vol: 0.8, jitter: 0 }, 'big');
   }
   defeat() {
-    this.play('defeat', { vol: 0.8, jitter: 0 });
+    this.play('defeat', { vol: 0.8, jitter: 0 }, 'big');
   }
 }
 

@@ -321,7 +321,7 @@ export class Enemy {
             const ox = this.x + Math.cos(oa) * (this.r + 5), oy = this.y + Math.sin(oa) * (this.r + 5);
             run.enemyShot(ox, oy, Math.cos(a) * 118, Math.sin(a) * 118, this.dmg, 2.5, s.color);
             run.fx.flare(ox, oy, 4, 0xe0f0ff, 0.06);
-            if (this.sub === 0) sfx.enemyShot();
+            if (this.sub === 0) sfx.cue('foe_orbiter');
             this.sub++;
           }
           if (this.sub >= n && this.t > n * 0.14 + 0.1) this.toRecover(0.5);
@@ -334,7 +334,7 @@ export class Enemy {
             if (this.sub === 0) {
               run.fx.flare(mx, my, 6, 0xffffff, 0.08);
               run.fx.light(mx, my, 30, s.color, 0.8, 0.12);
-              sfx.enemyShot();
+              sfx.cue('foe_prism');
             }
             this.sub++;
           }
@@ -379,7 +379,7 @@ export class Enemy {
       case 'archer': {
         const sp = 125;
         run.enemyShot(this.x, this.y, Math.cos(this.atk) * sp, Math.sin(this.atk) * sp, this.dmg, 2.5, s.color);
-        sfx.enemyShot();
+        sfx.cue('foe_archer');
         break;
       }
       case 'caster': {
@@ -388,7 +388,7 @@ export class Enemy {
           const a = this.atk + (i / (n - 1) - 0.5) * 1.1;
           run.enemyShot(this.x, this.y, Math.cos(a) * 95, Math.sin(a) * 95, this.dmg, 2.5, s.color);
         }
-        sfx.enemyShot();
+        sfx.cue('foe_caster');
         break;
       }
       case 'brute': {
@@ -397,7 +397,7 @@ export class Enemy {
         run.fx.dust(cx, cy, 14);
         run.fx.shards(cx, cy, 6, 0x6a5a50, 0x3a3030, 0.8);
         run.shake(4);
-        sfx.slam();
+        sfx.cue('foe_brute');
         const p = run.player;
         if (Math.hypot(p.x - cx, p.y - cy) < 26 + 5) run.meleeStrike(this, this.dmg, cx, cy);
         break;
@@ -407,14 +407,14 @@ export class Enemy {
         run.enemyShot(mx, my, Math.cos(this.atk) * 280, Math.sin(this.atk) * 280, this.dmg, 2, s.color);
         run.fx.flare(mx, my, 5, 0xc0ffe0, 0.06);
         run.fx.light(mx, my, 30, s.color, 0.8, 0.1);
-        sfx.enemyShot();
+        sfx.cue('foe_sniper');
         break;
       }
       case 'sawyer': {
         // a spinning saw that flies out, slows, and comes back to the hand that threw it
         run.sawShot(this, this.atk);
         this.sawOut = 3.5;
-        sfx.swing('scythe');
+        sfx.cue('foe_saw');
         break;
       }
       case 'mortar': {
@@ -422,7 +422,7 @@ export class Enemy {
         const tx = p.x + p.vx * 0.35 + rand(-6, 6), ty = p.y + p.vy * 0.35 + rand(-6, 6);
         run.lobShot(this.x, this.y - 5, tx, ty, this.dmg, 1.0, s.color, this.elite ? 8 : 6);
         run.fx.smoke(this.x, this.y - 6, 3, 0x4a3a34, 3, 0.6);
-        sfx.enemyShot();
+        sfx.cue('foe_mortar');
         break;
       }
       case 'orbiter':
@@ -430,11 +430,11 @@ export class Enemy {
         this.sub = 0;
         break;
       case 'lancer':
-        sfx.swing('spear');
+        sfx.cue('foe_lancer');
         break;
       case 'dasher':
       case 'shield':
-        sfx.dash();
+        sfx.cue(this.type === 'shield' ? 'foe_shield' : 'foe_dasher');
         break;
       default:
         break;
@@ -482,7 +482,7 @@ export class Enemy {
           let k = this.pickPattern([0, 1, 2]);
           if (k === 1 && d > 80) k = Math.random() < 0.5 ? 0 : 2;
           this.startWindup(k, toP, run);
-          if (k === 1) sfx.warn();
+          if (k === 1) sfx.cue('warn_golem');
         }
         break;
       }
@@ -513,7 +513,7 @@ export class Enemy {
               run.fx.flame(this.x + Math.cos(a) * 14, this.y + 8 + Math.sin(a) * 9, Math.cos(a) * 110, Math.sin(a) * 75, rand(0.3, 0.55), rand(4, 6), Fuel.Fire, { floor: true, drag: 3.5 });
             }
             run.shake(7);
-            sfx.slam();
+            sfx.cue('slam_golem');
             run.wave(this.x, this.y, this.r, 95 + this.sub * 10, 210, this.dmg * 0.7, 0xff8a3a);
             if (d < this.r + 14) run.meleeStrike(this, this.dmg, this.x + Math.cos(toP) * this.r, this.y + Math.sin(toP) * this.r);
             if (this.state !== 'strike') break;
@@ -527,7 +527,7 @@ export class Enemy {
             run.fx.crescent(this.x, this.y, 48, this.atk - 1.6, this.atk + 1.6, 3, 0xffffff, 0.12);
             run.fx.sparks(this.x + Math.cos(this.atk) * 50, this.y + Math.sin(this.atk) * 50, this.atk, 1.2, 10, 160, 0xffa050, 0xffffff, 0.25);
             run.shake(5);
-            sfx.swing('greatsword');
+            sfx.cue('cut_golem');
             if (d < 66 && Math.abs(angleTo(this.atk, toP)) < 1.85) run.meleeStrike(this, this.dmg, p.x, p.y);
           }
           if (this.state === 'strike' && this.t > 0.4) this.toRecover(1.0);
@@ -542,7 +542,7 @@ export class Enemy {
             }
             run.lobShot(this.x, this.y - this.r, tx, ty, this.dmg * 0.55, 1.05, 0xff8a3a, 6);
             run.fx.spawn(PK.Ember, this.x, this.y - this.r, rand(-20, 20), rand(-60, -30), 0.5, 0xff8a2a, { c2: 0xffe080 });
-            sfx.enemyShot();
+            sfx.cue('shot_golem');
             this.sub++;
           }
           if (this.sub >= n && this.t > n * 0.14 + 0.3) this.toRecover(0.9);
@@ -591,7 +591,7 @@ export class Enemy {
               const a = off + (i / n) * TAU;
               this.marks.push(p.x + Math.cos(a) * 78, p.y + Math.sin(a) * 78);
             }
-            sfx.warn();
+            sfx.cue('warn_duelist');
           }
         }
         break;
@@ -630,7 +630,7 @@ export class Enemy {
             this.y += Math.sin(this.atk) * 6;
             const side = this.sub % 2 ? -1 : 1;
             run.fx.crescent(this.x, this.y, 26, this.atk - 1.25 * side, this.atk + 1.25 * side, 3, 0xe0d4ff, 0.14);
-            sfx.swing('katana');
+            sfx.cue('cut_duelist');
             this.sub++;
             if (d < 40 && Math.abs(angleTo(this.atk, toP)) < 1.35) run.meleeStrike(this, this.dmg * 0.8, p.x, p.y);
             if (this.state !== 'strike') break;
@@ -641,7 +641,7 @@ export class Enemy {
             const a = toP + (this.sub - 1) * 0.28;
             run.enemyShot(this.x, this.y, Math.cos(a) * 135, Math.sin(a) * 135, this.dmg * 0.7, 5, 0xd8c8ff, 'crescent');
             run.fx.crescent(this.x, this.y, 16, a - 1.4, a + 1.4, 2, 0xffffff, 0.1);
-            sfx.swing('katana');
+            sfx.cue('cut_duelist', 1, 1.1);
             this.sub++;
           }
           if (this.sub >= 3 && this.t > 0.85) this.toRecover(0.8);
@@ -654,7 +654,7 @@ export class Enemy {
             this.x += Math.cos(toP) * Math.min(18, Math.max(0, d - 20));
             this.y += Math.sin(toP) * Math.min(18, Math.max(0, d - 20));
             run.fx.crescent(this.x, this.y, 30, this.atk - 1.4, this.atk + 1.4, 4, 0xffffff, 0.16);
-            sfx.swing('katana');
+            sfx.cue('cut_duelist', 1.1, 0.9);
             if (d < 46) run.meleeStrike(this, this.dmg, p.x, p.y);
             if (this.state === 'strike') this.toRecover(0.7);
           }
@@ -668,7 +668,7 @@ export class Enemy {
               run.fx.flare(mx, my, 5, 0xe8dcff, 0.08);
             }
             this.marks = [];
-            sfx.enemyShot();
+            sfx.cue('shot_duelist');
           }
           if (this.t > 0.9) this.toRecover(1.0);
         }
@@ -727,7 +727,7 @@ export class Enemy {
           this.face = this.atk;
           run.fx.ring(this.x, this.y, 2, 14, 0.18, 0xe0ffff, 2);
           run.fx.flare(this.x, this.y, 6, 0xe0ffff, 0.08);
-          sfx.dash();
+          sfx.cue('foe_blink');
           this.state = 'strike';
           this.t = 0;
           this.struck = false;
@@ -740,7 +740,7 @@ export class Enemy {
         if (!this.struck && this.t >= 0.16) {
           this.struck = true;
           run.fx.crescent(this.x, this.y, this.r + 9, this.atk - 1.1, this.atk + 1.1, 2, 0xbff8ff, 0.12);
-          sfx.swing('katana');
+          sfx.cue('foe_blink_cut');
           if (d < 27 && Math.abs(angleTo(this.atk, toP)) < 1.3) run.meleeStrike(this, this.dmg, this.x + Math.cos(this.atk) * (this.r + 4), this.y + Math.sin(this.atk) * (this.r + 4));
         }
         if (this.state === 'strike' && this.t > 0.32) this.toRecover(0.55);
@@ -786,7 +786,7 @@ export class Enemy {
           run.fx.shards(this.x, this.y, 8, 0xbfefff, 0x4a7a9a, 0.9);
           run.fx.light(this.x, this.y, 60, s.color, 0.9, 0.2);
           run.shake(4);
-          sfx.slam();
+          sfx.cue('foe_frost');
           run.wave(this.x, this.y, this.r, 105, this.elite ? 120 : 96, this.dmg, 0x9adfff);
           this.state = 'strike';
           this.t = 0;
@@ -841,7 +841,7 @@ export class Enemy {
               this.marks.push(p.x + Math.cos(a) * R, p.y + Math.sin(a) * R);
             }
           }
-          if (k === 1 || k === 2) sfx.warn();
+          if (k === 1 || k === 2) sfx.cue('warn_crystal');
         }
         break;
       }
@@ -872,7 +872,7 @@ export class Enemy {
               run.enemyShot(this.x, this.y, Math.cos(a) * 120, Math.sin(a) * 120, this.dmg * 0.5, 3, 0xbff6ff, 'blade');
             }
             run.fx.ring(this.x, this.y, this.r, this.r + 10, 0.2, s.color, 2);
-            sfx.enemyShot();
+            sfx.cue('shot_crystal');
             this.sub++;
           }
           if (this.sub >= fans && this.t > fans * 0.32 + 0.2) this.toRecover(0.9);
@@ -891,7 +891,7 @@ export class Enemy {
             run.fx.light(this.x, this.y, 80, s.color, 1, 0.22);
             run.shake(7);
             run.hitstop(0.04);
-            sfx.slam();
+            sfx.cue('slam_crystal');
             run.wave(this.x, this.y, this.r, 150, 64, this.dmg * 0.6, 0x9af0ff);
             if (Math.hypot(p.x - this.x, p.y - this.y) < this.r + 14) run.meleeStrike(this, this.dmg, this.x, this.y);
             if (this.state !== 'strike') break;
@@ -916,7 +916,7 @@ export class Enemy {
               const a = this.atk + (i * TAU) / arms + this.t * turn;
               run.enemyShot(this.x + Math.cos(a) * this.r, this.y + Math.sin(a) * this.r, Math.cos(a) * 150, Math.sin(a) * 150, this.dmg * 0.4, 2.5, 0xd8f8ff, undefined, true);
             }
-            if (this.sub % 4 === 0) sfx.enemyShot();
+            if (this.sub % 4 === 0) sfx.cue('foe_prism', 1.1, 0.8);
             this.sub++;
           }
           if (this.t > dur + 0.2) this.toRecover(1.0);
@@ -926,7 +926,7 @@ export class Enemy {
             for (let i = 0; i < this.marks.length; i += 2)
               run.lobShot(this.x, this.y - this.r, this.marks[i], this.marks[i + 1], this.dmg * 0.55, 0.85 + i * 0.03, 0x8af0ff, 4);
             run.fx.flare(this.x, this.y - this.r, 8, 0xe0ffff, 0.1);
-            sfx.enemyShot();
+            sfx.cue('shot_crystal', 1, 0.8);
           }
           if (this.t > 1.3) {
             this.marks = [];
@@ -969,7 +969,7 @@ export class Enemy {
               this.marks.push(p.x + Math.cos(a) * 82, p.y + Math.sin(a) * 82);
             }
           }
-          if (k === 2 || k === 3) sfx.warn();
+          if (k === 2 || k === 3) sfx.cue('warn_crown');
         }
         break;
       }
@@ -996,7 +996,7 @@ export class Enemy {
             const spread = enraged ? [-0.9, -0.45, 0, 0.45, 0.9] : [-0.5, 0, 0.5];
             for (const o of spread) run.sawShot(this, this.atk + o);
             run.fx.ring(this.x, this.y, this.r, this.r + 12, 0.2, s.color, 2);
-            sfx.swing('scythe');
+            sfx.cue('foe_saw', 1.3, 0.8);
           }
           if (this.t > 1.6) this.toRecover(0.6);
         } else if (this.pattern === 1) {
@@ -1005,7 +1005,7 @@ export class Enemy {
             run.fx.ring(this.x, this.y, 6, 40, 0.3, 0xe8f0ff, 3, 0.6);
             run.fx.light(this.x, this.y, 80, 0xb0d8ff, 1, 0.22);
             run.shake(5);
-            sfx.slam();
+            sfx.cue('slam_crown');
             run.wave(this.x, this.y, this.r, 120, 150, this.dmg * 0.6, 0xc8e0ff);
             const n = enraged ? 16 : 12;
             for (let i = 0; i < n; i++) {
@@ -1026,14 +1026,14 @@ export class Enemy {
             this.marks = [];
             this.atk = Math.atan2(p.y - this.y, p.x - this.x);
             run.fx.flare(this.x, this.y, 7, 0xffffff, 0.08);
-            sfx.dash();
+            sfx.cue('blink_crown');
           }
           if (!this.marks.length && k < step * 0.36 + 0.2) this.atk += angleTo(this.atk, toP) * Math.min(1, dt * 8);
           if (!this.struck && !this.marks.length && k >= step * 0.36 + 0.24) {
             this.struck = true;
             const side = this.sub % 2 ? -1 : 1;
             run.fx.crescent(this.x, this.y, 30, this.atk - 1.3 * side, this.atk + 1.3 * side, 4, 0xffffff, 0.15);
-            sfx.swing('katana');
+            sfx.cue('cut_crown');
             if (d < 42 && Math.abs(angleTo(this.atk, toP)) < 1.35) run.meleeStrike(this, this.dmg * 0.85, p.x, p.y);
             if (this.state !== 'strike') break;
           }
@@ -1058,7 +1058,7 @@ export class Enemy {
             }
             run.lobShot(this.x, this.y - this.r, this.tx, this.ty, this.dmg * 0.6, 0.9, 0xc8e0ff, 6);
             this.marks = [];
-            sfx.enemyShot();
+            sfx.cue('shot_crown');
           }
           if (this.t > 1.0) this.toRecover(1.0);
         }
@@ -1093,7 +1093,7 @@ export class Enemy {
           this.atk = toP;
           this.tx = p.x;
           this.ty = p.y;
-          if (this.pattern === 1) sfx.warn();
+          if (this.pattern === 1) sfx.cue(this.type === 'overlord' ? 'warn_overlord' : 'warn_warden');
         }
         break;
       }
@@ -1105,7 +1105,7 @@ export class Enemy {
           this.t = 0;
           this.sub = 0;
           this.struck = false;
-          if (this.pattern === 1) sfx.dash();
+          if (this.pattern === 1) sfx.cue('dash_warden');
         }
         break;
       }
@@ -1120,7 +1120,7 @@ export class Enemy {
               run.enemyShot(this.x, this.y, Math.cos(a) * 80, Math.sin(a) * 80, this.dmg * 0.5, 3, s.color);
             }
             run.fx.ring(this.x, this.y, this.r, this.r + 14, 0.25, s.color, 2);
-            sfx.enemyShot();
+            sfx.cue(this.type === 'overlord' ? 'shot_overlord' : 'shot_warden');
             this.sub++;
           }
           if (this.sub >= waves && this.t > waves * 0.32 + 0.2) this.toRecover(0.9);
@@ -1141,7 +1141,7 @@ export class Enemy {
               const a = this.sub * 0.33 + (k * TAU) / 2;
               run.enemyShot(this.x, this.y, Math.cos(a) * 85, Math.sin(a) * 85, this.dmg * 0.45, 2.5, 0xff8aa0);
             }
-            if (this.sub % 3 === 0) sfx.enemyShot();
+            if (this.sub % 3 === 0) sfx.cue(this.type === 'overlord' ? 'shot_overlord' : 'shot_warden', 0.9, 1.15);
             this.sub++;
           }
           if (this.t > 2.4) this.toRecover(1);
@@ -1169,7 +1169,7 @@ export class Enemy {
           run.fx.shards(this.x, this.y, 12, 0x5a5068, 0x2a2438, 1.2);
           run.shake(9);
           run.hitstop(0.05);
-          sfx.slam();
+          sfx.cue(this.type === 'overlord' ? 'slam_overlord' : 'slam_warden');
           if (Math.hypot(p.x - this.x, p.y - this.y) < 46) run.meleeStrike(this, this.dmg, this.x, this.y);
           if (this.state === 'air') this.toRecover(1.0);
         }

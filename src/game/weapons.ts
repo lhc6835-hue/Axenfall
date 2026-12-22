@@ -1,6 +1,7 @@
 import { Gfx, Xf } from '../engine/gfx';
 import { TAU, angDiff, clamp, ease, lerp, rand, rayCircle, seg, segDist, spring, mix } from '../engine/math';
-import { sfx } from '../engine/audio';
+import { sfx, type SfxName } from '../engine/audio';
+import type { Cue } from '../engine/sounds';
 import { ENHANCE_BONUS, gunLook, swordLook, type GunDef, type GunKind, type GunLook, type SwordDef, type SwordKind, type SwordLook } from './data';
 import { BLADE_LEN, MUZZLE, PORT, blankPose, drawGun, drawSword, hand, type GunPose } from './art';
 import { PK } from './fx';
@@ -48,6 +49,15 @@ const CYCLE: Partial<Record<GunKind, number>> = { shotgun: 0.32, sniper: 0.55, l
 /** guns that reload one round at a time */
 const PER_SHELL: Partial<Record<GunKind, true>> = { shotgun: true, lever: true, launcher: true };
 const FLOURISH = 0.85;
+
+/** what replaces the shared reload sounds on the odd ones (null: nothing there to click) */
+const PARTS: Partial<Record<GunLook, Partial<Record<SfxName, Cue | null>>>> = {
+  nailgun: { smg_out: 'rl_nail_out', smg_in: 'rl_nail_in' },
+  crossbow: { bolt_up: null, bolt_back: 'rl_bow_draw', clip: 'rl_bow_load', shell_in: null, bolt_fwd: 'rl_bow_set', bolt_down: null },
+  tesla: { vent: 'rl_coil_out', cool: 'rl_coil_in' },
+  dragon: { box_out: 'rl_fuel_out', box_in: 'rl_fuel_in', belt: null },
+  void: { bolt_up: null, bolt_back: 'rl_void_a', clip: null, shell_in: null, bolt_fwd: 'rl_void_b', bolt_down: null },
+};
 
 export class GunCtl {
   def: GunDef;
@@ -225,7 +235,7 @@ export class GunCtl {
       const aligned = Math.abs(angDiff(this.aim, want)) < 0.35 && !this.reaching;
       if (def.kind === 'railgun') {
         if (this.cd <= 0 && aligned) {
-          if (this.charge === 0) sfx.charge();
+          if (this.charge === 0) sfx.charge(gunLook(def));
           this.charge += dt / 0.34;
           if (this.charge >= 1) {
             this.charge = 0;
@@ -353,7 +363,7 @@ export class GunCtl {
       if (def.kind === 'railgun') run.hitstop(0.04);
       if (anyKill) run.hitstop(def.stop);
     }
-    sfx.shot(def.kind);
+    sfx.shot(gunLook(def));
     // casings for guns that eject on fire
     if (k === 'pistol' || k === 'smg' || k === 'minigun' || k === 'rifle') this.ejectCasing();
     if (k === 'cannon') this.ejectCasing(0xe8b64a, 3, 1.4);
@@ -463,8 +473,15 @@ export class GunCtl {
       run.shake(6);
       run.hitstop(0.05);
     }
-    sfx.explode();
+    sfx.explode(gunLook(this.def));
     return killed;
+  }
+
+  /** reload foley; guns that are not really guns have parts of their own */
+  private fo(n: SfxName, vol = 0.8, rate = 1) {
+    const own = PARTS[gunLook(this.def)]?.[n];
+    if (own === undefined) sfx.foley(n, vol, rate);
+    else if (own) sfx.cue(own, vol / 0.8);
   }
 
   // ---------------- choreography ----------------
@@ -477,19 +494,19 @@ export class GunCtl {
         if (at(0.18)) {
           const [x, y] = X.pt(-0.5, 4);
           fx.chunk(x, y, Math.cos(this.aim) * -20, 25, 0x7d8299, 3, 1.5);
-          sfx.foley('mag_out');
+          this.fo('mag_out');
         }
-        if (at(0.56)) sfx.foley('mag_in');
-        if (at(0.78)) sfx.foley('slide');
+        if (at(0.56)) this.fo('mag_in');
+        if (at(0.78)) this.fo('slide');
         break;
       case 'revolver':
-        if (at(0.05)) sfx.foley('cyl_open');
+        if (at(0.05)) this.fo('cyl_open');
         if (at(0.2)) {
           for (let i = 0; i < 6; i++) this.ejectCasing(0xe8b64a, 2, 1);
         }
-        for (const k of [0.3, 0.36, 0.42, 0.48]) if (at(k)) sfx.foley('shell_in', 0.7, 1 + Math.random() * 0.1);
-        if (at(0.53)) sfx.foley('cyl_close');
-        if (at(0.56)) sfx.foley('cyl_spin', 0.6, 1.2);
+        for (const k of [0.3, 0.36, 0.42, 0.48]) if (at(k)) this.fo('shell_in', 0.7, 1 + Math.random() * 0.1);
+        if (at(0.53)) this.fo('cyl_close');
+        if (at(0.56)) this.fo('cyl_spin', 0.6, 1.2);
         if (at(0.6) || at(0.78)) sfx.spin();
         if (at(0.97)) {
           this.kickV += 25;
@@ -500,10 +517,10 @@ export class GunCtl {
         if (at(0.16)) {
           const [x, y] = X.pt(4, 5);
           fx.chunk(x, y, Math.cos(this.aim) * -15, 30, 0x2a2a38, 2, 6);
-          sfx.foley('smg_out');
+          this.fo('smg_out');
         }
-        if (at(0.58)) sfx.foley('smg_in');
-        if (at(0.8)) sfx.foley('smg_bolt');
+        if (at(0.58)) this.fo('smg_in');
+        if (at(0.8)) this.fo('smg_bolt');
         break;
       case 'shotgun': {
         const T = this.rdur * this.run.mods.reloadSpd;
@@ -513,101 +530,101 @@ export class GunCtl {
           if (at(k)) {
             this.ammo = Math.min(this.magSize(), this.ammo + 1);
             this.kickV -= 18;
-            sfx.foley('shell_load', 0.8, 1 + Math.random() * 0.08);
+            this.fo('shell_load', 0.8, 1 + Math.random() * 0.08);
           }
         }
         const pumpAt = (0.18 + this.shellsToLoad * per + 0.06) / T;
         const pumpAt2 = (0.18 + this.shellsToLoad * per + 0.18) / T;
-        if (at(pumpAt)) sfx.foley('pump_back');
-        if (at(pumpAt2)) sfx.foley('pump_fwd');
+        if (at(pumpAt)) this.fo('pump_back');
+        if (at(pumpAt2)) this.fo('pump_fwd');
         break;
       }
       case 'sniper':
-        if (at(0.03)) sfx.foley('bolt_up');
-        if (at(0.1)) sfx.foley('bolt_back');
-        if (at(0.3)) sfx.foley('clip');
-        for (const k of [0.4, 0.48, 0.56]) if (at(k)) sfx.foley('shell_in', 0.6, 1.1);
-        if (at(0.72)) sfx.foley('bolt_fwd');
-        if (at(0.83)) sfx.foley('bolt_down');
+        if (at(0.03)) this.fo('bolt_up');
+        if (at(0.1)) this.fo('bolt_back');
+        if (at(0.3)) this.fo('clip');
+        for (const k of [0.4, 0.48, 0.56]) if (at(k)) this.fo('shell_in', 0.6, 1.1);
+        if (at(0.72)) this.fo('bolt_fwd');
+        if (at(0.83)) this.fo('bolt_down');
         break;
       case 'minigun':
         if (at(0.2)) {
           const [x, y] = X.pt(-4, 4);
           fx.chunk(x, y, Math.cos(this.aim) * -10, 20, 0x56603a, 6, 4, 2.2);
-          sfx.foley('box_out');
-          sfx.foley('slam2', 0.5, 1.3);
+          this.fo('box_out');
+          sfx.cue('weapon_thud', 0.5, 1.2);
         }
-        if (at(0.6)) sfx.foley('box_in');
-        if (at(0.7)) sfx.foley('belt');
+        if (at(0.6)) this.fo('box_in');
+        if (at(0.7)) this.fo('belt');
         if (at(0.8)) sfx.spin();
         break;
       case 'railgun':
-        if (at(0.1)) sfx.foley('smg_out', 0.8, 0.8);
+        if (at(0.1)) this.fo('smg_out', 0.8, 0.8);
         if (at(0.18)) {
           const [x, y] = X.pt(-7, 1);
           fx.chunk(x, y, Math.cos(this.aim) * -15, 25, 0x63f0ff, 3, 2);
           fx.smoke(x, y, 4, 0x8a96aa, 3, 1);
-          sfx.foley('dash', 0.4, 0.6);
+          sfx.foley('vent', 0.5, 0.8);
         }
         if (u1 > 0.2 && u1 < 0.5 && Math.random() < 0.35) {
           const [x, y] = X.pt(rand(0, 16), -4);
           fx.smoke(x, y, 1, 0x9aa6ba, 2, 0.8);
         }
-        if (at(0.6)) sfx.foley('mag_in', 0.8, 0.85);
-        if (at(0.68)) sfx.charge();
-        if (at(0.95)) sfx.foley('smg_bolt', 0.7, 0.8);
+        if (at(0.6)) this.fo('mag_in', 0.8, 0.85);
+        if (at(0.68)) sfx.charge(gunLook(this.def), 0.6);
+        if (at(0.95)) this.fo('smg_bolt', 0.7, 0.8);
         break;
       case 'derringer':
-        if (at(0.08)) sfx.foley('break_open', 0.8, 1.3);
+        if (at(0.08)) this.fo('break_open', 0.8, 1.3);
         if (at(0.18)) {
           for (let i = 0; i < 2; i++) this.ejectCasing(0xe8b64a, 1.5, 1);
         }
-        if (at(0.42) || at(0.62)) sfx.foley('breech', 0.7, 1.2);
-        if (at(0.86)) sfx.foley('break_shut', 0.9, 1.3);
+        if (at(0.42) || at(0.62)) this.fo('breech', 0.7, 1.2);
+        if (at(0.86)) this.fo('break_shut', 0.9, 1.3);
         break;
       case 'lever':
       case 'launcher': {
         const T = this.rdur * this.run.mods.reloadSpd;
         const per = this.def.reload;
-        if (at(0.05)) sfx.foley(this.def.kind === 'lever' ? 'hammer' : 'cyl_open', 0.7, this.def.kind === 'launcher' ? 0.7 : 1);
+        if (at(0.05)) this.fo(this.def.kind === 'lever' ? 'hammer' : 'cyl_open', 0.7, this.def.kind === 'launcher' ? 0.7 : 1);
         for (let i = 0; i < this.shellsToLoad; i++) {
           const k = (0.18 + per * (i + 0.6)) / T;
           if (at(k)) {
             this.ammo = Math.min(this.magSize(), this.ammo + 1);
             this.kickV -= 15;
             if (this.def.kind === 'launcher') this.drumTo += 1;
-            sfx.foley(this.def.kind === 'lever' ? 'gate' : 'shell_load', 0.8, this.def.kind === 'launcher' ? 0.8 : 1 + Math.random() * 0.08);
+            this.fo(this.def.kind === 'lever' ? 'gate' : 'shell_load', 0.8, this.def.kind === 'launcher' ? 0.8 : 1 + Math.random() * 0.08);
           }
         }
         const endAt = (0.18 + this.shellsToLoad * per + 0.1) / T;
-        if (at(endAt)) sfx.foley(this.def.kind === 'lever' ? 'lever' : 'cyl_close', 0.85, this.def.kind === 'launcher' ? 0.7 : 1);
+        if (at(endAt)) this.fo(this.def.kind === 'lever' ? 'lever' : 'cyl_close', 0.85, this.def.kind === 'launcher' ? 0.7 : 1);
         break;
       }
       case 'rifle':
         if (at(0.15)) {
           const [x, y] = X.pt(3, 5);
           fx.chunk(x, y, Math.cos(this.aim) * -15, 30, 0x1a1a24, 2, 5);
-          sfx.foley('ar_out');
+          this.fo('ar_out');
         }
-        if (at(0.55)) sfx.foley('ar_in');
+        if (at(0.55)) this.fo('ar_in');
         if (at(0.64)) {
           // palm slap on the bottom of the magazine
           this.kickV -= 22;
-          sfx.foley('mag_in', 0.5, 1.3);
+          this.fo('mag_in', 0.5, 1.3);
         }
-        if (at(0.8)) sfx.foley('ar_bolt');
+        if (at(0.8)) this.fo('ar_bolt');
         break;
       case 'laser':
-        if (at(0.04)) sfx.foley('vent', 0.8);
+        if (at(0.04)) this.fo('vent', 0.8);
         if (u1 > 0.08 && u1 < 0.8 && Math.random() < 0.55) {
           const [x, y] = X.pt(rand(-1, 6), -7);
           fx.spawn(PK.Smoke, x, y, rand(-8, 8), rand(-40, -20), rand(0.4, 0.8), 0xe8eaf4, { s: rand(1.2, 2.4), drag: 3 });
         }
-        if (at(0.45)) sfx.foley('cool', 0.7);
+        if (at(0.45)) this.fo('cool', 0.7);
         if (at(0.9)) sfx.click(1.4);
         break;
       case 'dbarrel':
-        if (at(0.05)) sfx.foley('break_open');
+        if (at(0.05)) this.fo('break_open');
         if (at(0.14)) {
           // spent shells fly up and out over the shoulder
           for (let i = 0; i < 2; i++) {
@@ -615,30 +632,30 @@ export class GunCtl {
             fx.casing(ex, ey, this.aim + Math.PI + rand(-0.4, 0.4), 0xd0403a, 3, 1.6);
           }
         }
-        if (at(0.45) || at(0.62)) sfx.foley('shell_breech', 0.8, 1 + Math.random() * 0.06);
-        if (at(0.84)) sfx.foley('break_shut', 1);
+        if (at(0.45) || at(0.62)) this.fo('shell_breech', 0.8, 1 + Math.random() * 0.06);
+        if (at(0.84)) this.fo('break_shut', 1);
         break;
       case 'cannon':
         if (at(0.2)) {
           const [x, y] = X.pt(-1, 5);
           fx.chunk(x, y, Math.cos(this.aim) * -25, 30, 0x7d8299, 3.4, 1.6);
-          sfx.foley('mag_out', 0.9, 0.85);
+          this.fo('mag_out', 0.9, 0.85);
         }
-        if (at(0.58)) sfx.foley('mag_in', 1, 0.85);
+        if (at(0.58)) this.fo('mag_in', 1, 0.85);
         if (at(0.8)) {
-          sfx.foley('slide', 1, 0.8);
+          this.fo('slide', 1, 0.8);
           this.kickV += 30;
         }
         break;
       case 'musket':
         if (gunLook(this.def) === 'harpoon') {
-          if (at(0.1)) sfx.foley('belt', 0.6, 0.8);
-          if (at(0.3)) sfx.foley('breech', 0.8, 0.75);
-          if (at(0.42) || at(0.54)) sfx.foley('sheathe', 0.55, 0.65);
-          if (at(0.66)) sfx.foley('click', 0.6, 0.6);
+          if (at(0.1)) this.fo('belt', 0.6, 0.8);
+          if (at(0.3)) this.fo('breech', 0.8, 0.75);
+          if (at(0.42) || at(0.54)) this.fo('sheathe', 0.55, 0.65);
+          if (at(0.66)) this.fo('click', 0.6, 0.6);
           if (at(0.86)) {
             this.hammer = 1;
-            sfx.foley('lever', 0.9, 0.8);
+            this.fo('lever', 0.9, 0.8);
             this.kickV += 22;
           }
           break;
@@ -647,20 +664,20 @@ export class GunCtl {
           if (at(0.16)) {
             const [x, y] = X.pt(20, -3.4);
             for (let i = 0; i < 6; i++) fx.spawn(PK.Dust, x, y, rand(-10, 10), rand(-10, 5), rand(0.3, 0.6), 0x3a3430, { s: rand(1, 2), drag: 5 });
-            sfx.foley('sheathe', 0.3, 0.7);
+            this.fo('sheathe', 0.3, 0.7);
           }
           // shot rattles into the bell a few pellets at a time
           for (const k of [0.4, 0.46, 0.52]) {
             if (at(k)) {
               const [x, y] = X.pt(21, -3.4);
               for (let i = 0; i < 4; i++) fx.spawn(PK.Spark, x, y, rand(-12, 12), rand(-6, 8), rand(0.15, 0.3), 0x9a9aa8, { s: 1 });
-              sfx.foley('casing1', 0.45, 1.3 + Math.random() * 0.2);
+              this.fo('casing1', 0.45, 1.3 + Math.random() * 0.2);
             }
           }
-          if (at(0.66) || at(0.75)) sfx.foley('click', 0.5, 0.75);
+          if (at(0.66) || at(0.75)) this.fo('click', 0.5, 0.75);
           if (at(0.9)) {
             this.hammer = 1;
-            sfx.foley('hammer', 0.9);
+            this.fo('hammer', 0.9);
           }
           break;
         }
@@ -668,14 +685,14 @@ export class GunCtl {
           // powder poured down the muzzle
           const [x, y] = X.pt(27, -3);
           for (let i = 0; i < 6; i++) fx.spawn(PK.Dust, x, y, rand(-10, 10), rand(-10, 5), rand(0.3, 0.6), 0x3a3430, { s: rand(1, 2), drag: 5 });
-          sfx.foley('sheathe', 0.3, 0.7);
+          this.fo('sheathe', 0.3, 0.7);
         }
-        if (at(0.26)) sfx.foley('sheathe', 0.6, 1.1);
-        for (const k of [0.4, 0.5, 0.6]) if (at(k)) sfx.foley('click', 0.45, 0.7);
-        if (at(0.72)) sfx.foley('sheathe', 0.5, 1.3);
+        if (at(0.26)) this.fo('sheathe', 0.6, 1.1);
+        for (const k of [0.4, 0.5, 0.6]) if (at(k)) this.fo('click', 0.45, 0.7);
+        if (at(0.72)) this.fo('sheathe', 0.5, 1.3);
         if (at(0.88)) {
           this.hammer = 1;
-          sfx.foley('hammer', 0.9);
+          this.fo('hammer', 0.9);
         }
         break;
     }
@@ -684,17 +701,17 @@ export class GunCtl {
   private cycleEvents(c0: number, c1: number) {
     const at = (k: number) => c0 < k && c1 >= k;
     if (this.def.kind === 'shotgun') {
-      if (at(0.12)) sfx.foley('pump_back');
+      if (at(0.12)) this.fo('pump_back');
       if (at(0.45)) this.ejectCasing(0xd0403a, 3, 1.6);
-      if (at(0.62)) sfx.foley('pump_fwd');
+      if (at(0.62)) this.fo('pump_fwd');
     } else if (this.def.kind === 'sniper') {
-      if (at(0.02)) sfx.foley('bolt_up', 0.7);
-      if (at(0.22)) sfx.foley('bolt_back', 0.7);
+      if (at(0.02)) this.fo('bolt_up', 0.7);
+      if (at(0.22)) this.fo('bolt_back', 0.7);
       if (at(0.45)) this.ejectCasing(0xe8b64a, 3, 1);
-      if (at(0.5)) sfx.foley('bolt_fwd', 0.7);
-      if (at(0.8)) sfx.foley('bolt_down', 0.7);
+      if (at(0.5)) this.fo('bolt_fwd', 0.7);
+      if (at(0.8)) this.fo('bolt_down', 0.7);
     } else if (this.def.kind === 'lever') {
-      if (at(0.35)) sfx.foley('lever', 0.8);
+      if (at(0.35)) this.fo('lever', 0.8);
       if (at(0.5)) this.ejectCasing(0xe8b64a, 2.4, 1);
     } else if (this.def.kind === 'launcher') {
       if (at(0.4)) sfx.click(0.6);
@@ -1405,14 +1422,14 @@ export class SwordCtl {
       // reach back and draw it out before the cut
       this.drawn = true;
       this.pull = 0;
-      sfx.foley('blade', 0.45, 1.25);
+      sfx.foley('blade', 0.45, HEAVY[k] ? 0.85 : 1.25);
     } else if (this.sheath >= 0) {
       // caught on the way back in: cut from wherever the blade is
       this.sheath = -1;
       this.fromPose = { ang: this.ang, hand: this.lastHand, dist: this.lastDist };
     }
     if (HEAVY[k] || mv.hop === -1) this.squash = 1;
-    if (k === 'plasma' && this.ext < 0.5) sfx.foley('ignite', 0.5, 1.2);
+    if (swordLook(this.def) === 'plasma' && this.ext < 0.5) sfx.foley('ignite', 0.5, 1.2);
     if (mv.twirlIn) sfx.spin();
     return true;
   }
@@ -1699,8 +1716,7 @@ export class SwordCtl {
         if (k === 'plasma') this.ext = Math.max(this.ext, u);
         if (advance('swing', W)) {
           this.fromPose = null;
-          sfx.swing(k);
-          if (mv.fin) sfx.play(['swing_h1', 'swing_h2'], { vol: 0.35, rate: 1.2 });
+          sfx.swing(swordLook(def), !!mv.fin);
           this.prevRel = stabbing ? 0 : from;
           this.lunge = mv.lunge ?? (k === 'spear' ? 1.3 : k === 'rapier' ? 1 : mo === 'jabs' ? 0.5 : HEAVY[k] ? 0.6 : 0.35);
           if (mv.hop === 1) this.hop = 1;
@@ -1729,7 +1745,7 @@ export class SwordCtl {
           if (j !== this.step) {
             this.step = j;
             this.hit.clear();
-            if (j > 0) sfx.swing(k);
+            if (j > 0) sfx.swing(swordLook(def));
           }
           const f = Math.min(1, u * 3 - j);
           const out = Math.sin(f * Math.PI);
@@ -1743,7 +1759,7 @@ export class SwordCtl {
           if (pass !== this.step) {
             this.step = pass;
             this.hit.clear();
-            if (pass > 0) sfx.swing(k);
+            if (pass > 0) sfx.swing(swordLook(def));
           }
           absAng = this.aim + lerp(from, to, u);
           absHand = this.aim;
@@ -1759,7 +1775,7 @@ export class SwordCtl {
               if (back) {
                 this.hit.clear();
                 this.prevRel = to;
-                sfx.swing(k);
+                sfx.swing(swordLook(def));
               }
             }
             rel = back ? lerp(to, from, ease.outQuart((u - 0.5) * 2)) : lerp(from, to, ease.outQuart(u * 2));
@@ -1772,7 +1788,7 @@ export class SwordCtl {
               if (turn !== this.step) {
                 if (this.step >= 0) {
                   this.hit.clear();
-                  sfx.swing(k);
+                  sfx.swing(swordLook(def));
                 }
                 this.step = turn;
               }
@@ -1967,8 +1983,8 @@ export class SwordCtl {
       if (big) fx.ring(x, y, 2, 20, 0.25, 0xffffff, 2, 0.6);
       fx.shards(x, y, k === 'cleaver' ? 4 : 6, 0x6a6278, 0x3a3448, 0.8);
       this.run.shake(big ? 6 : k === 'cleaver' ? 2 : 3);
-      if (k === 'greatsword') sfx.slam();
-      else sfx.foley('slam2', 0.5, 1.3);
+      if (big) sfx.cue('weapon_quake');
+      else sfx.cue('weapon_thud', k === 'greatsword' ? 1 : 0.7, k === 'greatsword' ? 0.9 : 1.15);
     }
     if ((k === 'katana' || k === 'nodachi' || k === 'plasma') && mv.span < 6) {
       const [from, to] = this.path();
@@ -2044,7 +2060,7 @@ export class SwordCtl {
     fx.flare(hx, hy, heavy ? 8 : 5, def.color, 0.07);
     fx.sparks(hx, hy, Math.atan2(ny, nx), 0.7, heavy ? 10 : 5, 170, k === 'plasma' ? def.color : 0xffffff, 0xffffff, 0.22);
     fx.light(hx, hy, 24, def.color, 0.6, 0.1);
-    sfx.slashHit(heavy);
+    sfx.slashHit(swordLook(def), heavy);
     if (this.puppet) return;
     if (!this.hitStopDone) {
       this.hitStopDone = true;

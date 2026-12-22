@@ -300,21 +300,21 @@ function beginRun(tutorial = false, coop: CoopLink | null = null) {
     const wd = run.world;
     banner = { text: `협동 · 월드 ${wd.id}`, sub: '둘이서 10분 버티기 · 쓰러진 동료는 곁에서 일으킨다', color: '#8ff3ff', t: 2.4 };
     sfx.music(wd.music.battle);
-    sfx.runStart();
+    sfx.runStart(wd.id);
     return;
   }
   if (tutorial) {
     run.tutorial = new Tutorial(run, isTouch);
     banner = null;
     sfx.music('battle');
-    sfx.runStart();
+    sfx.runStart(1);
     return;
   }
   const wd = run.world;
   banner = { text: `월드 ${wd.id} · ${wd.name}`, sub: '10분 생존 또는 최종 보스 처치', color: wd.id === 3 ? '#bff4ff' : wd.id === 2 ? '#ffb070' : '#ffe46a', t: 2.4 };
   touchLayer.classList.toggle('on', isTouch);
   sfx.music(wd.music.battle);
-  sfx.runStart();
+  sfx.runStart(wd.id);
 }
 
 let tutEnding = false;
