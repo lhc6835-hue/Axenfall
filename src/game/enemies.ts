@@ -1,3 +1,4 @@
+import { drawBoss, rhomb } from './boss';
 import { Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, mix, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
@@ -1334,24 +1335,26 @@ export class Enemy {
     const lite = flash ? 0xffffff : mix(c, 0xffffff, 0.4);
     const outline = this.elite ? 0xffd24a : 0x0c0a14;
     const f = this.face;
-    switch (this.type) {
+    if (this.boss) drawBoss(g, this, { x, y, r, k, time, outline });
+    else switch (this.type) {
       case 'grunt': {
         const a = this.state === 'windup' || this.state === 'strike' ? this.atk : f;
         tri(g, x, y, r + 1.5, a, outline);
         tri(g, x, y, r, a, body);
-        tri(g, x - 1, y - 1, r * 0.45, a, lite);
+        tri(g, x, y, r * 0.5, a, lite);
         break;
       }
       case 'runner': {
         diamond(g, x, y, r + 1.5, outline);
         diamond(g, x, y, r, body);
-        diamond(g, x - 0.5, y - 1, r * 0.4, lite);
+        diamond(g, x, y, r * 0.5, lite);
         break;
       }
       case 'archer': {
         g.disc(x, y, r + 1.2, outline);
-        g.disc(x, y, r, body);
-        g.disc(x - 1, y - 1, r * 0.45, lite);
+        g.disc(x, y, r, lite);
+        g.disc(x, y, r - 1.3, body);
+        g.quad(x, y, 0, -1, -1, 2, 2, dark);
         // bow
         const a = wind ? this.atk : f;
         g.arc(x, y, r + 3, 1.2, a - 0.9, a + 0.9, 0xd8c8a8);
@@ -1367,14 +1370,17 @@ export class Enemy {
         const pts = arrow(x, y, r + 1.5, a);
         g.poly(pts, outline);
         g.poly(arrow(x, y, r, a), body);
+        g.poly(arrow(x + Math.cos(a), y + Math.sin(a), r * 0.42, a), lite);
         if (this.state === 'strike') g.glow(x, y, 14, c, 0.5);
         break;
       }
       case 'brute': {
         hex(g, x, y, r + 1.5, outline, this.spin * 0.1);
-        hex(g, x, y, r, body, this.spin * 0.1);
-        hex(g, x - 1.5, y - 2, r * 0.5, lite, this.spin * 0.1);
-        hex(g, x + 2, y + 2, r * 0.3, dark, this.spin * 0.1);
+        // plate in plate, all turning together
+        hex(g, x, y, r, lite, this.spin * 0.1);
+        hex(g, x, y, r - 1.8, body, this.spin * 0.1);
+        hex(g, x, y, r * 0.5, dark, this.spin * 0.1);
+        hex(g, x, y, r * 0.24, lite, this.spin * 0.1);
         break;
       }
       case 'caster': {
@@ -1382,26 +1388,6 @@ export class Enemy {
         star(g, x, y, r, body, this.spin);
         g.disc(x, y, r * 0.35, flash ? 0xffffff : 0xfff6c0);
         g.glow(x, y, 12 + k * 10, c, 0.25 + k * 0.4);
-        break;
-      }
-      case 'warden':
-      case 'overlord': {
-        const ang = this.spin * 0.25;
-        const final = this.type === 'overlord';
-        g.quad(x, y, ang, -r - 2, -r - 2, r * 2 + 4, r * 2 + 4, outline);
-        g.quad(x, y, ang, -r, -r, r * 2, r * 2, body);
-        g.quad(x, y, ang, -r, -r, r * 2, 3, lite);
-        g.quad(x, y, ang, -r, r - 3, r * 2, 3, dark);
-        g.quad(x, y, -ang * 1.6, -r * 0.45, -r * 0.45, r * 0.9, r * 0.9, final ? 0x2a0a14 : 0x0a1430);
-        // a glowing diamond core
-        const p = 0.5 + 0.5 * Math.sin(time * 5);
-        const cr = r * 0.26;
-        g.quad(x, y, ang * 2 + Math.PI / 4, -cr, -cr, cr * 2, cr * 2, flash ? 0xffffff : final ? 0xff4060 : 0x8adfff);
-        g.glow(x, y, r * 1.6, c, 0.3 + p * 0.2 + (wind ? 0.4 : 0));
-        if (final) for (let i = 0; i < 4; i++) {
-          const a = ang * 2 + (i * TAU) / 4;
-          g.quad(x + Math.cos(a) * (r + 6), y + Math.sin(a) * (r + 6), a, -2, -2, 4, 4, 0xff8aa0);
-        }
         break;
       }
       case 'lancer': {
@@ -1413,20 +1399,21 @@ export class Enemy {
         g.beam(bx, by, tx2, ty2, 1.2, 0x6a4a30);
         g.tri(tx2 + ca * 5, ty2 + sa * 5, tx2 - sa * 2.2, ty2 + ca * 2.2, tx2 + sa * 2.2, ty2 - ca * 2.2, flash ? 0xffffff : 0xe8e0d0);
         g.quad(x, y, a, -r - 1.2, -r - 1.2, (r + 1.2) * 2, (r + 1.2) * 2, outline);
-        g.quad(x, y, a, -r, -r, r * 2, r * 2, body);
-        g.quad(x, y, a, -r, -r, r * 2, 2, lite);
+        g.quad(x, y, a, -r, -r, r * 2, r * 2, lite);
+        g.quad(x, y, a, -r + 1.3, -r + 1.3, r * 2 - 2.6, r * 2 - 2.6, body);
+        g.quad(x, y, a, -1.5, -1.5, 3, 3, dark);
         if (wind) g.glow(tx2, ty2, 6 + k * 6, 0xff8a3a, 0.3 + k * 0.4);
         break;
       }
       case 'shield': {
         const a = wind || this.state === 'strike' ? this.atk : f;
         hex(g, x, y, r + 1.5, outline, a);
-        hex(g, x, y, r, body, a);
-        hex(g, x - 1, y - 1.5, r * 0.45, lite, a);
+        hex(g, x, y, r, lite, a);
+        hex(g, x, y, r - 1.5, body, a);
+        hex(g, x, y, r * 0.36, dark, a);
         const sc = flash ? 0xffffff : this.state === 'stun' ? 0x6a6a7a : 0xd8e4f4;
         g.arc(x, y, r + 3, 4, a - 1.05, a + 1.05, outline);
         g.arc(x, y, r + 3, 3, a - 1, a + 1, sc);
-        g.arc(x, y, r + 4, 1, a - 0.9, a + 0.9, 0xffffff, 0.7);
         if (this.guardCd > 0.05) g.glow(x + Math.cos(a) * (r + 3), y + Math.sin(a) * (r + 3), 10, 0xcfe0ff, this.guardCd * 3);
         if (this.state === 'strike') g.glow(x, y, 14, 0xa0c0ff, 0.5);
         break;
@@ -1454,8 +1441,8 @@ export class Enemy {
         const a = Math.atan2(this.ty - this.y, this.tx - this.x);
         const tilt = Math.cos(a) * 0.5;
         g.quad(x, y, 0, -r - 1.5, -r * 0.7 - 1.5, r * 2 + 3, r * 1.4 + 3, outline);
-        g.quad(x, y, 0, -r, -r * 0.7, r * 2, r * 1.4, body);
-        g.quad(x, y, 0, -r, -r * 0.7, r * 2, 2, lite);
+        g.quad(x, y, 0, -r, -r * 0.7, r * 2, r * 1.4, lite);
+        g.quad(x, y, 0, -r + 1, -r * 0.7 + 1, r * 2 - 2, r * 1.4 - 2, body);
         const tube = -Math.PI / 2 + tilt;
         const tx2 = x + Math.cos(tube) * (r + 4), ty2 = y - 2 + Math.sin(tube) * (r + 4);
         g.beam(x, y - 2, tx2, ty2, 2.4, 0x3a2a24);
@@ -1468,7 +1455,7 @@ export class Enemy {
         const a = wind ? this.atk : f;
         ngon(g, x, y, r + 1.5, 5, -Math.PI / 2, outline);
         ngon(g, x, y, r, 5, -Math.PI / 2, body);
-        ngon(g, x - 0.5, y - 1.5, r * 0.45, 5, -Math.PI / 2, lite);
+        ngon(g, x, y, r * 0.5, 5, -Math.PI / 2, lite);
         if (this.sawOut <= 0) {
           // wound back over the shoulder during the windup
           const ha = a + (wind ? -2.2 * k : -1.2) * (Math.cos(a) >= 0 ? 1 : -1);
@@ -1485,78 +1472,15 @@ export class Enemy {
         g.disc(x - 2, y + w * 0.3, r * 0.8, body);
         g.disc(x + 2, y - w * 0.3, r * 0.8, body);
         g.line(x, y - r * 0.7, x, y + r * 0.7, dark);
-        g.disc(x - 3, y - 1.5, r * 0.25, lite);
-        g.disc(x + 1, y - 1.5, r * 0.25, lite);
+        // a square seed in each half
+        g.quad(x - 3, y + w * 0.3, 0, -1, -1, 2, 2, lite);
+        g.quad(x + 3, y - w * 0.3, 0, -1, -1, 2, 2, lite);
         break;
       }
       case 'shard': {
         diamond(g, x, y, r + 1.2, outline);
         diamond(g, x, y, r, body);
-        g.px(x - 0.5, y - 1, lite);
-        break;
-      }
-      case 'golem': {
-        // a heavy octagon of iron around a molten core
-        const enr = this.hp < this.max * 0.5;
-        const iron = flash ? 0xffffff : this.state === 'stun' ? 0x4a4450 : 0x4a3a34;
-        const lava = enr ? 0xffd060 : 0xff7a2a;
-        const pulse = 0.5 + 0.5 * Math.sin(time * 4);
-        // the sweep winds the whole body back, then spins it through
-        let rot = this.spin * 0.04;
-        if (this.pattern === 1 && wind) rot += -k * 0.9;
-        else if (this.pattern === 1 && this.state === 'strike') rot += -0.9 + clamp(this.t / 0.15, 0, 1) * 3.2;
-        const charge = wind && this.pattern === 0 ? k : 0;
-        ngon(g, x, y, r + 2, 8, rot, outline);
-        ngon(g, x, y, r, 8, rot, iron);
-        ngon(g, x - 1, y - 2, r * 0.82, 8, rot, mix(iron, 0xffffff, 0.12));
-        ngon(g, x, y, r * 0.62, 8, rot + Math.PI / 8, 0x1e1410);
-        ngon(g, x, y, r * (0.4 + charge * 0.14), 8, -rot * 2, flash ? 0xffffff : mix(0x8a2a08, lava, 0.5 + pulse * 0.5));
-        ngon(g, x, y, r * 0.18, 4, rot * 3, flash ? 0xffffff : 0xfff0c0);
-        if (enr) ngonRing(g, x, y, r + 4, 8, rot, lava, 0.7);
-        g.glow(x, y, r * 1.2, lava, 0.25 + pulse * 0.15 + charge * 0.5);
-        break;
-      }
-      case 'duelist': {
-        // a long, blade-like rhombus that always points where it means to cut
-        const enr = this.hp < this.max * 0.5;
-        const guard = this.guarding();
-        let a = this.state === 'chase' ? f : this.atk;
-        // every cut of the combo whips the body across
-        if (this.state === 'strike' && this.pattern === 0) {
-          const since = this.t - this.comboAt(Math.max(0, this.sub - 1));
-          const side = (this.sub - 1) % 2 ? -1 : 1;
-          if (this.sub > 0 && since < 0.12) a += side * (1 - since / 0.12) * 1.2;
-        }
-        const hue = enr ? 0xff6a8a : c;
-        const body2 = flash ? 0xffffff : this.state === 'stun' ? 0x5a5070 : 0x2a2240;
-        const edge = flash ? 0xffffff : hue;
-        g.poly(rhomb(x, y, r * 1.8 + 1.5, r * 0.8 + 1.5, r * 1.2 + 1.5, a), outline);
-        g.poly(rhomb(x, y, r * 1.8, r * 0.8, r * 1.2, a), edge);
-        g.poly(rhomb(x, y, r * 1.4, r * 0.55, r * 0.9, a), body2);
-        g.poly(rhomb(x, y, r * 0.55, r * 0.28, r * 0.35, a), flash ? 0xffffff : 0xf0ecff);
-        // two small shards orbit it
-        for (let i = 0; i < (enr ? 3 : 2); i++) {
-          const oa = time * (enr ? 3 : 2) + (i * TAU) / (enr ? 3 : 2);
-          const ox = x + Math.cos(oa) * (r + 7), oy = y + Math.sin(oa) * (r + 7) * 0.8;
-          g.poly(rhomb(ox, oy, 3.5, 1.4, 2, oa + Math.PI / 2), hue);
-        }
-        if (this.state === 'strike' && !guard) g.glowLine(x - Math.cos(a) * r, y - Math.sin(a) * r, x + Math.cos(a) * r * 1.7, y + Math.sin(a) * r * 1.7, 3, hue, 0.35);
-        if (guard) {
-          // a hexagonal ward in front of it
-          const sh = 0.55 + 0.25 * Math.sin(time * 18);
-          ngonRing(g, x, y, r + 9, 6, a + Math.PI / 6, 0xd8c8ff, 0.9);
-          ngonRing(g, x, y, r + 11, 6, a + Math.PI / 6, 0xb08aff, sh);
-          g.glow(x + Math.cos(a) * (r + 8), y + Math.sin(a) * (r + 8), 14, 0xb08aff, 0.35 + this.guardCd * 2);
-        }
-        g.glow(x, y, r * 2, hue, 0.15 + (wind ? 0.3 : 0));
-        if (this.state === 'windup' && this.pattern === 3)
-          for (let i = 0; i < this.marks.length; i += 2) {
-            const mx = this.marks[i], my = this.marks[i + 1];
-            const da = Math.atan2(this.ty - my, this.tx - mx);
-            const bob2 = Math.sin(time * 8 + i) * 1.5;
-            g.poly(rhomb(mx, my - 6 + bob2, 7, 1.8, 4, da), 0xf0ecff);
-            g.glow(mx, my - 6 + bob2, 8, 0xb08aff, 0.5);
-          }
+        g.px(x, y, lite);
         break;
       }
       case 'blinker': {
@@ -1576,9 +1500,9 @@ export class Enemy {
       case 'orbiter': {
         const rot = this.spin * 0.3;
         ngon(g, x, y, r + 1.4, 6, rot, outline);
-        ngon(g, x, y, r, 6, rot, body);
-        ngon(g, x, y, r * 0.5, 6, -rot, dark);
-        g.px(x - 1, y - 2, lite);
+        ngon(g, x, y, r, 6, rot, lite);
+        ngon(g, x, y, r - 1.3, 6, rot, body);
+        ngon(g, x, y, r * 0.45, 6, -rot, dark);
         // satellites: they leave one by one when it fires and grow back while it rests
         const n = this.elite ? 5 : 3;
         let shown = n;
@@ -1610,65 +1534,6 @@ export class Enemy {
         ngon(g, x, y, r * 0.72, 8, rot + Math.PI / 8, dark);
         star(g, x, y, r * 0.55, flash ? 0xffffff : 0xe8fbff, rot * 2);
         g.glow(x, y, r * 1.6, c, 0.12 + swell * 0.15);
-        break;
-      }
-      case 'crystal': {
-        // a great faceted diamond; it shrinks to a glint when it blinks
-        const enr = this.hp < this.max * 0.5;
-        let rr = r;
-        if (this.state === 'strike' && this.pattern === 1) {
-          const step = this.blinkStep();
-          const ph = (this.t - this.sub * step) / step;
-          rr = ph < 0.55 ? r * Math.max(0.12, 1 - ph / 0.4) : r * Math.min(1, 0.3 + (ph - 0.55) * 4);
-        }
-        const hue = enr ? 0xbff8ff : c;
-        const rot = Math.sin(time * 0.8) * 0.15;
-        const dm = (R: number) => {
-          const ca = Math.cos(rot), sa = Math.sin(rot);
-          const pts = [0, -R * 1.25, R * 0.85, 0, 0, R * 1.25, -R * 0.85, 0];
-          const out: number[] = [];
-          for (let i = 0; i < 8; i += 2) out.push(x + pts[i] * ca - pts[i + 1] * sa, y + pts[i] * sa + pts[i + 1] * ca);
-          return out;
-        };
-        g.poly(dm(rr + 2), outline);
-        g.poly(dm(rr), flash ? 0xffffff : this.state === 'stun' ? 0x5a6a7a : 0x1c3a52);
-        g.poly(dm(rr * 0.82), flash ? 0xffffff : hue);
-        g.poly(dm(rr * 0.52), flash ? 0xffffff : 0x2a5a7a);
-        g.poly(dm(rr * 0.26), flash ? 0xffffff : 0xf0ffff);
-        // facet lines
-        g.line(x - rr * 0.85, y, x + rr * 0.85, y, mix(hue, 0xffffff, 0.4), 0.6);
-        // shards hovering around it
-        for (let i = 0; i < (enr ? 6 : 4); i++) {
-          const oa = time * (enr ? 1.6 : 1.1) + (i * TAU) / (enr ? 6 : 4);
-          const ox = x + Math.cos(oa) * (rr + 9), oy = y + Math.sin(oa) * (rr + 9) * 0.7;
-          diamond(g, ox, oy, 2.6, hue);
-        }
-        g.glow(x, y, rr * 1.8, hue, 0.2 + (wind ? 0.3 : 0));
-        break;
-      }
-      case 'crown': {
-        // a dark octagonal core in a ring of orbiting cubes
-        const enr = this.hp < this.max * 0.5;
-        const hue = enr ? 0xffb0d8 : c;
-        const rot = this.spin * 0.06;
-        ngon(g, x, y, r + 2, 8, rot, outline);
-        ngon(g, x, y, r, 8, rot, flash ? 0xffffff : this.state === 'stun' ? 0x4a4a5a : 0x22263a);
-        ngonRing(g, x, y, r - 1, 8, rot, hue, 0.9);
-        ngon(g, x, y, r * 0.55, 4, -rot * 2 + Math.PI / 4, flash ? 0xffffff : hue);
-        ngon(g, x, y, r * 0.25, 4, rot * 3, flash ? 0xffffff : 0xffffff);
-        // the satellites: fewer while they're out as saws
-        const n = 6;
-        const out = this.state === 'strike' && this.pattern === 0 && this.t < 1.4 ? (enr ? 5 : 3) : 0;
-        const spin = time * (enr ? 1.5 : 1);
-        for (let i = out; i < n; i++) {
-          const oa = spin + (i * TAU) / n;
-          const ox = x + Math.cos(oa) * (r + 9), oy = y + Math.sin(oa) * (r + 9) * 0.75;
-          g.rect(ox - 2.6, oy - 2.6, 5.2, 5.2, outline);
-          g.rect(ox - 2, oy - 2, 4, 4, flash ? 0xffffff : hue);
-          g.px(ox - 1, oy - 1, 0xffffff);
-        }
-        if (this.state === 'strike' && this.pattern === 2 && this.struck) g.glowLine(x, y, x + Math.cos(this.atk) * r * 2, y + Math.sin(this.atk) * r * 2, 3, hue, 0.4);
-        g.glow(x, y, r * 2, hue, 0.15 + (wind ? 0.3 : 0));
         break;
       }
       case 'dummy': {
@@ -1742,19 +1607,6 @@ function ngon(g: Gfx, x: number, y: number, r: number, n: number, rot: number, c
   for (let i = 0; i < n; i++) pts.push(x + Math.cos(rot + (i * TAU) / n) * r, y + Math.sin(rot + (i * TAU) / n) * r);
   g.poly(pts, c, a);
 }
-function ngonRing(g: Gfx, x: number, y: number, r: number, n: number, rot: number, c: number, a = 1) {
-  for (let i = 0; i < n; i++) {
-    const a0 = rot + (i * TAU) / n, a1 = rot + ((i + 1) * TAU) / n;
-    g.line(x + Math.cos(a0) * r, y + Math.sin(a0) * r, x + Math.cos(a1) * r, y + Math.sin(a1) * r, c, a);
-  }
-}
-/** a rhombus: front tip, half width, back tip */
-function rhomb(x: number, y: number, front: number, half: number, back: number, a: number) {
-  const cs = Math.cos(a), sn = Math.sin(a);
-  const P = (u: number, v: number) => [x + u * cs - v * sn, y + u * sn + v * cs];
-  return [...P(front, 0), ...P(0, half), ...P(-back, 0), ...P(0, -half)];
-}
-
 /** a flashing danger fan on the floor */
 function sector(g: Gfx, x: number, y: number, R: number, a: number, half: number, k: number, blink: boolean) {
   const n = 14;

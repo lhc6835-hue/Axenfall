@@ -1245,14 +1245,14 @@ export class JobCtl {
       },
       over: (g, e) => {
         const k = Math.min(1, (e.dur - e.t) * 3);
-        // three drums of lightning circle behind the back, sparks crawl over the body
+        // drums of lightning circle the body, sparks crawl over the body
         for (let i = 0; i < 6; i++) {
-          const a = e.t * 2.6 + (i / 6) * TAU, x = p.x + cos(a) * 18, y = p.y - 4 + sin(a) * 9;
+          const a = e.t * 2.6 + (i / 6) * TAU, x = p.x + cos(a) * 18, y = p.y + sin(a) * 18;
           g.disc(x, y, 2.6, 0x12304a, k);
           g.ring(x, y, 2.4, 1, 0x9adcff, k);
           if (Math.random() < 0.2) {
             const b = e.t * 2.6 + ((i + 1) / 6) * TAU;
-            boltLine(g, x, y, p.x + cos(b) * 18, p.y - 4 + sin(b) * 9, 3, 0x6ac8ff, 0.9 * k, false);
+            boltLine(g, x, y, p.x + cos(b) * 18, p.y + sin(b) * 18, 3, 0x6ac8ff, 0.9 * k, false);
           }
         }
         if (Math.random() < 0.5) {
@@ -2327,15 +2327,16 @@ export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, b
       const [px, py] = at(q * 6.4, 1.4);
       g.disc(px, py, r + 1, INK);
       g.disc(px, py, r, c1);
-      g.disc(px - 0.4, py - 0.8, r - 1, c0);
-      g.line(px - r + 1, py + r - 1.4, px + r - 1, py + r - 1.4, trim);
+      g.disc(px, py, r - 1, c0);
+      g.px(px, py, trim);
     }
   };
-  /** things circling the body: the far half is drawn behind it, the near half in front */
-  const orbit = (n: number, R: number, sq: number, sp: number, draw: (px: number, py: number, a: number, i: number) => void, dy = 0) => {
+  /** things circling the body in its own plane: a true circle, always on the same layer */
+  const orbit = (n: number, R: number, sp: number, draw: (px: number, py: number, a: number, i: number) => void) => {
+    if (!back) return;
     for (let i = 0; i < n; i++) {
-      const a = t * sp + (i / n) * TAU, q = sin(a);
-      if (q < 0 === back) draw(x + cos(a) * R + wx, y + q * R * sq + dy + wy, a, i);
+      const a = t * sp + (i / n) * TAU;
+      draw(x + cos(a) * R + wx, y + sin(a) * R + wy, a, i);
     }
   };
   switch (def.id) {
@@ -2370,18 +2371,18 @@ export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, b
       break;
     case 'j_hunter': {
       // a spirit hawk keeps circling
-      orbit(1, 19, 0.4, 1.3, (px, py, a) => {
+      orbit(1, 20, 1.3, (px, py, a) => {
         const dir = sin(a) < 0 ? 1 : -1, fl = sin(t * 8) * 4;
-        for (let i = 1; i < 7; i++) g.px(x + cos(a - i * 0.12) * 19 + wx, y + sin(a - i * 0.12) * 7.6 - 13 + wy, c, 0.9 - i * 0.13);
+        for (let i = 1; i < 7; i++) g.px(x + cos(a - i * 0.12) * 20 + wx, y + sin(a - i * 0.12) * 20 + wy, c, 0.9 - i * 0.13);
         for (const [o, col, hi] of [[1.3, INK, INK], [0, 0x3f8a2a, c]] as const) {
-          // far wing, body with a forked tail, near wing
+          // one wing, body with a forked tail, the other wing
           g.tri(px - 2 - o, py + o, px + 2 + o, py + o, px - dir * 3, py - 3 - fl - o * 1.6, col);
           g.tri(px - dir * (6 + o), py - 1.6 - o, px - dir * (6 + o), py + 1.6 + o, px + dir * (5 + o * 1.4), py, hi);
           g.tri(px - 2.4 - o, py - o, px + 2 + o, py - o, px - dir * 2, py + 5 + fl * 0.8 + o * 1.6, hi);
         }
         g.rect(px + dir * 3 - 0.5, py - 1, 1, 1, 0xffffff);
         g.glow(px, py, 9, c, 0.2);
-      }, -13);
+      });
       if (back) {
         cloak(5.2, 7, 7, 2.6, 0x3f7a28, 0x28521a, 9, 0x86c84a);
         // quiver over the shoulder, three fletched arrows
@@ -2521,7 +2522,7 @@ export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, b
       }
       // flasks circle, their liquid tilting with the swing
       const liq = [0x7aff6a, 0xffd84a, 0xff6ac0];
-      orbit(3, 17, 0.4, 1.4, (px, py, a, i) => {
+      orbit(3, 18, 1.4, (px, py, a, i) => {
         const tl = cos(a) * 0.35;
         g.disc(px, py + 1, 4, INK);
         g.rect(px - 2, py - 6, 4, 4, INK);
@@ -2738,7 +2739,7 @@ export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, b
         g.line(m0, m1, m0 + cos(t * 6) * 1.6, m1 + sin(t * 6) * 1.6, 0x124650);
       }
       // an hourglass drifts round and turns itself over
-      orbit(1, 23, 0.3, 0.9, (px, py) => {
+      orbit(1, 23, 0.9, (px, py) => {
         const q = (t * 0.35) % 1, r = q > 0.85 ? ((q - 0.85) / 0.15) * PI : 0, ux = -sin(r), uy = cos(r);
         const at2 = (u: number, v: number): [number, number] => [px + u * uy + v * ux, py - u * ux + v * uy];
         for (const [z, col] of [[1.4, INK], [1, 0x9af0e8]] as const)
@@ -2791,8 +2792,8 @@ export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, b
           if (q > 0.55) g.rect(d0, d1 + 5 + (q - 0.55) * 22, 1, 2, c, 1.5 - q);
         }
       }
-      orbit(3, 19, 0.45, 1.7, (px, py, a, i) => {
-        const fl = sin(t * 15 + i * 2) * 3, yy = py - 5 + sin(t * 3 + i * 2) * 3;
+      orbit(3, 20, 1.7, (px, py, a, i) => {
+        const fl = sin(t * 15 + i * 2) * 3, yy = py + sin(t * 3 + i * 2) * 1.5;
         for (let q = -1; q <= 1; q += 2) {
           g.tri(px, yy - 1, px + q * 3.4, yy - fl - 1.5, px + q * 2.6, yy + 1.5, 0x8a1024);
           g.tri(px + q * 3.2, yy - fl - 1.5, px + q * 6.6, yy - fl * 0.3, px + q * 2.6, yy + 1.4, 0xd8203a);
@@ -2805,11 +2806,7 @@ export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, b
     case 'j_star': {
       const cx0 = x + wx, cy0 = y - 1 + wy;
       // a tilted orbit: a ringed giant on one side, a bright star on the other
-      const ell = (a: number, R: number, sq: number, tl: number): [number, number] => {
-        const u = cos(a) * R, v = sin(a) * R * sq;
-        return [cx0 + u * cos(tl) - v * sin(tl), cy0 + u * sin(tl) + v * cos(tl)];
-      };
-      const tracks = [[23, 0.3, -0.34, 0.9]] as const;
+      const TR = 23, TS = 0.9;
       if (back) {
         // a little spiral galaxy turns behind the shoulders
         const R = 20;
@@ -2836,30 +2833,20 @@ export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, b
         });
         for (let i = 0; i < 6; i++) g.glow(cx0 + cos(i * 1.05 + t) * 17, cy0 + sin(i * 1.05 + t) * 13, 13, i % 2 ? c : b, 0.12);
       }
-      for (const [R, sq, tl, sp] of tracks) {
-        for (let i = 0; i < 64; i++) {
-          const a = (i / 64) * TAU;
-          if (sin(a) < 0 !== back) continue;
-          const [px, py] = ell(a, R, sq, tl), beh = (((sp > 0 ? t * sp - a : a - t * sp) / TAU) % 1 + 1) % 1;
-          g.px(px, py, mix(0xffffff, c, Math.min(1, beh * 3)), 0.95 - beh * 0.7);
+      if (back)
+        for (let i = 0; i < 72; i++) {
+          const a = (i / 72) * TAU, beh = (((t * TS - a) / TAU) % 1 + 1) % 1;
+          g.px(cx0 + cos(a) * TR, cy0 + sin(a) * TR, mix(0xffffff, c, Math.min(1, beh * 3)), 0.95 - beh * 0.7);
         }
-      }
       const body = (o: number, draw: (px: number, py: number) => void) => {
-        const [R, sq, tl, sp] = tracks[0], a = t * sp + o;
-        if (sin(a) < 0 === back) draw(...ell(a, R, sq, tl));
+        if (back) draw(cx0 + cos(t * TS + o) * TR, cy0 + sin(t * TS + o) * TR);
       };
       body(0, (px, py) => {
-        const ringHalf = (front: boolean) => {
-          for (let i = 0; i < 20; i++) {
-            const a = (i / 20) * TAU;
-            if (sin(a) > 0 === front) g.px(px + cos(a) * 6.2 - sin(a) * 0.8, py + sin(a) * 1.8 + cos(a) * 1.6, 0xffe8b0);
-          }
-        };
-        ringHalf(false);
-        g.disc(px, py, 4, INK);
-        g.disc(px, py, 3.2, 0xc8783a);
-        g.disc(px - 0.6, py - 0.8, 2, 0xffc878);
-        ringHalf(true);
+        // a planet as a badge: a ring, a disc, a square
+        g.disc(px, py, 5.6, INK);
+        g.ring(px, py, 5, 1, 0xffe8b0);
+        g.disc(px, py, 3.2, 0xe89a50);
+        g.quad(px, py, 0, -1, -1, 2, 2, 0xffe0a8);
         g.glow(px, py, 9, 0xffb060, 0.15);
       });
       body(PI, (px, py) => {

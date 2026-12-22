@@ -1088,39 +1088,39 @@ export function drawCube(g: Gfx, skin: SkinDef, cx: number, cy: number, s: numbe
       const nu = u / hw, nv = v / hh;
       const pu = Math.floor(u + hw), pv = Math.floor(v + hh);
       const isEdge = u < -hw + 1 || u >= hw - 1 || v < -hh + 1 || v >= hh - 1;
-      const isTL = !isEdge && (u < -hw + 2 || v < -hh + 2);
-      const isBR = !isEdge && (u >= hw - 2 || v >= hh - 2);
+      // flat like a falling block: one frame all round, one small square in the middle
+      const isRim = !isEdge && (u < -hw + 2 || u >= hw - 2 || v < -hh + 2 || v >= hh - 2);
+      const isMid = Math.max(Math.abs(nu), Math.abs(nv)) < 0.36;
       let c = A;
       switch (kind) {
         case 'flat':
-          c = isTL ? mix(A, 0xffffff, 0.45) : isBR ? B : A;
+          c = isRim ? mix(A, 0xffffff, 0.5) : isMid ? mix(A, B, 0.6) : A;
           break;
         case 'checker':
           c = ((pu >> 2) + (pv >> 2)) & 1 ? A : B;
-          if (isTL) c = mix(c, 0xffffff, 0.3);
+          
           break;
         case 'stripe':
           c = Math.floor((pu + pv + time * 10) / 3) & 1 ? A : B;
-          if (isBR) c = mix(c, 0x000000, 0.25);
           break;
         case 'neon':
           c = u < -hw + 2 || u >= hw - 2 || v < -hh + 2 || v >= hh - 2 ? A : B;
           if (!isEdge && c === B && ((pu + pv) & 3) === 0) c = mix(B, A, 0.2);
           break;
         case 'jelly': {
-          const wob = Math.sin(time * 5 + nu * 2) * 0.15;
-          const d = (nu + 0.35) ** 2 + (nv + 0.35 + wob) ** 2;
-          c = d < 0.12 ? 0xffffff : d < 0.35 ? mix(A, 0xffffff, 0.4) : isBR ? B : A;
+          // squares inside squares, wobbling
+          const d = Math.max(Math.abs(nu), Math.abs(nv)) + Math.sin(time * 5 + nu * 3) * 0.07;
+          c = isRim ? mix(A, 0xffffff, 0.45) : d < 0.24 ? 0xffffff : d < 0.5 ? mix(A, B, 0.55) : A;
           break;
         }
         case 'gold': {
           const band = nu + nv - shine * 2;
-          c = Math.abs(band) < 0.25 ? 0xfffbe6 : Math.abs(band) < 0.5 ? mix(A, 0xffffff, 0.5) : isTL ? mix(A, 0xffffff, 0.35) : isBR ? B : A;
+          c = Math.abs(band) < 0.25 ? 0xfffbe6 : Math.abs(band) < 0.5 ? mix(A, 0xffffff, 0.5) : isRim ? mix(A, 0xffffff, 0.45) : isMid ? mix(A, B, 0.55) : A;
           break;
         }
         case 'lava': {
           const n = Math.sin(pu * 1.7 + time * 1.3) + Math.sin(pv * 1.3 - time) + Math.sin((pu + pv) * 0.9 + time * 2);
-          c = Math.abs(n) < 0.45 ? mix(A, 0xffe08a, 0.5 + 0.5 * Math.sin(time * 6 + pu)) : isTL ? mix(B, 0x6a4a40, 0.6) : B;
+          c = Math.abs(n) < 0.45 ? mix(A, 0xffe08a, 0.5 + 0.5 * Math.sin(time * 6 + pu)) : isRim ? mix(B, 0x6a4a40, 0.6) : B;
           break;
         }
         case 'galaxy': {
@@ -1130,9 +1130,9 @@ export function drawCube(g: Gfx, skin: SkinDef, cx: number, cy: number, s: numbe
           break;
         }
         case 'prism':
-          c = hsv(time * 0.25 + (nu + nv) * 0.18, 0.55, 1);
-          if (isBR) c = mix(c, 0x303050, 0.4);
-          if (isTL) c = mix(c, 0xffffff, 0.5);
+          // bands of one colour each
+          c = hsv(time * 0.25 + Math.floor((pu + pv) / 3) * 0.07, 0.55, 1);
+          if (isRim) c = mix(c, 0xffffff, 0.45);
           break;
       }
       if (isEdge) c = kind === 'neon' ? A : kind === 'prism' ? hsv(time * 0.25 + 0.5, 0.7, 0.55) : edge;
