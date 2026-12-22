@@ -1,5 +1,6 @@
 import { Gfx } from '../engine/gfx';
 import { TAU, angDiff, clamp, hash2, mix, rand, randi } from '../engine/math';
+import { drawIce, drawSnow } from './ice';
 import { sfx } from '../engine/audio';
 import type { Input } from '../engine/input';
 import { FX, PK } from './fx';
@@ -1400,7 +1401,8 @@ export class Run {
     const ice = this.world.id === 3;
     const x0 = Math.floor((-g.ox) / T) - 1, x1 = Math.ceil((g.w - g.ox) / T) + 1;
     const y0 = Math.floor((-g.oy) / T) - 1, y1 = Math.ceil((g.h - g.oy) / T) + 1;
-    for (let ty = y0; ty <= y1; ty++)
+    if (ice) drawIce(g, this.clock);
+    else for (let ty = y0; ty <= y1; ty++)
       for (let tx = x0; tx <= x1; tx++) {
         const h = hash2(tx, ty);
         const base = (tx + ty) & 1 ? F.a : F.b;
@@ -1422,25 +1424,11 @@ export class Run {
             g.glow(vert ? x0 : x0 + T / 2, vert ? y0 + T / 2 : y0, 14, F.glow, 0.12 * pulse);
           }
         }
-        if (ice) {
-          // frosted glass tiles: a pale bevel, and crystal veins that shimmer in a few of them
-          g.rect(tx * T + 1, ty * T + T - 2, T - 1, 1, mix(base, 0x000000, 0.25));
-          if (h > 0.5 && h < 0.6) {
-            const sh = 0.5 + 0.5 * Math.sin(this.clock * 1.6 + tx * 0.9 - ty * 1.1);
-            const x0 = tx * T, y0 = ty * T;
-            const c = mix(0x1a3448, F.seam, sh * 0.45);
-            const flip = h < 0.55;
-            g.line(x0 + 3, y0 + (flip ? 4 : T - 4), x0 + 11, y0 + T / 2, c);
-            g.line(x0 + 11, y0 + T / 2, x0 + T - 4, y0 + (flip ? T - 6 : 6), c);
-            g.line(x0 + 11, y0 + T / 2, x0 + 13, y0 + (flip ? 3 : T - 3), mix(0x1a3448, F.seam, sh * 0.3));
-            g.glow(x0 + 11, y0 + T / 2, 12, F.glow, 0.06 * sh);
-          }
-        }
-        g.rect(tx * T + 1, ty * T + 1, T - 1, 1, mix(base, 0xffffff, ice ? 0.08 : 0.04));
+        g.rect(tx * T + 1, ty * T + 1, T - 1, 1, mix(base, 0xffffff, 0.04));
         if (h < 0.18) {
           const px = tx * T + 4 + Math.floor(hash2(ty, tx) * 14), py = ty * T + 4 + Math.floor(h * 80) % 14;
-          g.px(px, py, hot ? 0x3a2a22 : ice ? 0x3a5470 : 0x2a2644);
-          g.px(px + 1, py, hot ? 0x2e221c : ice ? 0x2a4058 : 0x221f38);
+          g.px(px, py, hot ? 0x3a2a22 : 0x2a2644);
+          g.px(px + 1, py, hot ? 0x2e221c : 0x221f38);
         }
         if (h > 0.96) {
           // a hairline crack
@@ -1454,17 +1442,7 @@ export class Run {
       g.glow(0, 4, 90, hot ? 0xff7a2a : ice ? 0x5ad0ff : 0x6a5aff, 0.12);
       g.ellipse(0, 9, 34, 9, hot ? 0x4a2a1a : ice ? 0x1a3a50 : 0x2a2650, 0.35, true);
     }
-    if (ice) {
-      // drifting snow over the floor
-      for (let i = 0; i < 46; i++) {
-        const sx = hash2(i, 7) * 900, sy = hash2(7, i) * 600;
-        const t = this.clock * (8 + hash2(i, 3) * 10);
-        const W = g.w + 40, H = g.h + 40;
-        const x = ((sx + t * 0.6 + Math.sin(this.clock * 0.7 + i) * 6 + g.ox) % W + W) % W - g.ox - 20;
-        const y = ((sy + t + g.oy) % H + H) % H - g.oy - 20;
-        g.px(x, y, i % 3 ? 0x9ac8e0 : 0xe8f8ff, i % 3 ? 0.5 : 0.8);
-      }
-    }
+    if (ice) drawSnow(g, this.clock);
   }
 
   private drawDrops() {
