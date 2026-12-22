@@ -73,7 +73,7 @@ export const WORLDS: WorldDef[] = [
     gold: 2.4,
     boss1: { type: 'crystal', name: '서리 수정', color: '#bff8ff', bar: '#5ad8ff', hp: 4600 },
     boss2: { type: 'crown', name: '빙결의 왕관', color: '#e8ecff', bar: '#9aa8ff', hp: 9600 },
-    music: { battle: 'battle', boss1: 'boss3', boss2: 'boss2' },
+    music: { battle: 'battle3', boss1: 'boss5', boss2: 'boss6' },
     pool: [
       ['shard', 0, 8, 0],
       ['runner', 0, 3, 0],
