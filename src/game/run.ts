@@ -1,6 +1,6 @@
 import { Gfx } from '../engine/gfx';
 import { TAU, angDiff, clamp, hash2, mix, rand, randi } from '../engine/math';
-import { drawIce, drawSnow } from './ice';
+import { drawAir, drawGround } from './floor/draw';
 import { sfx } from '../engine/audio';
 import type { Input } from '../engine/input';
 import { FX, PK } from './fx';
@@ -1386,63 +1386,26 @@ export class Run {
       if (!s.lob) continue;
       const L = s.lob;
       const k = Math.min(1, L.t / L.dur);
-      g.disc(L.tx, L.ty, 9, 0xff3020, 0.08 + k * 0.16, true);
-      g.ring(L.tx, L.ty, 9 * (1 - k) + 2, 1, 0xff9060, 0.9);
-      g.ring(L.tx, L.ty, 10, 1, k > 0.7 && blink ? 0xffd0a0 : 0xa03018, 1);
+      // a scorched patch under the mark keeps it readable on any ground
+      g.disc(L.tx, L.ty, 12, 0x0c0204, 0.62, true);
+      g.disc(L.tx, L.ty, 9, 0xff2a20, 0.16 + k * 0.22, true);
+      g.ring(L.tx, L.ty, 9 * (1 - k) + 2, 1, 0xffc890, 1);
+      g.ring(L.tx, L.ty, 10, 1, k > 0.7 && blink ? 0xfff4dc : 0xff5a44, 1);
       g.ellipse(s.x, s.y + 2, 3 - L.z / 40, 1.2, 0x000000, 0.35, true);
     }
   }
 
   private drawFloor() {
     const g = this.g;
-    const T = 24;
-    const F = this.world.floor;
     const hot = this.world.id === 2;
     const ice = this.world.id === 3;
-    const x0 = Math.floor((-g.ox) / T) - 1, x1 = Math.ceil((g.w - g.ox) / T) + 1;
-    const y0 = Math.floor((-g.oy) / T) - 1, y1 = Math.ceil((g.h - g.oy) / T) + 1;
-    if (ice) drawIce(g, this.clock);
-    else for (let ty = y0; ty <= y1; ty++)
-      for (let tx = x0; tx <= x1; tx++) {
-        const h = hash2(tx, ty);
-        const base = (tx + ty) & 1 ? F.a : F.b;
-        g.rect(tx * T, ty * T, T, T, h > 0.9 ? mix(base, F.hi, 0.6) : base);
-        g.rect(tx * T, ty * T, T, 1, F.line);
-        g.rect(tx * T, ty * T, 1, T, F.line);
-        if (hot) {
-          // riveted iron plates with molten seams between some of them
-          g.px(tx * T + 3, ty * T + 3, 0x3a2e28);
-          g.px(tx * T + T - 3, ty * T + 3, 0x3a2e28);
-          g.px(tx * T + 3, ty * T + T - 3, 0x3a2e28);
-          g.px(tx * T + T - 3, ty * T + T - 3, 0x3a2e28);
-          if (h > 0.55 && h < 0.72) {
-            const pulse = 0.55 + 0.45 * Math.sin(this.clock * 2 + tx * 0.7 + ty * 1.3);
-            const vert = h < 0.635;
-            const x0 = tx * T, y0 = ty * T;
-            if (vert) g.rect(x0, y0 + 2, 1, T - 4, mix(0x6a2008, F.seam, pulse));
-            else g.rect(x0 + 2, y0, T - 4, 1, mix(0x6a2008, F.seam, pulse));
-            g.glow(vert ? x0 : x0 + T / 2, vert ? y0 + T / 2 : y0, 14, F.glow, 0.12 * pulse);
-          }
-        }
-        g.rect(tx * T + 1, ty * T + 1, T - 1, 1, mix(base, 0xffffff, 0.04));
-        if (h < 0.18) {
-          const px = tx * T + 4 + Math.floor(hash2(ty, tx) * 14), py = ty * T + 4 + Math.floor(h * 80) % 14;
-          g.px(px, py, hot ? 0x3a2a22 : 0x2a2644);
-          g.px(px + 1, py, hot ? 0x2e221c : 0x221f38);
-        }
-        if (h > 0.96) {
-          // a hairline crack
-          const sx = tx * T + 6, sy = ty * T + 8;
-          g.line(sx, sy, sx + 5, sy + 3, 0x0f0d1a);
-          g.line(sx + 5, sy + 3, sx + 9, sy + 2, 0x0f0d1a);
-        }
-      }
+    drawGround(g, this.world.id, this.clock);
     if (this.demo) {
       // a soft spotlight under the showcase cube
       g.glow(0, 4, 90, hot ? 0xff7a2a : ice ? 0x5ad0ff : 0x6a5aff, 0.12);
       g.ellipse(0, 9, 34, 9, hot ? 0x4a2a1a : ice ? 0x1a3a50 : 0x2a2650, 0.35, true);
     }
-    if (ice) drawSnow(g, this.clock);
+    drawAir(g, this.world.id, this.clock);
   }
 
   private drawDrops() {

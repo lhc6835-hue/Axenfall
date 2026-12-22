@@ -1,0 +1,292 @@
+// Draws the ground of each world from squares baked by bakers.ts, and lights them every frame.
+import type { Gfx } from '../../engine/gfx';
+import { bakers } from './bakers';
+import { DEEP, rnd, S, type Chunk } from './common';
+import { bakeMelt, MOLTEN } from './forge';
+import { bakeDeep } from './ice';
+
+const KEEP = 320;
+
+// ---------------- squares ----------------
+const chunks = new Map<number, Chunk>();
+const asked = new Set<number>();
+const keyOf = (world: number, cx: number, cy: number) => ((cx + 32768) * 65536 + (cy + 32768)) * 4 + world;
+/** bare ground, shown for the moment before a square is ready */
+const bare = (c: number): Chunk => ({ px: new Uint32Array(S * S).fill(c >>> 0), vein: new Uint16Array(0), phase: new Float32Array(0), grain: [] });
+const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036) };
+
+function keep(k: number, c: Chunk) {
+  asked.delete(k);
+  chunks.set(k, c);
+  if (chunks.size > KEEP) chunks.delete(chunks.keys().next().value!);
+}
+
+// the floor is baked off the main thread; where that is not possible, one square a frame here
+let worker: Worker | null | undefined;
+function baker() {
+  if (worker === undefined) {
+    try {
+      worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = (e) => keep(keyOf(e.data.world, e.data.cx, e.data.cy), e.data.chunk);
+      worker.onerror = () => {
+        worker = null;
+        asked.clear();
+      };
+    } catch {
+      worker = null;
+    }
+  }
+  return worker;
+}
+function want(world: number, cx: number, cy: number) {
+  const k = keyOf(world, cx, cy);
+  if (chunks.has(k) || asked.has(k)) return false;
+  const w = baker();
+  if (w) {
+    asked.add(k);
+    w.postMessage([world, cx, cy]);
+    return false;
+  }
+  keep(k, bakers[world](cx, cy));
+  return true;
+}
+
+/** every square in sight, with where it starts on screen */
+function squares(g: Gfx, world: number, draw: (c: Chunk, bx: number, by: number, ax: number, ay: number, ex: number, ey: number) => void) {
+  const { w, h, ox, oy } = g;
+  const x0 = Math.floor(-ox / S), x1 = Math.floor((w - 1 - ox) / S), y0 = Math.floor(-oy / S), y1 = Math.floor((h - 1 - oy) / S);
+  for (let cy = y0; cy <= y1; cy++)
+    for (let cx = x0; cx <= x1; cx++) {
+      const bx = cx * S + ox, by = cy * S + oy;
+      draw(chunks.get(keyOf(world, cx, cy)) ?? blank[world], bx, by, Math.max(0, bx), Math.max(0, by), Math.min(w, bx + S), Math.min(h, by + S));
+    }
+  // what is in sight first, then the ring around it, so walking never outruns the floor
+  let done = false;
+  for (let ring = 0; ring <= 2 && !done; ring++)
+    for (let cy = y0 - ring; cy <= y1 + ring && !done; cy++)
+      for (let cx = x0 - ring; cx <= x1 + ring && !done; cx++) {
+        if (ring && cy > y0 - ring && cy < y1 + ring && cx > x0 - ring && cx < x1 + ring) continue;
+        done = want(world, cx, cy);
+      }
+}
+
+/** light running along marked pixels in slow pulses */
+function runLight(g: Gfx, c: Chunk, bx: number, by: number, t: number, r: number, gr: number, b: number) {
+  const { w, h, L } = g;
+  for (let q = 0; q < c.vein.length; q++) {
+    const s = Math.sin(c.phase[q] - t);
+    if (s < 0.55) continue;
+    const v = c.vein[q], x = bx + (v & 63), y = by + (v >> 6);
+    if (x < 0 || y < 0 || x >= w || y >= h) continue;
+    const k = (s - 0.55) * 0.95, i = (y * w + x) * 3;
+    L[i] += k * r;
+    L[i + 1] += k * gr;
+    L[i + 2] += k * b;
+  }
+}
+/** grains that catch the light as you move past them */
+function glints(g: Gfx, c: Chunk, clock: number, bright: number, soft: number) {
+  for (let q = 0; q < c.grain.length; q += 3) {
+    const s = Math.sin(clock * 1.7 + c.grain[q + 2] + (g.ox + g.oy) * 0.03);
+    if (s < 0.9) continue;
+    const x = c.grain[q], y = c.grain[q + 1], k = (s - 0.9) * 9;
+    g.px(x, y, bright, k);
+    if (k > 0.55) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.blend(x + a, y + b, soft, k * 0.4);
+  }
+}
+const wrap = (v: number, m: number) => ((v % m) + m) % m;
+
+// ---------------- world 1: moonlight on stone ----------------
+function drawStone(g: Gfx, clock: number) {
+  const { w, ox, oy, col, L } = g;
+  squares(g, 1, (c, bx, by, ax, ay, ex, ey) => {
+    // clouds pass in front of the moon
+    const at = (x: number, y: number) => 0.72 + 0.28 * Math.sin((x - ox) * 0.008 + (y - oy) * 0.005 - clock * 0.33) * Math.sin((x - ox) * 0.003 - (y - oy) * 0.007 + clock * 0.21 + 1);
+    for (let y = ay; y < ey; y++) {
+      const src = (y - by) * S - bx, row = y * w, m0 = at(ax, y), dm = (at(ex, y) - m0) / Math.max(1, ex - ax);
+      for (let x = ax; x < ex; x++) {
+        const p = c.px[src + x], i = row + x, gl = p >>> 24;
+        col[i] = p & 0xffffff;
+        if (gl) {
+          const k = gl * (m0 + dm * (x - ax)) * 0.0000315, i3 = i * 3;
+          L[i3] += (((p >> 16) & 255) + 4) * k * 0.72;
+          L[i3 + 1] += (((p >> 8) & 255) + 6) * k * 1.0;
+          L[i3 + 2] += ((p & 255) + 8) * k * 0.98;
+        }
+      }
+    }
+    runLight(g, c, bx, by, clock * 0.9, 0.42, 0.34, 0.85);
+    glints(g, c, clock, 0xe6e0ff, 0x9a90d8);
+  });
+}
+/** dust hanging in the still air, brighter where it drifts through the light */
+function drawDust(g: Gfx, clock: number) {
+  const W = g.w + 40, H = g.h + 40;
+  for (let i = 0; i < 46; i++) {
+    const par = i % 5 ? 1 : 1.2, v = 2 + rnd(i, 1, 150) * 4;
+    const x = wrap(rnd(i, 2, 150) * W + clock * v + Math.sin(clock * 0.4 + i) * 9 + g.ox * par, W) - 20;
+    const y = wrap(rnd(i, 3, 150) * H - clock * v * 0.5 + Math.cos(clock * 0.33 + i * 2) * 7 + g.oy * par, H) - 20;
+    const sx = Math.floor(x), sy = Math.floor(y), here = sx >= 0 && sy >= 0 && sx < g.w && sy < g.h ? g.L[(sy * g.w + sx) * 3 + 2] : 0;
+    const k = 0.5 + 0.5 * Math.sin(clock * 0.9 + i * 1.7);
+    g.blend(x - g.ox, y - g.oy, i % 5 ? 0x9c94cc : 0xc8c4f0, Math.min(0.85, 0.12 + k * 0.2 + here * 2.4));
+  }
+}
+
+// ---------------- world 2: metal under iron ----------------
+let melt: Uint8Array | null = null;
+/** the colour of metal by temperature */
+const HOT = new Uint32Array(256);
+{
+  const stops = [[0, 34, 12, 12], [60, 84, 20, 12], [120, 158, 42, 12], [180, 222, 92, 22], [225, 250, 158, 52], [255, 255, 208, 112]];
+  for (let i = 0; i < 256; i++) {
+    let q = 1;
+    while (i > stops[q][0]) q++;
+    const a = stops[q - 1], b = stops[q], f = (i - a[0]) / (b[0] - a[0]), m = (n: number) => (a[n] + (b[n] - a[n]) * f) | 0;
+    HOT[i] = (m(1) << 16) | (m(2) << 8) | m(3);
+  }
+}
+function drawForge(g: Gfx, clock: number) {
+  const tex = (melt ??= bakeMelt());
+  const { w, ox, oy, col, L } = g, M = DEEP - 1;
+  // two currents sliding over each other
+  const ax1 = Math.floor(clock * 5) - ox, ay1 = Math.floor(clock * 3) - oy, ax2 = -Math.floor(clock * 4) - ox + 91, ay2 = Math.floor(clock * 6) - oy + 37;
+  squares(g, 2, (c, bx, by, ax, ay, ex, ey) => {
+    const breath = 0.8 + 0.2 * Math.sin(clock * 0.9 + (bx - ox) * 0.011 + (by - oy) * 0.017);
+    for (let y = ay; y < ey; y++) {
+      const src = (y - by) * S - bx, row = y * w, r1 = ((y + ay1) & M) * DEEP, r2 = ((y + ay2) & M) * DEEP;
+      for (let x = ax; x < ex; x++) {
+        const p = c.px[src + x], i = row + x, gl = p >>> 24;
+        if (gl >= MOLTEN) {
+          const f = tex[r1 + ((x + ax1) & M)] + tex[r2 + ((x + ax2) & M)], t = ((gl - MOLTEN) * (108 + f * 0.36)) >> 8;
+          col[i] = HOT[t > 255 ? 255 : t];
+          if (t > 90) {
+            const k = (t - 90) * 0.0011;
+            L[i * 3] += k;
+            L[i * 3 + 1] += k * 0.4;
+            L[i * 3 + 2] += k * 0.1;
+          }
+        } else {
+          col[i] = p & 0xffffff;
+          if (gl) {
+            const k = gl * breath * 0.00019, i3 = i * 3;
+            L[i3] += (((p >> 16) & 255) + 8) * k * 1.5;
+            L[i3 + 1] += (((p >> 8) & 255) + 4) * k * 0.62;
+            L[i3 + 2] += (p & 255) * k * 0.16;
+          }
+        }
+      }
+    }
+    // now and then the metal spits
+    for (let q = 0; q < c.grain.length; q += 3) {
+      const n = clock * 0.32 + c.grain[q + 2], life = (n - Math.floor(n)) * 4.4;
+      if (life > 1 || rnd(q, Math.floor(n), 251) > 0.4) continue;
+      const side = rnd(q, Math.floor(n), 252) - 0.5, x = c.grain[q] + side * 16 * life, y = c.grain[q + 1] - Math.sin(life * Math.PI * 0.8) * 9;
+      g.px(x, y, life < 0.4 ? 0xffd080 : 0xe06a20, 1 - life * life);
+      g.glow(x, y, 3, 0xff7a2a, 0.3 * (1 - life));
+    }
+  });
+}
+/** embers riding the hot air up, ash coming down through them */
+function drawEmbers(g: Gfx, clock: number) {
+  const W = g.w + 40, H = g.h + 40;
+  for (let i = 0; i < 22; i++) {
+    const v = 9 + rnd(i, 1, 260) * 16, x = wrap(rnd(i, 2, 260) * W + Math.sin(clock * 0.9 + i * 2.1) * 8 + clock * 3 + g.ox, W) - 20 - g.ox;
+    const rise = wrap(rnd(i, 3, 260) * H - clock * v + g.oy, H), y = rise - 20 - g.oy, k = 0.45 + 0.55 * Math.sin(clock * (2 + rnd(i, 4, 260) * 3) + i);
+    if (k < 0.1) continue;
+    g.px(x, y, k > 0.7 ? 0xffb45a : 0xc8501c, k * 0.8);
+    if (i % 3 === 0) g.glow(x, y, 4, 0xff6a20, 0.16 * k);
+  }
+  for (let i = 0; i < 26; i++) {
+    const x = wrap(rnd(i, 5, 260) * W + clock * (2 + rnd(i, 6, 260) * 4) + Math.sin(clock * 0.7 + i) * 7 + g.ox, W) - 20 - g.ox;
+    const y = wrap(rnd(i, 7, 260) * H + clock * (4 + rnd(i, 8, 260) * 5) + g.oy, H) - 20 - g.oy;
+    g.blend(x, y, 0x8a807c, 0.34);
+  }
+}
+
+// ---------------- world 3: sky on ice ----------------
+let deep: Uint8Array | null = null;
+let sky = new Float32Array(0);
+
+function drawIce(g: Gfx, clock: number) {
+  const under = (deep ??= bakeDeep());
+  const { w, h, ox, oy, col, L } = g;
+  // sky glow: worked out on a coarse grid, smoothed in between
+  const G = 16, gw = Math.ceil(w / G) + 2, gh = Math.ceil(h / G) + 1;
+  if (sky.length < gw * gh * 2) sky = new Float32Array(gw * gh * 2);
+  for (let j = 0; j < gh; j++)
+    for (let i = 0; i < gw; i++) {
+      // the reflection lies far away, so it follows the camera more than the floor does
+      const x = i * G - ox * 0.45, y = j * G - oy * 0.45;
+      const bend = Math.sin(x * 0.011 + clock * 0.21) * 34 + Math.sin(x * 0.027 - clock * 0.13) * 13;
+      const u = Math.sin((y + bend) * 0.021 + clock * 0.07), v = Math.sin((y + bend * 1.3) * 0.017 - clock * 0.05 + 2);
+      const ray = 0.7 + 0.3 * Math.sin(x * 0.09 + clock * 0.5 + bend * 0.05);
+      sky[(j * gw + i) * 2] = Math.max(0, u) ** 3 * ray;
+      sky[(j * gw + i) * 2 + 1] = Math.max(0, v) ** 4 * ray;
+    }
+  const dx = Math.round(ox * 0.8), dy = Math.round(oy * 0.8), M = DEEP - 1;
+  squares(g, 3, (c, bx, by, ax, ay, ex, ey) => {
+    for (let y = ay; y < ey; y++) {
+      const src = (y - by) * S - bx, row = y * w, dr = ((y - dy) & M) * DEEP;
+      const gy = (y / G) | 0, fy = y / G - gy, r0 = gy * gw * 2, r1 = r0 + gw * 2;
+      let left = 0, gn = 0, vi = 0, dg = 0, dv = 0, gx = (ax / G) | 0;
+      for (let x = ax; x < ex; x++) {
+        if (left === 0) {
+          const at = x - gx * G, a = gx * 2, g0 = sky[r0 + a] + (sky[r1 + a] - sky[r0 + a]) * fy, v0 = sky[r0 + a + 1] + (sky[r1 + a + 1] - sky[r0 + a + 1]) * fy;
+          dg = (sky[r0 + a + 2] + (sky[r1 + a + 2] - sky[r0 + a + 2]) * fy - g0) / G;
+          dv = (sky[r0 + a + 3] + (sky[r1 + a + 3] - sky[r0 + a + 3]) * fy - v0) / G;
+          gn = g0 + dg * at;
+          vi = v0 + dv * at;
+          left = G - at;
+          gx++;
+        }
+        left--;
+        const p = c.px[src + x], gl = p >>> 24, k = (under[dr + ((x - dx) & M)] * gl) >> 8, i = row + x;
+        // gloss never lets the sum pass 255 per channel: the ice is dark where it is clear
+        col[i] = (p & 0xffffff) + (((k * 40) >> 8) << 16) + (((k * 88) >> 8) << 8) + ((k * 118) >> 8);
+        if (gn + vi > 0.02) {
+          const m = gl * 0.0004, i3 = i * 3;
+          L[i3] += (gn * 0.12 + vi * 0.62) * m;
+          L[i3 + 1] += (gn + vi * 0.32) * m;
+          L[i3 + 2] += (gn * 0.72 + vi) * m;
+        }
+        gn += dg;
+        vi += dv;
+      }
+    }
+    runLight(g, c, bx, by, clock * 1.1, 0.3, 0.78, 1);
+    glints(g, c, clock, 0xe8fbff, 0x9adcf0);
+  });
+}
+
+/** snow in the air: three depths of flakes, and powder the wind drags over the floor */
+function drawSnow(g: Gfx, clock: number) {
+  const W = g.w + 60, H = g.h + 40;
+  const gust = 0.5 + 0.5 * Math.sin(clock * 0.31) * Math.sin(clock * 0.17 + 1);
+  for (let i = 0; i < 8; i++) {
+    const v = 46 + rnd(i, 1, 50) * 40, len = 26 + rnd(i, 2, 50) * 34;
+    const x = wrap(rnd(i, 3, 50) * W + clock * v + g.ox, W) - 30, y0 = wrap(rnd(i, 4, 50) * H + clock * v * 0.22 + g.oy, H) - 20;
+    for (let q = 0; q < 30; q++) {
+      const u = (rnd(i, q, 52) + clock * (0.1 + rnd(i, q, 53) * 0.25)) % 1, d = u * len;
+      const y = y0 + d * 0.22 + Math.sin(d * 0.13 + clock * 1.7 + i) * 2.4 + (rnd(i, q, 54) - 0.5) * 6 * u;
+      g.blend(x + d - g.ox, y - g.oy, 0xb8d8ec, Math.sin(u * Math.PI) * (0.12 + 0.3 * gust));
+    }
+  }
+  for (let i = 0; i < 60; i++) {
+    const z = i % 10 < 6 ? 0 : i % 10 < 9 ? 1 : 2, par = [0.8, 1, 1.25][z], t = clock * ([9, 15, 26][z] + rnd(i, 5, 50) * 8);
+    const x = wrap(rnd(i, 6, 50) * W + t * (0.5 + gust * 0.7) + Math.sin(clock * 0.8 + i) * 6 + g.ox * par, W) - 30 - g.ox;
+    const y = wrap(rnd(i, 7, 50) * H + t + g.oy * par, H) - 20 - g.oy;
+    if (z === 2) {
+      g.blend(x, y, 0xeaf8ff, 0.75);
+      g.blend(x + 1, y, 0xc4e2f2, 0.4);
+      g.blend(x, y + 1, 0xc4e2f2, 0.4);
+    } else g.blend(x, y, z ? 0xc8e4f4 : 0x7fa8c4, z ? 0.6 : 0.42);
+  }
+}
+
+export function drawGround(g: Gfx, world: number, clock: number) {
+  (world === 2 ? drawForge : world === 3 ? drawIce : drawStone)(g, clock);
+}
+/** what floats in the air just above it */
+export function drawAir(g: Gfx, world: number, clock: number) {
+  (world === 2 ? drawEmbers : world === 3 ? drawSnow : drawDust)(g, clock);
+}

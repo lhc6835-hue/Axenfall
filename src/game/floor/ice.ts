@@ -1,76 +1,7 @@
 // The frost spire's floor: one sheet of old ice, worked out pixel by pixel from its world position, so no two
 // places look alike. It is baked in small squares, kept, and lit every frame: something drifts far below the
 // surface, light runs along the fractures and the sky's glow slides over whatever is smooth enough to hold it.
-
-export const S = 64;
-export const DEEP = 256;
-
-export interface Chunk {
-  /** colour in the low 24 bits, how glossy the spot is in the top 8 */
-  px: Uint32Array;
-  /** fracture pixels the light runs along: index, phase */
-  vein: Uint16Array;
-  phase: Float32Array;
-  /** ice grains that catch the light: x, y, phase */
-  grain: number[];
-}
-
-// ---------------- noise ----------------
-const h32 = (x: number, y: number, s: number) => {
-  let h = Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1) ^ Math.imul(s, 0x9e3779b1);
-  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return (h ^ (h >>> 16)) >>> 0;
-};
-export const rnd = (x: number, y: number, s: number) => h32(x, y, s) / 4294967296;
-const GX = [1, 0.7071, 0, -0.7071, -1, -0.7071, 0, 0.7071], GY = [0, 0.7071, 1, 0.7071, 0, -0.7071, -1, -0.7071];
-
-/** gradient noise, about -0.7..0.7; `wrap` makes it repeat every that many cells */
-function noise(x: number, y: number, s: number, wrap = 0) {
-  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
-  const m = (v: number) => (wrap ? ((v % wrap) + wrap) % wrap : v);
-  const x0 = m(ix), x1 = m(ix + 1), y0 = m(iy), y1 = m(iy + 1);
-  const a = h32(x0, y0, s) & 7, b = h32(x1, y0, s) & 7, c = h32(x0, y1, s) & 7, d = h32(x1, y1, s) & 7;
-  const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
-  const p = GX[a] * fx + GY[a] * fy, q = GX[b] * (fx - 1) + GY[b] * fy;
-  const r = GX[c] * fx + GY[c] * (fy - 1), t = GX[d] * (fx - 1) + GY[d] * (fy - 1);
-  const top = p + (q - p) * u;
-  return top + (r + (t - r) * u - top) * v;
-}
-const step = (v: number, a: number, b: number) => {
-  const t = v <= a ? 0 : v >= b ? 1 : (v - a) / (b - a);
-  return t * t * (3 - 2 * t);
-};
-
-// ---------------- fractures ----------------
-/** result of the last plate() call */
-let eD = 0, eId = 0, eSide = 0, eLit = 0, eCell = 0;
-/** which plate of ice this is, how far its nearest edge lies, and which edge that is */
-function plate(x: number, y: number, seed: number) {
-  const cx = Math.floor(x), cy = Math.floor(y);
-  let best = 1e9, bx = 0, by = 0, bi = 0, bj = 0;
-  for (let j = cy - 1; j <= cy + 1; j++)
-    for (let i = cx - 1; i <= cx + 1; i++) {
-      const px = i + 0.08 + rnd(i, j, seed) * 0.84 - x, py = j + 0.08 + rnd(i, j, seed + 1) * 0.84 - y, d = px * px + py * py;
-      if (d < best) { best = d; bx = px; by = py; bi = i; bj = j; }
-    }
-  let ed = 1e9, ei = 0, ej = 0, nx = 0, ny = 0;
-  for (let j = bj - 2; j <= bj + 2; j++)
-    for (let i = bi - 2; i <= bi + 2; i++) {
-      if (i === bi && j === bj) continue;
-      const px = i + 0.08 + rnd(i, j, seed) * 0.84 - x, py = j + 0.08 + rnd(i, j, seed + 1) * 0.84 - y;
-      const dx = px - bx, dy = py - by, l = Math.sqrt(dx * dx + dy * dy) || 1;
-      const d = ((bx + px) * dx + (by + py) * dy) / (2 * l);
-      if (d < ed) { ed = d; ei = i; ej = j; nx = dx / l; ny = dy / l; }
-    }
-  const a = h32(bi, bj, seed + 2), b = h32(ei, ej, seed + 2);
-  eD = ed;
-  eCell = a / 4294967296;
-  // the same number from either side of the edge
-  eId = ((a ^ b) >>> 0) / 4294967296;
-  eSide = a < b ? 1 : 0;
-  eLit = nx * 0.6 + ny * 0.8;
-}
+import { DEEP, eCell, eD, eId, eLit, eSide, ln, noise, pack, plate, rnd, S, step, toChunk, type Chunk } from './common';
 
 // ---------------- the spire's seal, frozen in ----------------
 const SEAL = 74;
@@ -83,7 +14,6 @@ function sealAt(i: number, j: number): [number, number, number] | null {
 function seal(dx: number, dy: number, turn: number) {
   const r = Math.hypot(dx, dy);
   if (r > SEAL) return 0;
-  const ln = (d: number, w: number) => Math.max(0, Math.min(1, w + 0.5 - Math.abs(d)));
   let k = Math.max(ln(r - 71, 0.9), ln(r - 64, 0.3), ln(r - 21, 0.5));
   const six = Math.PI / 3;
   let a = Math.atan2(dy, dx) + turn;
@@ -142,7 +72,7 @@ function fern(i: number, j: number): Seg[] {
 
 // ---------------- baking ----------------
 const SNOW = [[41, 58, 88], [54, 75, 108], [66, 90, 124], [98, 128, 160]];
-export function bake(cx: number, cy: number): Chunk {
+export function bakeIce(cx: number, cy: number): Chunk {
   const px = new Uint32Array(S * S), veins: number[] = [], grain: number[] = [];
   const X = cx * S, Y = cy * S;
   const frost = new Float32Array(S * S);
@@ -271,18 +201,12 @@ export function bake(cx: number, cy: number): Chunk {
           }
         }
       }
-      const c8 = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v | 0);
       const i = y * S + x;
-      px[i] = ((c8(gloss * 200) << 24) | (c8(r) << 16) | (c8(g) << 8) | c8(b)) >>> 0;
+      px[i] = pack(r, g, b, gloss * 200);
       if (vein >= 0) veins.push(i, vein + wx * 0.045 + wy * 0.03);
       if (dot > 0.9991) grain.push(wx, wy, rnd(wx, wy, 28) * 6.28);
     }
-  const n = veins.length / 2, vein = new Uint16Array(n), phase = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    vein[i] = veins[i * 2];
-    phase[i] = veins[i * 2 + 1];
-  }
-  return { px, vein, phase, grain };
+  return toChunk(px, veins, grain);
 }
 
 /** what lies under the ice, seen through it: pale drowned shapes, repeating far apart and never in step with the floor */

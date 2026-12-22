@@ -1276,8 +1276,9 @@ export class Enemy {
       const k2 = clamp(this.t / wu, 0, 1);
       if (this.pattern === 1) sector(g, this.x, this.y, 64, this.atk, 1.85, k2, blink);
       else if (this.pattern === 0) {
-        g.ring(this.x, this.y, this.r + 12 + k2 * 20, 1, blink ? 0xffb070 : 0xa04010, 0.8);
-        g.disc(this.x, this.y, this.r + 14, 0xff5020, 0.08 + k2 * 0.12, true);
+        g.ring(this.x, this.y, this.r + 12 + k2 * 20, 1, blink ? 0xffe8c0 : 0xff8a50, 1);
+        g.ring(this.x, this.y, this.r + 14 + k2 * 20, 1, 0x100406, 0.7);
+        g.disc(this.x, this.y, this.r + 14, 0xff5020, 0.14 + k2 * 0.16, true);
       }
       return;
     }
@@ -1296,7 +1297,7 @@ export class Enemy {
       const L = 62;
       const ex = this.x + Math.cos(this.atk) * L, ey = this.y + Math.sin(this.atk) * L;
       g.glowLine(this.x, this.y, ex, ey, 3, 0xff6020, 0.12 + 0.2 * k);
-      g.line(this.x, this.y, ex, ey, blink && k > 0.6 ? 0xffd0a0 : 0xa04820, 0.5 + k * 0.5);
+      g.line(this.x, this.y, ex, ey, blink && k > 0.6 ? 0xffe8c8 : 0xe06a34, 0.6 + k * 0.4);
       return;
     }
     if (this.type === 'brute') {
@@ -1759,10 +1760,11 @@ function sector(g: Gfx, x: number, y: number, R: number, a: number, half: number
   const n = 14;
   for (let i = 0; i < n; i++) {
     const a0 = a - half + (i / n) * half * 2, a1 = a - half + ((i + 1) / n) * half * 2;
-    g.tri(x, y, x + Math.cos(a0) * R, y + Math.sin(a0) * R, x + Math.cos(a1) * R, y + Math.sin(a1) * R, 0xff3040, 0.08 + k * 0.14, true);
+    g.tri(x, y, x + Math.cos(a0) * R, y + Math.sin(a0) * R, x + Math.cos(a1) * R, y + Math.sin(a1) * R, 0xff3040, 0.11 + k * 0.16, true);
   }
   g.arc(x, y, R * Math.max(0.15, k), 1, a - half, a + half, 0xff7080, 0.9);
-  g.arc(x, y, R, 1, a - half, a + half, blink ? 0xff8090 : 0xa02030, 1);
+  g.arc(x, y, R + 1.5, 1, a - half, a + half, 0x100406, 0.6);
+  g.arc(x, y, R, 1, a - half, a + half, blink ? 0xffa0ac : 0xe03a4c, 1);
 }
 
 function tri(g: Gfx, x: number, y: number, r: number, a: number, c: number) {
