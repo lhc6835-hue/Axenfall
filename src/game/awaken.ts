@@ -96,6 +96,46 @@ export const AWAKEN_GUNS: Record<string, G> = {
     name: '신을 겨눈 대물총', power: '왕관 사냥', desc: '맞힐 때마다 적 머리 위에 왕관의 뿔이 하나씩 서고, 네 번째에 왕관이 부서지며 큰 피해를 준다.',
     ramp: [0x240c14, 0x8a2430, 0xf0c04a, 0xfff8d8], c: 0xffc84a, gun: { dmg: 104, rate: 1.05, reload: 1.7, boss: 3, tracer: 0xffd86a },
   },
+  g_minigun: {
+    name: '강철 폭풍', power: '탄피 회오리', desc: '탄피가 떨어지지 않고 내 주위를 맴돌며 적을 긁는다. 서른 개가 모이면 사방으로 한꺼번에 터져 나간다.',
+    ramp: [0x2a1c10, 0x8a5a20, 0xf0bc50, 0xfff4c0], c: 0xffc04a, gun: { dmg: 15, mag: 220, reload: 2.4, tracer: 0xffe08a, boss: BOSS },
+  },
+  g_railgun: {
+    name: '심야 급행 레일건', power: '유령 열차', desc: '빔이 지나간 자리에 선로가 깔리고, 네 칸짜리 열차가 달려와 적을 치고 지나간다.',
+    ramp: [0x101c2c, 0x2c5478, 0x7ac4e8, 0xf4fdff], c: 0x6ad8ff, gun: { dmg: 218, rate: 0.95, mag: 5, reload: 2, tracer: 0xa8f0ff, boss: BOSS },
+  },
+  g_launcher: {
+    name: '불꽃놀이 발사기', power: '오색 불꽃', desc: '유탄이 터진 자리에서 폭죽 다섯 발이 솟아 저마다 다른 색 꽃으로 터진다.',
+    ramp: [0x2a1238, 0x8a2c6a, 0xff8a5a, 0xfff0b0], c: 0xff7a9a, gun: { dmg: 105, rate: 1.35, mag: 8, reload: 0.28, tracer: 0xffc85a, boss: BOSS },
+  },
+  g_tesla: {
+    name: '뇌운 코일건', power: '먹구름', desc: '번개를 열 번 맞히면 먹구름이 생긴다. 구름은 적을 따라다니며 계속 벼락을 내린다.',
+    ramp: [0x141c34, 0x3c5480, 0x9ac4e8, 0xffffff], c: 0x7ac8ff, gun: { dmg: 20, rate: 6, mag: 28, reload: 1.1, tracer: 0xb8e8ff, boss: BOSS },
+  },
+  g_drum: {
+    name: '지뢰 살포기', power: '지뢰밭', desc: '두 발마다 지뢰 두 개를 뿌린다. 밟은 적은 크게 다친다.',
+    ramp: [0x1c2010, 0x5a6628, 0xc8d060, 0xfcffd0], c: 0xd0e04a, gun: { dmg: 12, rate: 3.6, mag: 24, reload: 1.6, range: 185, tracer: 0xe8f08a, boss: BOSS },
+  },
+  g_dragon: {
+    name: '용왕의 숨결', power: '화룡 강림', desc: '마흔네 발마다 총구에서 불의 용이 튀어나와 적 사이를 헤엄치며 물어뜯는다.',
+    ramp: [0x340c0a, 0xb0341a, 0xffa03a, 0xfff0b8], c: 0xff7a2a, gun: { dmg: 15, mag: 240, reload: 2.3, tracer: 0xffa04a, boss: BOSS },
+  },
+  g_nova: {
+    name: '행성계 성운포', power: '태양과 세 행성', desc: '폭발한 자리에 작은 태양이 남고 행성 셋이 돌며 적을 친다. 끝에는 전부 태양으로 떨어져 초신성이 된다.',
+    ramp: [0x240c34, 0x7a3aa0, 0xff9ae8, 0xffffff], c: 0xff9af0, gun: { dmg: 275, rate: 0.9, mag: 5, reload: 2, tracer: 0xffb8f4, boss: BOSS },
+  },
+  g_void: {
+    name: '차원문 저격총', power: '차원문', desc: '탄환이 문으로 들어가 적을 둘러싼 세 개의 문에서 다시 쏟아져 나온다.',
+    ramp: [0x140a28, 0x5a32a0, 0xc09aff, 0xffffff], c: 0xa86aff, gun: { dmg: 205, rate: 1.25, mag: 7, reload: 1.5, tracer: 0xdcc0ff, boss: BOSS },
+  },
+  g_leech: {
+    name: '심장 박동 기관단총', power: '혈관 연결', desc: '여덟 발을 맞힐 때마다 적과 내가 혈관으로 이어진다. 셋까지 이어지고, 맥박마다 피를 빨아 온다.',
+    ramp: [0x2c0810, 0x8a1a30, 0xff5a72, 0xffe0e4], c: 0xff3a54, gun: { dmg: 18, mag: 48, reload: 1.15, tracer: 0xff7a8a, boss: 1.8, drain: 0.025 },
+  },
+  g_meteor: {
+    name: '산을 부르는 유성포', power: '거대 운석', desc: '세 번째 포탄마다 하늘에서 바위산이 떨어진다.',
+    ramp: [0x241416, 0x6a3a34, 0xe08a5a, 0xffe8c0], c: 0xff8a3a, gun: { dmg: 125, rate: 1.55, tracer: 0xffa85a, boss: 1.8 },
+  },
 };
 
 export const AWAKEN_SWORDS: Record<string, S> = {
@@ -175,6 +215,38 @@ export const AWAKEN_SWORDS: Record<string, S> = {
     name: '왕좌를 부순 철퇴', power: '압쇄', desc: '내려친 적을 양쪽에서 돌벽이 덮쳐 으깬다. 패리할 때마다 왕의 자세를 한 칸 더 깎는다.',
     ramp: [0x241c14, 0x7a6038, 0xe8c878, 0xfffbe0], c: 0xffd070, sword: { dmg: 97, reach: 30, parry: 0.21, color: 0xf0dca8, boss: 1.8 },
   },
+  s_scythe: {
+    name: '명계의 낫', power: '영혼 참수', desc: '벤 자리 근처의 영혼이 몸에서 뽑혀 나오고, 낫이 영혼을 벤다. 적이 적을수록 더 깊게 벤다.',
+    ramp: [0x180e30, 0x4c3a90, 0xb8a4ff, 0xf8f4ff], c: 0x9a7aff, sword: { dmg: 80, reach: 46, parry: 0.26, color: 0xd0c0ff, boss: BOSS },
+  },
+  s_plasma: {
+    name: '격자 플라즈마', power: '빛의 격자', desc: '벨 때마다 앞쪽에 광선 격자가 지나가며 안에 든 것을 바둑판처럼 썬다.',
+    ramp: [0x0c2438, 0x2a7a9a, 0x7af6ff, 0xffffff], c: 0x5ae8ff, sword: { dmg: 62, reach: 38, parry: 0.24, color: 0x9affff, boss: BOSS },
+  },
+  s_chainsword: {
+    name: '폭주 체인소드', power: '구르는 톱날', desc: '톱날이 칼에서 튀어나와 바닥을 가르며 굴러간다. 적을 만나면 그 자리에 붙어 계속 갈아 낸다.',
+    ramp: [0x240e0c, 0x7a2c1c, 0xe89a6a, 0xfff0dc], c: 0xff6a3a, sword: { dmg: 46, reach: 31, parry: 0.19, color: 0xffa080, boss: BOSS },
+  },
+  s_glaive: {
+    name: '만월의 글레이브', power: '달의 위상', desc: '벨 때마다 머리 위의 달이 차오르고 밀물이 퍼진다. 네 번째에 보름달이 떨어진다.',
+    ramp: [0x101e38, 0x3a6090, 0xa8d8ff, 0xffffff], c: 0x9ad0ff, sword: { dmg: 92, reach: 48, parry: 0.26, color: 0xc8ecff, boss: BOSS },
+  },
+  s_void: {
+    name: '공간을 끊는 검', power: '공간 절단', desc: '벤 선을 따라 화면이 통째로 어긋난다. 선 위에 있던 적은 함께 잘린다.',
+    ramp: [0x100820, 0x4c2a8a, 0xb08aff, 0xf4ecff], c: 0xa86aff, sword: { dmg: 138, reach: 39, parry: 0.22, color: 0xc8a8ff, wave: 0, boss: BOSS },
+  },
+  s_star: {
+    name: '은하수의 검', power: '오망성', desc: '적 위에 별을 한붓그리기로 그리며 다섯 번 베고, 다 그리면 별이 터진다.',
+    ramp: [0x3a2408, 0xb07a20, 0xffe08a, 0xffffff], c: 0xffd86a, sword: { dmg: 84, reach: 42, parry: 0.26, color: 0xfff4c0, wave: 0, boss: BOSS },
+  },
+  s_fang: {
+    name: '밤의 귀족 레이피어', power: '박쥐 떼', desc: '찌를 때마다 박쥐 다섯 마리가 날아가 적을 물고, 돌아오며 한 번 더 문다. 문 만큼 피를 되찾는다.',
+    ramp: [0x1c0a18, 0x6a1a38, 0xe85a7a, 0xffe4ea], c: 0xff3a5a, sword: { dmg: 44, reach: 45, parry: 0.32, color: 0xff9aac, boss: 1.8, drain: 0.035 },
+  },
+  s_thunder: {
+    name: '뇌옥의 쌍날검', power: '벼락 감옥', desc: '벼락 여덟 줄기가 창살처럼 내리꽂혀 적을 가두고, 가운데에 큰 벼락이 떨어진다.',
+    ramp: [0x101a3c, 0x3454a8, 0x8ab8ff, 0xffffff], c: 0x7aa8ff, sword: { dmg: 42, reach: 31, parry: 0.26, color: 0xb0d0ff, boss: 1.8 },
+  },
 };
 
 export const awakenOf = (id: string): (Awaken & { gun?: Partial<GunDef>; sword?: Partial<SwordDef> }) | undefined => AWAKEN_GUNS[id] ?? AWAKEN_SWORDS[id];
@@ -192,5 +264,5 @@ export function swordAt(def: SwordDef, lvl: number): SwordDef {
 /** damage multiplier of a level; awakening changes the weapon itself, not this */
 export const levelMul = (lvl: number) => 1 + Math.min(lvl, ENHANCE_MAX) * ENHANCE_BONUS;
 
-const COST: Partial<Record<Rarity, number>> = { common: 9000, uncommon: 12000, rare: 16000, epic: 22000 };
+const COST: Partial<Record<Rarity, number>> = { common: 9000, uncommon: 12000, rare: 16000, epic: 22000, legendary: 28000, mythic: 38000, transcendent: 50000 };
 export const awakenCost = (r: Rarity) => COST[r] ?? 30000;

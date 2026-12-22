@@ -236,7 +236,24 @@ export class Gfx {
   line(x0: number, y0: number, x1: number, y1: number, c: number, a = 1) {
     const dx = x1 - x0, dy = y1 - y0;
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
-    for (let i = 0; i <= n; i++) this.px(x0 + (dx * i) / n, y0 + (dy * i) / n, c, a);
+    let i0 = 0, i1 = n;
+    if (n > 600) {
+      // only the stretch that crosses the screen, however far away the ends are
+      let t0 = 0, t1 = 1;
+      for (const [p, d, hi] of [[x0 + this.ox, dx, this.w], [y0 + this.oy, dy, this.h]] as const) {
+        if (!d) {
+          if (p < 0 || p > hi) return;
+          continue;
+        }
+        const u = -p / d, v = (hi - p) / d;
+        t0 = Math.max(t0, Math.min(u, v));
+        t1 = Math.min(t1, Math.max(u, v));
+      }
+      if (!(t0 < t1)) return;
+      i0 = Math.floor(t0 * n);
+      i1 = Math.min(i0 + 2 * (this.w + this.h), Math.ceil(t1 * n));
+    }
+    for (let i = i0; i <= i1; i++) this.px(x0 + (dx * i) / n, y0 + (dy * i) / n, c, a);
   }
 
   /** thick capsule line */
@@ -373,6 +390,34 @@ export class Gfx {
         L[i * 3] = wl[j * 3] * f;
         L[i * 3 + 1] = wl[j * 3 + 1] * f;
         L[i * 3 + 2] = wl[j * 3 + 2] * f;
+      }
+  }
+
+  /** cut the picture along a line through (x, y) and slide the two sides past each other, less and less toward R */
+  shear(x: number, y: number, R: number, ang: number, off: number) {
+    const cx = x + this.ox, cy = y + this.oy, W = this.w, ca = Math.cos(ang), sa = Math.sin(ang);
+    const x0 = Math.max(0, Math.floor(cx - R)), x1 = Math.min(W - 1, Math.ceil(cx + R));
+    const y0 = Math.max(0, Math.floor(cy - R)), y1 = Math.min(this.h - 1, Math.ceil(cy + R));
+    if (x1 < x0 || y1 < y0 || Math.abs(off) < 0.5) return;
+    if (this.wc.length !== this.col.length) {
+      this.wc = new Uint32Array(this.col.length);
+      this.wl = new Float32Array(this.L.length);
+    }
+    const pad = Math.ceil(Math.abs(off)) + 1, ya = Math.max(0, y0 - pad), yb = Math.min(this.h - 1, y1 + pad);
+    this.wc.set(this.col.subarray(ya * W, (yb + 1) * W), ya * W);
+    this.wl.set(this.L.subarray(ya * W * 3, (yb + 1) * W * 3), ya * W * 3);
+    const { col, L, wc, wl } = this;
+    for (let iy = y0; iy <= y1; iy++)
+      for (let ix = x0; ix <= x1; ix++) {
+        const dx = ix + 0.5 - cx, dy = iy + 0.5 - cy, q = (dx * dx + dy * dy) / (R * R);
+        if (q >= 1) continue;
+        const o = Math.round(off * (1 - q)) * (dy * ca - dx * sa > 0 ? 1 : -1);
+        if (!o) continue;
+        const sx = Math.min(W - 1, Math.max(0, Math.round(ix - ca * o))), sy = Math.min(yb, Math.max(ya, Math.round(iy - sa * o))), i = iy * W + ix, j = sy * W + sx;
+        col[i] = wc[j];
+        L[i * 3] = wl[j * 3];
+        L[i * 3 + 1] = wl[j * 3 + 1];
+        L[i * 3 + 2] = wl[j * 3 + 2];
       }
   }
 

@@ -1,4 +1,4 @@
-// What awakened weapons do: one power each, none of them alike (rare and epic ones: awakenRare.ts). A teammate's weapon plays the same scenes with
+// What awakened weapons do: one power each, none of them alike (rare and epic ones: awakenRare.ts, above that: awakenLegend.ts). A teammate's weapon plays the same scenes with
 // `puppet` set and hurts nothing on this screen.
 import { Xf } from '../engine/gfx';
 import { TAU, angDiff, clamp, ease, mix, rand, segDist } from '../engine/math';
@@ -8,13 +8,13 @@ import { drawGunOf } from './awakenArt';
 import type { Enemy } from './enemies';
 import { Fuel } from './fire';
 import { PK } from './fx';
-import { RareAwakening } from './awakenRare';
+import { LegendAwakening } from './awakenLegend';
 import type { GunCtl, SwordCtl } from './weapons';
 
 type Ramp = readonly [number, number, number, number];
 interface Twin { x: number; y: number; a: number; idle: number; kick: number; pose: GunPose }
 
-export class Awakening extends RareAwakening {
+export class Awakening extends LegendAwakening {
   private counts = new WeakMap<GunCtl, number>();
   private bees = 0;
   private twins = new Map<GunCtl, Twin>();
@@ -55,6 +55,7 @@ export class Awakening extends RareAwakening {
   /** a shell went off */
   burst(gun: GunCtl, x: number, y: number) {
     if (gun.def.id === 'g_flare') this.airstrike(gun, x, y);
+    super.burst(gun, x, y);
   }
 
   /** a gear: through everyone, off the edges of the screen */

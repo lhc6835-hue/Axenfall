@@ -1,4 +1,4 @@
-// The awakened powers of the rare and epic weapons (the lighter ones are in awakenFx.ts).
+// The awakened powers of the rare and epic weapons (lighter ones: awakenFx.ts, heavier ones: awakenLegend.ts).
 import { Xf } from '../engine/gfx';
 import { TAU, angDiff, clamp, ease, mix, rand, segDist } from '../engine/math';
 import { sfx } from '../engine/audio';
@@ -20,19 +20,19 @@ export class RareAwakening extends Stage {
   private crowns = new Map<GunCtl, Map<Enemy, { n: number; age: number }>>();
 
   /** true for the first pellet of a blast only */
-  private once(gun: GunCtl) {
+  protected once(gun: GunCtl) {
     if (this.lastShot.get(gun) === this.run.clock) return false;
     this.lastShot.set(gun, this.run.clock);
     return true;
   }
   /** how far a straight line stays on the screen */
-  private reachOf(x: number, y: number, a: number, max = 460) {
+  protected reachOf(x: number, y: number, a: number, max = 460) {
     let L = 20;
     while (L < max && this.seen(x + Math.cos(a) * L, y + Math.sin(a) * L, 10)) L += 16;
     return L;
   }
   /** hurt everyone a line touches */
-  private along(x0: number, y0: number, x1: number, y1: number, w: number, dmg: number, src: Src, kx: number, ky: number, crit: boolean, puppet: boolean, met?: Set<Enemy>) {
+  protected along(x0: number, y0: number, x1: number, y1: number, w: number, dmg: number, src: Src, kx: number, ky: number, crit: boolean, puppet: boolean, met?: Set<Enemy>) {
     if (puppet) return 0;
     let n = 0;
     for (const e of this.run.enemies) {

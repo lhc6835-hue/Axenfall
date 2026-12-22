@@ -31,7 +31,7 @@ function grader(r: Ramp) {
 }
 
 /** how much longer the barrel got */
-export const AW_BARREL: Record<string, number> = { g_pistol: 2.4, g_revolver: 4, g_lever: 3, g_rifle: 3.4, g_flare: 2, g_shotgun: 2, g_sniper: 4, g_dbarrel: 1, g_laser: 3, g_cannon: 3, g_musket: 3, g_nail: 2, g_harpoon: 1, g_blunder: 5, g_slayer: 4 };
+export const AW_BARREL: Record<string, number> = { g_pistol: 2.4, g_revolver: 4, g_lever: 3, g_rifle: 3.4, g_flare: 2, g_shotgun: 2, g_sniper: 4, g_dbarrel: 1, g_laser: 3, g_cannon: 3, g_musket: 3, g_nail: 2, g_harpoon: 1, g_blunder: 5, g_slayer: 4, g_minigun: 2, g_railgun: 4, g_launcher: 3, g_tesla: 2, g_drum: 2, g_dragon: 4, g_nova: 3, g_void: 4, g_leech: 3, g_meteor: 3 };
 
 export function drawGunOf(x: Xf, def: GunDef, p: GunPose, time: number) {
   const aw = def.awake;
@@ -286,6 +286,163 @@ export function drawGunOf(x: Xf, def: GunDef, p: GunPose, time: number) {
       x.glow(33, -4, 9, aw.c, 0.2 + 0.12 * beat);
       break;
     }
+    case 'g_minigun': {
+      // a cowl over the muzzle, and brass that will not leave
+      x.q(18.6, -7.4, 3.4, 7, d);
+      x.q(18.6, -7.4, 3.4, 1.4, l);
+      x.q(21, -8, 1.4, 8.2, m);
+      for (let i = 0; i < 3; i++) x.tri(-6 + i * 3, -7, -3.4 + i * 3, -7, -7.4 + i * 3, -10.6, i % 2 ? m : l);
+      for (let i = 0; i < 6; i++) {
+        const b = time * 6 + (i * Math.PI) / 3;
+        x.q(10 + Math.sin(b) * 1.2 - 1, -3.6 + Math.cos(b) * 6.4, 2.2, 1.2, Math.sin(b) > -0.2 ? s : m);
+      }
+      x.glow(20, -3.6, 9, aw.c, 0.18 + 0.1 * beat);
+      break;
+    }
+    case 'g_railgun': {
+      const gp = p.gap * 2;
+      // the front of a locomotive: plough, lamp and stack
+      x.tri(19.6, -8 - gp, 19.6, -5 - gp, 26, -5.4 - gp, l);
+      x.tri(19.6, 2 + gp, 19.6, -1 + gp, 26, -1.2 + gp, m);
+      x.q(20, -4.4, 2.2, 2.2, mix(0xffe08a, 0xffffff, beat));
+      x.glow(23, -3.3, 9, 0xffe0a0, 0.3);
+      x.q(2, -10.6 - gp, 2.6, 3.4, m);
+      x.q(1.4, -11.4 - gp, 3.8, 1.2, l);
+      for (let i = 0; i < 5; i++) x.q(5.4 + i * 2.8, -8.4 - gp, 1.2, 1.5, i === Math.floor(time * 10) % 5 ? 0xffffff : l); // sleepers
+      for (let i = 0; i < 3; i++) x.disc(2.4 + i * 3.6, 2 + gp, 1.6, i ? d : m);
+      x.glow(12, -3, 13, aw.c, 0.12 + p.charge * 0.4);
+      break;
+    }
+    case 'g_launcher': {
+      const C = [0xff5a6a, 0xffc83a, 0x5ae48a, 0x5ab8ff], dv = p.drumOut * 3.5;
+      // striped tube, coloured shells, a rocket on the rail
+      for (let i = 0; i < 4; i++) x.q(8.6 + i * 2.2, -6, 1.1, 3.2, C[i]);
+      for (let i = 0; i < 4; i++) x.q(1.4, -6.8 + dv + (((i + p.drum) % 4) / 4) * 6.2, 5.4, 1, C[i]);
+      x.q(18.6, -7.2, 2.6, 5.6, m);
+      x.q(18.6, -7.2, 2.6, 1.4, l);
+      x.q(-1, -10.6, 8, 1.8, l);
+      x.q(-1, -10.6, 8, 0.6, s);
+      x.tri(7, -11, 7, -8.4, 10.6, -9.7, 0xff5a6a);
+      x.tri(-1, -10.6, 1.4, -10.6, -2.6, -12.8, 0xffc83a);
+      x.q(-3.4 - beat * 1.4, -10, 2.2, 0.8, 0xffe08a);
+      x.glow(20, -4.4, 8, aw.c, 0.2 + 0.1 * beat);
+      break;
+    }
+    case 'g_tesla': {
+      // a scrap of cloud sits on the sphere
+      const sway = Math.sin(time * 2) * 0.6;
+      x.disc(13.4, -3, 3.4, d);
+      x.disc(13.4, -3, 2.4, mix(l, 0xffffff, beat));
+      x.q(8 + sway, -9.6, 10, 2.6, m);
+      x.q(10 + sway, -11.6, 6, 2.6, l);
+      x.q(10 + sway, -11.6, 6, 0.8, s);
+      if (Math.floor(time * 8) % 3 === 0) {
+        x.tri(12 + sway, -7, 14 + sway, -7, 12.2 + sway, -4.6, 0xffffff);
+        x.tri(12.6 + sway, -5.4, 14.4 + sway, -5.4, 12.8, -2.6, 0xffffff);
+      }
+      x.tri(-2, -5, 1, -5, -4.6, -9, l);
+      x.tri(1.6, -5, 4, -5, 0, -8, m);
+      x.glow(13.4, -4, 11, aw.c, 0.35);
+      break;
+    }
+    case 'g_drum': {
+      // the magazine is a mine, spikes and lamp and all
+      if (p.mag >= 0) {
+        for (let i = 0; i < 6; i++) {
+          const b = (i * Math.PI) / 3 + time * 0.6;
+          x.disc(4 + Math.cos(b) * 4.6, 1.8 + p.mag + Math.sin(b) * 4.6, 1.2, l);
+        }
+        x.disc(4, 1.8 + p.mag, 4.2, d);
+        x.disc(4, 1.8 + p.mag, 3.2, m);
+        x.disc(4, 1.8 + p.mag, 1.4, beat > 0.7 ? 0xffffff : 0xff5a2a);
+      }
+      x.q(17.6, -6.4, 3.4, 5.2, m);
+      x.q(17.6, -6.4, 3.4, 1.3, l);
+      for (let i = 0; i < 3; i++) x.tri(8 + i * 3, -2.4, 10 + i * 3, -2.4, 7 + i * 3, -0.8, i % 2 ? 0x14160a : 0xf0d030); // hazard stripes
+      for (let i = 0; i < 3; i++) x.q(-2 + i * 2.8, -6.6, 1.6, 1.6, i % 2 ? m : l);
+      x.glow(4, 1.8, 7, 0xff6a2a, 0.16 + 0.16 * beat);
+      break;
+    }
+    case 'g_dragon': {
+      // the head opens: long jaws, horns, a mane that burns
+      const jaw = 1 + beat * 0.8;
+      x.tri(16, -7.6, 20, -7.6, 28, -5 - jaw, l);
+      x.tri(16, -7.6, 20, -4, 28, -5 - jaw, m);
+      x.tri(16, -0.4, 20, -0.4, 27, -2.6 + jaw, l);
+      x.tri(16, -0.4, 20, -4, 27, -2.6 + jaw, m);
+      x.q(16.6, -6.9, 2, 1.8, m);
+      x.tri(17, -7.4, 20, -7.4, 9.6, -12.4, s);
+      x.tri(16, -7, 18, -7, 9.4, -9.4, l);
+      for (let i = 0; i < 5; i++) x.tri(3 + i * 2.6, -6.6, 5.6 + i * 2.6, -6.6, 1.6 + i * 2.6, -9.2 - Math.sin(time * 9 + i * 1.7) * 1.2, i % 2 ? 0xffc04a : 0xff6a1a);
+      x.glow(24, -3.8, 10, 0xff7a2a, 0.4 + 0.15 * beat);
+      break;
+    }
+    case 'g_nova': {
+      const gp = p.gap * 2;
+      // the star in the bore has company
+      for (const [R, v, c, z] of [[6.4, 3.4, 0x6ab8ff, 1.3], [8.8, -2.3, 0xffb06a, 1.6]] as const) {
+        const b = time * v;
+        x.disc(9 + Math.cos(b) * R, -3 + Math.sin(b) * R * 0.8, z, c);
+        x.disc(9 + Math.cos(b) * R - 0.3, -3 + Math.sin(b) * R * 0.8 - 0.3, z * 0.5, 0xffffff);
+      }
+      for (const e of [-1, 1]) {
+        const v = e < 0 ? -7.4 - gp : 1.4 + gp;
+        x.tri(18, v - 0.6, 18, v + 0.6, 25, v + e * 1.6, l);
+        x.tri(3, v, 9, v, 1, v + e * 3.6, m);
+      }
+      x.disc(9, -3, 2.2, 0xffffff);
+      x.tri(21, -5.4, 21, -1.6, 25, -3.5, s);
+      x.glow(9, -3, 13, aw.c, 0.25 + 0.15 * beat);
+      break;
+    }
+    case 'g_void': {
+      // a door stands open at the muzzle, another over the breech
+      for (const [u, v, h] of [[27, -3.1, 6.4 + beat], [4, -10.4, 2.8]] as const)
+        for (const [k, c] of [[1.3, s], [1.08, m], [0.7, 0x050208]] as const) {
+          x.tri(u, v - h * k, u - 2.4 * k, v, u + 2.4 * k, v, c);
+          x.tri(u, v + h * k, u - 2.4 * k, v, u + 2.4 * k, v, c);
+        }
+      x.q(14, -4.6, 11, 2.8, d);
+      x.q(14, -4.6, 11, 0.8, l);
+      for (let i = 0; i < 4; i++) x.q(15 + i * 2.6, -3.2, 1.4, 0.8, i === Math.floor(time * 9) % 4 ? 0xffffff : aw.c);
+      x.tri(-12, -3.2, -6, -3.2, -13.6, -7, m);
+      x.glow(27, -3, 11, aw.c, 0.4);
+      break;
+    }
+    case 'g_leech': {
+      // a heart in the frame; the vessels stand out when it beats
+      const h = Math.max(0, Math.sin(time * 7)) ** 3, z = 1 + h * 0.3;
+      x.q(-3, -1.4, 13, 1, d);
+      x.disc(1.6, -3.8, 2 * z, d);
+      x.disc(4.6, -3.8, 2 * z, d);
+      x.tri(-0.4, -3, 6.6, -3, 3.1, 1.4 * z, d);
+      x.disc(1.7, -3.8, 1.4 * z, 0xff3a54);
+      x.disc(4.5, -3.8, 1.4 * z, 0xff3a54);
+      x.tri(0.5, -3.1, 5.7, -3.1, 3.1, 0.4 * z, 0xff3a54);
+      x.q(1, -4.6, 1.2, 0.9, s);
+      x.q(7, -3.6 - h * 0.6, 8, 1.4 + h * 1.2, 0xff3a54);
+      x.q(7, -4.6, 8, 0.8, l);
+      x.tri(14, -6, 14, -4, 20, -4.6, s); // longer fangs
+      x.tri(14, 0, 14, -2, 20, -1.2, l);
+      x.glow(3, -3, 9, aw.c, 0.2 + h * 0.4);
+      break;
+    }
+    case 'g_meteor': {
+      // the crown at the mouth has grown into crags, the drum into a hill
+      const dv = p.drumOut * 3.5, heat = 0.5 + 0.5 * Math.sin(time * 6);
+      for (const [u, h] of [[0.4, 3], [3, 5.4], [6, 3.6]] as const) {
+        x.tri(u, -7.6 + dv, u + 3.8, -7.6 + dv, u + 1.6, -7.6 - h + dv, m);
+        x.tri(u, -7.6 + dv, u + 1.8, -7.6 + dv, u + 1.6, -7.6 - h + dv, l);
+      }
+      x.tri(17, -7, 21, -5, 24.6, -11, m);
+      x.tri(17, -7, 19, -6, 24.6, -11, l);
+      x.tri(17, -2, 21, -4, 24.6, 2, m);
+      x.q(18, -5.8, 3.4, 2.6, mix(0xff6a1a, 0xffe08a, heat));
+      x.q(1.4, -4.6 + dv, 6.4, 1.2, mix(0xe0501a, 0xffc060, heat));
+      x.q(9.6, -4.8, 7.6, 1, mix(0xe0501a, 0xffc060, 1 - heat));
+      x.glow(21, -4.6, 10, 0xff7a2a, 0.35 + 0.15 * heat);
+      break;
+    }
   }
   if (h2) hand(x, h2[0], h2[1], p.handC);
 }
@@ -487,6 +644,123 @@ export function drawSwordOf(x: Xf, def: SwordDef, time: number, sheathed = false
       x.q(12.8, -1.9, 4.2, 3.8, m);
       x.q(13.6, -1.2, 2.6, 2.4, mix(aw.c, 0xffffff, beat));
       x.tri(-7, -1.4, -7, 1.4, -11, 0, l);
+      break;
+    case 's_scythe':
+      // a second, smaller blade, and a lantern of souls at the heel
+      x.tri(16, -3, 19.6, -3, 5, -15.4, s);
+      x.tri(16, -3, 17.6, -3, 5, -15.4, l);
+      x.tri(16.6, 2, 19.6, 2, 13, 9, m);
+      x.tri(17.6, 2, 19.6, 2, 13, 9, l);
+      x.disc(18, 0, 2.2, d);
+      x.disc(18, 0, 1.2, mix(aw.c, 0xffffff, beat));
+      for (let i = 0; i < 3; i++) {
+        const k = (time * 0.9 + i / 3) % 1;
+        x.q(-17 - k * 3, -1 + Math.sin(k * 9 + i * 2) * 2.6, 2.4 * (1 - k) + 0.4, 2.4 * (1 - k) + 0.4, mix(s, aw.c, k));
+      }
+      x.glow(-17, 0, 6, aw.c, 0.3);
+      break;
+    case 's_plasma':
+      x.q(0.6, -3.4, 1.6, 6.8, l); // a square emitter
+      x.q(0.6, -3.4, 1.6, 1.6, s);
+      x.q(-3.6, -1.8, 2.2, 3.6, m);
+      if (amt > 0.05) {
+        const L = 20 * amt;
+        // rungs of light across the blade
+        for (let i = 0; i < 5; i++) {
+          const u = 3.4 + (((time * 12 + i * 4) % 20) / 20) * L;
+          x.q(u, -3.4, 0.9, 6.8, mix(aw.c, 0xffffff, 0.5));
+        }
+        x.q(2.4, -3.5, L, 0.7, aw.c);
+        x.q(2.4, 2.8, L, 0.7, aw.c);
+        x.q(2.4 + L - 1, -3.5, 2.6, 7, 0xffffff);
+      }
+      break;
+    case 's_chainsword': {
+      const ph = (time * 46) % 3;
+      for (let i = 0; i < 6; i++) {
+        x.tri(1 + i * 3 + ph, -2.6, 3.4 + i * 3 + ph, -2.6, 3 + i * 3 + ph, -5.4, i % 2 ? l : s);
+        x.tri(18 - i * 3 - ph, 2.4, 15.6 - i * 3 - ph, 2.4, 16 - i * 3 - ph, 5, m);
+      }
+      for (let i = 0; i < 6; i++) {
+        const b = time * 26 + (i * Math.PI) / 3;
+        x.tri(17 + Math.cos(b - 0.4) * 3, Math.sin(b - 0.4) * 3, 17 + Math.cos(b + 0.4) * 3, Math.sin(b + 0.4) * 3, 17 + Math.cos(b + 0.3) * 6, Math.sin(b + 0.3) * 6, i % 2 ? l : s);
+      }
+      x.disc(17, 0, 3.6, d);
+      x.disc(17, 0, 2.6, m);
+      x.q(16.2, -0.8, 1.6, 1.6, s);
+      x.q(-4.6, -4, 2, 2.6, m); // twin exhausts
+      x.q(-2, -4.4, 2, 3, l);
+      x.glow(17, 0, 8, aw.c, 0.25);
+      break;
+    }
+    case 's_glaive':
+      // the full moon rides at the head of the haft
+      x.disc(18.4, 0, 4.4, l);
+      x.disc(18.4, 0, 3.4, s);
+      x.disc(17.4, -1, 0.9, l);
+      x.disc(19.6, 1, 0.7, l);
+      x.tri(17, 3.6, 21, 3.4, 15, 9.6, m);
+      x.tri(19, 3.6, 21, 3.4, 15, 9.6, l);
+      x.tri(31, -5.4, 34, -3, 41, -10, s);
+      x.tri(22, -2.6, 30, -4.4, 24, -6, l);
+      x.glow(18.4, 0, 11, aw.c, 0.25 + 0.12 * beat);
+      break;
+    case 's_void':
+      if (sheathed) {
+        for (let i = 0; i < 3; i++) x.q(4 + i * 5, -1.7, 1.2, 3.4, l);
+        break;
+      }
+      // the blade is broken in three and still cuts as one
+      for (let i = 0; i < 3; i++) {
+        const o = Math.sin(time * 3 + i * 2.1) * 0.9 + (i - 1) * 0.5, u = 3 + i * 6.4;
+        x.q(u, -3.2 - i * i * 0.3 + o, 5.4, 1.2, l);
+        x.q(u, -3.2 - i * i * 0.3 + o, 5.4, 0.5, s);
+        x.q(u + 5.4, -3 - i * i * 0.3 + o, 0.9, 5, 0x06020c);
+      }
+      x.tri(20, -4, 20.6, -0.8, 28, -5.8, s);
+      x.tri(0, -2.4, 2, -2.4, -2.4, -6.4, m);
+      x.tri(0, 2.4, 2, 2.4, -2.4, 6.4, l);
+      break;
+    case 's_star':
+      for (const e of [-1, 1]) {
+        x.tri(1, e * 1.6, 3.4, e * 1.6, 5.4, e * 6.6, l); // the guard is half a star
+        x.tri(-0.6, e * 1.4, 1.4, e * 1.4, -4.4, e * 4.4, m);
+      }
+      x.disc(1.4, 0, 1.6, 0xffffff);
+      if (amt > 0.05) {
+        const L = 21 * amt;
+        for (let i = 0; i < 4; i++) {
+          const u = 4 + (i * L) / 4, z = 1.6 + 1.4 * Math.max(0, Math.sin(time * 6 - i * 1.3));
+          x.tri(u - z, 0, u + z, 0, u, -z * 2.1, i % 2 ? s : l);
+          x.tri(u - z, 0, u + z, 0, u, z * 2.1, i % 2 ? s : l);
+        }
+        x.tri(2 + L, -3, 2 + L, 3, 11 + L, 0, l);
+        x.tri(2 + L, -1.4, 2 + L, 1.4, 9 + L, 0, 0xffffff);
+      }
+      break;
+    case 's_fang':
+      // wings for a guard, a drop of blood for a pommel
+      for (const e of [-1, 1]) {
+        x.tri(0, e * 1.2, 3.4, e * 1.2, 5.6, e * 7.4, l);
+        x.tri(0, e * 1.2, 2.4, e * 1.2, -1.4, e * 8.6, m);
+        x.tri(-1, e * 1.2, 1, e * 1.2, -6, e * 6.6, l);
+      }
+      x.disc(0.8, 0, 1.6, 0xff3a5a);
+      x.q(4, -0.4, 16, 0.8, mix(0xff3a5a, 0xffffff, beat * 0.5));
+      x.tri(23, -1.6, 23, 1.6, 31, 0, s);
+      x.disc(-7, 0, 1.5, 0xff3a5a);
+      break;
+    case 's_thunder':
+      for (const e of [1, -1]) {
+        // bars above and below each blade, bolts for tips
+        x.q(e > 0 ? 9 : -21, -4.6, 12, 1, l);
+        x.q(e > 0 ? 9 : -21, 3.6, 12, 1, m);
+        for (let i = 0; i < 3; i++) x.q(e * (10.6 + i * 4) - 0.5, -4.4, 1, 8.6, (i + Math.floor(time * 10)) % 3 ? l : 0xffffff);
+        x.tri(e * 21, -2.4, e * 23.4, 0.8, e * 30, -1.6, s);
+        x.tri(e * 21, 1.8, e * 24, -0.6, e * 27, 2.6, l);
+        x.glow(e * 16, 0, 8, aw.c, 0.22);
+      }
+      x.disc(0, 0, 2.4, mix(aw.c, 0xffffff, beat));
       break;
   }
   if (!sheathed) x.glow(9, 0, 13, aw.c, 0.1 + 0.05 * beat);

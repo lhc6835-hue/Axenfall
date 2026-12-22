@@ -71,8 +71,12 @@ export function hash2(x: number, y: number) {
 
 /** spring toward 0: returns new [value, velocity] */
 export function spring(v: number, vel: number, k: number, damp: number, dt: number): [number, number] {
-  vel += (-k * v - damp * vel) * dt;
-  v += vel * dt;
+  // a stiff spring blows up when a slow frame takes it in one stride: walk long frames in 60ths
+  const n = Math.min(60, Math.max(1, Math.ceil(dt * 60 - 0.2))), h = dt / n;
+  for (let i = 0; i < n; i++) {
+    vel += (-k * v - damp * vel) * h;
+    v += vel * h;
+  }
   return [v, vel];
 }
 
