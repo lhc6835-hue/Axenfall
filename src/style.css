@@ -167,6 +167,7 @@ button { font-family: inherit; cursor: pointer; }
 .rar { font-size: 11px; font-family: 'Galmuri11B', monospace; }
 .pvbox { background: #0c0a16; border: 1px solid #221c36; display: flex; justify-content: center; }
 .pv { width: 100%; max-width: 192px; aspect-ratio: 46/22; image-rendering: pixelated; display: block; }
+.pv.job { aspect-ratio: 56/48; }
 .card .nm { font-family: 'Galmuri11B', monospace; font-size: 14px; }
 .hold { font-size: 11px; color: var(--dim); }
 .stats { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 11px; color: #d8d0f0; }

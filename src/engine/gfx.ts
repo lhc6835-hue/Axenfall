@@ -90,7 +90,12 @@ export class Gfx {
   rectBlend(x: number, y: number, w: number, h: number, c: number, a: number) {
     const x0 = Math.max(0, Math.round(x + this.ox)), y0 = Math.max(0, Math.round(y + this.oy));
     const x1 = Math.min(this.w, Math.round(x + w + this.ox)), y1 = Math.min(this.h, Math.round(y + h + this.oy));
-    for (let iy = y0; iy < y1; iy++) for (let ix = x0; ix < x1; ix++) this.putBlend(ix, iy, c, a);
+    const col = this.col, r = ((c >> 16) & 255) * a, gr = ((c >> 8) & 255) * a, b = (c & 255) * a, q = 1 - a;
+    for (let iy = y0; iy < y1; iy++)
+      for (let i = iy * this.w + x0, e = iy * this.w + x1; i < e; i++) {
+        const o = col[i];
+        col[i] = ((((o >> 16) & 255) * q + r) << 16) | ((((o >> 8) & 255) * q + gr) << 8) | ((o & 255) * q + b);
+      }
   }
 
   /**
@@ -286,6 +291,75 @@ export class Gfx {
         L[i] += cr * f;
         L[i + 1] += cg * f;
         L[i + 2] += cb * f;
+      }
+  }
+
+  /** additive light on a single pixel */
+  lit(x: number, y: number, c: number, k: number) {
+    const ix = Math.floor(x + this.ox), iy = Math.floor(y + this.oy);
+    if (ix < 0 || iy < 0 || ix >= this.w || iy >= this.h) return;
+    const i = (iy * this.w + ix) * 3, q = k / 255;
+    this.L[i] += ((c >> 16) & 255) * q;
+    this.L[i + 1] += ((c >> 8) & 255) * q;
+    this.L[i + 2] += (c & 255) * q;
+  }
+
+  /** a disc that swallows colour and light alike */
+  hole(x: number, y: number, r: number) {
+    const cx = x + this.ox, cy = y + this.oy;
+    for (let iy = Math.max(0, Math.floor(cy - r)); iy <= Math.min(this.h - 1, Math.ceil(cy + r)); iy++)
+      for (let ix = Math.max(0, Math.floor(cx - r)); ix <= Math.min(this.w - 1, Math.ceil(cx + r)); ix++) {
+        if ((ix + 0.5 - cx) ** 2 + (iy + 0.5 - cy) ** 2 > r * r) continue;
+        const i = iy * this.w + ix;
+        this.col[i] = 0;
+        this.L[i * 3] = this.L[i * 3 + 1] = this.L[i * 3 + 2] = 0;
+      }
+  }
+
+  private wc = new Uint32Array(0);
+  private wl = new Float32Array(0);
+  /**
+   * Bend what is already on screen inside R. For a pixel at distance d the map gives
+   * [distance to read from (negative: from the far side), twist in radians, brightness].
+   */
+  warp(x: number, y: number, R: number, map: (d: number, out: number[]) => void) {
+    const cx = x + this.ox, cy = y + this.oy, W = this.w;
+    const x0 = Math.max(0, Math.floor(cx - R)), x1 = Math.min(W - 1, Math.ceil(cx + R));
+    const y0 = Math.max(0, Math.floor(cy - R)), y1 = Math.min(this.h - 1, Math.ceil(cy + R));
+    if (x1 < x0 || y1 < y0) return;
+    if (this.wc.length !== this.col.length) {
+      this.wc = new Uint32Array(this.col.length);
+      this.wl = new Float32Array(this.L.length);
+    }
+    // it never reads further out than it writes, bar a small margin
+    const m0 = Math.max(0, y0 - 24) * W, m1 = Math.min(this.h, y1 + 25) * W;
+    this.wc.set(this.col.subarray(m0, m1), m0);
+    this.wl.set(this.L.subarray(m0 * 3, m1 * 3), m0 * 3);
+    // the map only depends on the distance: sample it once per half pixel
+    const n = Math.ceil(R * 2) + 2, ks = new Float32Array(n), cs = new Float32Array(n), sn = new Float32Array(n), sh = new Float32Array(n), o = [0, 0, 1];
+    for (let i = 0; i < n; i++) {
+      const d = Math.max(0.5, i / 2);
+      o[0] = d;
+      o[1] = 0;
+      o[2] = 1;
+      map(d, o);
+      ks[i] = o[0] / d;
+      cs[i] = Math.cos(o[1]);
+      sn[i] = Math.sin(o[1]);
+      sh[i] = o[2];
+    }
+    const { col, L, wc, wl } = this, ya = m0 / W, yb = m1 / W - 1;
+    for (let iy = y0; iy <= y1; iy++)
+      for (let ix = x0; ix <= x1; ix++) {
+        const dx = ix + 0.5 - cx, dy = iy + 0.5 - cy, d = Math.sqrt(dx * dx + dy * dy);
+        if (d >= R) continue;
+        const q = Math.round(d * 2), k = ks[q], c = cs[q], s = sn[q], f = sh[q];
+        const sx = Math.min(W - 1, Math.max(0, Math.floor(cx + (dx * c - dy * s) * k))), sy = Math.min(yb, Math.max(ya, Math.floor(cy + (dx * s + dy * c) * k)));
+        const i = iy * W + ix, j = sy * W + sx, v = wc[j];
+        col[i] = f >= 1 ? v : ((((v >> 16) & 255) * f) << 16) | ((((v >> 8) & 255) * f) << 8) | ((v & 255) * f);
+        L[i * 3] = wl[j * 3] * f;
+        L[i * 3 + 1] = wl[j * 3 + 1] * f;
+        L[i * 3 + 2] = wl[j * 3 + 2] * f;
       }
   }
 

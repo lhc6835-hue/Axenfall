@@ -51,6 +51,11 @@ const PV_W = 46, PV_H = 22;
 const pvG = new Gfx(PV_W, PV_H);
 pvG.vignette = 0;
 pvG.buildVignette();
+// what a job wears reaches well past the cube, so its picture is bigger
+const JOB_W = 56, JOB_H = 48;
+const jobG = new Gfx(JOB_W, JOB_H);
+jobG.vignette = 0;
+jobG.buildVignette();
 
 type Item = { cat: ShopCat; id: string };
 const animated: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; item: Item }[] = [];
@@ -67,11 +72,11 @@ function cardCtx(c: HTMLCanvasElement) {
 }
 
 function paintPreview(ctx: CanvasRenderingContext2D, item: Item, time: number) {
-  const g = pvG;
+  const g = item.cat === 'job' ? jobG : pvG;
   g.ox = 0;
   g.oy = 0;
   g.clear(0x15121f);
-  for (let x = 0; x < PV_W; x += 4) g.rect(x, PV_H - 3, 2, 1, 0x1f1a2e);
+  for (let x = 0; x < g.w; x += 4) g.rect(x, g.h - 3, 2, 1, 0x1f1a2e);
   if (item.cat === 'gun') {
     const def = gunById(item.id);
     const look = gunLook(def);
@@ -95,10 +100,10 @@ function paintPreview(ctx: CanvasRenderingContext2D, item: Item, time: number) {
     const x = new Xf(g, cx, PV_H / 2 + (diag ? 1 : 0), ang, 1);
     drawSword(x, k, def.color, time, false);
   } else if (item.cat === 'job') {
-    const def = jobById(item.id), x = PV_W / 2, y = PV_H / 2 + 2;
-    g.glow(x, y, 26, def.a, 0.28);
+    const def = jobById(item.id), x = JOB_W / 2, y = JOB_H / 2 + 4;
+    g.glow(x, y, 30, def.a, 0.16);
     const ang = Math.sin(time * 1.5) * 0.06;
-    const pose = { ang, sx: 1, sy: 1, face: 1, vx: 50, vy: 0, ph: time * 4, wing: 0.8 };
+    const pose = { ang, sx: 1, sy: 1, face: 1, vx: 50, vy: 0, ph: time * 4, wing: 0.9, rage: 0.4 };
     drawWorn(g, def, x, y, time, true, pose);
     drawCube(g, skinById(save.eq.skin), x, y, 11, ang, time);
     drawWorn(g, def, x, y, time, false, pose);
@@ -110,9 +115,9 @@ function paintPreview(ctx: CanvasRenderingContext2D, item: Item, time: number) {
 }
 
 function previewCanvas(item: Item) {
-  const c = el('canvas', 'pv');
-  c.width = PV_W;
-  c.height = PV_H;
+  const job = item.cat === 'job', c = el('canvas', job ? 'pv job' : 'pv');
+  c.width = job ? JOB_W : PV_W;
+  c.height = job ? JOB_H : PV_H;
   const ctx = cardCtx(c);
   paintPreview(ctx, item, 0);
   if (item.cat !== 'gun') {
