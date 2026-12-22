@@ -8,7 +8,7 @@ import { sfx } from '../engine/audio';
 import { Enemy } from './enemies';
 import { Player } from './player';
 import { drawCube } from './art';
-import { gunById, skinById, swordById } from './data';
+import { gunById, jobById, skinById, swordById } from './data';
 import type { Run, Shot } from './run';
 import { CoopLink, Local } from '../net/coop/link';
 import { ESTATES, ETYPES, type Ev, type ESnap, type Loadout, type PSnap } from '../net/coop/protocol';
@@ -183,9 +183,10 @@ export class CoopDriver {
     if (this.mates[s]) return this.mates[s];
     const lo: Loadout | null = this.link.roster[s];
     if (!lo) return null;
-    const m = new Player(this.run, gunById(lo.gun), lo.gunLvl, swordById(lo.sword), lo.swordLvl, skinById(lo.skin));
+    const m = new Player(this.run, gunById(lo.gun), lo.gunLvl, swordById(lo.sword), lo.swordLvl, skinById(lo.skin), jobById(lo.job));
     m.gun.puppet = true;
     m.sword.puppet = true;
+    m.job.puppet = true;
     m.x = this.run.player.x + (s ? 24 : -24);
     m.y = this.run.player.y;
     this.mates[s] = m;
@@ -313,6 +314,12 @@ export class CoopDriver {
         this.mates[ev.s]?.sword.attack(ev.a);
         break;
       }
+      case 'skill': {
+        if (ev.s === this.seat) break;
+        const m = this.mates[ev.s];
+        if (m && !m.dead) m.job.cast(ev.i ? 1 : 0, ev.a);
+        break;
+      }
       case 'lvl':
         run.level = ev.lv;
         run.pending++;
@@ -376,6 +383,9 @@ export class CoopDriver {
   }
   down() {
     this.link.send({ k: 'down' });
+  }
+  skill(i: number, a: number) {
+    this.link.send({ k: 'skill', i, a: r3(a) });
   }
   atk(a: number) {
     this.link.send({ k: 'atk', a: r3(a) });
@@ -451,6 +461,15 @@ export class CoopDriver {
         const a = Math.atan2(near.y - m.y, near.x - m.x);
         m.sword.attack(a);
         L.sendAs(s, { k: 'hit', id: near.id, d: r1(m.sword.dmg()), kx: Math.cos(a) * 80, ky: Math.sin(a) * 80 });
+      }
+      // its job skills, whenever there is something worth using them on
+      const prey = this.run.nearestEnemy(m.x, m.y, 90);
+      for (let i = 0; i < 2 && prey; i++) {
+        if (!m.job.ready(i)) continue;
+        m.job.cast(i, Math.atan2(prey.y - m.y, prey.x - m.x));
+        const close = this.run.enemies.filter((e) => !e.dead && Math.hypot(e.x - m.x, e.y - m.y) < 100).slice(0, 6);
+        for (const e of close) L.sendAs(s, { k: 'hit', id: e.id, d: r1(26 * (1 + 0.16 * (this.run.level - 1))), kx: 0, ky: 0 });
+        break;
       }
     } else {
       m.vx = m.vy = 0;

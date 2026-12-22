@@ -1,4 +1,4 @@
-import { clamp, ease } from '../engine/math';
+import { clamp, ease, hex } from '../engine/math';
 import { BOSS1_AT, BOSS2_AT, type Run } from '../game/run';
 
 const FONT = "'Galmuri11', 'Galmuri9', monospace";
@@ -159,7 +159,7 @@ const mmss = (t: number) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
 
-export function drawHud(ctx: CanvasRenderingContext2D, run: Run, W: number, H: number, k: number, banner: Banner | null, showStats: boolean) {
+export function drawHud(ctx: CanvasRenderingContext2D, run: Run, W: number, H: number, k: number, banner: Banner | null, showStats: boolean, touch = false) {
   const toS = (x: number, y: number): [number, number] => {
     const [sx, sy] = run.toScreen(x, y);
     return [sx * k, sy * k];
@@ -269,14 +269,53 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, W: number, H: n
   txt(ctx, '대시', 64, by + 22.8, 4.3, dk >= 1 ? '#bfffd8' : '#5a7a6a', 'left', false);
   pill(ctx, 76, by + 21.6, 21, 2.2, dk, '#6affa8');
 
+  // job skills, beside the weapons (on touch the buttons themselves show this)
+  const job = p.job;
+  if (!touch)
+    for (let i = 0; i < 2; i++) {
+      const sk = job.def.skills[i], left = Math.max(0, job.cds[i]), ready = left <= 0;
+      const S = 22, sx = 105 + i * (S + 4), sy = H - 28;
+      const col = hex(job.def.a);
+      panel(ctx, sx, sy, S, S, 5, ready ? col : undefined);
+      if (ready) {
+        ctx.globalAlpha = 0.16 + 0.08 * Math.sin(run.clock * 5);
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(sx, sy, S, S, 5);
+        else ctx.rect(sx, sy, S, S);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      txt(ctx, sk.icon, sx + S / 2, sy + S / 2 + 0.5, 10, ready ? '#ffffff' : '#5a5478', 'center', false);
+      if (!ready) {
+        // the shade sweeps round like a clock
+        ctx.save();
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(sx, sy, S, S, 5);
+        else ctx.rect(sx, sy, S, S);
+        ctx.clip();
+        ctx.fillStyle = 'rgba(6,4,14,0.6)';
+        ctx.beginPath();
+        ctx.moveTo(sx + S / 2, sy + S / 2);
+        ctx.arc(sx + S / 2, sy + S / 2, S, -Math.PI / 2 - (left / job.cdOf(i)) * Math.PI * 2, -Math.PI / 2);
+        ctx.fill();
+        ctx.restore();
+        txt(ctx, left >= 1 ? String(Math.ceil(left)) : left.toFixed(1), sx + S / 2, sy + S / 2 + 0.5, 8, '#ffffff', 'center');
+      }
+      txt(ctx, i ? 'E' : 'Q', sx + 1.5, sy + 1, 5, ready ? '#ffffff' : '#8a80b0', 'left');
+    }
+  if (job.def.id === 'j_necro') txt(ctx, `영혼 ${job.souls}/12`, touch ? 6 : 105, touch ? H - 38 : H - 33.5, 4.8, '#8affc0', 'left');
+
   // boss bar
   if (run.boss && !run.boss.dead) {
     const b = run.boss;
-    const w = Math.min(220, W - 120);
+    const w = Math.min(220, W - 120, touch ? 999 : W - 330);
+    // slid over when the skill slots would touch it
+    const bcx = touch ? W / 2 : Math.max(W / 2, 163 + w / 2);
     const info = b.type === run.world.boss1.type ? run.world.boss1 : run.world.boss2;
-    panel(ctx, W / 2 - w / 2 - 5, H - 27, w + 10, 22, 5, 'rgba(255,106,122,0.35)');
-    txt(ctx, info.name, W / 2, H - 20.5, 6, info.color, 'center', false);
-    pill(ctx, W / 2 - w / 2, H - 14, w, 5, b.hp / b.max, info.bar);
+    panel(ctx, bcx - w / 2 - 5, H - 27, w + 10, 22, 5, 'rgba(255,106,122,0.35)');
+    txt(ctx, info.name, bcx, H - 20.5, 6, info.color, 'center', false);
+    pill(ctx, bcx - w / 2, H - 14, w, 5, b.hp / b.max, info.bar);
   }
 
   // co-op: the connection, the teammate, and being down

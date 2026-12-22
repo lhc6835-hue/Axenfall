@@ -2,8 +2,8 @@ import { Gfx } from './engine/gfx';
 import { Input, isTyping } from './engine/input';
 import { cloud, initCloud, submitScore } from './net/cloud';
 import { sfx } from './engine/audio';
-import { clamp } from './engine/math';
-import { GUNS, SWORDS, gunById, skinById, swordById, type GunDef, type SkinDef, type SwordDef } from './game/data';
+import { clamp, hex } from './engine/math';
+import { GUNS, SWORDS, gunById, jobById, skinById, swordById, type GunDef, type JobDef, type SkinDef, type SwordDef } from './game/data';
 import { persist, restock, save } from './game/save';
 import { Run, type Loadout, type RunResult } from './game/run';
 import { drawHud, type Banner } from './ui/hud';
@@ -69,7 +69,7 @@ let mode: Mode = 'lobby';
 let run: Run;
 let paused = false;
 let banner: Banner | null = null;
-let previewOv: { gun?: GunDef; sword?: SwordDef; skin?: SkinDef } | null = null;
+let previewOv: { gun?: GunDef; sword?: SwordDef; skin?: SkinDef; job?: JobDef } | null = null;
 let panelSide: 'none' | 'right' = 'none';
 
 function loadout(): Loadout {
@@ -79,6 +79,7 @@ function loadout(): Loadout {
     sword: previewOv?.sword ?? swordById(save.eq.sword),
     swordLvl: previewOv?.sword ? 0 : save.swords[save.eq.sword] ?? 0,
     skin: previewOv?.skin ?? skinById(save.eq.skin),
+    job: previewOv?.job ?? jobById(save.eq.job),
     world: unlockedWorld(save.world),
   };
 }
@@ -136,7 +137,7 @@ const ui = new UI({
   },
   coopBot() {
     coopReset();
-    const bot: NetLoadout = { gun: 'g_revolver', gunLvl: 2, sword: 's_katana', swordLvl: 2, skin: 'k_mint', name: '연습 봇' };
+    const bot: NetLoadout = { gun: 'g_revolver', gunLvl: 2, sword: 's_katana', swordLvl: 2, skin: 'k_mint', job: 'j_ninja', name: '연습 봇' };
     coopConnect(new Local(myLoad(), bot, unlockedWorld(save.world)));
   },
   coopCancel() {
@@ -150,6 +151,9 @@ const ui = new UI({
   preview(o) {
     previewOv = o;
     newDemo();
+  },
+  demoSkill(i) {
+    run.demoCast(i);
   },
   refreshDemo() {
     previewOv = null;
@@ -195,6 +199,7 @@ function myLoad(): NetLoadout {
     sword: save.eq.sword,
     swordLvl: save.swords[save.eq.sword] ?? 0,
     skin: save.eq.skin,
+    job: save.eq.job,
     name: (cloud.user || '플레이어').slice(0, 16),
   };
 }
@@ -426,6 +431,23 @@ if (import.meta.env.DEV) {
   (window as any).__step = (dt: number) => step(last + dt * 1000);
 }
 
+/** the two on-screen skill buttons: name, and a shade that drains with the cooldown */
+const skillBtns = [document.getElementById('t-s1')!, document.getElementById('t-s2')!];
+function skillButtons() {
+  const j = run.player.job;
+  skillBtns.forEach((b, i) => {
+    const s = j.def.skills[i], left = Math.max(0, j.cds[i]);
+    const key = `${j.def.id}|${Math.ceil(left)}`;
+    if (b.dataset.k !== key) {
+      b.dataset.k = key;
+      b.innerHTML = `<b>${left > 0 ? Math.ceil(left) : s.icon}</b><small>${s.name}</small>`;
+      b.style.setProperty('--jc', hex(j.def.a));
+      b.classList.toggle('ready', left <= 0);
+    }
+    b.style.setProperty('--cd', String(left / j.cdOf(i)));
+  });
+}
+
 function step(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
@@ -469,8 +491,9 @@ function step(now: number) {
   // the HUD has its own virtual resolution so text stays a sensible size
   const hs = (H * scale) / HUD_H;
   hctx.setTransform(hs * dpr, 0, 0, hs * dpr, 0, 0);
-  drawHud(hctx, run, (W * scale) / hs, HUD_H, scale / hs, mode === 'play' ? banner : null, mode === 'play');
+  drawHud(hctx, run, (W * scale) / hs, HUD_H, scale / hs, mode === 'play' ? banner : null, mode === 'play', input.touchMode);
   tickPreviews(dt);
+  if (mode === 'play' && input.touchMode) skillButtons();
   if (import.meta.env.DEV) {
     (window as any).__run = run;
     (window as any).__swords = SWORDS;

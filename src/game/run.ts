@@ -7,8 +7,9 @@ import { Enemy, drawSaw, type EType } from './enemies';
 import { worldById, type WorldDef } from './worlds';
 import type { Tutorial } from './tutorial';
 import type { CoopDriver } from './coop';
+import { JobCtl } from './jobs';
 import { Player } from './player';
-import { UPGRADES, baseMods, type GunDef, type Mods, type SkinDef, type SwordDef, type Upgrade } from './data';
+import { UPGRADES, baseMods, type GunDef, type JobDef, type Mods, type SkinDef, type SwordDef, type Upgrade } from './data';
 import type { SwordCtl } from './weapons';
 
 export interface Shot {
@@ -83,6 +84,7 @@ export interface Loadout {
   sword: SwordDef;
   swordLvl: number;
   skin: SkinDef;
+  job?: JobDef;
   world?: number;
 }
 
@@ -165,6 +167,10 @@ export class Run {
   lastParryText = 0;
   resultSent = false;
 
+  /** seconds left of stopped time (chronomancer) */
+  timeStop = 0;
+  private bossStunAt = 0;
+
   constructor(
     public g: Gfx,
     public load: Loadout,
@@ -174,7 +180,8 @@ export class Run {
     public mouseWorld: () => [number, number],
   ) {
     this.world = worldById(load.world ?? 1);
-    this.player = new Player(this, load.gun, load.gunLvl, load.sword, load.swordLvl, load.skin);
+    if (load.job) JobCtl.mods(load.job, this.mods);
+    this.player = new Player(this, load.gun, load.gunLvl, load.sword, load.swordLvl, load.skin, load.job);
     if (demo) this.setupDemo();
   }
 
@@ -243,7 +250,7 @@ export class Run {
   }
 
   // ---------------- combat ----------------
-  damageEnemy(e: Enemy, dmg: number, kx: number, ky: number, crit: boolean, src: 'gun' | 'sword' | 'parry' | 'shot'): boolean {
+  damageEnemy(e: Enemy, dmg: number, kx: number, ky: number, crit: boolean, src: 'gun' | 'sword' | 'parry' | 'shot' | 'skill', stun = 0): boolean {
     if (e.dead) return false;
     if (e.z > 20) return false;
     if (src === 'gun' || src === 'shot') {
@@ -267,7 +274,17 @@ export class Run {
         }
       }
     }
+    const job = this.player.job;
+    dmg = job.modDmg(e, dmg);
     let stunned = 0;
+    // bosses shrug most of a stun off, and only fall for it now and then
+    if (stun > 0 && e.z <= 0 && e.type !== 'dummy' && (!e.boss || this.clock > this.bossStunAt)) {
+      if (e.boss) this.bossStunAt = this.clock + 5;
+      stunned = e.boss ? Math.min(0.9, stun * 0.35) : stun;
+      e.stun = Math.max(e.stun, stunned);
+      e.state = 'stun';
+      e.t = 0;
+    }
     if (src === 'sword' && e.guarding()) {
       // a blade breaks the guard wide open
       stunned = 2.4;
@@ -285,15 +302,16 @@ export class Run {
       sfx.parry(true);
     }
     e.hp -= dmg;
-    e.flash = src === 'gun' ? 0.05 : 0.1;
+    e.flash = src === 'gun' || src === 'skill' ? 0.05 : 0.1;
     const m = Math.sqrt(e.spec.mass);
     e.kx += kx / m;
     e.ky += ky / m;
     const n = Math.round(dmg);
     // plain gun hits get small quick numbers; crits, blades and parries get the big ones
-    const minor = src === 'gun' && !crit;
+    const minor = (src === 'gun' || src === 'skill') && !crit;
     if (!minor || Math.random() < 0.5) this.fx.pop(e.x, e.y - e.r - 3, String(n), crit ? '#ffe04a' : minor ? '#d8c8b8' : '#ffffff', crit ? 1.3 : minor ? 0.7 : 1.1);
-    if (src !== 'gun') sfx.bulletHit();
+    if (src !== 'gun' && src !== 'skill') sfx.bulletHit();
+    job.dealt(e, dmg, src);
     if (this.coop) {
       // the room keeps the score; this screen shows the hit at once
       this.coop.hit(e, dmg, kx, ky, stunned);
@@ -347,6 +365,7 @@ export class Run {
     fx.smoke(e.x, e.y, e.boss ? 14 : 2, 0x3a3448, e.boss ? 6 : 3, 0.8);
     if (e.boss || e.type === 'brute') fx.ring(e.x, e.y, e.r, e.r * 3, 0.35, c, 3);
     sfx.kill();
+    this.player.job.onKill(e);
     if (this.coop) {
       // drops, shards and boss results are the room's business
       if (e.boss) {
@@ -479,6 +498,7 @@ export class Run {
     const p = this.player;
     // riposte: the sword is ready again immediately
     p.sword.cd = 0;
+    p.job.onParry(perfect);
     if (this.mods.parryWave > 0) {
       const R = 40 + this.mods.parryWave * 14;
       this.fx.ring(x, y, 6, R, 0.35, 0x9ff0ff, 3);
@@ -696,6 +716,7 @@ export class Run {
     const p = this.player;
     if (this.demo || p.inv > 0 || p.dead || this.over) return;
     this.hitsTaken++;
+    dmg = p.job.onHurt(dmg);
     // nobody dies in the tutorial
     if (this.tutorial) dmg = Math.min(dmg, Math.max(0, p.hp - 1));
     p.hp -= dmg;
@@ -866,6 +887,16 @@ export class Run {
       p.swordAim = a;
       p.autoAttack(a);
     }
+    // skills can be tried on the lobby dummies too, on a short leash
+    for (let i = 0; i < 2; i++) if (this.input?.take(i ? 'skill2' : 'skill1')) this.demoCast(i);
+  }
+
+  demoCast(i: number) {
+    const j = this.player.job;
+    if (!j.ready(0) || !j.ready(1)) return;
+    if (!j.souls) j.souls = 8;
+    j.cast(i, this.player.gun.aim);
+    j.cds = [1.6, 1.6];
   }
 
   // ---------------- main update ----------------
@@ -916,7 +947,9 @@ export class Run {
     if (this.demo) this.demoUpdate(dt);
     else if (this.coop) this.coop.step(dt);
     else if (this.tutorial) this.tutorial.update(dt);
-    else if (!this.over) this.director(dt);
+    else if (!this.over && this.timeStop <= 0) this.director(dt);
+    this.timeStop -= dt;
+    const held = this.timeStop > 0;
     p.update(dt, this.demo ? null : this.input, this.clock);
 
     // enemies (in co-op they are puppets of the room's: only their looks are animated here)
@@ -924,17 +957,20 @@ export class Run {
       for (const e of this.enemies) if (!e.dead) e.puppetTick(dt);
     } else {
       for (const e of this.enemies)
-        if (!e.dead) {
+        if (!e.dead && !held) {
           this.shooter = e;
           e.update(this, dt);
         }
       this.shooter = null;
+      if (held) for (const e of this.enemies) e.flash -= dt;
       this.separate();
       this.enemies = this.enemies.filter((e) => !e.dead && Math.hypot(e.x - p.x, e.y - p.y) < 700);
     }
 
     // shots
     for (const s of this.shots) {
+      // stopped time holds everything hostile where it is
+      if (held && !s.friendly) continue;
       if (s.lob) {
         const L = s.lob;
         L.t += dt;
@@ -1038,7 +1074,7 @@ export class Run {
       }
     }
     this.shots = this.shots.filter((s) => s.life > 0);
-    this.updateWaves(dt);
+    if (!held) this.updateWaves(dt);
     this.updateRifts(dt);
 
     // drops
@@ -1185,6 +1221,8 @@ export class Run {
     this.drawRifts();
     this.drawLobMarks();
     this.drawDrops();
+    for (const m of this.coop?.mates ?? []) m?.job.drawFloor(g);
+    this.player.job.drawFloor(g);
     for (const e of this.enemies) e.drawFloor(g, this.clock);
     const p = this.player;
     // draw back-to-front so overlaps read right
@@ -1200,6 +1238,8 @@ export class Run {
     if (!drawnPlayer && !p.dead) p.draw(g, this.clock);
     this.coop?.drawMates(g, this.clock);
     this.drawShots();
+    for (const m of this.coop?.mates ?? []) m?.job.drawOver(g);
+    this.player.job.drawOver(g);
     this.fx.draw(g);
     this.tutorial?.drawOver(g, this.clock);
     this.drawMatePointers();

@@ -1,4 +1,4 @@
-export type Btn = 'slash' | 'dash' | 'pause' | 'reload';
+export type Btn = 'slash' | 'dash' | 'pause' | 'reload' | 'skill1' | 'skill2';
 
 /** keys typed into a text field belong to the field, not the game */
 export const isTyping = (e: Event) => {
@@ -25,6 +25,8 @@ export class Input {
       if (k === 'ShiftLeft' || k === 'ShiftRight' || k === 'KeyL') this.press('dash');
       if (k === 'Escape' || k === 'KeyP') this.press('pause');
       if (k === 'KeyR') this.press('reload');
+      if (k === 'KeyQ' || k === 'KeyU') this.press('skill1');
+      if (k === 'KeyE' || k === 'KeyI') this.press('skill2');
       if (k === 'Space' || k.startsWith('Arrow')) e.preventDefault();
       this.touchMode = false;
     });
@@ -59,6 +61,8 @@ export class Input {
           const target = t.target as HTMLElement;
           if (target.id === 't-slash') { this.press('slash'); this.slashHeld = true; continue; }
           if (target.id === 't-dash') { this.press('dash'); continue; }
+          if (target.id === 't-s1') { this.press('skill1'); continue; }
+          if (target.id === 't-s2') { this.press('skill2'); continue; }
           if (target.id === 't-pause') { this.press('pause'); continue; }
           if (this.stick.id < 0 && t.clientX < innerWidth * 0.55) {
             this.stick.id = t.identifier;

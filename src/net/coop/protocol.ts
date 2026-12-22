@@ -23,6 +23,7 @@ export interface Loadout {
   sword: string;
   swordLvl: number;
   skin: string;
+  job: string;
   name: string;
 }
 
@@ -76,6 +77,7 @@ export type Ev =
   | { k: 'kill'; t: number; id: number; by: number; x: number; y: number; g: number }
   | { k: 'parry'; t: number; id: number; by: number; pf: boolean }
   | { k: 'atk'; t: number; s: number; a: number }
+  | { k: 'skill'; t: number; s: number; i: number; a: number }
   | { k: 'lvl'; t: number; lv: number }
   | { k: 'banner'; t: number; text: string; sub: string; color: string }
   | { k: 'down'; t: number; s: number }
@@ -86,6 +88,7 @@ export type Ev =
 export type CMsg =
   | { k: 'st'; x: number; y: number; vx: number; vy: number; a: number; w: number; hp: number; mx: number }
   | { k: 'atk'; a: number }
+  | { k: 'skill'; i: number; a: number }
   | { k: 'hit'; id: number; d: number; kx: number; ky: number; st?: number }
   | { k: 'parry'; id: number; pf: boolean; d: number; a: number }
   | { k: 'refl'; sid: number; pf: boolean }

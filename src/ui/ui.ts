@@ -2,11 +2,13 @@ import { Gfx, Xf } from '../engine/gfx';
 import { sfx } from '../engine/audio';
 import { BLADE_LEN, MUZZLE, blankPose, drawCube, drawGun, drawSword } from '../game/art';
 import {
-  ENHANCE_BONUS, ENHANCE_MAX, GUNS, RARITY, RARITY_ORDER, SKINS, SWORDS, UPGRADES,
-  gunById, gunLook, skinById, swordById, swordLook, type GunDef, type SkinDef, type SwordDef, type Upgrade,
+  ENHANCE_BONUS, ENHANCE_MAX, GUNS, JOBS, RARITY, RARITY_ORDER, SKINS, SWORDS, UPGRADES,
+  gunById, gunLook, jobById, skinById, swordById, swordLook, type GunDef, type JobDef, type SkinDef, type SwordDef, type Upgrade,
 } from '../game/data';
 import { buy, catalog, checkTimedRestock, persist, priceOf, purchasable, rerollCost, reroll, resetSave, save, type ShopCat, type Slot } from '../game/save';
 import type { RunResult } from '../game/run';
+import { drawWorn } from '../game/jobs';
+import { hex } from '../engine/math';
 import { WORLDS } from '../game/worlds';
 import type { TutView } from '../game/tutorial';
 import { canFullscreen, enterFullscreen, exitFullscreen } from './fullscreen';
@@ -22,7 +24,9 @@ export interface AppApi {
   coopCancel(): void;
   coopAgain(): void;
   skipTutorial(): void;
-  preview(o: { gun?: GunDef; sword?: SwordDef; skin?: SkinDef } | null): void;
+  preview(o: { gun?: GunDef; sword?: SwordDef; skin?: SkinDef; job?: JobDef } | null): void;
+  /** the showcase cube performs one of its job's skills */
+  demoSkill(i: number): void;
   refreshDemo(): void;
   pickWorld(id: number): void;
   setPanelSide(side: 'none' | 'right'): void;
@@ -90,6 +94,12 @@ function paintPreview(ctx: CanvasRenderingContext2D, item: Item, time: number) {
       : PV_W / 2 - L / 2 + 1;
     const x = new Xf(g, cx, PV_H / 2 + (diag ? 1 : 0), ang, 1);
     drawSword(x, k, def.color, time, false);
+  } else if (item.cat === 'job') {
+    const def = jobById(item.id), x = PV_W / 2, y = PV_H / 2 + 2;
+    g.glow(x, y, 26, def.a, 0.28);
+    drawWorn(g, def, x, y, time, true, 60, 0);
+    drawCube(g, skinById(save.eq.skin), x, y, 11, Math.sin(time * 1.5) * 0.06, time);
+    drawWorn(g, def, x, y, time, false, 60, 0);
   } else {
     const def = skinById(item.id);
     drawCube(g, def, PV_W / 2, PV_H / 2, 12, Math.sin(time * 1.5) * 0.12, time);
@@ -103,7 +113,7 @@ function previewCanvas(item: Item) {
   c.height = PV_H;
   const ctx = cardCtx(c);
   paintPreview(ctx, item, 0);
-  if (item.cat === 'skin' || item.cat === 'sword') {
+  if (item.cat !== 'gun') {
     animated.push({ canvas: c, ctx, item });
     if (watcher) watcher.observe(c);
     else onScreen.add(c);
@@ -152,8 +162,14 @@ function swordStats(d: SwordDef, lvl = 0) {
 }
 const statHtml = (rows: string[][]) => `<div class="stats">${rows.map(([k, v]) => `<span><i>${k}</i>${v}</span>`).join('')}</div>`;
 
-function defOf(cat: ShopCat, id: string): GunDef | SwordDef | SkinDef {
-  return cat === 'gun' ? gunById(id) : cat === 'sword' ? swordById(id) : skinById(id);
+/** a job's trait and its two skills; the skills are buttons that make the showcase cube perform them */
+const jobHtml = (d: JobDef, m = 1) => `<div class="jobinfo" style="--jc:${hex(d.a)}">
+  <p class="trait"><b>특성 · ${d.trait.name}</b>${d.trait.desc}</p>
+  ${d.skills.map((s, i) => `<button class="sk" data-s="${i}"><i>${s.icon}</i><span><b>${s.name}</b><em>${Math.round(s.cd * m * 10) / 10}초</em><small>${s.desc}</small></span></button>`).join('')}
+</div>`;
+
+function defOf(cat: ShopCat, id: string): GunDef | SwordDef | SkinDef | JobDef {
+  return cat === 'job' ? jobById(id) : cat === 'gun' ? gunById(id) : cat === 'sword' ? swordById(id) : skinById(id);
 }
 
 function bindVolume(m: HTMLElement) {
@@ -280,6 +296,7 @@ export class UI {
         <p class="logo-sub"><i></i>패리 큐브 · 검 하나, 총 하나<i></i></p>
       </div>
       <div class="eqline">
+        <span class="tag job" style="--jc:${hex(jobById(eq.job).a)}"><i></i>${jobById(eq.job).name}</span>
         <span class="tag gun"><i></i>${gunById(eq.gun).name}</span>
         <span class="tag sword"><i></i>${swordById(eq.sword).name}</span>
         <span class="tag skin"><i></i>${skinById(eq.skin).name}</span>
@@ -311,7 +328,7 @@ export class UI {
         <span><i>출격</i>${fmt(save.runs)}회</span>
       </div>
       <div class="help">
-        <span><kbd>WASD</kbd>이동</span><span><kbd>Space</kbd><kbd>클릭</kbd>베기·패리</span><span><kbd>Shift</kbd>대시</span><span><kbd>R</kbd>재장전</span><span><kbd>Esc</kbd>일시정지</span>
+        <span><kbd>WASD</kbd>이동</span><span><kbd>Space</kbd><kbd>클릭</kbd>베기·패리</span><span><kbd>Shift</kbd>대시</span><span><kbd>Q</kbd><kbd>E</kbd>직업 스킬</span><span><kbd>R</kbd>재장전</span><span><kbd>Esc</kbd>일시정지</span>
         <p>총은 자동 사격 · 적의 <em>!</em> 신호에 맞춰 베면 패리 · 공격 직전에 베면 <em>PERFECT</em></p>
       </div>`;
     w.querySelector<HTMLElement>('[data-a=go]')!.onclick = () => { sfx.ui(); this.app.startRun(); };
@@ -403,6 +420,7 @@ export class UI {
         <button data-t="gun" class="${tab === 'gun' ? 'on' : ''}">총</button>
         <button data-t="sword" class="${tab === 'sword' ? 'on' : ''}">검</button>
         <button data-t="skin" class="${tab === 'skin' ? 'on' : ''}">큐브 스킨</button>
+        <button data-t="job" class="${tab === 'job' ? 'on' : ''}">직업</button>
       </div>
       <div class="grid"></div>
       <div class="pfoot">
@@ -410,8 +428,9 @@ export class UI {
         <button class="btn small" data-a="reroll">새로고침 <b class="coin"></b>${fmt(rerollCost())}</button>
       </div>
       <div class="odds">입고 확률 ${odds}</div>
-      <div class="hint">카드를 선택하면 큐브가 시연 · 보유한 무기를 다시 구매하면 강화(+${Math.round(ENHANCE_BONUS * 100)}% 피해, 최대 +${ENHANCE_MAX})</div>`;
+      <div class="hint">${tab === 'job' ? '카드나 스킬을 누르면 큐브가 시연 · 등급이 높은 직업일수록 드물게 입고된다' : `카드를 선택하면 큐브가 시연 · 보유한 무기를 다시 구매하면 강화(+${Math.round(ENHANCE_BONUS * 100)}% 피해, 최대 +${ENHANCE_MAX})`}</div>`;
     const grid = p.querySelector('.grid')!;
+    grid.classList.toggle('jobs', tab === 'job');
     const slots: Slot[] = save.shop[tab];
     slots.forEach((slot) => grid.appendChild(this.shopCard(tab, slot)));
     p.querySelectorAll<HTMLElement>('[data-t]').forEach((b) => (b.onclick = () => { sfx.ui(); this.shop(b.dataset.t as ShopCat); }));
@@ -453,14 +472,14 @@ export class UI {
     const soldOut = slot.stock <= 0;
     const canBuy = purchasable(cat, slot.id);
     let owned = '';
-    if (cat === 'skin') owned = save.skins.includes(slot.id) ? '보유 중' : '';
+    if (cat === 'skin' || cat === 'job') owned = (cat === 'job' ? save.jobs : save.skins).includes(slot.id) ? '보유 중' : '';
     else {
       const lv = (cat === 'sword' ? save.swords : save.guns)[slot.id];
       if (lv !== undefined) owned = lv >= ENHANCE_MAX ? '최대 강화' : `보유 · 강화 +${lv}`;
     }
     if (soldOut) card.classList.add('soldout');
-    const hold = cat === 'skin' ? (def as SkinDef).desc : (def as GunDef | SwordDef).hold;
-    const stats = cat === 'gun' ? statHtml(gunStats(def as GunDef)) : cat === 'sword' ? statHtml(swordStats(def as SwordDef)) : `<div class="stats"><span>${(def as SkinDef).desc}</span></div>`;
+    const hold = cat === 'skin' || cat === 'job' ? (def as SkinDef | JobDef).desc : (def as GunDef | SwordDef).hold;
+    const stats = cat === 'gun' ? statHtml(gunStats(def as GunDef)) : cat === 'sword' ? statHtml(swordStats(def as SwordDef)) : cat === 'job' ? jobHtml(def as JobDef) : `<div class="stats"><span>${(def as SkinDef).desc}</span></div>`;
     card.innerHTML = `
       <div class="rar" style="color:${r.color}">${r.name}</div>
       <div class="pvbox"></div>
@@ -471,15 +490,17 @@ export class UI {
         <span class="stock ${soldOut ? 'none' : ''}">${soldOut ? '재고 없음' : `재고 ${slot.stock}/${slot.max}`}</span>
         <span class="own">${owned}</span>
       </div>
-      <button class="buy" ${soldOut || !canBuy ? 'disabled' : ''}>${soldOut ? '재고 없음' : !canBuy ? owned : `<b class="coin"></b>${fmt(priceOf(cat, slot.id))}${owned && cat !== 'skin' ? ' · 강화' : ''}`}</button>
+      <button class="buy" ${soldOut || !canBuy ? 'disabled' : ''}>${soldOut ? '재고 없음' : !canBuy ? owned : `<b class="coin"></b>${fmt(priceOf(cat, slot.id))}${owned && cat !== 'skin' && cat !== 'job' ? ' · 강화' : ''}`}</button>
       ${soldOut ? '<div class="stamp">재고 없음</div>' : ''}`;
     card.querySelector('.pvbox')!.appendChild(previewCanvas({ cat, id: slot.id }));
     card.onclick = (e) => {
       if ((e.target as HTMLElement).closest('.buy')) return;
+      const sk = (e.target as HTMLElement).closest<HTMLElement>('[data-s]');
       sfx.ui();
       document.querySelectorAll('.card.sel').forEach((c) => c.classList.remove('sel'));
       card.classList.add('sel');
-      this.app.preview(cat === 'gun' ? { gun: def as GunDef } : cat === 'sword' ? { sword: def as SwordDef } : { skin: def as SkinDef });
+      this.app.preview(cat === 'gun' ? { gun: def as GunDef } : cat === 'sword' ? { sword: def as SwordDef } : cat === 'job' ? { job: def as JobDef } : { skin: def as SkinDef });
+      if (cat === 'job') this.app.demoSkill(Number(sk?.dataset.s ?? 0));
     };
     card.querySelector<HTMLButtonElement>('.buy')!.onclick = () => {
       const res = buy(cat, slot);
@@ -489,6 +510,7 @@ export class UI {
         if (cat === 'gun' && save.guns[slot.id] === 0) save.eq.gun = slot.id;
         if (cat === 'sword' && save.swords[slot.id] === 0) save.eq.sword = slot.id;
         if (cat === 'skin') save.eq.skin = slot.id;
+        if (cat === 'job') save.eq.job = slot.id;
         persist();
         this.toast(`${def.name} 구매 완료`);
         this.app.preview(null);
@@ -516,15 +538,16 @@ export class UI {
         <h2>장비</h2>
         ${this.goldChip()}
       </div>
+      <section class="lo-sec"><h3>직업<span data-n="job"></span></h3><div class="list" data-c="job"></div><div class="locked-strip" data-l="job"></div></section>
       <section class="lo-sec"><h3>총<span data-n="gun"></span></h3><div class="list" data-c="gun"></div><div class="locked-strip" data-l="gun"></div></section>
       <section class="lo-sec"><h3>검<span data-n="sword"></span></h3><div class="list" data-c="sword"></div><div class="locked-strip" data-l="sword"></div></section>
       <section class="lo-sec"><h3>큐브 스킨<span data-n="skin"></span></h3><div class="list" data-c="skin"></div><div class="locked-strip" data-l="skin"></div></section>
       <div class="hint">아직 없는 장비는 상점에 입고될 때 살 수 있다</div>`;
     const fill = (cat: ShopCat) => {
       const list = p.querySelector(`[data-c=${cat}]`)!;
-      const all = cat === 'gun' ? GUNS : cat === 'sword' ? SWORDS : SKINS;
-      const ownedIds = cat === 'skin' ? save.skins : Object.keys(cat === 'gun' ? save.guns : save.swords);
-      const eqId = cat === 'gun' ? save.eq.gun : cat === 'sword' ? save.eq.sword : save.eq.skin;
+      const all = cat === 'gun' ? GUNS : cat === 'sword' ? SWORDS : cat === 'job' ? JOBS : SKINS;
+      const ownedIds = cat === 'skin' ? save.skins : cat === 'job' ? save.jobs : Object.keys(cat === 'gun' ? save.guns : save.swords);
+      const eqId = cat === 'gun' ? save.eq.gun : cat === 'sword' ? save.eq.sword : cat === 'job' ? save.eq.job : save.eq.skin;
       const missing = all.filter((d) => !ownedIds.includes(d.id));
       p.querySelector(`[data-n=${cat}]`)!.textContent = `${all.length - missing.length} / ${all.length}`;
       // what isn't owned yet: one small tile each, coloured by rarity
@@ -541,18 +564,21 @@ export class UI {
         const row = el('div', `row r-${d.rarity} ${d.id === eqId ? 'eq' : ''} ${has ? '' : 'locked'}`);
         const lv = cat === 'gun' ? save.guns[d.id] : cat === 'sword' ? save.swords[d.id] : undefined;
         row.innerHTML = `<div class="pvbox"></div><div class="rinfo"><div class="nm"><span style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}</span> ${has ? d.name : '???'}${lv ? ` <em>+${lv}</em>` : ''}</div>
-          <div class="hold">${has ? (cat === 'skin' ? (d as SkinDef).desc : (d as GunDef | SwordDef).hold) : '상점에서 구매 가능'}</div></div>
+          <div class="hold">${has ? (cat === 'job' ? jobHtml(d as JobDef) : cat === 'skin' ? (d as SkinDef).desc : (d as GunDef | SwordDef).hold) : '상점에서 구매 가능'}</div></div>
           <div class="eqmark">${d.id === eqId ? '장착 중' : has ? '장착' : ''}</div>`;
         if (has) row.querySelector('.pvbox')!.appendChild(previewCanvas({ cat, id: d.id }));
         else row.querySelector('.pvbox')!.innerHTML = '<div class="lockbox">?</div>';
         if (has)
-          row.onclick = () => {
+          row.onclick = (e) => {
             sfx.ui();
+            const sk = (e.target as HTMLElement).closest<HTMLElement>('[data-s]');
             if (cat === 'gun') save.eq.gun = d.id;
             else if (cat === 'sword') save.eq.sword = d.id;
+            else if (cat === 'job') save.eq.job = d.id;
             else save.eq.skin = d.id;
             persist();
             this.app.refreshDemo();
+            if (cat === 'job') this.app.demoSkill(Number(sk?.dataset.s ?? 0));
             // mark the new pick in place: the list stays where it was scrolled
             list.querySelectorAll<HTMLElement>('.row.eq').forEach((r) => {
               r.classList.remove('eq');
@@ -564,6 +590,7 @@ export class UI {
         list.appendChild(row);
       }
     };
+    fill('job');
     fill('gun');
     fill('sword');
     fill('skin');
@@ -587,7 +614,7 @@ export class UI {
     };
     choices.forEach((u, i) => {
       const lv = upLv[u.id] ?? 0;
-      const c = el('button', `choice t-${u.tag === '총' ? 'gun' : u.tag === '검' ? 'sword' : 'body'}`);
+      const c = el('button', `choice t-${u.tag === '총' ? 'gun' : u.tag === '검' ? 'sword' : u.tag === '술' ? 'job' : 'body'}`);
       const dots = Array.from({ length: u.max }, (_, k) => `<i class="${k < lv ? 'on' : k === lv ? 'next' : ''}"></i>`).join('');
       c.innerHTML = `<div class="key">${i + 1}</div><div class="tg">${u.tag}</div><div class="nm">${u.name}</div><div class="ds">${u.desc}</div><div class="dots">${dots}</div>`;
       c.onclick = () => choose(u);

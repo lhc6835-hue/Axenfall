@@ -131,7 +131,7 @@ export function summarize(s: Partial<Save>, updated?: number): Summary {
 
 /** a fresh install with nothing worth keeping */
 export function isFresh(s: Save) {
-  return s.runs === 0 && Object.keys(s.guns).length <= 1 && Object.keys(s.swords).length <= 1 && s.skins.length <= 1;
+  return s.runs === 0 && Object.keys(s.guns).length <= 1 && Object.keys(s.swords).length <= 1 && s.skins.length <= 1 && (s.jobs ?? []).length <= 1;
 }
 
 async function push(force = false) {

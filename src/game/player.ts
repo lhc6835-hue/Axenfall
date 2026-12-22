@@ -3,7 +3,8 @@ import { TAU, angDiff, clamp, hsv, lerp, rand, spring } from '../engine/math';
 import { sfx } from '../engine/audio';
 import type { Input } from '../engine/input';
 import { drawCube, handColor } from './art';
-import type { GunDef, SkinDef, SwordDef } from './data';
+import { JOBS, type GunDef, type JobDef, type SkinDef, type SwordDef } from './data';
+import { JobCtl } from './jobs';
 import { GunCtl, STOW, SwordCtl } from './weapons';
 import type { Run } from './run';
 
@@ -27,6 +28,9 @@ export class Player {
   gun: GunCtl;
   sword: SwordCtl;
   skin: SkinDef;
+  job: JobCtl;
+  /** height above the floor while a skill carries the cube through the air */
+  lift = 0;
   moveAng = 0;
   ghosts: Ghost[] = [];
   swordAim = 0;
@@ -43,10 +47,11 @@ export class Player {
   carryX = 0;
   carryY = 0;
 
-  constructor(private run: Run, gun: GunDef, gunLvl: number, sword: SwordDef, swordLvl: number, skin: SkinDef) {
+  constructor(private run: Run, gun: GunDef, gunLvl: number, sword: SwordDef, swordLvl: number, skin: SkinDef, job: JobDef = JOBS[0]) {
     this.gun = new GunCtl(gun, gunLvl, run);
     this.sword = new SwordCtl(sword, swordLvl, run);
     this.skin = skin;
+    this.job = new JobCtl(run, this, job);
     this.hp = run.mods.maxHp;
   }
 
@@ -75,6 +80,7 @@ export class Player {
       this.dashCd = 1.1 * Math.max(0.3, run.mods.dashCd);
       this.inv = Math.max(this.inv, 0.22);
       sfx.dash();
+      this.job.onDash();
       run.fx.dust(this.x, this.y + 5, 6, a + Math.PI, 0.8);
     }
     if (this.dashT > 0) {
@@ -139,8 +145,16 @@ export class Player {
       }
     }
     if (input && input.take('reload')) this.gun.startReload();
+    for (let i = 0; i < 2; i++)
+      if (input && input.take(i ? 'skill2' : 'skill1') && !this.dead && !run.over) {
+        if (this.job.ready(i)) {
+          this.job.cast(i, aim);
+          run.coop?.skill(i, aim);
+        } else sfx.deny();
+      }
+    this.job.update(dt);
 
-    const ax = this.x + this.carryX, ay = this.y + this.carryY;
+    const ax = this.x + this.carryX, ay = this.y + this.carryY - this.lift;
     this.sword.bodyAim = this.dead ? null : this.gun.aim;
     // a long gun takes both hands: the blade rides on the body until it is drawn to cut
     this.sword.stowed = this.gun.hold.two;
@@ -176,17 +190,18 @@ export class Player {
     this.ghosts = this.ghosts.filter((g) => g.life > 0);
     this.hurtFlash = Math.max(0, this.hurtFlash - dt);
     this.inv -= dt;
+    this.job.update(dt);
     this.sword.bodyAim = this.dead ? null : this.gun.aim;
     this.sword.stowed = this.gun.hold.two;
     this.sword.hx0 = this.x;
-    this.sword.hy0 = this.y;
+    this.sword.hy0 = this.y - this.lift;
     this.swordAim = swordAim;
-    this.sword.update(dt, this.x, this.y, swordAim, time);
+    this.sword.update(dt, this.x, this.y - this.lift, swordAim, time);
     const sw = this.sword;
     const two = this.gun.hold.two && sw.stowed;
     this.gun.oneHand = two && (sw.busy || sw.drawn);
     this.gun.reaching = two && (sw.pull >= 0 || (sw.sheath >= 0 && sw.sheath < 1));
-    if (!this.dead) this.gun.update(dt, this.x, this.y, spd > 10 ? Math.atan2(this.vy, this.vx) : NaN);
+    if (!this.dead) this.gun.update(dt, this.x, this.y - this.lift, spd > 10 ? Math.atan2(this.vy, this.vx) : NaN);
   }
 
   /** in the lobby the cube attacks by itself */
@@ -225,6 +240,7 @@ export class Player {
     // a carried blade rests without a hand while the gun has both; drawn, it takes the rear hand
     const swordHand = sw.busy || !sw.stowed || sw.drawn;
 
+    this.job.drawWorn(g, this.x, this.y - 1 - this.lift, time, true);
     if (swordBehind) sw.draw(g, hc, time, swordHand);
     if (onBack) sw.drawCarry(g, time);
     // one body, two hands: a blade in hand leaves the gun only one
@@ -232,7 +248,7 @@ export class Player {
     if (!blink) {
       const flashW = this.hurtFlash > 0.15 ? 1 : 0;
       // rising cuts no longer hop the body: the weight goes into the twist instead
-      const hop = 0;
+      const hop = this.lift;
       // the sprung squash: compress along kSqA, bulge across it
       const q = clamp(this.kSq, -0.4, 0.4);
       const ca = Math.abs(Math.cos(this.kSqA)), sa = Math.abs(Math.sin(this.kSqA));
@@ -240,6 +256,7 @@ export class Player {
       const sy = clamp(this.sy * (1 - q * sa + q * 0.6 * ca), 0.55, 1.5);
       drawCube(g, skin, this.x, this.y - 1 - hop, this.size, this.tilt + this.sword.bodyRot + this.kRot, time, sx, sy, flashW);
     }
+    this.job.drawWorn(g, this.x, this.y - 1 - this.lift, time, false);
     this.gun.draw(g, hc, swordHand, time, gunBehind ? 'hands' : 'all');
     if (!swordBehind) sw.draw(g, hc, time, swordHand);
     if (sw.stowed && !onBack) sw.drawCarry(g, time);

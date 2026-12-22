@@ -383,6 +383,128 @@ export const SKINS: SkinDef[] = [
   { id: 'k_aurora', name: '오로라', rarity: 'transcendent', price: 75000, kind: 'galaxy', a: 0x7af6ff, b: 0x0a2a3a, desc: '극지의 하늘을 담은 큐브. 빛의 띠가 흐른다.' },
 ];
 
+// ---------------- jobs ----------------
+export interface SkillDef {
+  name: string;
+  /** one syllable for the HUD slot */
+  icon: string;
+  desc: string;
+  cd: number;
+}
+export interface JobDef {
+  id: string;
+  name: string;
+  rarity: Rarity;
+  price: number;
+  /** main and accent colours of its effects */
+  a: number;
+  b: number;
+  desc: string;
+  trait: { name: string; desc: string };
+  skills: [SkillDef, SkillDef];
+  starter?: boolean;
+}
+
+export const JOBS: JobDef[] = [
+  {
+    id: 'j_merc', name: '용병', rarity: 'common', price: 0, starter: true, a: 0xff9a4a, b: 0xffe0a0, desc: '어떤 전장이든 익숙한 싸움꾼.',
+    trait: { name: '전장의 호흡', desc: '적 10마리를 처치할 때마다 즉시 재장전하고 체력 4 회복' },
+    skills: [
+      { name: '파편 수류탄', icon: '탄', desc: '적이 몰린 곳에 수류탄을 던져 터뜨린다', cd: 9 },
+      { name: '전투 함성', icon: '함', desc: '주변을 밀쳐내고 6초간 연사 +35%, 이동 +20%', cd: 18 },
+    ],
+  },
+  {
+    id: 'j_hunter', name: '사냥꾼', rarity: 'common', price: 420, a: 0x8ad05a, b: 0xe8ffb0, desc: '덫과 화살로 큰 짐승을 쫓는다.',
+    trait: { name: '사냥 본능', desc: '정예와 보스에게 주는 피해 +25%' },
+    skills: [
+      { name: '강철 덫', icon: '덫', desc: '덫 3개를 깐다. 밟은 적은 큰 피해를 입고 묶인다', cd: 10 },
+      { name: '화살비', icon: '우', desc: '적이 몰린 곳에 화살을 쏟아붓는다', cd: 13 },
+    ],
+  },
+  {
+    id: 'j_ninja', name: '닌자', rarity: 'uncommon', price: 1500, a: 0xa884ff, b: 0xf0e8ff, desc: '그림자를 밟고 베어 넘긴다.',
+    trait: { name: '그림자 걸음', desc: '대시 쿨타임 -30%, 대시 직후 1초간 주는 피해 +50%' },
+    skills: [
+      { name: '수리검 난무', icon: '표', desc: '수리검 9개가 적을 꿰뚫고 손으로 돌아온다', cd: 7 },
+      { name: '그림자 일섬', icon: '섬', desc: '적 사이를 연달아 가르고, 한 박자 뒤 모두 베인다 (무적)', cd: 12 },
+    ],
+  },
+  {
+    id: 'j_berserker', name: '광전사', rarity: 'uncommon', price: 1700, a: 0xff4a3a, b: 0xffc08a, desc: '다칠수록 거세진다.',
+    trait: { name: '피의 갈증', desc: '잃은 체력에 비례해 주는 피해 최대 +60%' },
+    skills: [
+      { name: '회오리 베기', icon: '회', desc: '2.2초간 돌며 주변을 베고 탄환을 쳐낸다', cd: 9 },
+      { name: '대지 가르기', icon: '지', desc: '땅을 내리쳐 앞으로 솟는 바위로 적을 기절시킨다', cd: 12 },
+    ],
+  },
+  {
+    id: 'j_alchemist', name: '연금술사', rarity: 'rare', price: 3900, a: 0x7aff6a, b: 0xffe46a, desc: '산성과 황금을 다룬다.',
+    trait: { name: '연쇄 반응', desc: '처치한 적이 20% 확률로 폭발한다' },
+    skills: [
+      { name: '산성 플라스크', icon: '산', desc: '플라스크 3개를 던져 5초간 녹이는 웅덩이를 만든다', cd: 9 },
+      { name: '황금 변환', icon: '금', desc: '주변 적을 2.5초간 황금 조각상으로 만들고 골드를 얻는다', cd: 18 },
+    ],
+  },
+  {
+    id: 'j_paladin', name: '성기사', rarity: 'rare', price: 4200, a: 0xffe08a, b: 0xffffff, desc: '빛으로 지키고 심판한다.',
+    trait: { name: '신성한 가호', desc: '최대 체력 +30, 패리 성공 시 체력 4 회복' },
+    skills: [
+      { name: '심판의 빛', icon: '심', desc: '적 6곳에 빛기둥이 내리꽂혀 기절시킨다', cd: 10 },
+      { name: '성역', icon: '성', desc: '6초간 성역을 편다. 안에서는 받는 피해 -50%, 체력 회복', cd: 20 },
+    ],
+  },
+  {
+    id: 'j_storm', name: '뇌전술사', rarity: 'epic', price: 8800, a: 0x6ac8ff, b: 0xf0faff, desc: '번개가 곁을 떠나지 않는다.',
+    trait: { name: '정전기', desc: '총과 검이 맞을 때 18% 확률로 적 3명에게 연쇄 번개' },
+    skills: [
+      { name: '천벌', icon: '뇌', desc: '벼락 7줄기가 적에게 연달아 떨어진다', cd: 10 },
+      { name: '뇌신 강림', icon: '신', desc: '5초간 가까운 적 3명을 계속 감전시키고 이동 +25%', cd: 20 },
+    ],
+  },
+  {
+    id: 'j_necro', name: '네크로맨서', rarity: 'epic', price: 9500, a: 0x5affa8, b: 0xd8ffe8, desc: '쓰러진 적의 영혼을 거둔다.',
+    trait: { name: '영혼 수확', desc: '처치하면 영혼을 거둔다(최대 12). 영혼 하나당 주는 피해 +1.5%' },
+    skills: [
+      { name: '망자 소환', icon: '망', desc: '망자를 일으켜 12초간 싸우게 한다. 영혼이 많을수록 많이', cd: 14 },
+      { name: '영혼 폭풍', icon: '혼', desc: '거둔 영혼을 모두 풀어 적을 쫓아가 터뜨린다', cd: 11 },
+    ],
+  },
+  {
+    id: 'j_dragoon', name: '용기사', rarity: 'legendary', price: 20000, a: 0xff7a2a, b: 0xffe080, desc: '용의 숨결과 날개를 빌린 창병.',
+    trait: { name: '용의 비늘', desc: '받는 피해 -15%, 피격 시 화염이 터져 나온다' },
+    skills: [
+      { name: '화염 숨결', icon: '염', desc: '1.5초간 바라보는 쪽으로 불을 뿜는다', cd: 10 },
+      { name: '용강', icon: '용', desc: '날아올라 적 한가운데로 떨어지고 땅을 불태운다 (무적)', cd: 14 },
+    ],
+  },
+  {
+    id: 'j_chrono', name: '시간술사', rarity: 'legendary', price: 22000, a: 0x7ae8e0, b: 0xfff0b8, desc: '멈추고, 되감는다.',
+    trait: { name: '가속된 시간', desc: '패리하면 스킬 쿨타임 1초 감소, 퍼펙트는 2.5초' },
+    skills: [
+      { name: '시간 정지', icon: '정', desc: '3초간 적과 탄환을 멈추고, 풀릴 때 한꺼번에 터뜨린다', cd: 22 },
+      { name: '시간 역행', icon: '역', desc: '3초 전 위치와 체력으로 되돌아가며 지나온 길을 터뜨린다', cd: 16 },
+    ],
+  },
+  {
+    id: 'j_blood', name: '혈월의 군주', rarity: 'mythic', price: 48000, a: 0xff2a4a, b: 0xffb0b8, desc: '붉은 달 아래에서 왕이 된다.',
+    trait: { name: '흡혈', desc: '주는 피해의 3%만큼 체력 회복 (초당 최대 6)' },
+    skills: [
+      { name: '핏빛 창', icon: '창', desc: '바닥에서 창이 부채꼴로 솟아 적을 꿰어 묶는다', cd: 9 },
+      { name: '혈월', icon: '월', desc: '6초간 붉은 달이 떠 화면 안 모든 적의 피를 빨아들인다', cd: 24 },
+    ],
+  },
+  {
+    id: 'j_star', name: '별의 인도자', rarity: 'transcendent', price: 95000, a: 0x9a8aff, b: 0x9af6ff, desc: '별을 부르고, 별을 삼킨다.',
+    trait: { name: '별의 축복', desc: '모든 피해 +15%, 스킬 쿨타임 -20%' },
+    skills: [
+      { name: '블랙홀', icon: '흑', desc: '적을 빨아들인 뒤 초신성으로 폭발한다', cd: 15 },
+      { name: '유성우', icon: '유', desc: '유성 16개가 적에게 쏟아진다', cd: 20 },
+    ],
+  },
+];
+export const jobById = (id: string) => JOBS.find((j) => j.id === id) ?? JOBS[0];
+
 export const ENHANCE_MAX = 5;
 export const ENHANCE_BONUS = 0.08;
 
@@ -408,12 +530,14 @@ export interface Mods {
   magnet: number;
   dashCd: number;
   goldMul: number;
+  skillCd: number;
+  skillDmg: number;
 }
 
 export const baseMods = (): Mods => ({
   gunDmg: 1, fireRate: 1, reloadSpd: 1, mag: 1, pierce: 0, crit: 0, extra: 0, ricochet: 0,
   swordDmg: 1, reach: 1, swordCd: 1, parryWin: 0, parryWave: 0, parryReload: 0,
-  speed: 1, maxHp: 100, regen: 0, magnet: 38, dashCd: 1, goldMul: 1,
+  speed: 1, maxHp: 100, regen: 0, magnet: 38, dashCd: 1, goldMul: 1, skillCd: 1, skillDmg: 1,
 });
 
 export interface Upgrade {
@@ -421,7 +545,7 @@ export interface Upgrade {
   name: string;
   desc: string;
   max: number;
-  tag: '총' | '검' | '몸';
+  tag: '총' | '검' | '몸' | '술';
   apply: (m: Mods) => void;
 }
 
@@ -446,6 +570,8 @@ export const UPGRADES: Upgrade[] = [
   { id: 'mn', tag: '몸', name: '자석', desc: '줍기 범위 +35%', max: 3, apply: (m) => (m.magnet *= 1.35) },
   { id: 'dc', tag: '몸', name: '순보', desc: '대시 쿨타임 -18%', max: 3, apply: (m) => (m.dashCd -= 0.18) },
   { id: 'gm', tag: '몸', name: '탐욕', desc: '골드 획득 +20%', max: 3, apply: (m) => (m.goldMul += 0.2) },
+  { id: 'kd', tag: '술', name: '비전 강화', desc: '직업 스킬 피해 +20%', max: 5, apply: (m) => (m.skillDmg += 0.2) },
+  { id: 'kc', tag: '술', name: '명상', desc: '직업 스킬 쿨타임 -10%', max: 4, apply: (m) => (m.skillCd -= 0.1) },
 ];
 
 export const gunLook = (d: GunDef): GunLook => d.look ?? d.kind;

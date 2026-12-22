@@ -687,3 +687,27 @@ button { font-family: inherit; cursor: pointer; }
 .choice:hover { border-color: #b8a8ff; box-shadow: 0 0 18px rgba(138, 122, 255, .25), inset 0 1px 0 rgba(255, 255, 255, .06); }
 .choice .tg { border-radius: 999px; background: rgba(0, 0, 0, .5); }
 .res > div { border-bottom: 1px solid var(--line); }
+
+/* ---------- jobs ---------- */
+.tag.job { color: #d8d2f0; }
+.tag.job i { background: var(--jc); box-shadow: 0 0 6px var(--jc); }
+.choice.t-job .tg { color: #c8a8ff; border: 1px solid #c8a8ff; }
+.grid.jobs { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.jobinfo { display: flex; flex-direction: column; gap: 5px; font-size: 11px; line-height: 1.45; color: #b8b0d8; word-break: keep-all; }
+.jobinfo .trait { margin: 0; padding: 5px 8px; border-left: 2px solid var(--jc); background: rgba(0, 0, 0, .28); border-radius: 0 6px 6px 0; }
+.jobinfo .trait b { display: block; color: var(--jc); font-weight: normal; }
+.jobinfo .sk { display: flex; gap: 8px; align-items: flex-start; text-align: left; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: rgba(0, 0, 0, .28); color: inherit; font: inherit; cursor: pointer; transition: border-color .12s, background .12s; }
+.jobinfo .sk:hover { border-color: var(--jc); background: color-mix(in srgb, var(--jc) 10%, transparent); }
+.jobinfo .sk > i { flex: none; width: 24px; height: 24px; display: grid; place-items: center; font-style: normal; font-size: 13px; color: #fff; border-radius: 6px; border: 1px solid var(--jc); background: color-mix(in srgb, var(--jc) 26%, #0c0a17); }
+.jobinfo .sk b { color: #f0ecff; font-weight: normal; margin-right: 6px; }
+.jobinfo .sk em { font-style: normal; color: #7a70a0; }
+.jobinfo .sk small { display: block; font-size: 11px; color: #a098c4; }
+.row .jobinfo { margin-top: 5px; }
+.tbtn.skill { width: 60px; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; overflow: hidden; border-color: #ffffff33; color: #b8b0d8; }
+.tbtn.skill > * { pointer-events: none; position: relative; }
+.tbtn.skill b { font-size: 18px; font-weight: normal; line-height: 1.1; }
+.tbtn.skill small { font-size: 8px; white-space: nowrap; }
+.tbtn.skill::before { content: ''; position: absolute; inset: 0; background: conic-gradient(rgba(6, 4, 14, .72) calc(var(--cd, 0) * 360deg), transparent 0); }
+.tbtn.skill.ready { color: #fff; border-color: var(--jc); background: color-mix(in srgb, var(--jc) 28%, transparent); box-shadow: 0 0 14px color-mix(in srgb, var(--jc) 45%, transparent); }
+#t-s1 { right: 116px; bottom: 106px; }
+#t-s2 { right: 40px; bottom: 138px; }
