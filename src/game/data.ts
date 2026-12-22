@@ -313,12 +313,12 @@ export const SWORDS: SwordDef[] = [
   {
     id: 's_greatsword', kind: 'greatsword', name: '파성 대검', rarity: 'epic', price: 6900,
     desc: '어깨에 걸쳐 두었다가 내리찍는다. 맞은 적은 멀리 날아간다.', hold: '어깨 걸침 · 양손 내려치기',
-    dmg: 64, reach: 39, arc: 3.4, windup: 0.13, swing: 0.13, hold_: 0.05, recover: 0.32, cooldown: 0.95, parry: 0.22, knock: 300, stop: 0.09, color: 0xb9c3d6,
+    dmg: 51, reach: 39, arc: 3.4, windup: 0.13, swing: 0.1, hold_: 0.05, recover: 0.32, cooldown: 0.78, parry: 0.22, knock: 300, stop: 0.09, color: 0xb9c3d6,
   },
   {
     id: 's_scythe', kind: 'scythe', name: '사신의 낫', rarity: 'legendary', price: 19500,
     desc: '몸을 감아 돌며 주변을 모두 벤다. 모든 방향 패리.', hold: '등 뒤 · 회전 베기',
-    dmg: 46, reach: 42, arc: Math.PI * 2, windup: 0.08, swing: 0.26, hold_: 0.02, recover: 0.25, cooldown: 0.85, parry: 0.24, knock: 160, stop: 0.06, color: 0xc49bff,
+    dmg: 38, reach: 42, arc: Math.PI * 2, windup: 0.08, swing: 0.26, hold_: 0.02, recover: 0.25, cooldown: 0.74, parry: 0.24, knock: 160, stop: 0.06, color: 0xc49bff,
   },
   {
     id: 's_saber', kind: 'saber', name: '기병 세이버', rarity: 'common', price: 280,
@@ -343,7 +343,7 @@ export const SWORDS: SwordDef[] = [
   {
     id: 's_nodachi', kind: 'nodachi', name: '노다치', rarity: 'rare', price: 3400,
     desc: '등에 멘 장도. 어깨 너머로 뽑아 넓게 휩쓴다.', hold: '등 · 어깨 너머 발도',
-    dmg: 40, reach: 44, arc: 4.4, windup: 0.08, swing: 0.13, hold_: 0.08, recover: 0.32, cooldown: 0.95, parry: 0.2, knock: 180, stop: 0.07, color: 0xd6e8ff,
+    dmg: 33, reach: 44, arc: 4.4, windup: 0.08, swing: 0.1, hold_: 0.08, recover: 0.32, cooldown: 0.78, parry: 0.2, knock: 180, stop: 0.07, color: 0xd6e8ff,
   },
   {
     id: 's_twinblade', kind: 'twinblade', name: '쌍날검', rarity: 'rare', price: 3800,
@@ -353,7 +353,7 @@ export const SWORDS: SwordDef[] = [
   {
     id: 's_whip', kind: 'whip', name: '사복검', rarity: 'epic', price: 8800,
     desc: '마디로 갈라진 칼날이 채찍처럼 뻗었다가 다시 맞물린다.', hold: '한 손 · 채찍 베기',
-    dmg: 30, reach: 60, arc: 2.4, windup: 0.07, swing: 0.2, hold_: 0.05, recover: 0.26, cooldown: 0.85, parry: 0.18, knock: 120, stop: 0.055, color: 0x9ff0c8,
+    dmg: 25, reach: 60, arc: 2.4, windup: 0.07, swing: 0.2, hold_: 0.05, recover: 0.26, cooldown: 0.7, parry: 0.18, knock: 120, stop: 0.055, color: 0x9ff0c8,
   },
   {
     id: 's_plasma', kind: 'plasma', name: '플라즈마 블레이드', rarity: 'legendary', price: 21500,
@@ -379,12 +379,12 @@ export const SWORDS: SwordDef[] = [
   {
     id: 's_halberd', kind: 'spear', look: 'halberd', name: '미늘창', rarity: 'rare', price: 3200,
     desc: '도끼날과 창끝을 함께 단 장병기. 장창보다 무겁고 강하다.', hold: '두 손 · 회전 후 찌르기',
-    dmg: 34, reach: 50, arc: 0.6, windup: 0.15, swing: 0.065, hold_: 0.06, recover: 0.22, cooldown: 0.7, parry: 0.21, knock: 200, stop: 0.06, color: 0xd0d6e4,
+    dmg: 30, reach: 50, arc: 0.6, windup: 0.15, swing: 0.065, hold_: 0.06, recover: 0.22, cooldown: 0.62, parry: 0.21, knock: 200, stop: 0.06, color: 0xd0d6e4,
   },
   {
     id: 's_hammer', kind: 'greatsword', look: 'hammer', name: '전쟁 망치', rarity: 'epic', price: 7200,
     desc: '쇠뭉치를 머리 위에서 내려친다. 맞은 적은 아주 멀리 날아간다.', hold: '어깨 걸침 · 양손 내려치기',
-    dmg: 72, reach: 34, arc: 3.0, windup: 0.14, swing: 0.13, hold_: 0.06, recover: 0.34, cooldown: 1.0, parry: 0.22, knock: 460, stop: 0.11, color: 0xa8b0c4,
+    dmg: 53, reach: 34, arc: 3.0, windup: 0.14, swing: 0.1, hold_: 0.06, recover: 0.34, cooldown: 0.82, parry: 0.22, knock: 460, stop: 0.11, color: 0xa8b0c4,
   },
   {
     id: 's_flamberge', kind: 'longsword', look: 'flamberge', name: '플랑베르주', rarity: 'epic', price: 8000,
@@ -399,7 +399,7 @@ export const SWORDS: SwordDef[] = [
   {
     id: 's_glaive', kind: 'scythe', look: 'glaive', name: '달빛 글레이브', rarity: 'legendary', price: 20000,
     desc: '초승달 같은 날을 단 장병기. 몸을 감아 돌며 주변을 벤다.', hold: '등 뒤 · 회전 베기',
-    dmg: 50, reach: 44, arc: Math.PI * 2, windup: 0.08, swing: 0.25, hold_: 0.02, recover: 0.24, cooldown: 0.82, parry: 0.24, knock: 170, stop: 0.06, color: 0x9fd8ff,
+    dmg: 42, reach: 44, arc: Math.PI * 2, windup: 0.08, swing: 0.25, hold_: 0.02, recover: 0.24, cooldown: 0.72, parry: 0.24, knock: 170, stop: 0.06, color: 0x9fd8ff,
   },
   {
     id: 's_void', kind: 'katana', look: 'voidblade', name: '공허의 검', rarity: 'mythic', price: 44000,
@@ -431,7 +431,7 @@ export const SWORDS: SwordDef[] = [
   {
     id: 's_lord', kind: 'greatsword', look: 'lordblade', name: '붉은 군주의 대검', rarity: 'relic', price: 120000, king: 0, boss: 1.5, poise: 1, mend: 3, wave: 0.8, waveKind: 'blocks',
     desc: '벨 때마다 붉은 블록 다섯이 앞으로 줄지어 솟구친다. 패리가 왕의 자세를 한 칸 더 깎는다.', hold: '두 손 · 땅을 여는 일격 · 자세 파괴',
-    dmg: 96, reach: 42, arc: 3.4, windup: 0.12, swing: 0.12, hold_: 0.05, recover: 0.28, cooldown: 0.85, parry: 0.26, knock: 320, stop: 0.09, color: 0xff5a48,
+    dmg: 78, reach: 42, arc: 3.4, windup: 0.12, swing: 0.095, hold_: 0.05, recover: 0.28, cooldown: 0.72, parry: 0.26, knock: 320, stop: 0.09, color: 0xff5a48,
   },
   {
     id: 's_dusk', kind: 'katana', look: 'duskblade', name: '황혼 검객의 태도', rarity: 'relic', price: 120000, king: 1, boss: 1.5, mend: 3, wave: 0.8, waveKind: 'moons',

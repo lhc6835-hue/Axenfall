@@ -1120,7 +1120,7 @@ export class GunCtl {
 // =====================================================================
 // Sword
 // =====================================================================
-type SState = 'rest' | 'windup' | 'swing' | 'hold' | 'recover' | 'deflect';
+type SState = 'rest' | 'windup' | 'swing' | 'hold' | 'recover' | 'ready' | 'deflect';
 
 interface TrailPt { tx: number; ty: number; mx: number; my: number; age: number }
 
@@ -1161,8 +1161,14 @@ interface Move {
   twirlIn?: boolean;
   /** finisher: bigger hit-stop and shake */
   fin?: boolean;
+  /** the cut ends in the ground on the target: it stops dead and kicks back instead of gliding on */
+  slam?: boolean;
+  /** share of the damage dealt by the turns before the last one */
+  pre?: number;
 }
 const S = Math.PI;
+/** a turn and a half that starts overhead and comes down on the target */
+const WHIRL = { span: S * 2 + 2.1, bias: S + 0.6 };
 /** each sword's combo; quick follow-ups walk through it, a pause starts over */
 /**
  * Weapons with their own combo, overriding the one their kind shares. Heavy heads (hammer, axe) are
@@ -1170,23 +1176,94 @@ const S = Math.PI;
  */
 const MOVES_LOOK: Partial<Record<SwordLook, Move[]>> = {
   hammer: [
-    // hoisted overhead, brought straight down onto the target
-    { m: 'arc', dir: 'down', span: 1.9, bias: -0.15, cock: 0.3, rIn: 4, rOut: 10, bulge: 1, tw: 1.1 },
-    // an upward swing back through, head first
-    { m: 'arc', dir: 'up', span: 1.7, bias: -0.1, cock: 0.2, rIn: 5, rOut: 10, bulge: 1 },
-    // the big one: raised high, a pause at the top, then the whole weight comes down
-    { m: 'arc', dir: 'down', span: 2.2, bias: -0.1, cock: 0.55, rIn: 3, rOut: 10, tw: 1.6, ts: 1.15, dmg: 1.8, fin: true },
+    // hoisted overhead, and all of it comes down on the target
+    { m: 'arc', dir: 'down', span: 2.5, bias: 0.55, cock: 0.35, rIn: 3, rOut: 12, bulge: 2, lunge: 1.1, slam: true },
+    // swung back up out of the ground, head first
+    { m: 'arc', dir: 'up', span: 3.2, bias: 0, cock: 0.55, rIn: 5, rOut: 11, bulge: 3, lunge: 0.9, ts: 1.05 },
+    // the head drags the whole body round once, then lands
+    { m: 'arc', dir: 'down', ...WHIRL, cock: 0.4, rIn: 7, rOut: 12, tw: 1.3, ts: 3.4, dmg: 1.8, pre: 0.2, lunge: 1.7, body: true, slam: true, fin: true },
   ],
-  // a square head on a short haft: up, over, and through
+  // a square head on a short haft: two quick knocks, then a long run-up over the shoulder
   mace: [
-    { m: 'arc', dir: 'down', span: 1.8, bias: -0.1, cock: 0.35, rIn: 4, rOut: 9, bulge: 1 },
-    { m: 'arc', dir: 'up', span: 1.8, bias: -0.05, cock: 0.25, rIn: 5, rOut: 9, bulge: 2 },
-    { m: 'arc', dir: 'down', span: 2.2, bias: -0.1, cock: 0.6, rIn: 3, rOut: 10, tw: 1.4, dmg: 1.7, fin: true },
+    { m: 'arc', dir: 'down', span: 2.4, bias: 0.5, cock: 0.3, rIn: 4, rOut: 11, bulge: 2, tw: 0.4, ts: 0.9, lunge: 0.8, slam: true },
+    { m: 'arc', dir: 'up', span: 2.9, bias: 0, cock: 0.25, rIn: 5, rOut: 10, bulge: 3, tw: 0.7, lunge: 0.6 },
+    { m: 'arc', dir: 'down', span: 3.3, bias: 0.95, cock: 0.55, rIn: 2, rOut: 13, bulge: 2, tw: 1.4, ts: 1.4, dmg: 1.7, lunge: 2.2, slam: true, fin: true },
   ],
+  // chop, back-cut, and a turn of the heel into a second chop
   axe: [
-    { m: 'arc', dir: 'down', span: 1.6, bias: -0.1, cock: 0.35, rIn: 5, rOut: 9, bulge: 1 },
-    { m: 'arc', dir: 'alt', span: 1.7, bias: -0.05, cock: 0.25, rIn: 6, rOut: 9, bulge: 2 },
-    { m: 'arc', dir: 'down', span: 2.0, bias: -0.1, cock: 0.6, rIn: 4, rOut: 9, tw: 1.4, dmg: 1.6, fin: true },
+    { m: 'arc', dir: 'down', span: 2.4, bias: 0.5, cock: 0.35, rIn: 4, rOut: 11, bulge: 2, tw: 0.4, ts: 0.9, lunge: 0.9, slam: true },
+    { m: 'arc', dir: 'up', span: 3.0, bias: 0.1, cock: 0.2, rIn: 5, rOut: 11, bulge: 3, tw: 0.7, lunge: 0.6 },
+    { m: 'arc', dir: 'down', ...WHIRL, cock: 0.3, rIn: 6, rOut: 11, tw: 0.9, ts: 3.6, dmg: 1.6, pre: 0.2, lunge: 1.6, body: true, slam: true, fin: true },
+  ],
+  // a stab, a turned wrist, and two crossing cuts
+  tanto: [
+    { m: 'arc', dir: 'rest', span: 2.4, rIn: 6, rOut: 11, bulge: 3, lunge: 0.6 },
+    { m: 'thrust', dir: 'rest', span: 0, ts: 0.9, reach: 1.15, lunge: 1.2 },
+    { m: 'double', dir: 'alt', span: 2.8, rIn: 7, rOut: 11, bulge: 3, ts: 2.4, dmg: 0.65, lunge: 1.2, twirl: 1, fin: true },
+  ],
+  // short and close: stab, cut across, then shoulder in behind a chop
+  gladius: [
+    { m: 'thrust', dir: 'rest', span: 0, ts: 0.8, reach: 1.1, lunge: 1.1 },
+    { m: 'arc', dir: 'alt', span: 2.8, bias: 0.1, rIn: 5, rOut: 10, bulge: 3, tw: 0.7 },
+    { m: 'arc', dir: 'down', span: 2.8, bias: 0.6, cock: 0.4, rIn: 4, rOut: 12, bulge: 2, ts: 1.2, dmg: 1.4, lunge: 1.9, slam: true, fin: true },
+  ],
+  // long waves of fire, each one feeding the next
+  flamberge: [
+    { m: 'arc', dir: 'down', span: 3.4, bias: 0.25, cock: 0.4, rIn: 5, rOut: 11, bulge: 4, lunge: 0.7 },
+    { m: 'arc', dir: 'up', span: 3.5, bias: 0.2, rIn: 6, rOut: 12, bulge: 4, lunge: 0.7 },
+    { m: 'arc', dir: 'down', span: S * 2 + 0.8, cock: 0.4, rIn: 6, rOut: 10, bulge: 3, ts: 2.8, body: true, dmg: 1.4, lunge: 1.2, fin: true },
+  ],
+  // the motor does the work: rip through, rip back, then lean in with everything
+  chainsword: [
+    { m: 'double', dir: 'down', span: 2.9, rIn: 6, rOut: 11, bulge: 3, lunge: 0.8 },
+    { m: 'arc', dir: 'up', span: 3.4, bias: 0.3, rIn: 5, rOut: 12, bulge: 3, ts: 0.8, lunge: 0.7 },
+    { m: 'arc', dir: 'down', ...WHIRL, cock: 0.3, rIn: 6, rOut: 12, ts: 1.8, dmg: 1.5, pre: 0.2, lunge: 1.8, body: true, slam: true, fin: true },
+  ],
+  // a rising crescent, a turn, and the moon brought down
+  glaive: [
+    { m: 'arc', dir: 'up', span: 4.0, bias: 0.4, cock: 0.3, rIn: 4, rOut: 8, bulge: 4, ts: 0.6, lunge: 0.9 },
+    { m: 'arc', dir: 'alt', span: S * 2 + 0.6, rIn: 4, rOut: 6, bulge: 3, body: true, lunge: 0.6 },
+    { m: 'arc', dir: 'down', ...WHIRL, cock: 0.3, rIn: 5, rOut: 10, bulge: 2, ts: 1.4, dmg: 1.4, pre: 0.2, body: true, lunge: 1.8, slam: true, fin: true },
+  ],
+  // hook up, chop down, and the point driven through last
+  halberd: [
+    { m: 'arc', dir: 'up', span: 3.2, bias: 0.2, cock: 0.3, rIn: 3, rOut: 7, bulge: 4, tw: 0.4, ts: 1.7, reach: 0.95, lunge: 0.6 },
+    { m: 'arc', dir: 'down', span: 2.8, bias: 0.6, cock: 0.35, rIn: 2, rOut: 9, bulge: 3, tw: 0.8, ts: 2, reach: 0.95, lunge: 1.1, slam: true },
+    { m: 'thrust', dir: 'rest', span: 0, twirlIn: true, ts: 1.6, reach: 1.2, lunge: 2.4, dmg: 1.3, fin: true },
+  ],
+  // two quick stabs, a turn, and one long lance
+  rimespear: [
+    { m: 'thrust', dir: 'rest', span: 0, ts: 0.9 },
+    { m: 'thrust', dir: 'rest', span: 0, tw: 0.6, ts: 0.9, reach: 1.1, lunge: 1.5 },
+    { m: 'arc', dir: 'up', span: S * 2 + 0.6, rIn: 2, rOut: 4, bulge: 3, ts: 2.8, body: true, reach: 0.9 },
+    { m: 'thrust', dir: 'rest', span: 0, twirlIn: true, ts: 1.6, reach: 1.25, lunge: 2.6, dmg: 1.4, fin: true },
+  ],
+  // blocks do not glide: up, down, and a full turn, each ending in the ground
+  lordblade: [
+    { m: 'arc', dir: 'up', span: 3.6, bias: 0.3, cock: 0.35, rIn: 5, rOut: 12, bulge: 3, lunge: 0.8 },
+    { m: 'arc', dir: 'down', span: 2.9, bias: 0.7, cock: 0.45, rIn: 4, rOut: 12, bulge: 2, lunge: 1.3, slam: true },
+    { m: 'arc', dir: 'down', ...WHIRL, cock: 0.4, rIn: 6, rOut: 13, ts: 3.1, dmg: 1.5, pre: 0.2, lunge: 1.9, body: true, slam: true, fin: true },
+  ],
+  // one draw, then cuts that answer each other faster and faster, and a last one that carries the body past
+  duskblade: [
+    { m: 'arc', dir: 'up', span: 3.7, bias: 0.3, rIn: 6, rOut: 12, bulge: 4, lunge: 0.7, th: 0.5 },
+    { m: 'arc', dir: 'alt', span: 3.3, rIn: 7, rOut: 11, bulge: 3, tw: 0.6, th: 0.3 },
+    { m: 'double', dir: 'alt', span: 3.1, rIn: 7, rOut: 12, bulge: 3, ts: 2.2, tw: 0.6, th: 0.3, dmg: 0.6, lunge: 0.8 },
+    { m: 'arc', dir: 'down', span: 4.4, bias: 0.5, cock: 0.5, rIn: 5, rOut: 13, bulge: 4, ts: 1.5, dmg: 1.75, lunge: 2.8, fin: true },
+  ],
+  // a line drawn down, a line drawn across, a line drawn up; then the whole page is turned
+  originblade: [
+    { m: 'arc', dir: 'down', span: 3.0, bias: 0.4, cock: 0.35, rIn: 5, rOut: 12, bulge: 2, lunge: 0.7 },
+    { m: 'arc', dir: 'alt', span: 3.2, bias: 0.1, rIn: 6, rOut: 12, bulge: 3, tw: 0.7 },
+    { m: 'thrust', dir: 'rest', span: 0, ts: 1.2, reach: 1.25, lunge: 1.5 },
+    { m: 'arc', dir: 'down', ...WHIRL, cock: 0.3, rIn: 6, rOut: 13, ts: 3.2, dmg: 1.4, pre: 0.2, body: true, lunge: 1.6, slam: true, fin: true },
+  ],
+  // light has no weight: long loops and a dart through the middle
+  starblade: [
+    { m: 'arc', dir: 'down', span: 3.6, bias: 0.2, rIn: 6, rOut: 11, bulge: 4, lunge: 0.6 },
+    { m: 'arc', dir: 'up', span: 3.6, bias: 0.2, rIn: 6, rOut: 11, bulge: 4, lunge: 0.6 },
+    { m: 'thrust', dir: 'rest', span: 0, ts: 1.2, reach: 1.25, lunge: 2.2 },
+    { m: 'arc', dir: 'up', span: S * 3, rIn: 6, rOut: 9, bulge: 3, ts: 2.6, body: true, dmg: 1.5, twirl: 1, fin: true },
   ],
 };
 
@@ -1197,9 +1274,9 @@ const MOVES: Record<SwordKind, Move[]> = {
     { m: 'arc', dir: 'up', span: S * 2 + 0.4, rIn: 5, rOut: 6, ts: 2.6, body: true, dmg: 1.3, twirl: 2, fin: true },
   ],
   longsword: [
-    { m: 'arc', dir: 'down', span: 2.6, bias: 0.3, rIn: 6, rOut: 10, bulge: 3, hop: -1 },
-    { m: 'arc', dir: 'up', span: 2.9, bias: 0.5, rIn: 5, rOut: 11, bulge: 3, hop: 1 },
-    { m: 'thrust', dir: 'rest', span: 0, ts: 1.3, reach: 1.35, lunge: 1.6, dmg: 1.4, fin: true, twirl: 1 },
+    { m: 'arc', dir: 'down', span: 3.0, bias: 0.35, cock: 0.4, rIn: 5, rOut: 11, bulge: 3, hop: -1, lunge: 0.7 },
+    { m: 'arc', dir: 'up', span: 3.2, bias: 0.3, rIn: 5, rOut: 12, bulge: 3, hop: 1, lunge: 0.6 },
+    { m: 'thrust', dir: 'rest', span: 0, tw: 1.2, ts: 1.3, reach: 1.35, lunge: 2.4, dmg: 1.4, fin: true, twirl: 1 },
   ],
   rapier: [
     { m: 'thrust', dir: 'rest', span: 0 },
@@ -1208,29 +1285,29 @@ const MOVES: Record<SwordKind, Move[]> = {
     { m: 'thrust', dir: 'rest', span: 0, ts: 1.4, reach: 1.4, lunge: 2.2, dmg: 1.6, fin: true },
   ],
   katana: [
-    { m: 'arc', dir: 'up', span: 3.6, bias: 0.3, rIn: 6, rOut: 11, bulge: 3 },
-    { m: 'arc', dir: 'alt', span: 3.0, rIn: 8, rOut: 10, bulge: 2, tw: 0.6, th: 0.4 },
-    { m: 'arc', dir: 'down', span: S * 2 + 0.8, rIn: 7, rOut: 7, ts: 2.2, body: true, dmg: 1.5, fin: true },
+    { m: 'arc', dir: 'up', span: 3.6, bias: 0.3, rIn: 6, rOut: 12, bulge: 4, lunge: 0.8, th: 0.6 },
+    { m: 'arc', dir: 'alt', span: 3.4, rIn: 7, rOut: 11, bulge: 3, tw: 0.6, th: 0.4, lunge: 0.6 },
+    { m: 'arc', dir: 'down', span: S * 2 + 0.8, cock: 0.4, rIn: 6, rOut: 10, bulge: 3, ts: 3.2, body: true, dmg: 1.5, lunge: 2, fin: true },
   ],
   greatsword: [
-    { m: 'arc', dir: 'down', span: 3.2, bias: 0.6, cock: 0.7, rIn: 5, rOut: 10, bulge: 3, hop: -1 },
-    { m: 'arc', dir: 'up', span: 3.4, bias: 0.4, rIn: 6, rOut: 11, bulge: 2, hop: 1, ts: 1.1 },
-    { m: 'arc', dir: 'down', span: S * 2 + 0.6, rIn: 6, rOut: 6, ts: 2.3, body: true, dmg: 1.5, fin: true },
+    { m: 'arc', dir: 'down', span: 2.9, bias: 0.7, cock: 0.5, rIn: 4, rOut: 12, bulge: 3, hop: -1, lunge: 1.2, slam: true },
+    { m: 'arc', dir: 'up', span: 3.8, bias: 0.2, cock: 0.3, rIn: 5, rOut: 12, bulge: 4, hop: 1, ts: 1.1, lunge: 0.9 },
+    { m: 'arc', dir: 'down', ...WHIRL, cock: 0.4, rIn: 6, rOut: 12, ts: 3.4, body: true, dmg: 1.5, pre: 0.2, lunge: 1.8, slam: true, fin: true },
   ],
   scythe: [
-    { m: 'arc', dir: 'down', span: S * 2 + 0.6, rIn: 4, rOut: 5, body: true },
-    { m: 'arc', dir: 'alt', span: S * 2 + 0.6, rIn: 4, rOut: 5, body: true },
-    { m: 'arc', dir: 'up', span: S * 4 + 0.6, rIn: 5, rOut: 6, ts: 1.7, body: true, dmg: 1.4, fin: true },
+    { m: 'arc', dir: 'down', span: S * 2 + 0.6, cock: 0.4, rIn: 4, rOut: 7, bulge: 3, body: true, lunge: 0.8 },
+    { m: 'arc', dir: 'alt', span: S * 2 + 0.6, cock: 0.3, rIn: 4, rOut: 7, bulge: 3, body: true, lunge: 0.8 },
+    { m: 'arc', dir: 'up', span: S * 4 + 0.6, cock: 0.5, rIn: 5, rOut: 9, bulge: 2, ts: 1.7, body: true, dmg: 1.4, pre: 0.3, lunge: 1.4, fin: true },
   ],
   saber: [
-    { m: 'double', dir: 'down', span: 2.2, rIn: 8, rOut: 9, bulge: 2 },
-    { m: 'arc', dir: 'up', span: 2.8, bias: 0.4, rIn: 6, rOut: 11, bulge: 3, hop: 1, twirl: 1 },
-    { m: 'thrust', dir: 'rest', span: 0, reach: 1.3, lunge: 1.5, dmg: 1.5, fin: true },
+    { m: 'double', dir: 'down', span: 2.7, rIn: 7, rOut: 11, bulge: 3, lunge: 0.6 },
+    { m: 'arc', dir: 'up', span: 3.3, bias: 0.3, rIn: 6, rOut: 12, bulge: 4, hop: 1, twirl: 1, ts: 0.8 },
+    { m: 'thrust', dir: 'rest', span: 0, reach: 1.3, lunge: 2.6, dmg: 1.5, fin: true },
   ],
   cleaver: [
-    { m: 'arc', dir: 'down', span: 1.6, bias: 0.6, cock: 1.0, rIn: 5, rOut: 9, hop: -1 },
-    { m: 'arc', dir: 'alt', span: 1.8, rIn: 6, rOut: 9, bulge: 2 },
-    { m: 'arc', dir: 'down', span: S * 2 + 0.4, rIn: 6, rOut: 6, ts: 2.6, body: true, dmg: 1.6, fin: true },
+    { m: 'arc', dir: 'down', span: 2.3, bias: 0.5, cock: 0.4, rIn: 4, rOut: 11, bulge: 2, hop: -1, lunge: 0.9, slam: true },
+    { m: 'arc', dir: 'down', span: 2.5, bias: 0.55, cock: 0.3, rIn: 4, rOut: 11, bulge: 2, tw: 0.7, lunge: 0.7, slam: true },
+    { m: 'arc', dir: 'up', span: S * 2 + 0.8, rIn: 6, rOut: 9, bulge: 3, ts: 3, body: true, dmg: 1.6, lunge: 1.4, fin: true },
   ],
   katar: [
     { m: 'jabs', dir: 'rest', span: 0 },
@@ -1238,14 +1315,14 @@ const MOVES: Record<SwordKind, Move[]> = {
     { m: 'arc', dir: 'up', span: 2.2, rIn: 4, rOut: 11, bulge: 2, hop: 1, dmg: 1.5, fin: true },
   ],
   spear: [
-    { m: 'thrust', dir: 'rest', span: 0, twirlIn: true },
-    { m: 'arc', dir: 'alt', span: 2.6, rIn: 4, rOut: 6, ts: 1.6, reach: 0.9 },
-    { m: 'arc', dir: 'down', span: S * 2 + 0.6, rIn: 2, rOut: 2, ts: 2.6, body: true, reach: 0.85, dmg: 1.3, fin: true },
+    { m: 'thrust', dir: 'rest', span: 0, twirlIn: true, tw: 0.9, lunge: 1.6 },
+    { m: 'arc', dir: 'alt', span: 3.4, rIn: 3, rOut: 7, bulge: 4, tw: 0.6, ts: 1.8, reach: 0.95, lunge: 0.7 },
+    { m: 'arc', dir: 'down', span: S * 2 + 0.6, rIn: 2, rOut: 5, bulge: 3, tw: 0.6, ts: 3, body: true, reach: 0.95, dmg: 1.3, lunge: 1.2, fin: true },
   ],
   nodachi: [
-    { m: 'arc', dir: 'down', span: 4.4, bias: 0.3, rIn: 6, rOut: 9, bulge: 3 },
-    { m: 'arc', dir: 'up', span: 3.6, rIn: 7, rOut: 10, bulge: 2, hop: 1 },
-    { m: 'arc', dir: 'down', span: S * 2 + 1.0, rIn: 7, rOut: 7, ts: 1.9, body: true, dmg: 1.5, fin: true },
+    { m: 'arc', dir: 'down', span: 4.4, bias: 0.2, cock: 0.4, rIn: 5, rOut: 12, bulge: 4, lunge: 1 },
+    { m: 'arc', dir: 'up', span: 4.2, bias: 0.2, cock: 0.3, rIn: 6, rOut: 12, bulge: 4, hop: 1, lunge: 0.9 },
+    { m: 'arc', dir: 'down', span: S * 2 + 1.2, cock: 0.4, rIn: 6, rOut: 11, bulge: 3, ts: 2.9, body: true, dmg: 1.5, lunge: 2, fin: true },
   ],
   twinblade: [
     { m: 'handspin', dir: 'rest', span: 0 },
@@ -1253,8 +1330,8 @@ const MOVES: Record<SwordKind, Move[]> = {
     { m: 'arc', dir: 'up', span: S * 2 + 0.6, rIn: 3, rOut: 3, ts: 1.4, body: true, dmg: 1.4, fin: true },
   ],
   whip: [
-    { m: 'whip', dir: 'down', span: 2.4 },
-    { m: 'whip', dir: 'alt', span: 2.6 },
+    { m: 'whip', dir: 'down', span: 2.8, bias: 0.3, twirl: 1, lunge: 0.6 },
+    { m: 'whip', dir: 'alt', span: 3, twirl: 1, lunge: 0.6 },
     { m: 'whip', dir: 'up', span: S * 2 + 0.6, ts: 1.6, body: true, dmg: 1.3, fin: true },
   ],
   plasma: [
@@ -1308,6 +1385,17 @@ const SHEATH_T = 0.34;
 const NO_BRASS: Partial<Record<GunLook, true>> = { crossbow: true, harpoon: true, tesla: true, nailgun: true, nova: true, flare: true, leech: true, meteor: true, lord: true, dusk: true, rime: true, origin: true };
 
 const HEAVY: Partial<Record<SwordKind, true>> = { greatsword: true, scythe: true, cleaver: true, nodachi: true };
+/** how much a weapon weighs, 0..1: a heavy one gathers speed late, leans the body more and leaves a longer smear */
+const WEIGHT: Record<SwordKind, number> = {
+  dagger: 0, katar: 0, rapier: 0.05, saber: 0.15, plasma: 0.1, longsword: 0.35, katana: 0.25, twinblade: 0.3, whip: 0.3,
+  spear: 0.45, cleaver: 0.65, scythe: 0.7, nodachi: 0.75, greatsword: 1,
+};
+/** kinds that keep turning the same way to get back to the start of the next cut, instead of being lifted back */
+const WHEEL: Partial<Record<SwordKind, true>> = { scythe: true, greatsword: true, nodachi: true, saber: true, plasma: true, spear: true };
+/** heavy heads are always hoisted straight back up */
+const HOIST: Partial<Record<SwordLook, true>> = { hammer: true };
+/** how far along a cut is at time u: weight holds it back at first, then it whips through and glides out */
+const whipIn = (u: number, w: number) => 1 - (1 - u ** (1.15 + w * 0.75)) ** 4;
 const WHIP_N = 10;
 
 export class SwordCtl {
@@ -1334,6 +1422,30 @@ export class SwordCtl {
   sheath = -1;
   /** the pose a windup starts from when it is not the rest pose (after a pull, or a cancelled sheathe) */
   private fromPose: { ang: number; hand: number; dist: number } | null = null;
+  /** 0..1 along the way from the end of one cut to the coil of the next */
+  private flow = 0;
+  private flowT = 0.3;
+  /** which side the next cut will come from, once the blade has turned over on its way there */
+  private nextSide = 1;
+  private coiled = 0;
+  private lastDouble = false;
+  /** the pose the blade is coming home from after a combo, and how far it has come */
+  private homeFrom: { ang: number; hand: number; dist: number } | null = null;
+  private home = 1;
+  /** the body winds up against the cut and goes with it */
+  lean = 0;
+  /** the body drops back while the blade is coiled and drives forward with the cut (px along the aim) */
+  surge = 0;
+  private flowFrom = { ang: 0, hand: 0, dist: 8 };
+  private flowD = 0;
+  private flowGoal = 0;
+  /** how far the last cut's momentum carries the blade on before it gathers for the next */
+  private flowGlide = 0;
+  private flowWait = 0;
+  /** damage share while a whirl still has a turn to go, and the arc its last turn will cover */
+  private early: { k: number; lo: number; hi: number } | null = null;
+  /** the last blade pose that left a trail, for filling the gap a fast cut leaves between two frames */
+  private smear: { ang: number; hand: number; dist: number } | null = null;
   private lastHand = 0;
   private lastDist = 8;
   /** the blade is on the body right now */
@@ -1396,6 +1508,33 @@ export class SwordCtl {
   get busy() {
     return this.state !== 'rest';
   }
+  /** in the middle of a cut (not just holding the blade ready for the next one) */
+  get cutting() {
+    return this.busy && this.state !== 'ready';
+  }
+  private get weight() {
+    return WEIGHT[this.def.kind];
+  }
+  private get list() {
+    return MOVES_LOOK[swordLook(this.def)] ?? MOVES[this.def.kind];
+  }
+  /** which side a cut starts from */
+  private sideOf(mv: Move, a: number, prev: number) {
+    const face = Math.abs(Math.cos(a)) > 0.2 ? (Math.cos(a) >= 0 ? 1 : -1) : this.facing;
+    if (mv.dir === 'up') return face;
+    if (mv.dir === 'down') return -face;
+    if (mv.dir === 'alt') return -prev;
+    return angDiff(a, this.restPose(0).ang) >= 0 ? 1 : -1;
+  }
+  /** the pose a cut is let go from, relative to nothing: absolute angles for aim a */
+  private coil(mv: Move, side: number, a: number): { ang: number; hand: number; dist: number } {
+    if (mv.m === 'thrust') return { ang: a, hand: a + 0.2 * side, dist: -2 - 2 * (mv.lunge ? 1 : 0) };
+    if (mv.m === 'jabs') return { ang: a, hand: a + 0.3, dist: 3 };
+    if (mv.m === 'handspin') return { ang: a + side * Math.PI * 0.5, hand: a, dist: 9 };
+    const from = side * (mv.span * 0.5 + (mv.bias ?? 0) + (mv.span < 6 ? 0.15 : 0));
+    const cock = from + side * (mv.cock ?? (HEAVY[this.def.kind] ? 0.6 : 0.35));
+    return { ang: a + cock, hand: a + cock * (mv.span >= 6 ? 1 : 0.6), dist: mv.rIn ?? (this.def.kind === 'scythe' ? 4 : 8) };
+  }
   reach() {
     return this.def.reach * this.run.mods.reach;
   }
@@ -1407,7 +1546,7 @@ export class SwordCtl {
   }
   private dur(k: 'w' | 's' | 'h' | 'r') {
     const d = this.def, m = this.move;
-    if (k === 'w') return d.windup * (m.tw ?? 1);
+    if (k === 'w') return Math.max(0.017, d.windup * (m.tw ?? 1) * (1 - 0.45 * this.coiled));
     if (k === 's') return d.swing * (m.ts ?? 1);
     if (k === 'h') return d.hold_ * (m.th ?? 1);
     return d.recover * (m.tr ?? 1);
@@ -1415,12 +1554,15 @@ export class SwordCtl {
 
   /** start an attack toward angle a */
   attack(a: number) {
-    const canCancel = this.state === 'rest' || this.state === 'recover' || (this.state === 'deflect' && this.t > 0.1);
+    const canCancel = this.state === 'rest' || this.state === 'recover' || this.state === 'ready' || (this.state === 'deflect' && this.t > 0.1);
     if (this.cd > 0 || !canCancel) return false;
-    const list = MOVES_LOOK[swordLook(this.def)] ?? MOVES[this.def.kind];
+    const list = this.list;
     // keep the combo going on quick follow-ups, start over after a pause
-    this.comboIdx = this.sinceAttack < 0.75 ? (this.comboIdx + 1) % list.length : 0;
+    const linked = this.state === 'recover' || this.state === 'ready';
+    this.comboIdx = linked || this.sinceAttack < 0.75 ? (this.comboIdx + 1) % list.length : 0;
     const mv = list[this.comboIdx];
+    // already coiled: the cut leaves at once
+    this.coiled = linked ? clamp(this.flow, 0, 1) : 0;
     this.move = mv;
     this.aim = a;
     this.state = 'windup';
@@ -1428,12 +1570,10 @@ export class SwordCtl {
     const fin = !!mv.fin;
     this.cd = this.def.cooldown * Math.max(0.35, this.run.mods.swordCd) * (fin ? 1.25 : 1);
     // which way the blade travels on screen
-    const face = Math.abs(Math.cos(a)) > 0.2 ? (Math.cos(a) >= 0 ? 1 : -1) : this.facing;
-    const restSide = angDiff(a, this.restPose(0).ang) >= 0 ? 1 : -1;
-    if (mv.dir === 'up') this.side = face;
-    else if (mv.dir === 'down') this.side = -face;
-    else if (mv.dir === 'alt') this.side = -this.side;
-    else this.side = restSide;
+    this.side = this.sideOf(mv, a, this.lastDouble ? -this.side : this.side);
+    this.lastDouble = mv.m === 'double';
+    this.early = null;
+    this.smear = null;
     this.sinceAttack = 0;
     this.combo++;
     this.hit.clear();
@@ -1447,7 +1587,9 @@ export class SwordCtl {
     this.sheathClick = false;
     this.step = -1;
     const k = this.def.kind;
-    this.fromPose = null;
+    // a cut always starts from where the blade is, never from where it ought to be
+    this.fromPose = linked || this.home < 1 ? { ang: this.ang, hand: this.lastHand, dist: this.lastDist } : null;
+    this.home = 1;
     if (this.carried) {
       // reach back and draw it out before the cut
       this.drawn = true;
@@ -1458,7 +1600,7 @@ export class SwordCtl {
       this.sheath = -1;
       this.fromPose = { ang: this.ang, hand: this.lastHand, dist: this.lastDist };
     }
-    if (HEAVY[k] || mv.hop === -1) this.squash = 1;
+    if ((HEAVY[k] || mv.hop === -1) && !linked) this.squash = 1;
     if (swordLook(this.def) === 'plasma' && this.ext < 0.5) sfx.foley('ignite', 0.5, 1.2);
     if (mv.twirlIn) sfx.spin();
     return true;
@@ -1626,7 +1768,7 @@ export class SwordCtl {
     this.sinceFlip += dt;
     this.sinceAttack += dt;
     const c = Math.cos(faceAim);
-    if (!this.busy && this.sinceFlip > 0.25 && ((this.facing > 0 && c < -0.3) || (this.facing < 0 && c > 0.3))) {
+    if (!this.cutting && this.sinceFlip > 0.25 && ((this.facing > 0 && c < -0.3) || (this.facing < 0 && c > 0.3))) {
       this.facing = -this.facing;
       this.sinceFlip = 0;
     }
@@ -1655,6 +1797,7 @@ export class SwordCtl {
     const k = def.kind;
     const mv = this.move;
     const mo = mv.m;
+    const st0 = this.state;
     const rest = this.restPose(time);
     const [from, to] = this.path();
     const end = this.endRel();
@@ -1681,6 +1824,21 @@ export class SwordCtl {
         this.ext = Math.max(0, this.ext - dt * 6);
         this.bodyRot += angDiff(this.bodyRot, 0) * Math.min(1, dt * 14);
         if (!this.stowed) this.drawn = false;
+        if (this.home < 1 && this.homeFrom) {
+          // the combo is over: back to guard, with weight, not a snap
+          this.home = Math.min(1, this.home + dt / (0.24 + this.weight * 0.14));
+          const e = ease.inOutCubic(this.home), h = this.homeFrom;
+          absAng = lerpAng(h.ang, rest.ang, e);
+          absHand = lerpAng(h.hand, rest.hand, e);
+          dist = lerp(h.dist, rest.dist, e);
+          if (SAYA[k] && this.home > 0.92 && !this.sheathClick) {
+            this.sheathClick = true;
+            sfx.sheathe();
+            const [sx, sy] = this.sheathMouth(px, py);
+            this.run.fx.flare(sx, sy, 3, 0xfff0c0, 0.06);
+          }
+          break;
+        }
         if (this.drawn && this.sheath < 0 && this.sinceAttack > 1.1 && !SAYA[k]) this.sheath = 0;
         if (this.sheath >= 0) {
           this.sheath = Math.min(1, this.sheath + dt / SHEATH_T);
@@ -1724,31 +1882,18 @@ export class SwordCtl {
         }
         const W = this.dur('w');
         const u = ease.outCubic(clamp(this.t / W, 0, 1));
-        if (mo === 'thrust') {
-          absAng = mv.twirlIn ? rest.ang + (angDiff(rest.ang, this.aim) + this.side * TAU) * u : lerpAng(rest.ang, this.aim, u);
-          absHand = lerpAng(rest.hand, this.aim + 0.2 * this.side, u);
-          dist = lerp(rest.dist, 3.5, u);
-        } else if (mo === 'jabs') {
-          absAng = lerpAng(rest.ang, this.aim, u);
-          absHand = lerpAng(rest.hand, this.aim + 0.3, u);
-          dist = lerp(rest.dist, 4, u);
-        } else if (mo === 'handspin') {
-          absAng = lerpAng(rest.ang, this.aim + from, u);
-          absHand = lerpAng(rest.hand, this.aim, u);
-          dist = lerp(rest.dist, 9, u);
-        } else {
-          // pull back past the start of the cut: the coil before the release
-          const cock = from + this.side * (mv.cock ?? (HEAVY[k] ? 0.6 : 0.35));
-          absAng = lerpAng(rest.ang, this.aim + cock, u);
-          absHand = lerpAng(rest.hand, this.aim + cock * (spinning ? 1 : 0.6), u);
-          dist = lerp(rest.dist, rIn, u);
-        }
+        // pull back past the start of the cut: the coil before the release
+        const c = this.coil(mv, this.side, this.aim);
+        const d = angDiff(rest.ang, c.ang);
+        absAng = rest.ang + (mv.twirlIn && this.coiled < 0.5 ? d + this.side * TAU : d) * u;
+        absHand = lerpAng(rest.hand, c.hand, u);
+        dist = lerp(rest.dist, c.dist, u);
         if (k === 'plasma') this.ext = Math.max(this.ext, u);
         if (advance('swing', W)) {
           this.fromPose = null;
           sfx.swing(swordLook(def), !!mv.fin);
           this.prevRel = stabbing ? 0 : from;
-          this.lunge = mv.lunge ?? (k === 'spear' ? 1.3 : k === 'rapier' ? 1 : mo === 'jabs' ? 0.5 : HEAVY[k] ? 0.6 : 0.35);
+          this.lunge = mv.lunge ?? (k === 'spear' ? 1.4 : k === 'rapier' ? 1.3 : mo === 'jabs' ? 0.9 : HEAVY[k] ? 0.8 : 0.5);
           if (mv.hop === 1) this.hop = 1;
           if (mo === 'whip') this.resetChain();
           if (this.run.player && !this.puppet) this.run.player.swingFeel(this.aim, this.side, !!HEAVY[k], !!mv.fin);
@@ -1771,7 +1916,7 @@ export class SwordCtl {
           const e = ease.outExpo(u);
           absAng = this.aim;
           absHand = this.aim + 0.2 * this.side * (1 - e);
-          dist = lerp(3.5, thrustDist, e);
+          dist = lerp(this.coil(mv, this.side, this.aim).dist, thrustDist, e);
           this.sweepThrust(px, py, reach * (0.4 + 0.6 * e), this.aim);
         } else if (mo === 'jabs') {
           const j = Math.min(2, Math.floor(u * 3));
@@ -1800,6 +1945,7 @@ export class SwordCtl {
           this.sweepAround(px + Math.cos(this.aim) * 9, py + Math.sin(this.aim) * 9, reach, px, py);
         } else {
           let rel: number;
+          const w = this.weight;
           if (mo === 'double') {
             const back = u >= 0.5;
             const step = back ? 1 : 0;
@@ -1811,23 +1957,26 @@ export class SwordCtl {
                 sfx.swing(swordLook(def));
               }
             }
-            rel = back ? lerp(to, from, ease.outQuart((u - 0.5) * 2)) : lerp(from, to, ease.outQuart(u * 2));
+            rel = back ? lerp(to, from, whipIn((u - 0.5) * 2, w)) : lerp(from, to, whipIn(u * 2, w));
           } else {
             // fast attack, long follow-through; spins carry an even speed so they read as one motion
-            rel = lerp(from, to, spinning ? ease.inOutSine(u) * 0.35 + ease.outCubic(u) * 0.65 : ease.outQuart(u));
+            rel = lerp(from, to, spinning ? ease.inOutSine(u) * (0.35 + w * 0.3) + ease.outCubic(u) * (0.65 - w * 0.3) : whipIn(u, w));
             // a fresh cut every full turn of a spin
             if (spinning) {
-              const turn = Math.floor(Math.abs(rel - from) / TAU);
+              const turn = Math.floor(Math.abs(rel - from) / TAU), last = Math.floor((mv.span - 0.01) / TAU);
+              const edge = from - this.side * last * TAU;
+              this.early = mv.pre !== undefined && turn < last ? { k: mv.pre, lo: Math.min(edge, to) - 0.22, hi: Math.max(edge, to) + 0.22 } : null;
               if (turn !== this.step) {
                 if (this.step >= 0) {
                   this.hit.clear();
+                  this.run.player && !this.puppet && this.run.player.turnFeel();
                   sfx.swing(swordLook(def));
                 }
                 this.step = turn;
               }
             }
           }
-          const handRel = mo === 'double' ? rel * 0.65 : spinning ? rel : lerp(from * 0.65, to * 0.65, ease.outCubic(u));
+          const handRel = mo === 'double' ? rel * 0.65 : spinning ? rel : lerp(from * 0.65, to * 0.65, lerp(ease.outCubic(u), whipIn(u, w), 0.5 + w * 0.5));
           absAng = this.aim + rel;
           absHand = this.aim + handRel;
           // elliptical hand path: in close at the start, out at the end, bulging mid-cut
@@ -1852,45 +2001,44 @@ export class SwordCtl {
           absHand = this.aim;
           dist = 9;
         } else {
-          // overshoot and settle back a touch
           const H = this.dur('h');
-          const settle = Math.sin(clamp(this.t / Math.max(0.001, H), 0, 1) * Math.PI) * 0.12 * this.side;
-          absAng = this.aim + end + settle;
-          absHand = this.aim + (spinning ? end : end * 0.65);
+          // a slam stops dead and kicks back out of the ground; anything else is still gliding on
+          const way = mo === 'double' ? 1 : -1;
+          const go = mv.slam ? this.side * 0.2 * Math.abs(Math.sin(this.t * 34)) * Math.exp(-this.t * 16) : way * this.side * (0.12 + this.weight * 0.3) * ease.outCubic(clamp(this.t / Math.max(0.001, H), 0, 1));
+          absAng = this.aim + end + go;
+          absHand = this.aim + (spinning ? end : end * 0.65) + go * 0.5;
           dist = rOut;
         }
-        advance('recover', this.dur('h'));
+        if (advance('recover', this.dur('h'))) this.startFlow({ ang: absAng, hand: absHand, dist }, wantAim);
         break;
       }
-      case 'recover': {
-        const R = this.dur('r');
-        const u = clamp(this.t / R, 0, 1);
-        const e = ease.inOutCubic(u);
-        // a flourish: the blade turns over in the hand on the way back to guard
-        const twirl = ((mv.twirl ?? (k === 'dagger' ? 1 : 0)) * TAU * this.side * -1) * ease.outCubic(u);
-        if (stabbing) {
-          absAng = lerpAng(this.aim, rest.ang, e) + twirl;
-          absHand = lerpAng(this.aim + 0.2 * this.side, rest.hand, e);
-          dist = lerp(mo === 'jabs' ? 5 : thrustDist, rest.dist, e);
-        } else if (mo === 'handspin') {
-          absAng = lerpAng(this.aim + end + this.side * u * 1.5, rest.ang, e);
-          absHand = lerpAng(this.aim, rest.hand, e);
-          dist = lerp(9, rest.dist, e);
-        } else {
-          absAng = lerpAng(this.aim + end, rest.ang, e) + twirl;
-          absHand = lerpAng(this.aim + (spinning ? end : end * 0.65), rest.hand, e);
-          dist = lerp(rOut, rest.dist, e);
-          if (SAYA[k] && u > 0.92 && !this.sheathClick) {
-            this.sheathClick = true;
-            sfx.sheathe();
-            const [sx, sy] = this.sheathMouth(px, py);
-            this.run.fx.flare(sx, sy, 3, 0xfff0c0, 0.06);
-          }
-        }
+      case 'recover':
+      case 'ready': {
+        // no going back to guard between cuts: the blade runs on into the coil of the next one
+        const R = this.dur('r'), next = this.list[(this.comboIdx + 1) % this.list.length];
+        const c = this.coil(next, this.nextSide, wantAim);
+        this.flow += dt / this.flowT;
+        this.flowD += angDiff(this.flowGoal, c.ang);
+        this.flowGoal = c.ang;
+        // a slam sits in the ground for a beat, then is torn out of it
+        const f = clamp((this.flow - this.flowWait) / (1 - this.flowWait), 0, 1), e = ease.outQuad(f) * 0.35 + ease.inOutSine(f) * 0.65, F = this.flowFrom;
+        // held a moment longer, it only winds up tighter
+        const tight = next.m === 'arc' || next.m === 'double' || next.m === 'whip' ? this.nextSide * 0.14 * ease.outQuad(clamp((this.flow - 1) * this.flowT * 5, 0, 1)) : 0;
+        const glide = this.flowGlide * Math.sin(Math.PI * f ** 0.65);
+        absAng = F.ang + this.flowD * e + tight + glide;
+        absHand = lerpAng(F.hand, c.hand, e) + glide * 0.55;
+        dist = lerp(F.dist, c.dist, e) - Math.sin(e * Math.PI) * 1.5;
         this.bodyRot += angDiff(this.bodyRot, 0) * Math.min(1, dt * 16);
-        if (k === 'plasma') this.ext = 1 - seg(u, 0.25, 0.8);
-        if (mo === 'whip') this.ext = 1 - ease.inOutCubic(seg(u, 0, 0.7));
-        if (advance('rest', R)) this.t = 0;
+        if (k === 'plasma') this.ext = 1;
+        // the whip is drawn half in and swung overhead while it waits
+        if (mo === 'whip') this.ext = Math.max(1 - ease.inOutCubic(seg(f, 0, 0.45)), 0.42 * Math.sin(Math.PI * Math.min(1, f + 0.12)));
+        if (this.state === 'recover') advance('ready', R);
+        else if ((this.flow - 1) * this.flowT > 0.16) {
+          this.state = 'rest';
+          this.t = 0;
+          this.homeFrom = { ang: absAng, hand: absHand, dist };
+          this.home = 0;
+        }
         break;
       }
       case 'deflect': {
@@ -1915,12 +2063,14 @@ export class SwordCtl {
         if (k === 'plasma') this.ext = 1 - seg(T / D, 0.7, 1);
         if (T >= D) {
           this.state = 'rest';
+          this.home = 1;
           this.t = 0;
         }
         break;
       }
     }
 
+    this.bodyWork(dt, mv, wantAim);
     this.ang = absAng;
     this.lastHand = absHand;
     this.lastDist = dist;
@@ -1940,14 +2090,16 @@ export class SwordCtl {
 
     for (const tr of [this.trail, this.trail2]) {
       for (const p of tr) p.age += dt;
-      while (tr.length && tr[0].age > 0.11) tr.shift();
+      while (tr.length && tr[0].age > this.trailLife) tr.shift();
     }
     const moving =
       this.state === 'swing' ||
       (this.state === 'hold' && this.t < 0.03) ||
-      (this.state === 'recover' && this.t < this.dur('r') * 0.6 && ((mv.twirl ?? 0) > 0 || k === 'dagger')) ||
+      ((this.state === 'recover' || this.state === 'ready') && this.flow < 0.6 && ((mv.twirl ?? 0) > 0 || k === 'dagger')) ||
       (this.state === 'deflect' && this.t > 0.14 && this.t < this.defDur * 0.8);
-    if (moving) {
+    // the frame it is let go: the curve starts at the coil
+    if (st0 === 'windup' && this.state === 'swing') this.smear = { ang: this.coil(mv, this.side, this.aim).ang, hand: absHand, dist };
+    else if (moving) {
       const ca = Math.cos(this.ang), sa = Math.sin(this.ang);
       if (mo === 'whip' && this.chain.length && this.state !== 'deflect') {
         const tip = this.chain[WHIP_N - 1], mid = this.chain[WHIP_N - 4];
@@ -1955,10 +2107,66 @@ export class SwordCtl {
       } else {
         const L = BLADE_LEN[swordLook(this.def)] * (k === 'scythe' ? 1.1 : 1);
         const tip = k === 'scythe' ? L + 2 : L;
-        this.trail.push({ tx: this.hx + ca * tip, ty: this.hy + sa * tip, mx: this.hx + ca * L * 0.6, my: this.hy + sa * L * 0.6, age: 0 });
-        if (k === 'twinblade') this.trail2.push({ tx: this.hx - ca * tip, ty: this.hy - sa * tip, mx: this.hx - ca * L * 0.6, my: this.hy - sa * L * 0.6, age: 0 });
+        // a fast cut covers a quarter turn between two frames: fill in the curve it took
+        const p0 = this.smear, n = p0 ? Math.min(16, Math.floor(Math.abs(absAng - p0.ang) / 0.16)) : 0;
+        for (let i = 1; i < n && p0; i++) {
+          const q = i / n, a2 = lerp(p0.ang, absAng, q), h2 = lerpAng(p0.hand, absHand, q), d2 = lerp(p0.dist, dist, q), c2 = Math.cos(a2), s2 = Math.sin(a2), hx = px + Math.cos(h2) * d2, hy = py + Math.sin(h2) * d2, age = dt * (1 - q);
+          this.trail.push({ tx: hx + c2 * tip, ty: hy + s2 * tip, mx: hx + c2 * L * 0.45, my: hy + s2 * L * 0.45, age });
+          if (k === 'twinblade') this.trail2.push({ tx: hx - c2 * tip, ty: hy - s2 * tip, mx: hx - c2 * L * 0.45, my: hy - s2 * L * 0.45, age });
+        }
+        this.smear = { ang: absAng, hand: absHand, dist };
+        this.trail.push({ tx: this.hx + ca * tip, ty: this.hy + sa * tip, mx: this.hx + ca * L * 0.45, my: this.hy + sa * L * 0.45, age: 0 });
+        if (k === 'twinblade') this.trail2.push({ tx: this.hx - ca * tip, ty: this.hy - sa * tip, mx: this.hx - ca * L * 0.45, my: this.hy - sa * L * 0.45, age: 0 });
       }
     }
+  }
+
+  /** the cut is spent: set out for the start of the next one */
+  private startFlow(from: { ang: number; hand: number; dist: number }, aim: number) {
+    const k = this.def.kind, look = swordLook(this.def), mv = this.move, next = this.list[(this.comboIdx + 1) % this.list.length];
+    const dbl = mv.m === 'double', way = dbl ? this.side : -this.side;
+    this.nextSide = this.sideOf(next, aim, dbl ? -this.side : this.side);
+    const c = this.coil(next, this.nextSide, aim);
+    let d = angDiff(from.ang, c.ang);
+    // blades with some run in them come round the long way, still turning as they were
+    if (WHEEL[k] && !HOIST[look] && mv.m !== 'thrust' && Math.abs(d) > 1.2 && Math.sign(d) !== way) d += way * TAU;
+    d += way * TAU * (mv.twirl ?? (k === 'dagger' ? 1 : 0));
+    if (next.twirlIn) d += (Math.sign(d) || way) * TAU;
+    this.flowFrom = from;
+    this.flowGlide = mv.slam || mv.m === 'thrust' || mv.m === 'jabs' ? -way * 0.25 : way * (0.6 + this.weight * 0.45) * clamp(1.3 - Math.abs(d) / 3, 0.15, 1);
+    this.flowD = d;
+    this.flowGoal = c.ang;
+    this.flowWait = mv.slam ? 0.1 + this.weight * 0.12 : 0;
+    this.flow = 0;
+    // arrive just as the next cut may be made
+    this.flowT = clamp(this.cd - 0.02, Math.max(0.09, this.dur('r') * 0.6), 0.7);
+  }
+
+  /** the body behind the blade: it winds up against the cut, then goes with it */
+  private bodyWork(dt: number, mv: Move, wantAim: number) {
+    const w = 0.55 + this.weight * 0.75, stab = mv.m === 'thrust' || mv.m === 'jabs', face = Math.cos(this.aim) >= 0 ? 1 : -1;
+    let lean = 0, surge = 0, rate = 14;
+    if (this.state === 'windup') {
+      lean = stab ? -face * 0.14 * w : this.side * 0.24 * w;
+      surge = -1.6 * w;
+      rate = 30;
+    } else if (this.state === 'swing' || this.state === 'hold') {
+      lean = stab ? face * 0.2 * w : -this.side * 0.26 * w;
+      surge = (mv.fin ? 3.6 : 2.4) * w;
+      rate = 34;
+    } else if (this.state === 'recover' || this.state === 'ready') {
+      const next = this.list[(this.comboIdx + 1) % this.list.length], q = ease.inOutSine(clamp(this.flow, 0, 1));
+      const f2 = Math.cos(wantAim) >= 0 ? 1 : -1, coil = next.m === 'thrust' || next.m === 'jabs' ? -f2 * 0.1 * w : this.nextSide * 0.17 * w;
+      lean = coil * q;
+      surge = -1.2 * w * q;
+    }
+    if (mv.body && this.state === 'swing') lean = 0;
+    this.lean += (lean - this.lean) * Math.min(1, dt * rate);
+    this.surge += (surge - this.surge) * Math.min(1, dt * rate);
+  }
+
+  private get trailLife() {
+    return 0.1 + this.weight * 0.06;
   }
 
   // ---------------- whip chain ----------------
@@ -2006,18 +2214,20 @@ export class SwordCtl {
     const fx = this.run.fx;
     const k = def.kind;
     const mv = this.move;
-    if ((k === 'greatsword' || k === 'cleaver') && mv.dir === 'down' && mv.span < 6) {
-      const big = mv.fin && swordLook(def) === 'hammer';
-      const a = this.aim + this.endRel();
-      const r = this.reach() * 0.85;
-      const x = px + Math.cos(a) * r, y = py + Math.sin(a) * r;
-      fx.dust(x, y, k === 'cleaver' ? 6 : 10);
-      fx.ring(x, y, 3, big ? 34 : k === 'cleaver' ? 12 : 18, big ? 0.4 : 0.3, 0xc8b8a0, big ? 3 : 2, 0.6);
-      if (big) fx.ring(x, y, 2, 20, 0.25, 0xffffff, 2, 0.6);
-      fx.shards(x, y, k === 'cleaver' ? 4 : 6, 0x6a6278, 0x3a3448, 0.8);
-      this.run.shake(big ? 6 : k === 'cleaver' ? 2 : 3);
-      if (big) sfx.cue('weapon_quake');
-      else sfx.cue('weapon_thud', k === 'greatsword' ? 1 : 0.7, k === 'greatsword' ? 0.9 : 1.15);
+    if (mv.slam) {
+      const w = this.weight, big = !!mv.fin;
+      const a = this.aim + this.endRel(), r = this.reach() * (mv.reach ?? 1) * 0.85;
+      const x = px + Math.cos(a) * r, y = py + Math.sin(a) * r, R = (12 + w * 10) * (big ? 1.6 : 1);
+      fx.dust(x, y, Math.round((4 + w * 6) * (big ? 1.5 : 1)));
+      fx.ring(x, y, 3, R, big ? 0.36 : 0.26, 0xc8b8a0, big ? 3 : 2, 0.6);
+      if (big) fx.ring(x, y, 2, R * 0.6, 0.22, 0xffffff, 2, 0.6);
+      fx.shards(x, y, Math.round((3 + w * 4) * (big ? 1.5 : 1)), 0x6a6278, 0x3a3448, big ? 1.1 : 0.8);
+      if (!this.puppet) {
+        this.run.shake((1.5 + w * 2) * (big ? 1.7 : 1));
+        this.run.camKick(a, (1 + w) * (big ? 1.8 : 1));
+      }
+      if (big && swordLook(def) === 'hammer') sfx.cue('weapon_quake');
+      else sfx.cue('weapon_thud', 0.55 + w * 0.45, (1.25 - w * 0.35) * (big ? 0.88 : 1));
     }
     if ((k === 'katana' || k === 'nodachi' || k === 'plasma') && mv.span < 6) {
       const [from, to] = this.path();
@@ -2050,7 +2260,10 @@ export class SwordCtl {
       let inside = false;
       for (let off = -3; off <= 3; off++) if (rel + off * TAU >= lo && rel + off * TAU <= hi) inside = true;
       if (d < e.r + 6) inside = true;
-      if (inside) this.strike(e, dx / (d || 1), dy / (d || 1), mul);
+      // someone the last turn will reach anyway only gets brushed by the ones before it
+      let k = mul;
+      if (inside && this.early) for (let off = -3; off <= 3; off++) if (rel + off * TAU >= this.early.lo && rel + off * TAU <= this.early.hi) k = mul * this.early.k;
+      if (inside) this.strike(e, dx / (d || 1), dy / (d || 1), k);
     }
     if (this.parryActive() && !this.puppet) this.run.parryShots(px, py, reach + 4, this);
   }
@@ -2108,11 +2321,13 @@ export class SwordCtl {
     const c0 = this.def.color;
     for (let i = 1; i < tr.length; i++) {
       const a = tr[i - 1], b = tr[i];
-      const k = 1 - b.age / 0.11;
+      const k = clamp(1 - b.age / this.trailLife, 0, 1), k0 = clamp(1 - a.age / this.trailLife, 0, 1);
       const c = mix(c0, 0xffffff, k * k);
+      // the ribbon narrows toward the edge as it dies
+      const ax = lerp(a.tx, a.mx, k0), ay = lerp(a.ty, a.my, k0), bx = lerp(b.tx, b.mx, k), by = lerp(b.ty, b.my, k);
       const alpha = 0.15 + k * 0.6;
-      g.tri(a.mx, a.my, a.tx, a.ty, b.tx, b.ty, c, alpha, true);
-      g.tri(a.mx, a.my, b.tx, b.ty, b.mx, b.my, c, alpha, true);
+      g.tri(ax, ay, a.tx, a.ty, b.tx, b.ty, c, alpha, true);
+      g.tri(ax, ay, b.tx, b.ty, bx, by, c, alpha, true);
       g.line(a.tx, a.ty, b.tx, b.ty, k > 0.5 ? 0xffffff : c, Math.min(1, k * 1.6));
       g.glowLine(a.tx, a.ty, b.tx, b.ty, 5, c0, 0.14 * k);
     }
@@ -2123,14 +2338,16 @@ export class SwordCtl {
     const k = def.kind;
     this.drawTrail(g, this.trail);
     if (this.trail2.length) this.drawTrail(g, this.trail2);
-    const fy = this.state === 'rest' ? (this.faceK >= 0 ? 1 : -1) : this.state === 'deflect' ? this.defSpin : -this.side;
+    const gap = this.state === 'recover' || this.state === 'ready', homing = this.state === 'rest' && this.home < 0.5;
+    // the edge turns over halfway to the next cut
+    const fy = this.state === 'rest' && !homing ? (this.faceK >= 0 ? 1 : -1) : this.state === 'deflect' ? this.defSpin : homing || (gap && this.flow > 0.45) ? -this.nextSide : -this.side;
     this.artFy = fy;
     const saya = SAYA[k];
     if (saya) {
       const rest = this.restPose(time);
       const sx = this.hx0 + Math.cos(rest.hand) * rest.dist, sy = this.hy0 + Math.sin(rest.hand) * rest.dist;
       const Sx = new Xf(g, sx, sy, rest.ang, this.faceK >= 0 ? 1 : -1);
-      if (this.state === 'rest') {
+      if (this.state === 'rest' && this.home >= 1) {
         drawSwordOf(Sx, def, time, true);
         if (showHand) hand(Sx, GRIP[swordLook(this.def)], 0, handC);
         return;

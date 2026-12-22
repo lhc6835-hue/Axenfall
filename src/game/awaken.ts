@@ -137,7 +137,7 @@ export const AWAKEN_SWORDS: Record<string, S> = {
   },
   s_axe: {
     name: '돌아오는 도끼', power: '회귀', desc: '내리찍을 때마다 도끼의 혼이 빙글빙글 날아갔다가 휘어져 손으로 돌아온다.',
-    ramp: [0x141c2c, 0x44607a, 0xa8d0e0, 0xffffff], c: 0x8ad0f0, sword: { dmg: 72, reach: 26, parry: 0.18, color: 0xc0e8f8, boss: BOSS },
+    ramp: [0x141c2c, 0x44607a, 0xa8d0e0, 0xffffff], c: 0x8ad0f0, sword: { dmg: 58, reach: 26, parry: 0.18, color: 0xc0e8f8, boss: BOSS },
   },
   s_katana: {
     name: '그믐달 카타나', power: '잔월', desc: '벤 자리가 그믐달처럼 허공에 남았다가 한 박자 뒤에 다시 베인다. 마지막 베기는 달을 셋으로 가른다.',
@@ -145,11 +145,11 @@ export const AWAKEN_SWORDS: Record<string, S> = {
   },
   s_greatsword: {
     name: '거신의 대검', power: '거신의 일격', desc: '휘두른 뒤 거인의 대검이 같은 궤적을 따라 훨씬 넓게 휩쓴다.',
-    ramp: [0x2a1810, 0x7a4a30, 0xe0b088, 0xfff4e4], c: 0xffa860, sword: { dmg: 108, reach: 42, parry: 0.23, color: 0xf0d0b0, boss: BOSS },
+    ramp: [0x2a1810, 0x7a4a30, 0xe0b088, 0xfff4e4], c: 0xffa860, sword: { dmg: 86, reach: 42, parry: 0.23, color: 0xf0d0b0, boss: BOSS },
   },
   s_nodachi: {
     name: '태풍의 노다치', power: '용오름', desc: '벨 때마다 용오름이 일어나 적을 쫓아가 빨아들이며 계속 벤다.',
-    ramp: [0x0e2834, 0x2e6e88, 0x8ae0f0, 0xffffff], c: 0x7ae0ff, sword: { dmg: 68, reach: 48, parry: 0.21, color: 0xc0f0ff, boss: BOSS },
+    ramp: [0x0e2834, 0x2e6e88, 0x8ae0f0, 0xffffff], c: 0x7ae0ff, sword: { dmg: 50, reach: 48, parry: 0.21, color: 0xc0f0ff, boss: BOSS },
   },
   s_twinblade: {
     name: '쌍성검', power: '공전', desc: '두 칼날이 갈라져 나와 내 주위를 돌며 넓게 퍼졌다가 돌아온다.',
@@ -157,15 +157,15 @@ export const AWAKEN_SWORDS: Record<string, S> = {
   },
   s_whip: {
     name: '천 갈래 사복검', power: '꿰어 조이기', desc: '칼끝이 혼자 달려 나가 적 여섯을 차례로 꿰고, 줄을 당겨 한데 조이며 벤다.',
-    ramp: [0x0c2a24, 0x1e7a5e, 0x7af0b8, 0xf4fff8], c: 0x5af0b0, sword: { dmg: 68, reach: 64, parry: 0.2, color: 0xb0ffd8, boss: BOSS },
+    ramp: [0x0c2a24, 0x1e7a5e, 0x7af0b8, 0xf4fff8], c: 0x5af0b0, sword: { dmg: 57, reach: 64, parry: 0.2, color: 0xb0ffd8, boss: BOSS },
   },
   s_halberd: {
     name: '근위대장의 미늘창', power: '사방 봉쇄', desc: '근위대의 미늘창 네 자루가 사방에서 찔러 들어와 적을 그 자리에 묶는다.',
-    ramp: [0x141a34, 0x40508a, 0xb8c4f0, 0xffffff], c: 0x7a9aff, sword: { dmg: 68, reach: 54, parry: 0.23, color: 0xd0dcff, boss: BOSS },
+    ramp: [0x141a34, 0x40508a, 0xb8c4f0, 0xffffff], c: 0x7a9aff, sword: { dmg: 60, reach: 54, parry: 0.23, color: 0xd0dcff, boss: BOSS },
   },
   s_hammer: {
     name: '대지를 깨우는 망치', power: '지진', desc: '내려친 자리부터 바닥이 고리 모양으로 차례차례 튀어 올라 적을 날려 버린다.',
-    ramp: [0x161c30, 0x46587e, 0xa0b8e0, 0xffffff], c: 0x8ab8ff, sword: { dmg: 118, reach: 37, parry: 0.23, color: 0xc0d0f0, boss: BOSS },
+    ramp: [0x161c30, 0x46587e, 0xa0b8e0, 0xffffff], c: 0x8ab8ff, sword: { dmg: 74, reach: 37, parry: 0.23, color: 0xc0d0f0, boss: BOSS },
   },
   s_flamberge: {
     name: '불사조 플랑베르주', power: '불사조', desc: '벨 때마다 불새가 날아올라 적을 꿰뚫고, 스친 적은 계속 불탄다. 마지막 베기의 새는 더 크다.',
@@ -173,7 +173,7 @@ export const AWAKEN_SWORDS: Record<string, S> = {
   },
   s_mace: {
     name: '왕좌를 부순 철퇴', power: '압쇄', desc: '내려친 적을 양쪽에서 돌벽이 덮쳐 으깬다. 패리할 때마다 왕의 자세를 한 칸 더 깎는다.',
-    ramp: [0x241c14, 0x7a6038, 0xe8c878, 0xfffbe0], c: 0xffd070, sword: { dmg: 84, reach: 30, parry: 0.21, color: 0xf0dca8, boss: 1.8 },
+    ramp: [0x241c14, 0x7a6038, 0xe8c878, 0xfffbe0], c: 0xffd070, sword: { dmg: 97, reach: 30, parry: 0.21, color: 0xf0dca8, boss: 1.8 },
   },
 };
 

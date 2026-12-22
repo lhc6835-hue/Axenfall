@@ -916,14 +916,16 @@ export class Run {
     }
     // the gun keeps firing on its own; the blade is yours: Space / click slashes toward the mouse
     // (or the incoming bullet when the mouse is idle), so the parry has to be timed by hand
-    if (this.input && this.input.take('slash')) {
+    p.slashWait -= dt;
+    if (this.input?.take('slash')) p.slashWait = 0.24;
+    if (this.input && p.slashWait > 0) {
       let a = p.gun.aim;
       if (this.input.mouseAiming()) {
         const [wx, wy] = this.mouseWorld();
         a = Math.atan2(wy - p.y, wx - p.x);
       } else a = this.threatAngle(p.x, p.y, p.gun.aim);
       p.swordAim = a;
-      p.autoAttack(a);
+      if (p.autoAttack(a)) p.slashWait = 0;
     }
     // skills can be tried on the lobby dummies too, on a short leash
     for (let i = 0; i < 2; i++) if (this.input?.take(i ? 'skill2' : 'skill1')) this.demoCast(i);

@@ -10,6 +10,8 @@ import type { Run } from './run';
 
 interface Ghost { x: number; y: number; ang: number; life: number; c: number }
 
+/** how long before the blade is free a press still counts */
+const SLASH_WAIT = 0.24;
 export class Player {
   x = 0;
   y = 0;
@@ -27,6 +29,7 @@ export class Player {
   walk = 0;
   gun: GunCtl;
   sword: SwordCtl;
+  slashWait = 0;
   skin: SkinDef;
   job: JobCtl;
   /** height above the floor while a skill carries the cube through the air */
@@ -59,7 +62,7 @@ export class Player {
     let s = 92 * this.run.mods.speed;
     if (this.gun.def.kind === 'minigun' && this.gun.firing > 0) s *= 0.8;
     const sk = this.sword.def.kind;
-    if ((sk === 'greatsword' || sk === 'nodachi') && this.sword.busy) s *= 0.7;
+    if ((sk === 'greatsword' || sk === 'nodachi') && this.sword.cutting) s *= 0.8;
     if (this.gun.def.kind === 'musket' && this.gun.reloading) s *= 0.75;
     return s;
   }
@@ -138,11 +141,13 @@ export class Player {
       aim = run.threatAngle(this.x, this.y, this.gun.aim);
     }
     this.swordAim = aim;
-    if (input && !this.dead && input.take('slash')) {
-      if (this.sword.attack(aim)) {
-        this.afterAttackStart();
-        this.run.coop?.atk(aim);
-      }
+    // pressed a touch early, a slash waits for the blade instead of being lost
+    this.slashWait -= dt;
+    if (input && input.take('slash')) this.slashWait = SLASH_WAIT;
+    if (this.slashWait > 0 && !this.dead && this.sword.attack(aim)) {
+      this.slashWait = 0;
+      this.afterAttackStart();
+      this.run.coop?.atk(aim);
     }
     if (input && input.take('reload')) this.gun.startReload();
     for (let i = 0; i < 2; i++)
@@ -154,7 +159,7 @@ export class Player {
       }
     this.job.update(dt);
 
-    const ax = this.x + this.carryX, ay = this.y + this.carryY - this.lift;
+    const sg = this.sword.surge, ax = this.x + this.carryX + Math.cos(this.sword.aim) * sg, ay = this.y + this.carryY - this.lift + Math.sin(this.sword.aim) * sg;
     this.sword.bodyAim = this.dead ? null : this.gun.aim;
     // a long gun takes both hands: the blade rides on the body until it is drawn to cut
     this.sword.stowed = this.gun.hold.two;
@@ -206,7 +211,9 @@ export class Player {
 
   /** in the lobby the cube attacks by itself */
   autoAttack(a: number) {
-    if (this.sword.attack(a)) this.afterAttackStart();
+    if (!this.sword.attack(a)) return false;
+    this.afterAttackStart();
+    return true;
   }
 
   private afterAttackStart() {
@@ -245,8 +252,8 @@ export class Player {
     const ca = Math.abs(Math.cos(this.kSqA)), sa = Math.abs(Math.sin(this.kSqA));
     const sx = clamp(this.sx * (1 - q * ca + q * 0.6 * sa), 0.55, 1.5);
     const sy = clamp(this.sy * (1 - q * sa + q * 0.6 * ca), 0.55, 1.5);
-    const rot = this.tilt + this.sword.bodyRot + this.kRot;
-    this.job.drawWorn(g, this.x, this.y - 1 - this.lift, time, true, rot, sx, sy);
+    const rot = this.tilt + this.sword.bodyRot + this.kRot + sw.lean, bx = this.x + Math.cos(sw.aim) * sw.surge, by = this.y + Math.sin(sw.aim) * sw.surge;
+    this.job.drawWorn(g, bx, by - 1 - this.lift, time, true, rot, sx, sy);
     if (swordBehind) sw.draw(g, hc, time, swordHand);
     if (onBack) sw.drawCarry(g, time);
     // one body, two hands: a blade in hand leaves the gun only one
@@ -255,9 +262,9 @@ export class Player {
       const flashW = this.hurtFlash > 0.15 ? 1 : 0;
       // rising cuts no longer hop the body: the weight goes into the twist instead
       const hop = this.lift;
-      drawCube(g, skin, this.x, this.y - 1 - hop, this.size, rot, time, sx, sy, flashW);
+      drawCube(g, skin, bx, by - 1 - hop, this.size, rot, time, sx, sy, flashW);
     }
-    this.job.drawWorn(g, this.x, this.y - 1 - this.lift, time, false, rot, sx, sy);
+    this.job.drawWorn(g, bx, by - 1 - this.lift, time, false, rot, sx, sy);
     this.gun.draw(g, hc, swordHand, time, gunBehind ? 'hands' : 'all');
     if (!swordBehind) sw.draw(g, hc, time, swordHand);
     if (sw.stowed && !onBack) sw.drawCarry(g, time);
@@ -279,18 +286,22 @@ export class Player {
 
   /** an after-image of the cube where it stands, for fast committed moves */
   private afterimage(life = 0.12) {
-    this.ghosts.push({ x: this.x, y: this.y, ang: this.tilt + this.sword.bodyRot + this.kRot, life, c: this.skin.a });
+    this.ghosts.push({ x: this.x, y: this.y, ang: this.tilt + this.sword.bodyRot + this.kRot + this.sword.lean, life, c: this.skin.a });
+  }
+
+  /** a whirl comes round again */
+  turnFeel() {
+    this.afterimage(0.14);
+    this.run.fx.dust(this.x, this.y + 5, 2);
   }
 
   /** the cut leaves: the body snaps into it, all weight behind the blade */
-  swingFeel(a: number, side: number, heavy: boolean, fin: boolean) {
+  swingFeel(a: number, _side: number, heavy: boolean, fin: boolean) {
     if (this.dead) return;
     // a rising cut drives up through the whole body
     const rising = this.sword.hop > 0.9;
     const k = (heavy ? 1.35 : 1) * (fin ? 1.25 : 1) * (rising ? 1.35 : 1);
     this.afterimage();
-    this.kRot = clamp(this.kRot + side * 0.2 * k, -0.45, 0.45);
-    this.kRotV = 0;
     this.run.camKick(a + Math.PI, 1.1 * k);
     if (heavy || fin) this.run.fx.dust(this.x, this.y + 5, heavy ? 4 : 2, a + Math.PI, 0.6);
   }
