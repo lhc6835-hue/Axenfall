@@ -52,7 +52,7 @@ const pvG = new Gfx(PV_W, PV_H);
 pvG.vignette = 0;
 pvG.buildVignette();
 // what a job wears reaches well past the cube, so its picture is bigger
-const JOB_W = 56, JOB_H = 48;
+const JOB_W = 48, JOB_H = 46;
 const jobG = new Gfx(JOB_W, JOB_H);
 jobG.vignette = 0;
 jobG.buildVignette();
@@ -100,10 +100,10 @@ function paintPreview(ctx: CanvasRenderingContext2D, item: Item, time: number) {
     const x = new Xf(g, cx, PV_H / 2 + (diag ? 1 : 0), ang, 1);
     drawSword(x, k, def.color, time, false);
   } else if (item.cat === 'job') {
-    const def = jobById(item.id), x = JOB_W / 2, y = JOB_H / 2 + 4;
+    const def = jobById(item.id), x = JOB_W / 2, y = JOB_H / 2 + 1;
     g.glow(x, y, 30, def.a, 0.16);
     const ang = Math.sin(time * 1.5) * 0.06;
-    const pose = { ang, sx: 1, sy: 1, face: 1, vx: 50, vy: 0, ph: time * 4, wing: 0.9, rage: 0.4 };
+    const pose = { ang, sx: 1, sy: 1, face: 1, vx: 30, vy: 0, ph: time * 4, wing: 0.9, rage: 0.4 };
     drawWorn(g, def, x, y, time, true, pose);
     drawCube(g, skinById(save.eq.skin), x, y, 11, ang, time);
     drawWorn(g, def, x, y, time, false, pose);

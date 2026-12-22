@@ -2186,7 +2186,7 @@ export class JobCtl {
     w.sy = sy;
     w.rage = 1 - clamp(this.p.hp / this.run.mods.maxHp, 0, 1);
     drawWorn(g, this.def, x, y, time, back, w, this.souls);
-    if (back && hot > 0) g.glow(x, y, 24, this.def.a, hot * 0.8);
+    if (back && hot > 0) g.glow(x, y, 20, this.def.a, hot * 0.45);
     if (back && this.edge > 0 && this.def.id === 'j_ninja') g.glow(x, y, 18, 0xa884ff, this.edge * 0.6);
   }
 }
@@ -2295,7 +2295,7 @@ export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, b
   };
   const wx = -w.vx * 0.02, wy = -w.vy * 0.02;
   /** a cloak hung from the shoulders, its hem dragged along behind; `deco` paints on it (u -1..1, v 0..1) */
-  const cloak = (top: number, hem: number, len: number, jag: number, c0: number, c1: number, N = 7, trim = 0, deco?: (at: (u: number, v: number) => [number, number]) => void) => {
+  const cloak = (top: number, hem: number, len: number, jag: number, c0: number, c1: number, N = 7, trim = 0) => {
     const T: [number, number][] = [], H: [number, number][] = [];
     const sp = clamp(Math.hypot(w.vx, w.vy) / 90, 0, 1);
     for (let i = 0; i < N; i++) {
@@ -2313,321 +2313,147 @@ export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, b
     };
     for (const [o, q] of [[-1, 0], [1, 0], [0, 1]]) sheet(o, q, INK, INK);
     sheet(0, 0, c0, c1);
-    deco?.((u, v) => {
-      const f0 = ((u + 1) / 2) * (N - 1), i = Math.min(N - 2, Math.floor(f0)), k = f0 - i;
-      const tx = T[i][0] + (T[i + 1][0] - T[i][0]) * k, ty = T[i][1] + (T[i + 1][1] - T[i][1]) * k;
-      const hx = H[i][0] + (H[i + 1][0] - H[i][0]) * k, hy = H[i][1] + (H[i + 1][1] - H[i][1]) * k;
-      return [tx + (hx - tx) * v, ty + (hy - ty) * v];
-    });
     if (trim) for (let i = 0; i < N - 1; i++) g.line(H[i][0], H[i][1], H[i + 1][0], H[i + 1][1], trim);
   };
-  /** armour over both shoulders */
-  const pauldrons = (c0: number, c1: number, trim: number, r = 2.6) => {
-    for (let q = -1; q <= 1; q += 2) {
-      const [px, py] = at(q * 6.4, 1.4);
-      g.disc(px, py, r + 1, INK);
-      g.disc(px, py, r, c1);
-      g.disc(px, py, r - 1, c0);
-      g.px(px, py, trim);
-    }
-  };
-  /** things circling the body in its own plane: a true circle, always on the same layer */
-  const orbit = (n: number, R: number, sp: number, draw: (px: number, py: number, a: number, i: number) => void) => {
-    if (!back) return;
-    for (let i = 0; i < n; i++) {
-      const a = t * sp + (i / n) * TAU;
-      draw(x + cos(a) * R + wx, y + sin(a) * R + wy, a, i);
-    }
-  };
+  // one thing on the head and one that tells the job from afar; no more than that
   switch (def.id) {
     case 'j_merc':
-      if (back) {
-        // a torn campaign cloak, and the headband's tails
-        cloak(5.4, 6.8, 8, 2.2, 0xa83c18, 0x74240e, 7, 0xe07030);
-        ribbon(hind * 5, -3.2, 6, 2.5, 2, c, 0xb84a1a, 0);
-        ribbon(hind * 5, -3, 5, 2.3, 1.8, 0xe87a30, 0x9a3a14, 1.7);
-      } else {
-        // a cartridge belt across the chest, riveted steel, a plated headband
-        const [p0, p1] = at(-5, -1.5), [q0, q1] = at(5, 4.5);
-        g.beam(p0, p1, q0, q1, 2.6, 0x4a2a16);
-        for (let i = 0; i < 5; i++) {
-          const k = (i + 0.5) / 5, bx = p0 + (q0 - p0) * k, by = p1 + (q1 - p1) * k;
-          g.rect(bx - 0.5, by - 1.5, 1, 2, b);
-          g.px(bx, by + 0.6, 0xc87a30);
-        }
-        pauldrons(0xb8bcc8, 0x6a6e80, 0xe0a050);
-        band(-4.8, -2.6, 5.7, c);
-        line(-5, -4.6, 5, -4.6, b);
-        const [m0, m1] = at(f * 1.4, -3.6);
-        g.rect(m0 - 2.5, m1 - 1.5, 5, 3, 0x5a5e70);
-        g.rect(m0 - 2.5, m1 - 1.5, 5, 1, 0xe8ecf8);
-        // a glint runs over the plate now and then
-        const s = (t * 0.7) % 1;
-        if (s < 0.2) {
-          g.rect(m0 - 2.5 + s * 22, m1 - 1.5, 1, 3, 0xffffff);
-          g.glow(m0 - 2 + s * 22, m1, 6, 0xffffff, 0.6);
-        }
-      }
-      break;
-    case 'j_hunter': {
-      // a spirit hawk keeps circling
-      orbit(1, 20, 1.3, (px, py, a) => {
-        const dir = sin(a) < 0 ? 1 : -1, fl = sin(t * 8) * 4;
-        for (let i = 1; i < 7; i++) g.px(x + cos(a - i * 0.12) * 20 + wx, y + sin(a - i * 0.12) * 20 + wy, c, 0.9 - i * 0.13);
-        for (const [o, col, hi] of [[1.3, INK, INK], [0, 0x3f8a2a, c]] as const) {
-          // one wing, body with a forked tail, the other wing
-          g.tri(px - 2 - o, py + o, px + 2 + o, py + o, px - dir * 3, py - 3 - fl - o * 1.6, col);
-          g.tri(px - dir * (6 + o), py - 1.6 - o, px - dir * (6 + o), py + 1.6 + o, px + dir * (5 + o * 1.4), py, hi);
-          g.tri(px - 2.4 - o, py - o, px + 2 + o, py - o, px - dir * 2, py + 5 + fl * 0.8 + o * 1.6, hi);
-        }
-        g.rect(px + dir * 3 - 0.5, py - 1, 1, 1, 0xffffff);
-        g.glow(px, py, 9, c, 0.2);
-      });
-      if (back) {
-        cloak(5.2, 7, 7, 2.6, 0x3f7a28, 0x28521a, 9, 0x86c84a);
-        // quiver over the shoulder, three fletched arrows
-        const [r0, r1] = at(hind * 4.5, 5.5), [e0, e1] = at(hind * 9, -2.5);
-        const L = Math.hypot(e0 - r0, e1 - r1) || 1, ux = (e0 - r0) / L, uy = (e1 - r1) / L;
-        for (let i = -1; i <= 1; i++) {
-          const ax = e0 - uy * i * 1.7, ay = e1 + ux * i * 1.7, k = 5 + (i & 1);
-          g.line(ax, ay, ax + ux * k, ay + uy * k, 0xd8b880);
-          g.beam(ax + ux * (k - 1.5), ay + uy * (k - 1.5), ax + ux * (k + 1), ay + uy * (k + 1), 2, i ? c : 0xffffff);
-        }
-        g.beam(r0, r1, e0, e1, 5.4, INK);
-        g.beam(r0, r1, e0, e1, 3.6, 0x7a4a26);
-        g.line(e0 - uy * 1.6, e1 + ux * 1.6, e0 + uy * 1.6, e1 - ux * 1.6, 0xe0b060);
-        const sway = sin(t * 2.6) * 0.6, [f0, f1] = at(hind * 2.5, -6.5), tx = f0 + hind * 6 + wx, ty = f1 - 8.5 + sway + wy;
-        g.tri(f0 - 1, f1 + 1, f0 + hind * 4.6 + wx, f1 - 2.6 + sway + wy, tx, ty, 0x4a8a2a);
-        g.tri(f0 - 1, f1 + 1, f0 + hind * 1.6 + wx, f1 - 5.6 + sway + wy, tx, ty, c);
-        g.line(f0, f1, tx, ty, b);
-      } else {
-        tri(-6, -4, 6, -4, -5, -7.6, 0x3a6420);
-        tri(6, -4, 5, -7.2, -5, -7.6, 0x3a6420);
-        line(-4.5, -7.2, 4.5, -7, 0x6aa040);
-        band(-4.6, -3.4, 6, 0x24400f);
-        tri(f * 4, -4.6, f * 4, -3, f * 9, -3.2, 0x24400f);
-        line(-5.5, -4.6, 5.5, -4.6, 0xe0b060);
-        // the cloak's clasp
-        const [m0, m1] = at(0, 3);
-        g.poly(gon(m0, m1, 2.2, 4, 0), 0xe0b060);
-        g.px(m0, m1, 0xffffff);
-      }
-      break;
-    }
-    case 'j_ninja': {
-      const sp = clamp(Math.hypot(w.vx, w.vy) / 100, 0, 1);
-      if (back) {
-        // shadows of itself hang in the air behind a run
-        if (sp > 0.15) for (let i = 4; i >= 1; i--) g.quad(x - w.vx * 0.045 * i, y - w.vy * 0.045 * i, w.ang, -5.5, -5.5, 11, 11, mix(0x7a4aff, 0x1c1040, i / 5), sp * (0.62 - i * 0.12));
-        // a great spectral shuriken turns behind the shoulders
-        const R = 18 + sin(t * 3) * 0.8;
-        for (const [k, col, al] of [[1.12, INK, 0.7], [1, 0x4a2aa8, 0.85], [0.7, 0x8a60f8, 0.9], [0.4, 0xe0d4ff, 0.9]] as const)
-          for (let i = 0; i < 4; i++) {
-            const a = t * 2.4 + (i / 4) * TAU, r = R * k;
-            g.tri(x + cos(a) * r, y + sin(a) * r, x + cos(a + 1.05) * r * 0.42, y + sin(a + 1.05) * r * 0.42, x + cos(a - 0.9) * r * 0.3, y + sin(a - 0.9) * r * 0.3, col, al, true);
-          }
+      if (back) ribbon(hind * 5, -3.2, 6, 2.5, 2, c, 0xb84a1a, 0);
+      else {
+        // a headband, a cartridge belt across the chest
+        const [p0, p1] = at(-5, -0.5), [q0, q1] = at(5, 4.5);
+        g.beam(p0, p1, q0, q1, 2.4, 0x4a2a16);
         for (let i = 0; i < 4; i++) {
-          const a = t * 2.4 + (i / 4) * TAU;
-          for (let q = 1; q < 9; q++) g.blend(x + cos(a - q * 0.09) * R, y + sin(a - q * 0.09) * R, b, 0.7 - q * 0.08);
-          g.glow(x + cos(a) * R, y + sin(a) * R, 6, c, 0.4);
+          const k = (i + 0.5) / 4;
+          g.rect(p0 + (q0 - p0) * k - 0.5, p1 + (q1 - p1) * k - 1, 1, 2, b);
         }
-        ribbon(hind * 4, 1.6, 10, 2.6, 3.4, 0xa884ff, 0x4a2a9a, 0, 0.2);
-        ribbon(hind * 4, 2.4, 8, 2.5, 2.8, 0x7a58d0, 0x3a2080, 2.1, 0.2);
+        band(-4.6, -2.6, 5.7, c);
+      }
+      break;
+    case 'j_hunter':
+      if (back) {
+        // quiver over the shoulder, two arrows
+        const [r0, r1] = at(hind * 4.5, 5), [e0, e1] = at(hind * 8.5, -2.5);
+        const L = Math.hypot(e0 - r0, e1 - r1) || 1, ux = (e0 - r0) / L, uy = (e1 - r1) / L;
+        for (const i of [-0.8, 0.8]) {
+          const ax = e0 - uy * i, ay = e1 + ux * i;
+          g.beam(ax + ux, ay + uy, ax + ux * 4, ay + uy * 4, 1.4, i < 0 ? 0xffffff : c);
+        }
+        g.beam(r0, r1, e0, e1, 5, INK);
+        g.beam(r0, r1, e0, e1, 3.2, 0x7a4a26);
       } else {
-        band(0.8, 3.4, 5.7, 0x4a2a9a);
-        line(-5, 1.2, 5, 1.2, 0x9a78f0);
-        // forehead plate with a lit slit
+        // a cap with one feather
+        const [f0, f1] = at(hind * 2.5, -6.5);
+        g.tri(f0 - 1, f1 + 1, f0 + hind * 2 + wx, f1 - 3.4 + wy, f0 + hind * 5 + wx, f1 - 5.4 + wy, c);
+        tri(-6, -4, 6, -4, -5, -7.4, 0x3a6420);
+        tri(6, -4, 5, -7.2, -5, -7.4, 0x3a6420);
+        band(-4.6, -3.4, 6, 0x24400f);
+        tri(f * 4, -4.6, f * 4, -3, f * 8.5, -3.2, 0x24400f);
+      }
+      break;
+    case 'j_ninja':
+      if (back) {
+        // the long scarf
+        ribbon(hind * 4, 1.6, 9, 2.6, 3.2, 0xa884ff, 0x4a2a9a, 0, 0.2);
+        ribbon(hind * 4, 2.4, 7, 2.5, 2.4, 0x7a58d0, 0x3a2080, 2.1, 0.2);
+      } else {
+        band(1, 3.4, 5.7, 0x6a44c8);
         band(-4.8, -2.8, 5.7, 0x2a1a5a);
         const [m0, m1] = at(f * 1.4, -3.8);
-        g.rect(m0 - 3, m1 - 1.5, 6, 3, 0x8a90b0);
-        g.rect(m0 - 3, m1 - 1.5, 6, 1, 0xf0f4ff);
-        g.rect(m0 - 1.5, m1, 3, 1, c);
-        g.glow(m0, m1, 6, c, 0.45);
+        g.rect(m0 - 2.5, m1 - 1, 5, 2, 0xb8bcd4);
       }
       break;
-    }
-    case 'j_berserker': {
-      const rage = 0.35 + 0.65 * w.rage;
+    case 'j_berserker':
       if (back) {
-        // fury burns off the body, higher the more it bleeds
-        for (let i = 0; i < 11; i++) {
-          const u = i / 5 - 1, h = (19 + 15 * rage) * (1 - u * u * 0.45);
-          flameTongue(g, x + u * 10.5, y + 6, 9, h, t, i + 1, Fuel.Fire, -w.vx * 0.05, 0.25);
-        }
-        for (let i = 0; i < 6; i++) {
-          const u = (t * (0.8 + hash2(i, 8) * 0.5) + hash2(i, 4)) % 1;
-          g.px(x + (hash2(i, 6) * 2 - 1) * 11 + sin(u * 7 + i) * 2 - w.vx * 0.06 * u, y + 2 - u * 26, u < 0.5 ? 0xffe0a0 : 0xff6a3a, 1 - u);
-        }
-        g.glow(x, y - 6, 24, 0xff3a1a, 0.15 + 0.3 * w.rage);
-        for (let q = -1; q <= 1; q += 2) {
-          const [r0, r1] = at(q * 3.5, -4), [m0, m1] = at(q * 9.5, -7), [e0, e1] = at(q * 10.5, -15);
-          g.beam(r0, r1, m0, m1, 5.4, INK);
-          g.tri(m0 - 3, m1 + 1.6, m0 + 3, m1 + 1.6, e0, e1 - 1.6, INK);
-          g.beam(r0, r1, m0, m1, 3.4, 0xb06038);
-          g.tri(m0 - 2, m1 + 1.2, m0 + 2, m1 + 1.2, e0, e1, b);
-          for (const k of [0.35, 0.65]) g.rect(r0 + (m0 - r0) * k - 0.5, r1 + (m1 - r1) * k - 1.5, 1, 3, 0xffe0a0);
-        }
-      } else {
-        // a wolf pelt over the shoulders, war paint, an iron brow
-        for (let i = -3; i <= 3; i++) tri(i * 2.1 - 1.9, 0.6, i * 2.1 + 1.9, 0.6, i * 2.5, 4.6 + (i & 1) * 1.4, i & 1 ? 0x5a3a30 : 0x7a5244);
-        band(-0.6, 1, 6.6, 0x8a6250);
-        band(-5.6, -3.8, 5.8, 0x4a4454);
-        line(-5.4, -5.4, 5.4, -5.4, 0x9a94a8);
-        for (const u of [-3.6, 0, 3.6]) tri(u - 1.2, -5.4, u + 1.2, -5.4, u, -8, 0xc8c4d4);
-        for (const u of [-3, 1.4]) {
-          line(u + f, -3.2, u + 1.6 + f, -0.8, c);
-          line(u + 1 + f, -3.2, u + 2.6 + f, -0.8, c);
-        }
-      }
-      break;
-    }
-    case 'j_alchemist': {
-      if (back) {
-        // a transmutation circle turns on the ground
-        const cy0 = y + 7, R = 16;
-        g.ring(x, cy0, R, 1, c, 0.8, 0.42);
-        g.ring(x, cy0, R - 3, 1, b, 0.55, 0.42);
-        for (let i = 0; i < 6; i++) {
-          const a0 = t * 0.7 + (i / 6) * TAU, a1 = a0 + TAU / 3;
-          g.line(x + cos(a0) * 13, cy0 + sin(a0) * 13 * 0.42, x + cos(a1) * 13, cy0 + sin(a1) * 13 * 0.42, c, 0.6);
-          g.glow(x + cos(a0) * R, cy0 + sin(a0) * R * 0.42, 6, c, 0.4);
-        }
-        cloak(5.4, 7, 7.5, 0.6, 0xc8b890, 0x9a8a68, 7, 0x4a8a3a);
-        // a bubbling tank on the back
-        const [r0, r1] = at(hind * 6, 3), [e0, e1] = at(hind * 7.5, -8.5);
-        g.beam(r0, r1, e0, e1, 7, INK);
-        g.beam(r0, r1, e0, e1, 5, 0x1c5a2a);
-        const lv = 0.72 + 0.05 * sin(t * 4);
-        g.beam(r0, r1, r0 + (e0 - r0) * lv, r1 + (e1 - r1) * lv, 4.4, c);
-        g.line(r0 - 1.4, r1, e0 - 1.4, e1, 0xe8ffe0);
-        for (let i = 0; i < 3; i++) {
-          const u = (t * 0.9 + i / 3) % 1;
-          g.px(r0 + (e0 - r0) * u * lv + sin(t * 6 + i * 2), r1 + (e1 - r1) * u * lv, 0xffffff);
-          g.ring(e0 + sin(t * 3 + i * 2) * 2, e1 - 2 - u * 11, 1.4 + u, 1, c, 1 - u);
-        }
-        g.beam(e0 - 2.4, e1 - 1, e0 + 2.4, e1 - 1, 2.4, 0xd8a040);
-        g.glow(r0, r1 - 5, 14, c, 0.4);
-      } else {
-        band(3, 4.6, 5.7, 0x5a3a20);
-        const [m0, m1] = at(0, 3.8);
-        g.rect(m0 - 1.5, m1 - 1.5, 3, 3, b);
-        // satchel strap and a gilt circlet with a green stone
-        line(-5, -1, 4, 4, 0x7a5030);
-        band(-5, -3.6, 5.7, 0xd8a040);
-        line(-5.3, -4.8, 5.3, -4.8, 0xfff0b0);
-        const [j0, j1] = at(f * 1.5, -4.2);
-        g.poly(gon(j0, j1, 2.4, 6, 0), INK);
-        g.poly(gon(j0, j1, 1.7, 6, 0), c);
-        g.px(j0 - 0.6, j1 - 0.8, 0xffffff);
-      }
-      // flasks circle, their liquid tilting with the swing
-      const liq = [0x7aff6a, 0xffd84a, 0xff6ac0];
-      orbit(3, 18, 1.4, (px, py, a, i) => {
-        const tl = cos(a) * 0.35;
-        g.disc(px, py + 1, 4, INK);
-        g.rect(px - 2, py - 6, 4, 4, INK);
-        g.disc(px, py + 1, 3, 0x28384a);
-        g.rect(px - 1, py - 5, 2, 3, 0x6a8498);
-        for (let q = -2; q <= 2; q++) for (let v = 0; v <= 3; v++) if (q * q + (v - 1) * (v - 1) < 8 && v - 1 > q * tl - 0.6) g.px(px + q, py + v, liq[i]);
-        g.rect(px - 1, py - 6, 2, 1, 0xc89060);
-        g.px(px - 1.5, py - 0.5, 0xffffff);
-        g.glow(px, py + 1, 9, liq[i], 0.45);
-      });
-      break;
-    }
-    case 'j_paladin': {
-      const [hx0, hy0] = at(0, -12), hx = hx0 + wx * 0.6, hy = hy0 + sin(t * 2) * 0.8 + wy * 0.4;
-      if (back) {
-        // rays of light stand behind the head
-        for (let i = 0; i < 16; i++) {
-          const a = (i / 16) * TAU + t * 0.25, L = i % 2 ? 11 : 17 + sin(t * 3 + i) * 1.5, q = i % 2 ? 0.07 : 0.1;
-          g.tri(x + cos(a - q) * 8, y - 3 + sin(a - q) * 8, x + cos(a + q) * 8, y - 3 + sin(a + q) * 8, x + cos(a) * L, y - 3 + sin(a) * L, i % 2 ? 0xc89030 : c, 0.8);
-        }
-        // blades of light for wings
-        const beat = sin(w.ph * 0.8) * 0.09;
-        for (let q = -1; q <= 1; q += 2)
-          for (let i = 0; i < 4; i++) {
-            const a = 0.95 - i * 0.42 + beat * (1 + i * 0.3), L = 15 - i * 2, r0 = 7.5 + sin(t * 2.2 + i) * 0.5;
-            const ux = q * cos(a), uy = -sin(a), ox = x + wx * (1 + i * 0.3), oy = y - 1 + wy;
-            const p0 = ox + ux * r0, p1 = oy + uy * r0, m0 = ox + ux * (r0 + L * 0.35), m1 = oy + uy * (r0 + L * 0.35), e0 = ox + ux * (r0 + L), e1 = oy + uy * (r0 + L);
-            for (const [z, col] of [[3, 0x7a5418], [2, 0xffd870], [0.9, 0xffffff]] as const) {
-              g.tri(p0, p1, m0 - uy * z, m1 + ux * z, e0, e1, col);
-              g.tri(p0, p1, m0 + uy * z, m1 - ux * z, e0, e1, col);
-            }
-            g.glow(m0, m1, 8, c, 0.22);
+        // fury shows only once it bleeds, and grows with the wound
+        const rage = clamp((w.rage - 0.3) / 0.6, 0, 1);
+        if (rage > 0)
+          for (let i = 0; i < 7; i++) {
+            const u = i / 3 - 1;
+            flameTongue(g, x + u * 8, y + 6, 7, (12 + 13 * rage) * (1 - u * u * 0.45), t, i + 1, Fuel.Fire, -w.vx * 0.05, 0.15);
           }
-        cloak(5.4, 7, 8, 0.4, 0xf4f0ff, 0xc4bce0, 7, 0xffc850);
+        for (let q = -1; q <= 1; q += 2) {
+          const [r0, r1] = at(q * 3.5, -4), [m0, m1] = at(q * 8.5, -6), [e0, e1] = at(q * 9.5, -12);
+          g.beam(r0, r1, m0, m1, 4.8, INK);
+          g.tri(m0 - 2.6, m1 + 1.4, m0 + 2.6, m1 + 1.4, e0, e1 - 1.4, INK);
+          g.beam(r0, r1, m0, m1, 3, 0xb06038);
+          g.tri(m0 - 1.7, m1 + 1, m0 + 1.7, m1 + 1, e0, e1, b);
+        }
       } else {
-        pauldrons(0xffe9a8, 0xc88a28, 0xffffff, 2.8);
+        band(-5.6, -4, 5.8, 0x4a4454);
+        // one slash of war paint across the body
+        const [p0, p1] = at(-3.5, -2), [q0, q1] = at(3.5, 3.5);
+        g.beam(p0, p1, q0, q1, 1.8, c);
+      }
+      break;
+    case 'j_alchemist':
+      if (back) {
+        // a tank of the green stuff on the back
+        const [r0, r1] = at(hind * 6, 3), [e0, e1] = at(hind * 7, -7.5), lv = 0.74 + 0.04 * sin(t * 3);
+        g.beam(r0, r1, e0, e1, 6.4, INK);
+        g.beam(r0, r1, e0, e1, 4.4, 0x1c5a2a);
+        g.beam(r0, r1, r0 + (e0 - r0) * lv, r1 + (e1 - r1) * lv, 4, c);
+        const u = (t * 0.7) % 1;
+        g.px(r0 + (e0 - r0) * u * lv, r1 + (e1 - r1) * u * lv, 0xffffff);
+        g.beam(e0 - 2, e1 - 0.6, e0 + 2, e1 - 0.6, 2, 0xd8a040);
+      } else {
+        // a circlet with a green stone
+        band(-5, -3.6, 5.7, 0xd8a040);
+        const [j0, j1] = at(f * 1.5, -4.2);
+        g.quad(j0, j1, w.ang, -2.5, -2.5, 5, 5, INK);
+        g.quad(j0, j1, w.ang, -1.5, -1.5, 3, 3, c);
+      }
+      break;
+    case 'j_paladin':
+      if (back) {
+        // a halo standing behind the head, a short pair of wings made of light
+        g.ring(x + wx * 0.6, y - 5 + wy * 0.4, 10, 1.4, c);
+        const beat = sin(w.ph * 0.8) * 0.08;
+        for (let q = -1; q <= 1; q += 2)
+          for (let i = 0; i < 2; i++) {
+            const a = 0.42 - i * 0.5 + beat, L = 12 - i * 3, ux = q * cos(a), uy = -sin(a), ox = x + ux * 6.5 + wx, oy = y + uy * 6.5 + wy;
+            const m0 = ox + ux * L * 0.35, m1 = oy + uy * L * 0.35, e0 = ox + ux * L, e1 = oy + uy * L;
+            for (const [z, col] of [[2.8, 0x8a5c18], [1.7, 0xffe8a0]] as const) {
+              g.tri(ox, oy, m0 - uy * z, m1 + ux * z, e0, e1, col);
+              g.tri(ox, oy, m0 + uy * z, m1 - ux * z, e0, e1, col);
+            }
+          }
+      } else {
         band(-5, -3.4, 5.7, 0xe0a830);
-        line(-5.3, -4.8, 5.3, -4.8, 0xfff8d8);
-        tri(-1.8 + f, -5, 1.8 + f, -5, f, -9, 0xffd860);
-        const [j0, j1] = at(f, -4.2);
-        g.disc(j0, j1, 1.3, 0x6ad0ff);
         // a small cross on the chest
-        const [m0, m1] = at(0, 2);
-        g.rect(m0 - 0.5, m1 - 2.5, 1, 6, 0xe0a830);
+        const [m0, m1] = at(0, 1.6);
+        g.rect(m0 - 0.5, m1 - 2.5, 1, 5, 0xe0a830);
         g.rect(m0 - 2.5, m1 - 0.5, 5, 1, 0xe0a830);
       }
-      for (let i = 0; i < 20; i++) {
-        const a = (i / 20) * TAU, e = ((i + 1) / 20) * TAU;
-        if (sin(a + 0.1) < 0 !== back) continue;
-        for (const [R, col] of [[8, 0xfff4c0], [9, c]] as const) g.line(hx + cos(a) * R, hy + sin(a) * R * 0.34, hx + cos(e) * R, hy + sin(e) * R * 0.34, col);
-      }
-      if (back) g.glow(hx, hy, 14, c, 0.45);
       break;
-    }
-    case 'j_storm': {
+    case 'j_storm':
       if (back) {
-        // the thunder god's ring of drums; lightning walks from one to the next
-        const cy0 = y - 3 + wy, cx0 = x + wx, N = 8, R = 15, hit = Math.floor(t * 5) % N;
-        g.ring(cx0, cy0, R, 2.6, INK);
+        // the thunder god's ring of drums, struck one after another
+        const cx0 = x + wx, cy0 = y - 2 + wy, N = 5, R = 14, hit = Math.floor(t * 2.5) % N;
         g.ring(cx0, cy0, R, 1, 0x3a6ab0);
         for (let i = 0; i < N; i++) {
-          const a = t * 0.5 + (i / N) * TAU, a1 = a + TAU / N, qx = cx0 + cos(a) * R, qy = cy0 + sin(a) * R, on = i === hit;
-          if (on || hash2(Math.floor(t * 14), i) < 0.3) boltLine(g, qx, qy, cx0 + cos(a1) * R, cy0 + sin(a1) * R, 2.6, c, 0.95, false);
-          g.disc(qx, qy, on ? 4.4 : 3.8, INK);
-          g.disc(qx, qy, on ? 3.4 : 2.8, on ? 0xffffff : 0x2a5aa8);
-          g.disc(qx + cos(a + t * 3), qy + sin(a + t * 3), 1.2, on ? c : 0xd8f0ff);
-          g.glow(qx, qy, on ? 13 : 6, c, on ? 0.8 : 0.25);
+          const a = t * 0.4 + (i / N) * TAU, qx = cx0 + cos(a) * R, qy = cy0 + sin(a) * R;
+          g.disc(qx, qy, 3.6, INK);
+          g.disc(qx, qy, 2.6, i === hit ? 0xe8f8ff : 0x2a5aa8);
+          if (i !== hit) g.px(qx, qy, 0xd8f0ff);
         }
-        cloak(5.2, 6.8, 7.5, 2, 0x24508a, 0x173560, 7, c);
       } else {
-        // a crown of three bolts
+        // one bolt standing on the brow
         band(-5, -3.6, 5.7, 0x2a5aa8);
-        line(-5.3, -4.8, 5.3, -4.8, b);
-        for (const [u, h] of [[-3.8, 5], [0, 8], [3.8, 5]]) {
-          const d = hind * h * 0.25;
-          tri(u - 1.8, -4.8, u + 1.8, -4.8, u + 1 + d, -5 - h * 0.6, 0xffffff);
-          tri(u - 1 + d, -4.6 - h * 0.45, u + 1.6 + d, -5 - h * 0.5, u + d * 2.2, -5.4 - h, c);
-        }
-        const n = Math.floor(t * 10);
-        for (let i = 0; i < 2; i++)
-          if (hash2(n, 3 + i) < 0.5) {
-            const a = hash2(n, 5 + i) * TAU;
-            boltLine(g, x + cos(a) * 6, y + sin(a) * 6, x + cos(a + 1.2) * 12, y + sin(a + 1.2) * 12, 2.4, c, 0.95, false);
-          }
-        const [m0, m1] = at(0, 3);
-        g.disc(m0, m1, 2.2, 0x173560);
-        g.disc(m0, m1, 1.3, b);
+        tri(-1.6 + f, -4.4, 1.8 + f, -4.4, 1.6 + f, -8.4, c);
+        tri(-0.6 + f, -7, 2.2 + f, -7.4, -0.6 + f, -11.4, c);
       }
       break;
-    }
     case 'j_necro': {
       const cloth = 0x1d4a3a, dark = 0x0f2a22, lit = 0x2f6e56;
       if (back) {
-        // a grave circle on the ground, cold fire licking up from its edge
-        const gy = y + 7;
-        g.ring(x, gy, 16, 1, c, 0.85, 0.4);
-        for (let i = 0; i < 5; i++) {
-          const a0 = -t * 0.5 + (i / 5) * TAU, a1 = a0 + TAU * 0.4;
-          g.line(x + cos(a0) * 16, gy + sin(a0) * 6.4, x + cos(a1) * 16, gy + sin(a1) * 6.4, 0x2f9a6c, 0.8);
+        cloak(5.6, 7.6, 8.5, 2, cloth, dark, 7);
+        // the souls it has gathered, each one a wisp in its orbit
+        for (let i = 0; i < souls; i++) {
+          const a = t * 1.3 + (i / Math.max(1, souls)) * TAU, ox = x + wx, oy = y - 1 + wy;
+          g.line(ox + cos(a) * 15, oy + sin(a) * 15, ox + cos(a - 0.25) * 15, oy + sin(a - 0.25) * 15, 0x2a9a6a);
+          g.disc(ox + cos(a) * 15, oy + sin(a) * 15, 1.2, b);
         }
-        for (let i = 0; i < 9; i++) {
-          const a = PI + (i / 8) * PI;
-          flameTongue(g, x + cos(a) * 15, gy + sin(a) * 6 + 1, 5.5, 11 + 4 * hash2(i, 3), t, i + 20, Fuel.Soul, wx, 0.4);
-        }
-        cloak(5.8, 8.6, 9.5, 2.4, cloth, dark, 9, 0x2f9a6c);
       } else {
         // the hood itself, worn over the cube: a thick rim round an opening, the peak folded back
         const k = f * 0.9;
@@ -2653,216 +2479,68 @@ export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, b
         g.quad(s0, s1, w.ang, -3.6, -1.2, 7.2, 2.2, 0x06140f, 0.55, 1, true);
         for (let i = 1; i < 5; i++) line(inn[i][0], inn[i][1], inn[i + 1][0], inn[i + 1][1], i === 2 || i === 3 ? c : 0x2f9a6c);
       }
-      for (let i = 0; i < souls; i++) {
-        const a = t * 1.5 + (i / Math.max(1, souls)) * TAU, s = sin(a);
-        if (s < 0 !== back) continue;
-        const R = 14 + (i % 2) * 3, ox = x - w.vx * 0.03, oy = y - 1 - w.vy * 0.03, qx = ox + cos(a) * R, qy = oy + s * R * 0.5;
-        g.line(qx, qy, ox + cos(a - 0.35) * R, oy + sin(a - 0.35) * R * 0.5, 0x2a9a6a);
-        g.disc(qx, qy, 1.2, b);
-        g.glow(qx, qy, 5, c, 0.45);
-      }
       break;
     }
     case 'j_dragoon':
       if (back) {
-        // a barbed tail sways behind
-        let [tx, ty] = at(hind * 3, 4.5);
-        for (let i = 1; i <= 8; i++) {
-          const u = i / 8, a = (hind > 0 ? 0 : PI) + hind * (0.75 - u * 1.5 + sin(t * 2.6 - i * 0.55) * 0.35 * u);
-          const qx = tx + cos(a) * 2.5 - w.vx * 0.012, qy = ty + sin(a) * 2.5 - w.vy * 0.012, th = 4.6 * (1 - u * 0.65);
-          g.beam(tx, ty, qx, qy, th + 1.8, INK);
-          g.beam(tx, ty, qx, qy, th, mix(0xa8321a, 0xe0561c, u));
-          if (i % 2) g.px(qx, qy - th / 2, b);
-          if (i === 8) {
-            g.tri(qx - sin(a) * 4, qy + cos(a) * 4, qx + sin(a) * 4, qy - cos(a) * 4, qx + cos(a) * 6.5, qy + sin(a) * 6.5, INK);
-            g.tri(qx - sin(a) * 2.8, qy + cos(a) * 2.8, qx + sin(a) * 2.8, qy - cos(a) * 2.8, qx + cos(a) * 5, qy + sin(a) * 5, 0xffb050);
-          }
-          tx = qx;
-          ty = qy;
-        }
-        for (let i = 0; i < 7; i++) {
-          const u = (t * (0.6 + hash2(i, 8) * 0.4) + hash2(i, 4)) % 1;
-          g.px(x + (hash2(i, 6) * 2 - 1) * 17 + sin(u * 7 + i) * 2 - w.vx * 0.06 * u, y + 5 - u * 28, u < 0.5 ? 0xffe0a0 : c, 1.1 - u);
-        }
-        g.glow(x, y - 4, 26, c, 0.16);
         // the wing on the side it faces is the far one
         dragonWing(g, at, -hind, w, true);
         dragonWing(g, at, hind, w, false);
       } else {
-        // a helm: brow plate, and two short horns swept back
+        // a brow plate with two short horns swept back
         for (const u of [-3.4, 3.4]) {
-          const du = hind * 3.2;
-          tri(u - 2.5, -5, u + 2.5, -5, u + du * 1.15, -11.6, INK);
-          tri(u - 1.5, -5, u + 1.5, -5, u + du, -10.4, b);
+          const du = hind * 3;
+          tri(u - 2.4, -5, u + 2.4, -5, u + du * 1.15, -10.6, INK);
+          tri(u - 1.4, -5, u + 1.4, -5, u + du, -9.4, b);
         }
-        tri(-5.8, -5.8, 5.8, -5.8, 5.8, -3.4, 0x8a2414);
-        tri(-5.8, -5.8, 5.8, -3.4, -5.8, -3.4, 0x8a2414);
-        tri(-3 + f, -3.6, 3 + f, -3.6, f, -0.8, 0x8a2414);
-        line(-5.4, -5.4, 5.4, -5.4, c);
-        line(f, -5, f, -1.6, b);
+        band(-5.6, -3.4, 5.8, 0x8a2414);
       }
       break;
-    case 'j_chrono': {
+    case 'j_chrono':
       if (back) {
+        // a clock face for a halo: four marks, two hands
         const cx0 = x + wx * 0.5, cy0 = y - 1 + wy * 0.5;
-        // two brass gears mesh behind a floating dial
-        const gear = (gx: number, gy: number, r: number, n: number, rot: number, c0: number) => {
-          for (let i = 0; i < n; i++) {
-            const a = rot + (i / n) * TAU;
-            g.quad(gx, gy, a, r - 1, -1.1, 3, 2.2, c0);
-          }
-          g.ring(gx, gy, r - 0.8, 2.4, c0);
-          for (let i = 0; i < 3; i++) g.line(gx - cos(rot + i * 1.05) * r, gy - sin(rot + i * 1.05) * r, gx + cos(rot + i * 1.05) * r, gy + sin(rot + i * 1.05) * r, mix(c0, 0x000000, 0.3));
-        };
-        gear(cx0 + hind * 12, cy0 - 8, 7, 12, t * 1.1, 0xc89a48);
-        g.disc(cx0, cy0, 14.5, 0x0c2a34, 0.55, true);
-        g.ring(cx0, cy0, 15, 1.6, 0xe8c070);
-        g.ring(cx0, cy0, 12.6, 1, c, 0.9);
-        for (let i = 0; i < 12; i++) {
-          const a = (i / 12) * TAU, r = i % 3 ? 11 : 9.5;
-          g.line(cx0 + cos(a) * r, cy0 + sin(a) * r, cx0 + cos(a) * 12.5, cy0 + sin(a) * 12.5, i % 3 ? c : 0xffffff);
-        }
-        // the second hand leaves its last seconds behind
-        for (let i = 9; i >= 0; i--) g.line(cx0, cy0, cx0 + cos(t * 2 - i * 0.07) * 12, cy0 + sin(t * 2 - i * 0.07) * 12, i ? c : 0xffffff, i ? 0.55 - i * 0.05 : 1);
-        g.beam(cx0, cy0, cx0 + cos(t * 0.4) * 9, cy0 + sin(t * 0.4) * 9, 1.8, b);
-        // an outer arc wound the other way
-        for (let i = 0; i < 3; i++) g.arc(cx0, cy0, 19, 1.2, -t * 0.8 + i * 2.09, -t * 0.8 + i * 2.09 + 1.25, c, 0.8);
-        for (let i = 0; i < 6; i++) g.glow(cx0 + cos(i * 1.05) * 15, cy0 + sin(i * 1.05) * 15, 9, c, 0.12);
-        cloak(5.2, 6.6, 7.5, 0.5, 0x1c6a70, 0x124650, 7, 0xe8c070);
-      } else {
-        pauldrons(0xf0d088, 0x9a7434, c, 2.4);
-        band(-5, -3.6, 5.7, 0xc89a48);
-        line(-5.3, -4.8, 5.3, -4.8, b);
-        const [m0, m1] = at(0, 2.6);
-        g.disc(m0, m1, 2.6, 0x9a7434);
-        g.disc(m0, m1, 1.7, 0xf4fffc);
-        g.line(m0, m1, m0 + cos(t * 6) * 1.6, m1 + sin(t * 6) * 1.6, 0x124650);
-      }
-      // an hourglass drifts round and turns itself over
-      orbit(1, 23, 0.9, (px, py) => {
-        const q = (t * 0.35) % 1, r = q > 0.85 ? ((q - 0.85) / 0.15) * PI : 0, ux = -sin(r), uy = cos(r);
-        const at2 = (u: number, v: number): [number, number] => [px + u * uy + v * ux, py - u * ux + v * uy];
-        for (const [z, col] of [[1.4, INK], [1, 0x9af0e8]] as const)
-          for (const v of [-1, 1]) {
-            const [a0, a1] = at2(-3 * z, v * 4.4 * z), [b0, b1] = at2(3 * z, v * 4.4 * z);
-            g.tri(a0, a1, b0, b1, px, py, col);
-          }
-        const lv = Math.min(1, q / 0.85), [s0, s1] = at2(-2.4 * lv, 4), [s2, s3] = at2(2.4 * lv, 4), [s4, s5] = at2(0, 4 - 3 * lv);
-        g.tri(s0, s1, s2, s3, s4, s5, 0xffc850);
-        for (const v of [-5, 5]) {
-          const [a0, a1] = at2(-3.4, v), [b0, b1] = at2(3.4, v);
-          g.beam(a0, a1, b0, b1, 1.6, 0xe8c070);
-        }
-        g.glow(px, py, 10, c, 0.15);
-      });
+        g.disc(cx0, cy0, 13.5, 0x0c2a34, 0.45, true);
+        g.ring(cx0, cy0, 14, 1.4, 0xe8c070);
+        for (let i = 0; i < 4; i++) g.line(cx0 + cos((i * TAU) / 4) * 10, cy0 + sin((i * TAU) / 4) * 10, cx0 + cos((i * TAU) / 4) * 12.5, cy0 + sin((i * TAU) / 4) * 12.5, b);
+        g.line(cx0, cy0, cx0 + cos(t * 1.6) * 12, cy0 + sin(t * 1.6) * 12, c);
+        g.beam(cx0, cy0, cx0 + cos(t * 0.3) * 10, cy0 + sin(t * 0.3) * 10, 1.6, b);
+      } else band(-5, -3.6, 5.7, 0xc89a48);
       break;
-    }
-    case 'j_blood': {
+    case 'j_blood':
       if (back) {
-        // a drowned moon, its lit edge thick at the top and running out to points
-        const mx = x + wx * 0.6, my = y - 4 + wy * 0.5, R = 17;
-        g.disc(mx, my, R, 0x2a0410, 0.7, true);
-        for (let i = 0; i < 44; i++) {
-          const a0 = PI * 0.86 + (i / 44) * PI * 1.28, a1 = a0 + (PI * 1.28) / 44, th = 5.2 * sin(((i + 0.5) / 44) * PI);
-          g.arc(mx, my, R - th / 2, th, a0, a1, 0x8a0a20);
-          g.arc(mx, my, R - th * 0.3, th * 0.6, a0, a1, c);
-          g.arc(mx, my, R - 0.4, Math.min(1, th * 0.3), a0, a1, 0xffc0c8);
+        // a red crescent, thick at the top and running out to points
+        const mx = x + wx * 0.6, my = y - 3 + wy * 0.5, R = 14.5;
+        for (let i = 0; i < 36; i++) {
+          const a0 = PI * 0.9 + (i / 36) * PI * 1.2, a1 = a0 + (PI * 1.2) / 36, th = 3.8 * sin(((i + 0.5) / 36) * PI);
+          g.arc(mx, my, R - th / 2, th, a0, a1, c);
         }
-        for (let i = 0; i < 5; i++) g.glow(mx + cos(PI * (1.1 + i * 0.2)) * R, my + sin(PI * (1.1 + i * 0.2)) * R, 11, c, 0.35);
-        // a black cloak lined with red, its collar standing high
-        cloak(5.8, 8.6, 9, 2.6, 0x2a0a1a, 0x16060f, 9, c);
-        for (let q = -1; q <= 1; q += 2) {
-          tri(q * 2, -2, q * 7, 1, q * 11, -10, INK);
-          tri(q * 3, -2, q * 6.6, 0.4, q * 10, -8.6, 0xb0142e);
-          line(q * 6.6, 0.4, q * 10, -8.6, 0xff6a7a);
-        }
+        for (let q = -1; q <= 1; q += 2) tri(q * 3, -1, q * 6.6, 1.4, q * 9, -6.6, 0x8a1024);
       } else {
-        for (let i = -2; i <= 2; i++) tri(i * 2.4 - 2, -5, i * 2.4 + 2, -5, i * 2.9, [-13, -10, -8.6][Math.abs(i)] - 1.2, INK);
-        band(-6.4, -3.4, 6.2, INK);
-        for (let i = -2; i <= 2; i++) tri(i * 2.4 - 1.2, -5, i * 2.4 + 1.2, -5, i * 2.8, [-12.4, -9.6, -8.4][Math.abs(i)], i & 1 ? 0xd8203a : 0xff5a6e);
-        band(-5.6, -4, 5.4, 0xb0142e);
-        line(-5, -5.4, 5, -5.4, 0xffb0b8);
-        const [j0, j1] = at(f * 1.5, -4.8);
-        g.disc(j0, j1, 1.6, 0xffffff);
-        g.glow(j0, j1, 8, c, 0.6);
-        // blood runs from the crown and falls
-        for (const [u, o] of [[-4, 0], [3, 0.45]]) {
-          const q = (t * 0.7 + o) % 1, [d0, d1] = at(u, -3.4);
-          g.rect(d0, d1, 1, Math.min(5, q * 9), c);
-          if (q > 0.55) g.rect(d0, d1 + 5 + (q - 0.55) * 22, 1, 2, c, 1.5 - q);
+        // a low crown
+        for (let i = -1; i <= 1; i++) {
+          tri(i * 3.6 - 2.4, -5, i * 3.6 + 2.4, -5, i * 4, i ? -9.6 : -11.4, INK);
+          tri(i * 3.6 - 1.4, -5, i * 3.6 + 1.4, -5, i * 4, i ? -8.4 : -10, 0xff5a6e);
         }
+        band(-5.6, -3.8, 5.6, 0xb0142e);
       }
-      orbit(3, 20, 1.7, (px, py, a, i) => {
-        const fl = sin(t * 15 + i * 2) * 3, yy = py + sin(t * 3 + i * 2) * 1.5;
-        for (let q = -1; q <= 1; q += 2) {
-          g.tri(px, yy - 1, px + q * 3.4, yy - fl - 1.5, px + q * 2.6, yy + 1.5, 0x8a1024);
-          g.tri(px + q * 3.2, yy - fl - 1.5, px + q * 6.6, yy - fl * 0.3, px + q * 2.6, yy + 1.4, 0xd8203a);
-        }
-        g.disc(px, yy, 1.3, 0xff8a98);
-        g.glow(px, yy, 7, c, 0.35);
-      });
       break;
-    }
     case 'j_star': {
-      const cx0 = x + wx, cy0 = y - 1 + wy;
-      // a tilted orbit: a ringed giant on one side, a bright star on the other
-      const TR = 23, TS = 0.9;
       if (back) {
-        // a little spiral galaxy turns behind the shoulders
-        const R = 20;
-        for (let iy = -R; iy <= R; iy++)
-          for (let ix = -R; ix <= R; ix++) {
-            const d = Math.sqrt(ix * ix + iy * iy) / R;
-            if (d >= 1 || d < 0.2) continue;
-            const a = Math.atan2(iy, ix), arm = 0.5 + 0.5 * sin(2 * a - 5.5 * Math.log(d + 0.12) + t * 1.3);
-            const h = (1 - d) * 0.42 + Math.pow(arm, 2.2) * 0.62 * Math.min(1, (1 - d) * 3.2);
-            if (h > 0.14) g.blend(cx0 + ix, cy0 + iy, gas(h * 0.92), Math.min(0.95, h * 2.1));
-            else g.blend(cx0 + ix, cy0 + iy, 0x0a0628, 0.7 * Math.min(1, (1 - d) * 5));
-          }
-        for (let i = 0; i < 18; i++) {
-          const a = hash2(i, 61) * TAU + t * 0.25, d = R * (0.45 + 0.6 * hash2(i, 62)), tw = sin(t * (2 + hash2(i, 63) * 4) + i);
-          if (tw > -0.3) g.px(cx0 + cos(a) * d, cy0 + sin(a) * d, tw > 0.6 ? 0xffffff : b);
-        }
-        // a cloak cut from the night sky
-        cloak(5.8, 9, 11, 1.4, 0x2a1e78, 0x181048, 9, 0x7a68f0, (pt) => {
-          for (let i = 0; i < 26; i++) {
-            const u = hash2(i, 51) * 1.9 - 0.95, v = (hash2(i, 52) + t * 0.05) % 1, tw = 0.5 + 0.5 * sin(t * (3 + hash2(i, 53) * 4) + i);
-            const [px, py] = pt(u, v);
-            g.px(px, py, tw > 0.75 ? 0xffffff : i % 2 ? 0x9a7aff : 0x5a8aff);
-          }
-        });
-        for (let i = 0; i < 6; i++) g.glow(cx0 + cos(i * 1.05 + t) * 17, cy0 + sin(i * 1.05 + t) * 13, 13, i % 2 ? c : b, 0.12);
-      }
-      if (back)
-        for (let i = 0; i < 72; i++) {
-          const a = (i / 72) * TAU, beh = (((t * TS - a) / TAU) % 1 + 1) % 1;
-          g.px(cx0 + cos(a) * TR, cy0 + sin(a) * TR, mix(0xffffff, c, Math.min(1, beh * 3)), 0.95 - beh * 0.7);
-        }
-      const body = (o: number, draw: (px: number, py: number) => void) => {
-        if (back) draw(cx0 + cos(t * TS + o) * TR, cy0 + sin(t * TS + o) * TR);
-      };
-      body(0, (px, py) => {
-        // a planet as a badge: a ring, a disc, a square
-        g.disc(px, py, 5.6, INK);
-        g.ring(px, py, 5, 1, 0xffe8b0);
-        g.disc(px, py, 3.2, 0xe89a50);
+        // one orbit round the body: a planet on one side, a star on the other
+        const cx0 = x + wx, cy0 = y - 1 + wy, R = 17, a = t * 0.8;
+        for (let i = 0; i < 36; i++) g.px(cx0 + cos((i / 36) * TAU) * R, cy0 + sin((i / 36) * TAU) * R, 0x7a68f0, 0.7);
+        const px = cx0 + cos(a) * R, py = cy0 + sin(a) * R, qx = cx0 - cos(a) * R, qy = cy0 - sin(a) * R;
+        g.disc(px, py, 4, INK);
+        g.disc(px, py, 3, 0xe89a50);
         g.quad(px, py, 0, -1, -1, 2, 2, 0xffe0a8);
-        g.glow(px, py, 9, 0xffb060, 0.15);
-      });
-      body(PI, (px, py) => {
-        g.poly(starPts(px, py, 5, 0.32, 4, 0), 0xffffff);
-        g.glow(px, py, 10, b, 0.4);
-      });
-      if (!back) {
-        pauldrons(0xd0c4ff, 0x5a48c0, b, 2.4);
+        g.poly(starPts(qx, qy, 5.4, 0.4, 4, 0), INK);
+        g.poly(starPts(qx, qy, 4.2, 0.36, 4, 0), 0xffffff);
+      } else {
         band(-5, -3.6, 5.7, 0x5a48c0);
-        line(-5.3, -4.8, 5.3, -4.8, b);
-        for (const [u, h] of [[-4, 3.4], [4, 3.4]]) tri(u - 1.3, -5, u + 1.3, -5, u * 1.15, -5 - h, b);
-        const [m0, m1] = at(0, -8.6), z = 5 + sin(t * 4) * 0.7;
-        g.poly(starPts(m0, m1, z + 1.4, 0.4, 4, 0), INK);
-        g.poly(starPts(m0, m1, z, 0.36, 4, 0), 0xffffff);
-        g.disc(m0, m1, 1.2, b);
-        g.glow(m0, m1, 9, b, 0.35);
+        const [m0, m1] = at(0, -7.4);
+        g.poly(starPts(m0, m1, 5.4, 0.4, 4, 0), INK);
+        g.poly(starPts(m0, m1, 4.2, 0.36, 4, 0), b);
       }
       break;
     }
