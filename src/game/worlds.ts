@@ -121,10 +121,10 @@ export const WORLDS: WorldDef[] = [
     gold: 3.2,
     // the final boss of each world stands guard once more; what they leave behind wakes the last one
     bosses: [
-      { at: 120, type: 'overlord', name: '붉은 군주', color: '#ff8aa0', bar: '#ff4a6a', hp: 3400, music: 'boss2' },
-      { at: 240, type: 'duelist', name: '황혼 검객', color: '#d8c8ff', bar: '#a88aff', hp: 5800, music: 'boss4' },
-      { at: 360, type: 'crown', name: '빙결의 왕관', color: '#e8ecff', bar: '#9aa8ff', hp: 8400, music: 'boss6' },
-      { at: 480, type: 'origin', name: '태초의 큐브', color: '#ffe09a', bar: '#f0b848', hp: 15000, music: 'boss7', dmg: 62 },
+      { at: 120, type: 'overlord', name: '붉은 군주 · 재림', color: '#ff8aa0', bar: '#ff4a6a', hp: 14000, music: 'boss2', dmg: 70 },
+      { at: 240, type: 'duelist', name: '황혼 검객 · 재림', color: '#d8c8ff', bar: '#a88aff', hp: 20000, music: 'boss4', dmg: 80 },
+      { at: 360, type: 'crown', name: '빙결의 왕관 · 재림', color: '#e8ecff', bar: '#9aa8ff', hp: 30000, music: 'boss6', dmg: 90 },
+      { at: 480, type: 'origin', name: '태초의 큐브', color: '#ffe09a', bar: '#f0b848', hp: 38000, music: 'boss7', dmg: 62 },
     ],
     battle: 'battle4',
     toTheEnd: true,
@@ -161,5 +161,7 @@ export function pickFoe(W: WorldDef, t: number, n: number): EType {
   return w[0][0];
 }
 export const swarmOf = (W: WorldDef, n: number) => upTo(W.swarm, n);
+/** how many lesser foes may be about at once: in the last world they are fewer and meaner, so blows can still be read */
+export const crowdCap = (W: WorldDef, t: number, boss: EType | undefined) => (!W.toTheEnd ? 22 + t * 0.11 : boss ? 24 : 24 + t * 0.045);
 /** how much the stream of lesser foes thins out while a boss stands */
 export const thin = (W: WorldDef, boss: EType | undefined) => (!boss ? 1 : boss === 'origin' ? 0.16 : 0.35);

@@ -1,4 +1,4 @@
-import { drawBoss, rhomb } from './boss';
+import { drawBoss, rhomb, sector } from './boss';
 import { Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, mix, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
@@ -6,6 +6,8 @@ import type { Run } from './run';
 import { PK } from './fx';
 import { Fuel } from './fire';
 import { BIRTH, drawOrigin, FALL, originFloor, originScene, originUpdate, radiusOf, windOf } from './origin';
+import { AWAKE, kingFloor, kingScene, kingUpdate, kingWind, PARRY_GUARD, poiseOf } from './kings';
+import { risenBack } from './risenArt';
 
 export type EType =
   | 'grunt' | 'runner' | 'archer' | 'dasher' | 'brute' | 'caster' | 'warden' | 'overlord' | 'dummy'
@@ -59,6 +61,10 @@ export const SPECS: Record<EType, Spec> = {
 };
 
 const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin'];
+/** how much more the risen can take */
+const RISEN_HP = 2;
+/** blows that follow the first one, for the risen */
+const CHAIN: Partial<Record<EType, number>> = { grunt: 1, runner: 1, splitter: 1, shard: 1, lancer: 1, dasher: 1, shield: 1, brute: 1, sniper: 1, prism: 1 };
 const RANGED: EType[] = ['archer', 'caster', 'sniper', 'mortar', 'sawyer', 'orbiter', 'prism'];
 const JABBER: EType[] = ['grunt', 'runner', 'splitter', 'shard'];
 
@@ -107,6 +113,12 @@ export class Enemy {
   lastPat = -1;
   /** the last boss: how many times it has changed */
   phase = 0;
+  /** the last world's version: stronger, and dressed for it */
+  risen: boolean;
+  /** a risen king's stance: parries left until it breaks */
+  poise = 0;
+  /** blows still to come in this chain, for the risen lesser foes */
+  chain = 0;
   /** the sawyer's blade is out on the wing */
   sawOut = 0;
   /** tutorial controls: never attacks / never moves / fixed rest between attacks / slower windup */
@@ -118,7 +130,7 @@ export class Enemy {
   homeX = 0;
   homeY = 0;
 
-  constructor(type: EType, x: number, y: number, scale: number, elite = false) {
+  constructor(type: EType, x: number, y: number, scale: number, elite = false, risen = false) {
     this.type = type;
     this.spec = SPECS[type];
     this.x = x;
@@ -126,12 +138,17 @@ export class Enemy {
     this.homeX = x;
     this.homeY = y;
     this.elite = elite;
+    this.risen = risen && type !== 'origin' && type !== 'dummy';
     this.boss = BOSSES.includes(type);
-    this.r = this.spec.r * (elite ? 1.35 : 1);
-    this.max = this.hp = this.spec.hp * scale * (elite ? 4 : 1);
+    this.r = this.spec.r * (elite ? 1.35 : 1) * (!this.risen ? 1 : this.boss ? 1.28 : 1.12);
+    this.max = this.hp = this.spec.hp * scale * (elite ? 4 : 1) * (this.risen ? RISEN_HP : 1);
     this.dmg = this.spec.dmg * (1 + (scale - 1) * 0.35) * (elite ? 1.3 : 1);
     this.cd = rand(0.5, 1.5);
     if (this.boss) this.cd = 1.5;
+    if (this.risen) {
+      if (this.boss) this.poise = poiseOf(0);
+      else this.wuMul = 0.8;
+    }
     if (type === 'origin') {
       // it arrives by being born
       this.state = 'recover';
@@ -140,8 +157,9 @@ export class Enemy {
     }
   }
 
-  /** the scene being played by the last boss, or 0 */
+  /** the scene being played by the last boss, or by a king as it wakes; else 0 */
   scene() {
+    if (this.risen) return this.boss && this.state === 'recover' && this.pattern === AWAKE ? AWAKE : 0;
     return this.type === 'origin' && this.state === 'recover' && this.pattern >= BIRTH && this.pattern <= FALL ? this.pattern : 0;
   }
   /** nothing can harm it now, and nothing should aim at it */
@@ -150,6 +168,7 @@ export class Enemy {
   }
   /** life it cannot be taken below in one go: each of its changes has to be seen */
   least() {
+    if (this.risen && this.boss) return this.phase ? -Infinity : this.max * 0.5;
     return this.type !== 'origin' ? -Infinity : this.phase === 0 ? this.max * 0.67 : this.phase === 1 ? this.max * 0.34 : 1;
   }
   lose(d: number) {
@@ -178,7 +197,7 @@ export class Enemy {
 
   /** the duelist's guard stance: bullets are cut down, a blade breaks it */
   guarding() {
-    return this.type === 'duelist' && this.state === 'strike' && this.pattern === 2 && this.t < GUARD_T;
+    return this.type === 'duelist' && this.state === 'strike' && this.pattern === 2 && this.t < (this.risen ? PARRY_GUARD : GUARD_T);
   }
 
   update(run: Run, dt: number) {
@@ -212,6 +231,7 @@ export class Enemy {
     this.guardCd -= dt;
 
     if (this.type === 'origin' && originScene(this, run)) return;
+    if (this.risen && this.boss && kingScene(this)) return;
     // a boss left far behind hurries after
     if (this.boss && d > 240 && this.stun <= 0) {
       this.x += Math.cos(toP) * 90 * dt;
@@ -228,6 +248,7 @@ export class Enemy {
       return;
     }
     if (this.type === 'origin') return originUpdate(this, run, dt, d, toP);
+    if (this.risen && this.boss) return kingUpdate(this, run, dt, d, toP);
     if (this.type === 'golem') return this.golemUpdate(run, dt, d, toP);
     if (this.type === 'crystal') return this.crystalUpdate(run, dt, d, toP);
     if (this.type === 'crown') return this.crownUpdate(run, dt, d, toP);
@@ -236,7 +257,7 @@ export class Enemy {
     if (this.type === 'duelist') return this.duelistUpdate(run, dt, d, toP);
     if (this.boss) return this.bossUpdate(run, dt, d, toP);
 
-    const sp = s.spd * (this.elite ? 0.9 : 1);
+    const sp = s.spd * (this.elite ? 0.9 : 1) * (this.risen ? 1.22 : 1);
     const ranged = RANGED.includes(this.type);
     const jab = JABBER.includes(this.type);
     const charger = this.type === 'dasher' || this.type === 'shield';
@@ -275,6 +296,7 @@ export class Enemy {
           this.atk = toP;
           this.tx = p.x;
           this.ty = p.y;
+          this.chain = this.risen ? CHAIN[this.type] ?? 0 : 0;
         }
         break;
       }
@@ -351,7 +373,7 @@ export class Enemy {
           if (this.t > 0.35) this.toRecover(0.7);
         } else if (this.type === 'orbiter') {
           // its satellites peel off one after another, each aimed afresh
-          const n = this.elite ? 5 : 3;
+          const n = this.satellites();
           if (this.sub < n && this.t >= this.sub * 0.14) {
             const a = Math.atan2(p.y - this.y, p.x - this.x) + rand(-0.08, 0.08);
             const oa = this.spin * 1.2 + (this.sub * TAU) / n;
@@ -382,6 +404,7 @@ export class Enemy {
         break;
       }
       case 'recover':
+        if (this.again(run, toP)) break;
         if (this.t >= this.sub) {
           this.state = 'chase';
           this.t = 0;
@@ -396,11 +419,29 @@ export class Enemy {
             : this.type === 'orbiter' ? rand(2.6, 3.6)
             : this.type === 'prism' ? rand(3.4, 4.6)
             : rand(1.0, 1.8);
+          if (this.risen) this.cd *= 0.6;
         }
         break;
       default:
         break;
     }
+  }
+
+  /** the risen do not stop at one blow: another follows at once, on a shorter windup */
+  private again(run: Run, toP: number) {
+    if (this.chain <= 0 || this.t < 0.1 || this.stun > 0) return false;
+    this.chain--;
+    this.state = 'windup';
+    this.t = this.spec.windup * this.wuMul * 0.4;
+    this.atk = toP;
+    this.tx = run.player.x;
+    this.ty = run.player.y;
+    return true;
+  }
+
+  /** how many the orbiter carries */
+  private satellites() {
+    return (this.elite ? 5 : 3) + (this.risen ? 2 : 0);
   }
 
   toRecover(t: number) {
@@ -415,14 +456,15 @@ export class Enemy {
     switch (this.type) {
       case 'archer': {
         const sp = 125;
-        run.enemyShot(this.x, this.y, Math.cos(this.atk) * sp, Math.sin(this.atk) * sp, this.dmg, 2.5, s.color);
+        for (const o of this.risen ? [0, -0.2, 0.2] : [0]) run.enemyShot(this.x, this.y, Math.cos(this.atk + o) * sp * (this.risen ? 1.2 : 1), Math.sin(this.atk + o) * sp * (this.risen ? 1.2 : 1), this.dmg * (o ? 0.6 : 1), 2.5, s.color);
         sfx.cue('foe_archer');
         break;
       }
       case 'caster': {
-        const n = this.elite ? 5 : 3;
+        const n = this.risen ? (this.elite ? 12 : 8) : this.elite ? 5 : 3;
         for (let i = 0; i < n; i++) {
-          const a = this.atk + (i / (n - 1) - 0.5) * 1.1;
+          // the risen one sends them out all round
+          const a = this.risen ? this.atk + (i / n) * TAU : this.atk + (i / (n - 1) - 0.5) * 1.1;
           run.enemyShot(this.x, this.y, Math.cos(a) * 95, Math.sin(a) * 95, this.dmg, 2.5, s.color);
         }
         sfx.cue('foe_caster');
@@ -437,6 +479,7 @@ export class Enemy {
         sfx.cue('foe_brute');
         const p = run.player;
         if (Math.hypot(p.x - cx, p.y - cy) < 26 + 5) run.meleeStrike(this, this.dmg, cx, cy);
+        if (this.risen) run.wave(cx, cy, 16, 105, 84, this.dmg * 0.5, 0xffc080);
         break;
       }
       case 'sniper': {
@@ -449,7 +492,7 @@ export class Enemy {
       }
       case 'sawyer': {
         // a spinning saw that flies out, slows, and comes back to the hand that threw it
-        run.sawShot(this, this.atk);
+        for (const o of this.risen ? [-0.28, 0.28] : [0]) run.sawShot(this, this.atk + o);
         this.sawOut = 3.5;
         sfx.cue('foe_saw');
         break;
@@ -458,6 +501,7 @@ export class Enemy {
         const p = run.player;
         const tx = p.x + p.vx * 0.35 + rand(-6, 6), ty = p.y + p.vy * 0.35 + rand(-6, 6);
         run.lobShot(this.x, this.y - 5, tx, ty, this.dmg, 1.0, s.color, this.elite ? 8 : 6);
+        if (this.risen) for (const q of [0, 1]) run.lobShot(this.x, this.y - 5, tx + rand(-48, 48), ty + rand(-40, 40), this.dmg * 0.8, 1.2 + q * 0.2, s.color, 5);
         run.fx.smoke(this.x, this.y - 6, 3, 0x4a3a34, 3, 0.6);
         sfx.cue('foe_mortar');
         break;
@@ -736,8 +780,8 @@ export class Enemy {
         const mv = d > 70 ? 1 : d < 50 ? -0.5 : 0;
         const strafe = Math.sin(this.bob * 0.18 + this.id) * 0.5;
         if (!this.still) {
-          this.x += (Math.cos(toP) * mv - Math.sin(toP) * strafe) * s.spd * dt;
-          this.y += (Math.sin(toP) * mv + Math.cos(toP) * strafe) * s.spd * dt;
+          this.x += (Math.cos(toP) * mv - Math.sin(toP) * strafe) * s.spd * (this.risen ? 1.3 : 1) * dt;
+          this.y += (Math.sin(toP) * mv + Math.cos(toP) * strafe) * s.spd * (this.risen ? 1.3 : 1) * dt;
         }
         if (d < s.range && this.cd <= 0) {
           if (!this.mayAttack(run)) {
@@ -748,6 +792,7 @@ export class Enemy {
           const a = toP + rand(-1, 1);
           this.tx = p.x + Math.cos(a) * 22;
           this.ty = p.y + Math.sin(a) * 22;
+          this.chain = this.risen ? 1 : 0;
           this.state = 'windup';
           this.t = 0;
           this.atk = toP;
@@ -780,14 +825,24 @@ export class Enemy {
           sfx.cue('foe_blink_cut');
           if (d < 27 && Math.abs(angleTo(this.atk, toP)) < 1.3) run.meleeStrike(this, this.dmg, this.x + Math.cos(this.atk) * (this.r + 4), this.y + Math.sin(this.atk) * (this.r + 4));
         }
-        if (this.state === 'strike' && this.t > 0.32) this.toRecover(0.55);
+        if (this.state === 'strike' && this.t > 0.32) {
+          if (this.chain > 0) {
+            // gone again, straight to the other side
+            this.chain--;
+            const a = toP + rand(-0.8, 0.8);
+            this.tx = p.x + Math.cos(a) * 22;
+            this.ty = p.y + Math.sin(a) * 22;
+            this.state = 'windup';
+            this.t = s.windup * this.wuMul * 0.35;
+          } else this.toRecover(0.55);
+        }
         break;
       }
       case 'recover':
         if (this.t >= this.sub) {
           this.state = 'chase';
           this.t = 0;
-          this.cd = this.cdFix || rand(2.2, 3.2);
+          this.cd = this.cdFix || rand(2.2, 3.2) * (this.risen ? 0.6 : 1);
         }
         break;
       default:
@@ -803,8 +858,8 @@ export class Enemy {
         this.cd -= dt;
         this.face = toP;
         if (!this.still) {
-          this.x += Math.cos(toP) * s.spd * dt;
-          this.y += Math.sin(toP) * s.spd * dt;
+          this.x += Math.cos(toP) * s.spd * (this.risen ? 1.3 : 1) * dt;
+          this.y += Math.sin(toP) * s.spd * (this.risen ? 1.3 : 1) * dt;
         }
         if (d < s.range && this.cd <= 0) {
           if (!this.mayAttack(run)) {
@@ -825,6 +880,7 @@ export class Enemy {
           run.shake(4);
           sfx.cue('foe_frost');
           run.wave(this.x, this.y, this.r, 105, this.elite ? 120 : 96, this.dmg, 0x9adfff);
+          if (this.risen) for (let i = 0; i < 8; i++) run.enemyShot(this.x, this.y, Math.cos(this.atk + (i * TAU) / 8) * 90, Math.sin(this.atk + (i * TAU) / 8) * 90, this.dmg * 0.5, 2.5, 0xd8f4ff);
           this.state = 'strike';
           this.t = 0;
         }
@@ -837,7 +893,7 @@ export class Enemy {
         if (this.t >= this.sub) {
           this.state = 'chase';
           this.t = 0;
-          this.cd = this.cdFix || rand(2.8, 3.8);
+          this.cd = this.cdFix || rand(2.8, 3.8) * (this.risen ? 0.65 : 1);
         }
         break;
       default:
@@ -1231,6 +1287,7 @@ export class Enemy {
     const sh = this.boss ? 0.4 : 0.3;
     g.ellipse(this.x, this.y + this.r * 0.7, this.r * (this.z > 0 ? 1 - this.z / 140 : 1), this.r * 0.35, 0x000000, sh, true);
     if (this.type === 'origin') return originFloor(g, this, time);
+    if (this.risen && this.boss) return kingFloor(g, this, time);
     const blink = Math.sin(time * 40) > 0;
     // the duelist's next cut is shown just before it lands
     if (this.type === 'duelist' && this.state === 'strike' && this.pattern === 0) {
@@ -1257,7 +1314,7 @@ export class Enemy {
       g.line(this.x, this.y, this.tx, this.ty, 0x3a8ab0, 0.25 + k3 * 0.25);
     }
     if (this.state !== 'windup' && !(this.state === 'air')) return;
-    const k = clamp(this.t / this.spec.windup, 0, 1);
+    const k = clamp(this.t / (this.spec.windup * this.wuMul), 0, 1);
     if (this.type === 'prism') {
       const L = 210;
       const ex = this.x + Math.cos(this.atk) * L, ey = this.y + Math.sin(this.atk) * L;
@@ -1361,11 +1418,12 @@ export class Enemy {
     if (this.type === 'origin') return drawOrigin(g, this, windOf(this), time, 0x0c0a14);
     const s = this.spec;
     const wind = this.state === 'windup';
-    const k = wind ? clamp(this.t / (s.windup * this.wuMul), 0, 1) : 0;
+    const king = this.risen && this.boss;
+    const k = king ? kingWind(this) : wind ? clamp(this.t / (s.windup * this.wuMul), 0, 1) : 0;
     let c = s.color;
     if (this.state === 'stun') c = mix(c, 0x6a6a7a, 0.5);
     const flash = this.flash > 0;
-    const shake = wind ? (Math.random() - 0.5) * k * 2 : 0;
+    const shake = this.scene() === AWAKE && this.t < 0.95 ? (Math.random() - 0.5) * 5 : wind ? (Math.random() - 0.5) * k * 2 : 0;
     const x = this.x + shake, y = this.y - this.z - (this.state === 'chase' ? Math.abs(Math.sin(this.bob)) * 1 : 0);
     const r = this.r * (this.spawnT > 0 ? 1 - this.spawnT / 0.35 : 1);
     if (r <= 0.5) return;
@@ -1374,6 +1432,7 @@ export class Enemy {
     const lite = flash ? 0xffffff : mix(c, 0xffffff, 0.4);
     const outline = this.elite ? 0xffd24a : 0x0c0a14;
     const f = this.face;
+    if (this.risen && !this.boss) risenBack(g, this, x, y, r, k, time);
     if (this.boss) drawBoss(g, this, { x, y, r, k, time, outline });
     else switch (this.type) {
       case 'grunt': {
@@ -1543,7 +1602,7 @@ export class Enemy {
         ngon(g, x, y, r - 1.3, 6, rot, body);
         ngon(g, x, y, r * 0.45, 6, -rot, dark);
         // satellites: they leave one by one when it fires and grow back while it rests
-        const n = this.elite ? 5 : 3;
+        const n = this.satellites();
         let shown = n;
         if (this.state === 'strike') shown = Math.max(0, n - Math.floor(this.t / 0.14) - 1);
         const grow = this.state === 'recover' ? clamp(this.t / Math.max(0.1, this.sub), 0, 1) : 1;
@@ -1585,7 +1644,7 @@ export class Enemy {
       }
     }
     // the duelist flags each cut of its combo
-    if (this.type === 'duelist' && this.state === 'strike' && this.pattern === 0) {
+    if (this.type === 'duelist' && !this.risen && this.state === 'strike' && this.pattern === 0) {
       const rem = this.comboAt(this.sub) - this.t;
       if (this.sub < this.comboHits() && rem < 0.22 && rem > 0) {
         const col = rem < 0.1 ? 0xffffff : 0xff4050;
@@ -1645,17 +1704,6 @@ function ngon(g: Gfx, x: number, y: number, r: number, n: number, rot: number, c
   const pts: number[] = [];
   for (let i = 0; i < n; i++) pts.push(x + Math.cos(rot + (i * TAU) / n) * r, y + Math.sin(rot + (i * TAU) / n) * r);
   g.poly(pts, c, a);
-}
-/** a flashing danger fan on the floor */
-function sector(g: Gfx, x: number, y: number, R: number, a: number, half: number, k: number, blink: boolean) {
-  const n = 14;
-  for (let i = 0; i < n; i++) {
-    const a0 = a - half + (i / n) * half * 2, a1 = a - half + ((i + 1) / n) * half * 2;
-    g.tri(x, y, x + Math.cos(a0) * R, y + Math.sin(a0) * R, x + Math.cos(a1) * R, y + Math.sin(a1) * R, 0xff3040, 0.11 + k * 0.16, true);
-  }
-  g.arc(x, y, R * Math.max(0.15, k), 1, a - half, a + half, 0xff7080, 0.9);
-  g.arc(x, y, R + 1.5, 1, a - half, a + half, 0x100406, 0.6);
-  g.arc(x, y, R, 1, a - half, a + half, blink ? 0xffa0ac : 0xe03a4c, 1);
 }
 
 function tri(g: Gfx, x: number, y: number, r: number, a: number, c: number) {

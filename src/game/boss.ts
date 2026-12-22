@@ -5,6 +5,7 @@ import type { Gfx } from '../engine/gfx';
 import { TAU, clamp, mix } from '../engine/math';
 import type { Enemy } from './enemies';
 import { eD, eId, noise, plate } from './floor/common';
+import { RISEN } from './kingsArt';
 
 // ---------------- shapes shared with the lesser foes ----------------
 export function ngonRing(g: Gfx, x: number, y: number, r: number, n: number, rot: number, c: number, a = 1) {
@@ -20,11 +21,23 @@ export function rhomb(x: number, y: number, front: number, half: number, back: n
   return [...P(front, 0), ...P(0, half), ...P(-back, 0), ...P(0, -half)];
 }
 
+/** a flashing danger fan on the floor */
+export function sector(g: Gfx, x: number, y: number, R: number, a: number, half: number, k: number, blink: boolean) {
+  const n = 14;
+  for (let i = 0; i < n; i++) {
+    const a0 = a - half + (i / n) * half * 2, a1 = a - half + ((i + 1) / n) * half * 2;
+    g.tri(x, y, x + Math.cos(a0) * R, y + Math.sin(a0) * R, x + Math.cos(a1) * R, y + Math.sin(a1) * R, 0xff3040, 0.11 + k * 0.16, true);
+  }
+  g.arc(x, y, R * Math.max(0.15, k), 1, a - half, a + half, 0xff7080, 0.9);
+  g.arc(x, y, R + 1.5, 1, a - half, a + half, 0x100406, 0.6);
+  g.arc(x, y, R, 1, a - half, a + half, blink ? 0xffa0ac : 0xe03a4c, 1);
+}
+
 // ---------------- the pixel being worked out ----------------
 let O = 0; // colour
 let glow = 0; // light it gives off, 0..1
 let glowC = 0;
-function paint(c: number, light = 0, lightC = c) {
+export function paint(c: number, light = 0, lightC = c) {
   O = c;
   glow = light;
   glowC = lightC;
@@ -44,7 +57,7 @@ export function shown(c: number, look: Look) {
   return mix(c, (m << 16) | (m << 8) | Math.min(255, m + 12), 0.72);
 }
 /** paint a body: `at` works out the pixel at (u, v) in the body's frame, or returns false where there is none */
-function solid(g: Gfx, x: number, y: number, R: number, rot: number, look: Look, at: (u: number, v: number) => boolean) {
+export function solid(g: Gfx, x: number, y: number, R: number, rot: number, look: Look, at: (u: number, v: number) => boolean) {
   const cs = Math.cos(rot), sn = Math.sin(rot), { w, h, col, L } = g, cx = x + g.ox, cy = y + g.oy;
   const x0 = Math.max(0, Math.floor(cx - R)), x1 = Math.min(w - 1, Math.ceil(cx + R)), y0 = Math.max(0, Math.floor(cy - R)), y1 = Math.min(h - 1, Math.ceil(cy + R));
   for (let iy = y0; iy <= y1; iy++)
@@ -83,9 +96,9 @@ export function crack(u: number, v: number, hurt: number) {
 }
 
 /** last fold(): distance inward from the nearest side, place along it, which side */
-let fD = 0, fT = 0, fK = 0;
+export let fD = 0, fT = 0, fK = 0;
 /** fold a regular n-gon with corners at angle 0 onto one side */
-function fold(u: number, v: number, n: number, inr: number) {
+export function fold(u: number, v: number, n: number, inr: number) {
   const s = TAU / n, k = Math.round((Math.atan2(v, u) - s / 2) / s), a = (k + 0.5) * s, c = Math.cos(a), q = Math.sin(a);
   fD = inr - (u * c + v * q);
   fT = -u * q + v * c;
@@ -99,7 +112,7 @@ export const inDiamond = (u: number, v: number, R: number, a: number) => {
 
 // ---------------- small companions: they circle in the same plane as the body ----------------
 /** a single upright block */
-function block(g: Gfx, x: number, y: number, half: number, fill: number, frame: number, look: Look) {
+export function block(g: Gfx, x: number, y: number, half: number, fill: number, frame: number, look: Look) {
   const x0 = Math.round(x), y0 = Math.round(y);
   for (let v = -half - 1; v <= half + 1; v++)
     for (let u = -half - 1; u <= half + 1; u++) {
@@ -108,7 +121,7 @@ function block(g: Gfx, x: number, y: number, half: number, fill: number, frame: 
     }
 }
 /** a flat sliver */
-function sliver(g: Gfx, x: number, y: number, f: number, h: number, b: number, a: number, c: number, look: Look) {
+export function sliver(g: Gfx, x: number, y: number, f: number, h: number, b: number, a: number, c: number, look: Look) {
   g.poly(rhomb(x, y, f + 1.4, h + 1.1, b + 1.4, a), look.outline);
   g.poly(rhomb(x, y, f, h, b, a), shown(c, look));
 }
@@ -126,12 +139,13 @@ export interface Pose {
 
 export function drawBoss(g: Gfx, e: Enemy, p: Pose) {
   wear();
+  const body = (e.risen && RISEN[e.type]) || BODY[e.type]!;
   const look: Look = { flash: e.flash > 0, stun: e.state === 'stun', outline: p.outline };
-  BODY[e.type]!(g, e, p, look, clamp(1 - e.hp / e.max, 0, 1));
+  body(g, e, p, look, clamp(1 - e.hp / e.max, 0, 1));
 }
 
-type Body = (g: Gfx, e: Enemy, p: Pose, look: Look, hurt: number) => void;
-const pulse = (t: number, s: number) => 0.5 + 0.5 * Math.sin(t * s);
+export type Body = (g: Gfx, e: Enemy, p: Pose, look: Look, hurt: number) => void;
+export const pulse = (t: number, s: number) => 0.5 + 0.5 * Math.sin(t * s);
 
 // ---- 1. the warden: four blue blocks locked round a turning square ----
 const warden: Body = (g, e, { x, y, r, k, time }, look, hurt) => {

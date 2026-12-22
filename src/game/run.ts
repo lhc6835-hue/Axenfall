@@ -6,8 +6,9 @@ import type { Input } from '../engine/input';
 import { FX, PK } from './fx';
 import { Fuel, fuelOf } from './fire';
 import { Enemy, drawSaw, type EType } from './enemies';
-import { bossInfo, fallen, pickFoe, swarmOf, thin, worldById, type WorldDef } from './worlds';
+import { crowdCap, bossInfo, fallen, pickFoe, swarmOf, thin, worldById, type WorldDef } from './worlds';
 import { Finale } from './finale';
+import { BROKEN_T, OPENED } from './kings';
 import { drawZones, updateZones, type Zone } from './zones';
 import type { Tutorial } from './tutorial';
 import type { CoopDriver } from './coop';
@@ -283,10 +284,12 @@ export class Run {
     }
     const job = this.player.job;
     dmg = job.modDmg(e, dmg);
+    // a broken stance is the time to hit a king
+    if (e.risen && e.boss && e.state === 'stun') dmg *= OPENED;
     let stunned = 0;
     // bosses shrug most of a stun off, and only fall for it now and then
     if (stun > 0 && e.z <= 0 && e.type !== 'dummy' && (!e.boss || this.clock > this.bossStunAt)) {
-      if (e.boss) this.bossStunAt = this.clock + 5;
+      if (e.boss) this.bossStunAt = this.clock + (e.risen ? 9 : 5);
       stunned = e.boss ? Math.min(0.9, stun * 0.35) : stun;
       e.stun = Math.max(e.stun, stunned);
       e.state = 'stun';
@@ -387,10 +390,10 @@ export class Run {
     }
     if (e.type === 'splitter') {
       // splits into quick little shards
-      const n = e.elite ? 3 : 2;
+      const n = (e.elite ? 3 : 2) + (e.risen ? 1 : 0);
       for (let i = 0; i < n; i++) {
         const sa = a + Math.PI / 2 + (i / n) * TAU;
-        const sh = new Enemy('shard', e.x + Math.cos(sa) * 4, e.y + Math.sin(sa) * 4, this.scale() * this.world.hp, false);
+        const sh = new Enemy('shard', e.x + Math.cos(sa) * 4, e.y + Math.sin(sa) * 4, this.scale() * this.world.hp, false, !!this.world.toTheEnd);
         sh.spawnT = 0;
         sh.kx = Math.cos(sa) * 120;
         sh.ky = Math.sin(sa) * 120;
@@ -459,15 +462,20 @@ export class Run {
     const cx = p.x + Math.cos(a) * d, cy = p.y + Math.sin(a) * d;
     void hx; void hy;
     const dmg = s.dmg() * (perfect ? 3 : 1.6);
+    // a risen king keeps its feet until its stance is broken; a perfect parry counts twice
+    const king = e.risen && e.boss, holds = king && (e.poise -= perfect ? 2 : 1) > 0;
     if (this.coop) {
       // the room stuns and damages it; show it reel here straight away
-      e.state = 'stun';
-      e.t = 0;
+      if (!holds) {
+        e.state = 'stun';
+        e.t = 0;
+      }
       this.coop.parry(e, perfect, dmg, a);
       this.fx.pop(e.x, e.y - e.r - 3, String(Math.round(dmg)), perfect ? '#ffe04a' : '#ffffff', perfect ? 1.3 : 1.1);
-    } else {
+    } else if (holds) this.damageEnemy(e, dmg, Math.cos(a) * 160, Math.sin(a) * 160, perfect, 'parry');
+    else {
       // the enemy is thrown off balance
-      e.stun = (e.boss ? 1.6 : 1.8) * (perfect ? 1.5 : 1);
+      e.stun = king ? BROKEN_T : (e.boss ? 1.6 : 1.8) * (perfect ? 1.5 : 1);
       e.state = 'stun';
       e.t = 0;
       e.z = 0;
@@ -593,7 +601,7 @@ export class Run {
   }
   /** how many enemy bullets may be in the air at once */
   shotCap() {
-    return this.boss ? 30 : 8 + Math.floor(this.time / 60);
+    return (this.boss ? 30 : 8 + Math.floor(this.time / 60)) + (this.world.toTheEnd ? 14 : 0);
   }
   /** enemies currently winding up or striking: limits the pile-on so every attack is readable */
   attackers() {
@@ -602,7 +610,7 @@ export class Run {
     return n;
   }
   attackCap() {
-    return 2 + Math.floor(this.time / 150);
+    return 2 + Math.floor(this.time / 150) + (this.world.toTheEnd ? 2 : 0);
   }
 
   enemyShot(x: number, y: number, vx: number, vy: number, dmg: number, r: number, c: number, kind?: Shot['kind'], force = false) {
@@ -805,7 +813,7 @@ export class Run {
 
   spawn(type: EType, elite = false, x?: number, y?: number) {
     const [sx, sy] = x === undefined ? this.spawnPos() : [x, y!];
-    const e = new Enemy(type, sx, sy, this.scale() * this.world.hp, elite);
+    const e = new Enemy(type, sx, sy, this.scale() * this.world.hp, elite, !!this.world.toTheEnd);
     this.enemies.push(e);
     return e;
   }
@@ -841,12 +849,12 @@ export class Run {
     }
     this.eliteT -= dt;
     if (this.eliteT <= 0 && this.boss?.type !== 'origin') {
-      this.eliteT = rand(50, 70);
+      this.eliteT = W.toTheEnd ? rand(26, 36) : rand(50, 70);
       const types: EType[] = W.elites(t, n);
       this.spawn(types[Math.floor(Math.random() * types.length)], true);
     }
     const alive = this.enemies.length;
-    const cap = this.boss?.type === 'origin' ? 16 : 22 + t * 0.11;
+    const cap = this.boss?.type === 'origin' ? 16 : crowdCap(W, t, this.boss?.type);
     if (alive > cap) return;
     const rate = (0.75 + t / 50) * thin(W, this.boss?.type);
     this.spawnAcc += rate * dt;
@@ -1261,11 +1269,12 @@ export class Run {
     this.fx.drawFloorFire(g);
     for (const e of this.enemies) e.drawFloor(g, this.clock);
     const p = this.player;
-    // draw back-to-front so overlaps read right
-    const list = this.enemies.slice().sort((a, b) => a.y - b.y);
+    // draw back-to-front so overlaps read right; a risen king is so wide that everyone else stands on top of it
+    const depth = (e: Enemy) => (e.risen && e.boss && e.z < 12 ? -1e9 : e.y);
+    const list = this.enemies.slice().sort((a, b) => depth(a) - depth(b));
     let drawnPlayer = false;
     for (const e of list) {
-      if (!drawnPlayer && e.y > p.y) {
+      if (!drawnPlayer && depth(e) > p.y) {
         if (!p.dead) p.draw(g, this.clock);
         drawnPlayer = true;
       }

@@ -3,10 +3,11 @@
 // the result. Each player owns their own cube: where it is, what their gun and blade hit, and whether
 // they parried a blow, all judged on their own screen and reported here. Runs in the Durable Object
 // and, for practice against a bot, in the browser.
+import { BROKEN_T } from '../../game/kings';
 import { TAU, rand } from '../../engine/math';
 import { Enemy, SPECS, type EType } from '../../game/enemies';
 import type { Zone } from '../../game/zones';
-import { fallen, pickFoe, swarmOf, thin, worldById, type WorldDef } from '../../game/worlds';
+import { crowdCap, fallen, pickFoe, swarmOf, thin, worldById, type WorldDef } from '../../game/worlds';
 import { ESTATES, ETYPES, MAX_PLAYERS, r1, type CMsg, type ESnap, type Ev, type Loadout, type PSnap, type Snap } from './protocol';
 
 export const WIN_TIME = 600;
@@ -104,9 +105,9 @@ export class CoopSim {
       player: null as unknown as Seat,
       fx: NO_FX,
       attackers: () => this.enemies.filter((e) => !e.dead && !e.boss && (e.state === 'windup' || e.state === 'strike')).length,
-      attackCap: () => 3 + Math.floor(this.time / 150),
+      attackCap: () => 3 + Math.floor(this.time / 150) + (this.world.toTheEnd ? 2 : 0),
       hostileShots: () => this.shots.length,
-      shotCap: () => (this.boss ? 34 : 11 + Math.floor(this.time / 60)),
+      shotCap: () => (this.boss ? 34 : 11 + Math.floor(this.time / 60)) + (this.world.toTheEnd ? 14 : 0),
       enemyShot(x, y, vx, vy, dmg, r, c, kind, force) {
         if (!force && sim.shots.length >= this.shotCap()) return;
         const sid = sim.sid++;
@@ -209,6 +210,18 @@ export class CoopSim {
       case 'parry': {
         const e = this.find(m.id);
         if (!e || e.untouchable()) break;
+        if (e.risen && e.boss) {
+          // a risen king keeps its feet until its stance is broken
+          e.poise -= m.pf ? 2 : 1;
+          if (e.poise <= 0) {
+            e.stun = BROKEN_T;
+            e.state = 'stun';
+            e.t = e.z = 0;
+          }
+          this.emit({ k: 'parry', t: 0, id: e.id, by: s, pf: m.pf });
+          this.damage(e, Math.min(m.d, 5000), s);
+          break;
+        }
         // the blow is turned: the enemy is thrown off balance, exactly as in a solo run
         e.stun = (e.boss ? 1.6 : 1.8) * (m.pf ? 1.5 : 1);
         e.state = 'stun';
@@ -264,7 +277,7 @@ export class CoopSim {
     this.emit({ k: 'kill', t: 0, id: e.id, by, x: r1(e.x), y: r1(e.y), g });
     this.gainXp(e.spec.xp * (e.elite ? 5 : 1) * bounty * XP_MUL);
     if (e.type === 'splitter') {
-      for (let i = 0; i < (e.elite ? 3 : 2); i++) {
+      for (let i = 0; i < (e.elite ? 3 : 2) + (e.risen ? 1 : 0); i++) {
         const sa = (i / 2) * TAU + rand(0, 1);
         const sh = this.spawn('shard', false, e.x + Math.cos(sa) * 4, e.y + Math.sin(sa) * 4);
         sh.spawnT = 0;
@@ -331,7 +344,7 @@ export class CoopSim {
       sx = p.x + Math.cos(a) * R;
       sy = p.y + Math.sin(a) * R;
     }
-    const e = new Enemy(type, sx, sy, this.scale(), elite);
+    const e = new Enemy(type, sx, sy, this.scale(), elite, !!this.world.toTheEnd);
     this.enemies.push(e);
     return e;
   }
@@ -370,11 +383,11 @@ export class CoopSim {
     }
     this.eliteT -= dt;
     if (this.eliteT <= 0 && this.boss?.type !== 'origin') {
-      this.eliteT = rand(40, 55);
+      this.eliteT = W.toTheEnd ? rand(22, 30) : rand(40, 55);
       const types = W.elites(t, n);
       this.spawn(types[Math.floor(Math.random() * types.length)], true);
     }
-    const cap = this.boss?.type === 'origin' ? 22 : (22 + t * 0.11) * CAP_MUL;
+    const cap = this.boss?.type === 'origin' ? 22 : crowdCap(W, t, this.boss?.type) * CAP_MUL;
     if (this.enemies.length > cap) return;
     const rate = (0.75 + t / 50) * thin(W, this.boss?.type) * RATE_MUL;
     this.spawnAcc += rate * dt;
@@ -510,7 +523,7 @@ export class CoopSim {
       const row: ESnap = [
         n.id, ETYPES.indexOf(n.type), Math.round(n.x * 10), Math.round(n.y * 10), ESTATES.indexOf(n.state),
         Math.round(n.t * 1000), Math.round(n.atk * 1000), Math.round(n.face * 1000), Math.ceil(n.hp), Math.round(n.max),
-        (n.elite ? 1 : 0) | (n.sawOut > 0 ? 2 : 0) | (n.phase << 2), Math.round(n.z), Math.round(n.spawnT * 100),
+        (n.elite ? 1 : 0) | (n.sawOut > 0 ? 2 : 0) | (n.phase << 2) | (Math.max(0, n.poise) << 4), Math.round(n.z), Math.round(n.spawnT * 100),
       ];
       if (n.boss) row.push(n.pattern, Math.round(n.sub * 100), Math.round(n.tx), Math.round(n.ty), Math.round(n.guardCd * 100), ...n.marks.map((v) => Math.round(v)));
       e.push(row);

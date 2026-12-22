@@ -30,7 +30,7 @@ export interface Loadout {
 
 /**
  * Enemy snapshot tuple:
- * [id, type, x*10, y*10, state, t*1000, atk*1000, face*1000, hp, max, flags(1 elite, 2 saw out, phase from bit 2 up), z,
+ * [id, type, x*10, y*10, state, t*1000, atk*1000, face*1000, hp, max, flags(1 elite, 2 saw out, phase in bits 2-3, a king's stance from bit 4 up), z,
  *  spawnT*100, pattern, sub*100, tx, ty, guardCd*100, marks?]  (the last six only for bosses)
  */
 export type ESnap = number[];

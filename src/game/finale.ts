@@ -6,6 +6,7 @@ import { TAU, clamp, ease, mix, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
 import type { Enemy } from './enemies';
 import { BIRTH, BREAK, drawEmblem, FALL, KING_C, KINGS, lockAt, MEET, OPEN, OUT, paletteOf, pieceAt, PIECES, POP, SHIFT, SOCKET } from './origin';
+import { KingShow } from './kings';
 import { PK } from './fx';
 import type { Run } from './run';
 
@@ -53,7 +54,11 @@ export class Finale {
   private ex = 0;
   private ey = 0;
 
-  constructor(private run: Run) {}
+  private kings: KingShow;
+
+  constructor(private run: Run) {
+    this.kings = new KingShow(run, (text, sub, life) => this.say(text, sub, life));
+  }
 
   // ---------------- what the rest of the game asks ----------------
   scene() {
@@ -143,6 +148,7 @@ export class Finale {
     }
     this.flights = this.flights.filter((f) => f.t < FLY + 0.1);
     if (b) this.show(b);
+    if (run.boss?.risen && !run.boss.dead) this.kings.update(run.boss);
     if (this.title) {
       this.title.t += dt;
       if (this.title.t > this.title.life) this.title = null;

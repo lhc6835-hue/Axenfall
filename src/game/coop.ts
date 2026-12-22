@@ -108,7 +108,7 @@ export class CoopDriver {
       const ra = prev.get(id) ?? row;
       let e = this.puppets.get(id);
       if (!e) {
-        e = new Enemy(ETYPES[row[1]], row[2] / 10, row[3] / 10, 1, !!(row[10] & 1));
+        e = new Enemy(ETYPES[row[1]], row[2] / 10, row[3] / 10, 1, !!(row[10] & 1), !!run.world.toTheEnd);
         e.id = id;
         this.puppets.set(id, e);
       }
@@ -134,7 +134,8 @@ export class CoopDriver {
       e.max = row[9];
       e.elite = !!(row[10] & 1);
       e.sawOut = row[10] & 2 ? 1 : 0;
-      e.phase = row[10] >> 2;
+      e.phase = (row[10] >> 2) & 3;
+      e.poise = row[10] >> 4;
       e.z = lerp(ra[11], row[11], f);
       e.spawnT = row[12] / 100;
       if (row.length > 13) {
@@ -308,8 +309,10 @@ export class CoopDriver {
         run.fx.ring(cx, cy, 2, ev.pf ? 28 : 18, 0.25, ev.pf ? 0xffe46a : 0xffffff, 2);
         run.fx.sparks(cx, cy, a, 1, ev.pf ? 18 : 10, 220, 0xffd04a, 0xffffff, 0.3);
         run.fx.pop(cx, cy - 10, ev.pf ? 'PERFECT!' : 'PARRY!', ev.pf ? '#ffe46a' : '#ffffff', ev.pf ? 1.3 : 1, true);
-        e.state = 'stun';
-        e.t = 0;
+        if (!(e.risen && e.boss)) {
+          e.state = 'stun';
+          e.t = 0;
+        }
         m.sword.deflect(a, ev.pf);
         sfx.parry(ev.pf, true);
         break;

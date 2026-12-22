@@ -1,3 +1,4 @@
+import { poiseOf } from '../game/kings';
 import { clamp, ease, hex } from '../engine/math';
 import type { Run } from '../game/run';
 import { bossInfo, fallen } from '../game/worlds';
@@ -374,8 +375,17 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, W: number, H: n
     panel(ctx, bcx - w / 2 - 5, H - 27, w + 10, 22, 5, 'rgba(255,106,122,0.35)');
     txt(ctx, info.name, bcx, H - 20.5, 6, info.color, 'center', false);
     pill(ctx, bcx - w / 2, H - 14, w, 5, b.hp / b.max, info.bar);
-    if (b.type === 'origin')
-      for (const q of [0.34, 0.67]) {
+    if (b.risen) {
+      // its stance: parries left until it breaks
+      const n = poiseOf(b.phase);
+      for (let i = 0; i < n; i++) {
+        ctx.fillStyle = i < b.poise && b.state !== 'stun' ? '#ffd878' : '#3a3044';
+        ctx.fillRect(bcx + w / 2 - (n - i) * 5 + 1, H - 22, 3.6, 3.6);
+      }
+      txt(ctx, b.state === 'stun' ? '무너짐' : '자세', bcx + w / 2 - n * 5 - 1, H - 20.2, 4.6, b.state === 'stun' ? '#ffe46a' : '#b8a888', 'right', false);
+    }
+    if (b.type === 'origin' || b.risen)
+      for (const q of b.risen ? [0.5] : [0.34, 0.67]) {
         ctx.fillStyle = '#0c0a18';
         ctx.fillRect(bcx - w / 2 + w * q - 0.5, H - 14.5, 1, 6);
       }
