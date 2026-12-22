@@ -97,9 +97,11 @@ function paintPreview(ctx: CanvasRenderingContext2D, item: Item, time: number) {
   } else if (item.cat === 'job') {
     const def = jobById(item.id), x = PV_W / 2, y = PV_H / 2 + 2;
     g.glow(x, y, 26, def.a, 0.28);
-    drawWorn(g, def, x, y, time, true, 60, 0);
-    drawCube(g, skinById(save.eq.skin), x, y, 11, Math.sin(time * 1.5) * 0.06, time);
-    drawWorn(g, def, x, y, time, false, 60, 0);
+    const ang = Math.sin(time * 1.5) * 0.06;
+    const pose = { ang, sx: 1, sy: 1, face: 1, vx: 50, vy: 0, ph: time * 4, wing: 0.8 };
+    drawWorn(g, def, x, y, time, true, pose);
+    drawCube(g, skinById(save.eq.skin), x, y, 11, ang, time);
+    drawWorn(g, def, x, y, time, false, pose);
   } else {
     const def = skinById(item.id);
     drawCube(g, def, PV_W / 2, PV_H / 2, 12, Math.sin(time * 1.5) * 0.12, time);

@@ -240,7 +240,13 @@ export class Player {
     // a carried blade rests without a hand while the gun has both; drawn, it takes the rear hand
     const swordHand = sw.busy || !sw.stowed || sw.drawn;
 
-    this.job.drawWorn(g, this.x, this.y - 1 - this.lift, time, true);
+    // the sprung squash: compress along kSqA, bulge across it
+    const q = clamp(this.kSq, -0.4, 0.4);
+    const ca = Math.abs(Math.cos(this.kSqA)), sa = Math.abs(Math.sin(this.kSqA));
+    const sx = clamp(this.sx * (1 - q * ca + q * 0.6 * sa), 0.55, 1.5);
+    const sy = clamp(this.sy * (1 - q * sa + q * 0.6 * ca), 0.55, 1.5);
+    const rot = this.tilt + this.sword.bodyRot + this.kRot;
+    this.job.drawWorn(g, this.x, this.y - 1 - this.lift, time, true, rot, sx, sy);
     if (swordBehind) sw.draw(g, hc, time, swordHand);
     if (onBack) sw.drawCarry(g, time);
     // one body, two hands: a blade in hand leaves the gun only one
@@ -249,14 +255,9 @@ export class Player {
       const flashW = this.hurtFlash > 0.15 ? 1 : 0;
       // rising cuts no longer hop the body: the weight goes into the twist instead
       const hop = this.lift;
-      // the sprung squash: compress along kSqA, bulge across it
-      const q = clamp(this.kSq, -0.4, 0.4);
-      const ca = Math.abs(Math.cos(this.kSqA)), sa = Math.abs(Math.sin(this.kSqA));
-      const sx = clamp(this.sx * (1 - q * ca + q * 0.6 * sa), 0.55, 1.5);
-      const sy = clamp(this.sy * (1 - q * sa + q * 0.6 * ca), 0.55, 1.5);
-      drawCube(g, skin, this.x, this.y - 1 - hop, this.size, this.tilt + this.sword.bodyRot + this.kRot, time, sx, sy, flashW);
+      drawCube(g, skin, this.x, this.y - 1 - hop, this.size, rot, time, sx, sy, flashW);
     }
-    this.job.drawWorn(g, this.x, this.y - 1 - this.lift, time, false);
+    this.job.drawWorn(g, this.x, this.y - 1 - this.lift, time, false, rot, sx, sy);
     this.gun.draw(g, hc, swordHand, time, gunBehind ? 'hands' : 'all');
     if (!swordBehind) sw.draw(g, hc, time, swordHand);
     if (sw.stowed && !onBack) sw.drawCarry(g, time);

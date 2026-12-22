@@ -90,6 +90,8 @@ export class JobCtl {
   private hist: { x: number; y: number; hp: number }[] = [];
   private histT = 0;
   private castT = 0;
+  /** cloth and wings follow a softened copy of the motion, so a turn sweeps through them */
+  private wear: Pose = { ang: 0, sx: 1, sy: 1, face: 1, vx: 0, vy: 0, ph: 0, wing: 1 };
 
   constructor(private run: Run, private p: Player, public def: JobDef) {}
 
@@ -1198,17 +1200,6 @@ export class JobCtl {
     run.fx.dust(sx, sy + 4, 16);
     run.fx.ring(sx, sy, 4, 26, 0.3, 0xffe080, 2);
     sfx.dash();
-    const wings = (g: Gfx, x: number, y: number, k: number, flap: number) => {
-      for (let s = -1; s <= 1; s += 2) {
-        const up = 16 + flap * 10;
-        for (const [m, c, al] of [[1, 0xff5a1a, 0.55], [0.7, 0xffc050, 0.7]] as const) {
-          g.tri(x + s * 4, y, x + s * 34 * k * m, y - up * k * m, x + s * 26 * k * m, y + 6 * m, c, al, true);
-          g.tri(x + s * 4, y, x + s * 26 * k * m, y + 6 * m, x + s * 12 * k * m, y + 12 * m, c, al, true);
-        }
-        g.line(x + s * 4, y, x + s * 34 * k, y - up * k, 0xffffff, 0.8);
-        g.glow(x + s * 18, y, 22, 0xff6a1a, 0.5 * k);
-      }
-    };
     this.add(T, {
       upd: (_dt, e) => {
         const k = e.t / T, m = ease.inQuad(clamp(k / 0.85, 0, 1));
@@ -1227,7 +1218,10 @@ export class JobCtl {
         g.ring(tx, ty, 56, 1, 0xffb060, 0.8);
         g.ring(tx, ty, 56 * (1.6 - 0.6 * k), 1, 0xffffff, k * 0.6);
       },
-      over: (g, e) => wings(g, p.x, p.y - p.lift - 1, Math.min(1, e.t * 6), sin(e.t * 16)),
+      over: (g) => {
+        g.glow(p.x - 16, p.y - p.lift - 4, 22, 0xff6a1a, 0.45);
+        g.glow(p.x + 16, p.y - p.lift - 4, 22, 0xff6a1a, 0.45);
+      },
       end: () => {
         p.lift = 0;
         const x = this.puppet ? tx : p.x, y = this.puppet ? ty : p.y;
@@ -1629,7 +1623,21 @@ export class JobCtl {
   }
 
   // ---------------- frame ----------------
+  private updateWear(dt: number) {
+    const w = this.wear, p = this.p, k = Math.min(1, dt * 7);
+    w.vx += (clamp(p.vx, -200, 200) - w.vx) * k;
+    w.vy += (clamp(p.vy, -200, 200) - w.vy) * k;
+    // it turns to where the gun points, but not while that is straight up or down
+    const c = cos(p.gun.aim);
+    if (Math.abs(c) > 0.2) w.face += (Math.sign(c) - w.face) * Math.min(1, dt * 11);
+    // wings beat slowly at rest, harder on the move and hardest in the air
+    const spd = Math.hypot(w.vx, w.vy);
+    w.ph += dt * (p.lift > 0 ? 17 : 2.6 + spd * 0.055);
+    w.wing += ((p.lift > 0 ? 1.75 : 1) - w.wing) * Math.min(1, dt * 14);
+  }
+
   update(dt: number) {
+    this.updateWear(dt);
     this.cds[0] -= dt;
     this.cds[1] -= dt;
     this.edge -= dt;
@@ -1664,76 +1672,185 @@ export class JobCtl {
     for (const e of this.ents) e.over?.(g, e);
   }
 
-  /** what the job wears, behind and in front of the cube */
-  drawWorn(g: Gfx, x: number, y: number, time: number, back: boolean) {
+  /** what the job wears, behind and in front of the cube, following the body's own tilt and squash */
+  drawWorn(g: Gfx, x: number, y: number, time: number, back: boolean, ang: number, sx: number, sy: number) {
     const hot = this.castT > 0 ? this.castT / 0.35 : 0;
-    drawWorn(g, this.def, x, y, time, back, this.p.vx, this.p.vy, this.souls);
+    const w = this.wear;
+    w.ang = ang;
+    w.sx = sx;
+    w.sy = sy;
+    drawWorn(g, this.def, x, y, time, back, w, this.souls);
     if (back && hot > 0) g.glow(x, y, 24, this.def.a, hot * 0.8);
     if (back && this.edge > 0 && this.def.id === 'j_ninja') g.glow(x, y, 18, 0xa884ff, this.edge * 0.6);
   }
 }
 
+/** how the cube stands right now, for everything it wears */
+export interface Pose {
+  ang: number;
+  sx: number;
+  sy: number;
+  /** -1 left … 1 right, passing through 0 on a turn */
+  face: number;
+  /** softened velocity: cloth streams against it */
+  vx: number;
+  vy: number;
+  /** wing beat phase and size */
+  ph: number;
+  wing: number;
+}
+
+const INK = 0x0c0a14;
+
+/** one leathery wing: arm, wrist, three fingers with a scalloped membrane between them, joined at the shoulder */
+function dragonWing(g: Gfx, at: (u: number, v: number) => [number, number], side: number, w: Pose, far: boolean) {
+  const spd = clamp(Math.hypot(w.vx, w.vy) / 110, 0, 1);
+  const beat = sin(w.ph), late = sin(w.ph - 0.9);
+  const size = w.wing * (far ? 0.84 : 1);
+  // half folded when standing, opened by speed or flight
+  const open = Math.min(1, 0.5 + spd * 0.3 + (w.wing - 1));
+  const amp = 0.14 + spd * 0.2 + (w.wing - 1) * 0.4;
+  const el = 0.62 + (1 - open) * 0.2 + beat * amp;
+  const [rx, ry] = at(side * 3.5, -0.5), [bx, by] = at(side * 4, 4.5);
+  // tips trail behind the motion, the arm hardly at all
+  const drag = (k: number): [number, number] => [-w.vx * 0.035 * k, -w.vy * 0.03 * k];
+  const from = (px: number, py: number, a: number, L: number, k: number): [number, number] => {
+    const [dx, dy] = drag(k);
+    return [px + side * cos(a) * L * size + dx, py - sin(a) * L * size + dy];
+  };
+  const wr = from(rx, ry, el, 9.5, 0.3);
+  const fan = 0.62 * open + 0.16, base = el - 0.5 + late * amp * 0.8;
+  const f = [from(wr[0], wr[1], base, 11.5, 1), from(wr[0], wr[1], base - fan, 11.5, 0.9), from(wr[0], wr[1], base - fan * 2, 10, 0.7)];
+  const edge: [number, number][] = [f[0], f[1], f[2], [bx, by]];
+  const web = (ox: number, oy: number, c0: number, c1: number) => {
+    g.tri(rx + ox, ry + oy, wr[0] + ox, wr[1] + oy, bx + ox, by + oy, c1);
+    for (let i = 0; i < 3; i++) {
+      const [ax, ay] = edge[i], [ex, ey] = edge[i + 1];
+      // the hem between two fingers is pulled in
+      const mx = (ax + ex) / 2 + (wr[0] - (ax + ex) / 2) * 0.3, my = (ay + ey) / 2 + (wr[1] - (ay + ey) / 2) * 0.3;
+      g.tri(wr[0] + ox, wr[1] + oy, ax + ox, ay + oy, mx + ox, my + oy, c0);
+      g.tri(wr[0] + ox, wr[1] + oy, mx + ox, my + oy, ex + ox, ey + oy, c1);
+    }
+  };
+  for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) web(ox, oy, INK, INK);
+  const lit = far ? 0.45 : 0.12;
+  web(0, 0, mix(0xe0561c, 0x2a0a0c, lit), mix(0xa8321a, 0x2a0a0c, lit));
+  const bone = mix(0xffc070, 0x3a1410, lit + 0.1);
+  for (const [tx, ty] of f) g.line(wr[0], wr[1], tx, ty, mix(0x6a1c10, 0x1a0808, lit));
+  g.beam(rx, ry, wr[0], wr[1], 2, mix(0x7a2414, 0x1a0808, lit));
+  g.line(rx, ry, wr[0], wr[1], bone);
+  // the thumb claw at the wrist
+  g.line(wr[0], wr[1], wr[0] + side, wr[1] - 2.4 * size, 0xffe8b0);
+}
+
 /** the emblem each job wears: simple shapes around the cube, drawn in the lobby, the shop and the run alike */
-export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, back: boolean, vx = 0, vy = 0, souls = 3) {
+export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, back: boolean, w: Pose, souls = 3) {
   const c = def.a, b = def.b;
+  const cs = cos(w.ang), sn = sin(w.ang);
+  /** a point on the body: u, v in unsquashed cube pixels (the cube is ±5.5) */
+  const at = (u: number, v: number): [number, number] => {
+    u *= w.sx;
+    v *= w.sy;
+    return [x + u * cs - v * sn, y + u * sn + v * cs];
+  };
+  const tri = (a0: number, a1: number, b0: number, b1: number, c0: number, c1: number, col: number, al = 1) => {
+    const [ax, ay] = at(a0, a1), [bx, by] = at(b0, b1), [dx, dy] = at(c0, c1);
+    g.tri(ax, ay, bx, by, dx, dy, col, al);
+  };
+  const line = (a0: number, a1: number, b0: number, b1: number, col: number) => {
+    const [ax, ay] = at(a0, a1), [bx, by] = at(b0, b1);
+    g.line(ax, ay, bx, by, col);
+  };
+  /** a strip across the body */
+  const band = (v0: number, v1: number, half: number, col: number) => {
+    tri(-half, v0, half, v0, half, v1, col);
+    tri(-half, v0, half, v1, -half, v1, col);
+  };
+  const f = w.face, hind = f >= 0 ? -1 : 1;
+  /** a ribbon tied at (u, v): it hangs at rest and streams out behind the motion */
+  const ribbon = (u: number, v: number, n: number, seg: number, th: number, c0: number, c1: number, seed: number, stiff = 0) => {
+    let [px, py] = at(u, v);
+    const spd = Math.hypot(w.vx, w.vy), k = clamp(spd / 80, 0, 1);
+    for (let i = 1; i <= n; i++) {
+      // the breeze of standing still, blended into the wind of running
+      const u0 = i / n;
+      let dx = hind * (0.75 + stiff - u0 * 0.35) * (1 - k) - w.vx * 0.0125, dy = (0.35 + u0 * 0.6) * (1 - k) - w.vy * 0.0125 + 0.12 * k;
+      const L = Math.hypot(dx, dy) || 1;
+      dx /= L;
+      dy /= L;
+      const wob = sin(t * (4 + k * 8) - i * 0.95 + seed) * (0.25 + 0.3 * k) * u0;
+      const qx = px + (dx - dy * wob) * seg, qy = py + (dy + dx * wob) * seg;
+      g.beam(px, py, qx, qy, th * (1 - u0 * 0.55), mix(c0, c1, u0));
+      px = qx;
+      py = qy;
+    }
+  };
   switch (def.id) {
     case 'j_merc':
       // a tied headband
-      if (!back) g.rect(x - 5.5, y - 4, 11, 2, c);
-      else for (let i = 0; i < 2; i++) g.line(x - 5, y - 3, x - 10 - vx * 0.02, y - 3 + i * 2.5 + sin(t * 7 + i) * 1.4 - vy * 0.02, c);
+      if (!back) {
+        band(-4.2, -2.2, 5.6, c);
+        line(-5, -4, 5, -4, b);
+      } else {
+        ribbon(hind * 5, -3.2, 5, 2.4, 2, c, 0xb84a1a, 0);
+        ribbon(hind * 5, -3, 4, 2.2, 1.8, 0xe87a30, 0x9a3a14, 1.7);
+      }
       break;
     case 'j_hunter':
-      // a feather in the cap
+      // a soft cap with a brim toward the front and a long feather laid back over it
       if (back) {
-        g.tri(x + 2, y - 5, x + 6, y - 5, x + 8 + sin(t * 3), y - 14, c);
-        g.line(x + 4, y - 5, x + 7.5 + sin(t * 3), y - 13, b);
-      } else g.rect(x - 5.5, y - 6, 11, 2, 0x4a7a2a);
+        const sway = sin(t * 2.6) * 0.6, dx = -w.vx * 0.02, dy = -w.vy * 0.02;
+        const [rx, ry] = at(hind * 2.5, -6.5), tx = rx + hind * 7.5 + dx, ty = ry - 6.5 + sway + dy;
+        g.tri(rx - 1, ry + 1, rx + hind * 5.5 + dx, ry - 1.2 + sway + dy, tx, ty, 0x4a8a2a);
+        g.tri(rx - 1, ry + 1, rx + hind * 2.2 + dx, ry - 5.4 + sway + dy, tx, ty, c);
+        g.line(rx, ry, tx, ty, b);
+      } else {
+        tri(-6, -4, 6, -4, -5, -7.6, 0x3a6420);
+        tri(6, -4, 5, -7.2, -5, -7.6, 0x3a6420);
+        line(-4.5, -7.2, 4.5, -7, 0x5a8a34);
+        band(-4.6, -3.4, 6, 0x24400f);
+        tri(f * 4, -4.6, f * 4, -3, f * 9, -3.2, 0x24400f);
+      }
       break;
-    case 'j_ninja': {
+    case 'j_ninja':
       if (!back) {
-        g.rect(x - 5.5, y + 1, 11, 2.4, 0x5a3ab0);
+        band(0.8, 3.2, 5.7, 0x5a3ab0);
+        line(-5, 1.2, 5, 1.2, 0x8a68e0);
         break;
       }
       // a long scarf streaming behind the motion
-      const L = Math.hypot(vx, vy), k = clamp(L / 90, 0, 1);
-      const dx = L > 5 ? -vx / L : -1, dy = L > 5 ? -vy / L : 0.25;
-      for (let s = 0; s < 2; s++) {
-        let px = x - 3, py = y + 2;
-        for (let i = 1; i <= 6; i++) {
-          const w = sin(t * 9 - i * 0.9 + s) * (1 + i * 0.35);
-          const qx = x - 3 + dx * i * (2 + k * 1.4) - dy * w, qy = y + 2 + dy * i * (2 + k * 1.4) + dx * w + s * i * 0.35;
-          g.beam(px, py, qx, qy, 2.6 - i * 0.25, mix(0xa884ff, 0x4a2a9a, i / 6));
-          px = qx;
-          py = qy;
-        }
-      }
+      ribbon(hind * 4, 1.6, 8, 2.5, 3.2, 0xa884ff, 0x4a2a9a, 0, 0.2);
+      ribbon(hind * 4, 2.4, 6, 2.4, 2.6, 0x7a58d0, 0x3a2080, 2.1, 0.2);
       break;
-    }
     case 'j_berserker':
       if (back) for (let s = -1; s <= 1; s += 2) {
-        g.tri(x + s * 3, y - 4, x + s * 7, y - 3, x + s * 8.5, y - 12, 0x0c0a14);
-        g.tri(x + s * 4, y - 4, x + s * 6.5, y - 4, x + s * 8, y - 11, b);
-      } else g.line(x - 4, y - 3, x + 3, y + 4, c);
+        // horns that sweep out, then up
+        const [r0, r1] = at(s * 3.5, -4), [m0, m1] = at(s * 8, -6.5), [e0, e1] = at(s * 9, -12.5);
+        g.beam(r0, r1, m0, m1, 4.6, INK);
+        g.tri(m0 - 2.4, m1 + 1.2, m0 + 2.4, m1 + 1.2, e0, e1 - 1.4, INK);
+        g.beam(r0, r1, m0, m1, 2.6, 0xc87a4a);
+        g.tri(m0 - 1.5, m1 + 0.8, m0 + 1.5, m1 + 0.8, e0, e1, b);
+      } else line(-4, -3, 3, 4, c);
       break;
     case 'j_alchemist':
       for (let i = 0; i < 3; i++) {
         const a = t * 1.7 + (i / 3) * TAU, s = sin(a);
         if (s < 0 !== back) continue;
-        const qx = x + cos(a) * 11, qy = y + s * 5;
-        g.disc(qx, qy, 2.4, 0x0c0a14);
+        const qx = x + cos(a) * 11 - w.vx * 0.02, qy = y + s * 5 - w.vy * 0.02;
+        g.disc(qx, qy, 2.4, INK);
         g.disc(qx, qy, 1.8, i ? c : b);
         g.glow(qx, qy, 6, i ? c : b, 0.5);
       }
       break;
     case 'j_paladin': {
-      // a halo
-      const hy = y - 11 + sin(t * 2) * 0.8;
+      // a halo, a beat behind the head
+      const [hx0, hy0] = at(0, -11), hx = hx0 - w.vx * 0.012, hy = hy0 + sin(t * 2) * 0.8 - w.vy * 0.008;
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * TAU, e = ((i + 1) / 16) * TAU;
         if (sin(a + 0.1) < 0 !== back) continue;
-        g.line(x + cos(a) * 7, hy + sin(a) * 2.4, x + cos(e) * 7, hy + sin(e) * 2.4, 0xfff0b0);
+        g.line(hx + cos(a) * 7, hy + sin(a) * 2.4, hx + cos(e) * 7, hy + sin(e) * 2.4, 0xfff0b0);
       }
-      if (back) g.glow(x, hy, 13, c, 0.5);
+      if (back) g.glow(hx, hy, 13, c, 0.5);
       break;
     }
     case 'j_storm':
@@ -1745,28 +1862,79 @@ export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, b
       } else g.glow(x, y, 15, c, 0.25 + 0.1 * sin(t * 13));
       break;
     case 'j_necro': {
+      const cloth = 0x1d4a3a, dark = 0x0f2a22, lit = 0x2f6e56;
       if (back) {
-        // a peaked hood
-        g.tri(x - 7, y - 3, x + 7, y - 3, x + 1, y - 14, 0x0c0a14);
-        g.tri(x - 6, y - 3, x + 6, y - 3, x + 1, y - 12.5, 0x1c4a38);
+        // the cloak: hung from the shoulders, its ragged hem dragged along behind
+        const N = 7, hem: [number, number][] = [], top: [number, number][] = [];
+        const sp = clamp(Math.hypot(w.vx, w.vy) / 90, 0, 1);
+        for (let i = 0; i < N; i++) {
+          const u = (i / (N - 1)) * 2 - 1, wave = sin(t * (2.4 + sp * 7) + i * 1.3) * (0.5 + sp * 0.8);
+          top.push(at(u * 5.6, -3));
+          const [hx, hy] = at(u * 7.4, 8 + (i % 2 ? -1.8 : 0.4));
+          hem.push([hx - w.vx * 0.05 + wave * 0.5, Math.min(y + 11, hy - w.vy * 0.045 + wave * 0.6 - sp * 0.8)]);
+        }
+        const sheet = (o: number, q: number, c0: number, c1: number) => {
+          for (let i = 0; i < N - 1; i++) {
+            const col = i % 2 ? c0 : c1;
+            g.tri(top[i][0] + o, top[i][1] + q, top[i + 1][0] + o, top[i + 1][1] + q, hem[i][0] + o, hem[i][1] + q, col);
+            g.tri(top[i + 1][0] + o, top[i + 1][1] + q, hem[i + 1][0] + o, hem[i + 1][1] + q, hem[i][0] + o, hem[i][1] + q, col);
+          }
+        };
+        for (const [o, q] of [[-1, 0], [1, 0], [0, 1]]) sheet(o, q, INK, INK);
+        sheet(0, 0, cloth, dark);
+      } else {
+        // the hood itself, worn over the cube: a thick rim round an opening, the peak folded back
+        const k = f * 0.9;
+        const out: [number, number][] = [[-7, 3.6], [-7.3, -2], [-5.4, -6.4], [-k, -8.4], [5.4, -6.4], [7.3, -2], [7, 3.6]];
+        const inn: [number, number][] = [[-4.6 + k, 3.2], [-4.4 + k, -1.4], [-2.8 + k, -3.7], [k, -4.4], [2.8 + k, -3.7], [4.4 + k, -1.4], [4.6 + k, 3.2]];
+        // the peak droops behind and lags the motion
+        const [p0, p1] = at(hind * 1, -8.2), [q0, q1] = at(hind * 6, -5.2);
+        const ex = x + hind * 10 - w.vx * 0.03, ey = y - 8.6 - w.vy * 0.03 + sin(t * 2.2) * 0.5;
+        g.tri(p0, p1 - 1.4, q0, q1 + 1.4, ex + hind * 1.6, ey, INK);
+        g.tri(p0, p1, q0, q1, ex, ey, dark);
+        const grow = (q: [number, number]): [number, number] => [q[0] * 1.13, q[1] < 0 ? q[1] - 1 : q[1] + 0.8];
+        for (const pass of [0, 1])
+          for (let i = 0; i < 6; i++) {
+            const o0 = pass ? out[i] : grow(out[i]), o1 = pass ? out[i + 1] : grow(out[i + 1]);
+            // light falls from the front
+            const shade = i === 2 || i === 3 ? lit : (i < 3) === f < 0 ? cloth : mix(cloth, dark, 0.6);
+            const col = pass ? shade : INK;
+            tri(o0[0], o0[1], o1[0], o1[1], inn[i][0], inn[i][1], col);
+            tri(o1[0], o1[1], inn[i + 1][0], inn[i + 1][1], inn[i][0], inn[i][1], col);
+          }
+        // its shadow over the brow, and a stitched edge of soul light
+        const [s0, s1] = at(k, -2.9);
+        g.quad(s0, s1, w.ang, -3.6, -1.2, 7.2, 2.2, 0x06140f, 0.55, 1, true);
+        for (let i = 1; i < 5; i++) line(inn[i][0], inn[i][1], inn[i + 1][0], inn[i + 1][1], i === 2 || i === 3 ? c : 0x2f9a6c);
       }
       for (let i = 0; i < souls; i++) {
         const a = t * 1.5 + (i / Math.max(1, souls)) * TAU, s = sin(a);
         if (s < 0 !== back) continue;
-        const R = 13 + (i % 2) * 3, qx = x + cos(a) * R, qy = y + s * R * 0.5 - 1;
-        g.line(qx, qy, x + cos(a - 0.35) * R, y + sin(a - 0.35) * R * 0.5 - 1, 0x2a9a6a);
-        g.disc(qx, qy, 1.4, b);
-        g.glow(qx, qy, 6, c, 0.6);
+        const R = 14 + (i % 2) * 3, ox = x - w.vx * 0.03, oy = y - 1 - w.vy * 0.03, qx = ox + cos(a) * R, qy = oy + s * R * 0.5;
+        g.line(qx, qy, ox + cos(a - 0.35) * R, oy + sin(a - 0.35) * R * 0.5, 0x2a9a6a);
+        g.disc(qx, qy, 1.2, b);
+        g.glow(qx, qy, 5, c, 0.45);
       }
       break;
     }
     case 'j_dragoon':
-      if (back) for (let s = -1; s <= 1; s += 2) {
-        const f = sin(t * 5) * 2.5;
-        g.tri(x + s * 4, y - 2, x + s * 16, y - 10 - f, x + s * 13, y + 2, 0x3a1008);
-        g.tri(x + s * 4, y - 1, x + s * 14.5, y - 8.5 - f, x + s * 12, y + 1, c);
-        g.line(x + s * 4, y - 2, x + s * 16, y - 10 - f, b);
-      } else for (let i = -1; i <= 1; i++) g.tri(x + i * 3 - 1.2, y - 5, x + i * 3 + 1.2, y - 5, x + i * 3, y - 8, b);
+      if (back) {
+        // the wing on the side it faces is the far one
+        dragonWing(g, at, -hind, w, true);
+        dragonWing(g, at, hind, w, false);
+      } else {
+        // a helm: brow plate, and two short horns swept back
+        for (const u of [-3.4, 3.4]) {
+          const du = hind * 3.2;
+          tri(u - 2.5, -5, u + 2.5, -5, u + du * 1.15, -11.6, INK);
+          tri(u - 1.5, -5, u + 1.5, -5, u + du, -10.4, b);
+        }
+        tri(-5.8, -5.8, 5.8, -5.8, 5.8, -3.4, 0x8a2414);
+        tri(-5.8, -5.8, 5.8, -3.4, -5.8, -3.4, 0x8a2414);
+        tri(-3 + f, -3.6, 3 + f, -3.6, f, -0.8, 0x8a2414);
+        line(-5.4, -5.4, 5.4, -5.4, c);
+        line(f, -5, f, -1.6, b);
+      }
       break;
     case 'j_chrono':
       if (back) {
@@ -1783,20 +1951,28 @@ export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, b
     case 'j_blood':
       if (back) {
         // a red crescent stands behind the shoulders
-        g.arc(x, y - 2, 13, 3.4, PI * 0.95, PI * 2.05, 0x5a0010);
-        g.arc(x, y - 2, 13, 1.8, PI, PI * 2, c);
-        g.glow(x, y - 4, 20, c, 0.35);
+        const mx = x - w.vx * 0.012, my = y - 2 - w.vy * 0.01;
+        g.arc(mx, my, 13, 3.4, PI * 0.95, PI * 2.05, 0x5a0010);
+        g.arc(mx, my, 13, 1.8, PI, PI * 2, c);
+        g.glow(mx, my - 2, 20, c, 0.35);
       } else {
-        for (let i = -1; i <= 1; i++) g.tri(x + i * 3.4 - 1.5, y - 5, x + i * 3.4 + 1.5, y - 5, x + i * 3.8, y - (i ? 8.5 : 10), 0xff4a5e);
+        // a crown that sits on the brow
+        for (let i = -1; i <= 1; i++) tri(i * 3.8 - 2.6, -5, i * 3.8 + 2.6, -5, i * 4.4, i ? -9.6 : -11, INK);
+        band(-6.4, -3.6, 6.2, INK);
+        for (let i = -1; i <= 1; i++) tri(i * 3.8 - 1.7, -5, i * 3.8 + 1.7, -5, i * 4.2, i ? -8.4 : -9.8, 0xff4a5e);
+        band(-5.6, -4.2, 5.4, 0xc8142e);
+        const [j0, j1] = at(0, -4.9);
+        g.px(j0, j1, 0xffd0d8);
         const ph = (t * 0.8) % 1;
         g.rect(x + 9, y + ph * 8, 1, 2, c, 1 - ph);
       }
       break;
-    case 'j_star':
+    case 'j_star': {
+      const ox = x - w.vx * 0.02, oy = y - w.vy * 0.02;
       for (let i = 0; i < 5; i++) {
         const a = t * 1.2 + (i / 5) * TAU, s = sin(a);
         if (s < 0 !== back) continue;
-        const qx = x + cos(a) * 14, qy = y + s * 5 + cos(a) * 3;
+        const qx = ox + cos(a) * 14, qy = oy + s * 5 + cos(a) * 3;
         g.poly(starPts(qx, qy, i ? 2.6 : 3.8, 0.4, 4, 0), i % 2 ? b : 0xffffff);
         g.glow(qx, qy, 7, i % 2 ? b : c, 0.6);
       }
@@ -1804,9 +1980,10 @@ export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, b
         g.glow(x, y, 22, c, 0.3);
         for (let i = 0; i < 24; i++) {
           const a = (i / 24) * TAU;
-          g.px(x + cos(a) * 14, y + sin(a) * 5 + cos(a) * 3, c, 0.6);
+          g.px(ox + cos(a) * 14, oy + sin(a) * 5 + cos(a) * 3, c, 0.6);
         }
       }
       break;
+    }
   }
 }
