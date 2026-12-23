@@ -8,7 +8,7 @@ import {
   ENHANCE_MAX, GUNS, JOBS, RARITY, RARITY_ORDER, SKINS, SWORDS, UPGRADES,
   gunById, gunLook, jobById, skinById, swordById, swordLook, type GunDef, type JobDef, type SkinDef, type SwordDef, type Upgrade, type Edge,
 } from '../game/data';
-import { awaken, buy, catalog, checkTimedRestock, persist, priceOf, purchasable, rerollCost, reroll, resetSave, save, type ShopCat, type Slot, type Spoil } from '../game/save';
+import { awaken, buy, catalog, checkTimedRestock, persist, priceOf, purchasable, rerollCost, reroll, resetSave, RESTOCK_FIGHT, save, type ShopCat, type Slot, type Spoil } from '../game/save';
 import type { RunResult } from '../game/run';
 import { drawWorn } from '../game/jobs';
 import { AWAKEN_COUNT, AWAKEN_LV, awakenCost, awakenOf, gunAt, levelMul, swordAt } from '../game/awaken';
@@ -466,7 +466,8 @@ export class UI {
       }
       const ms = Math.max(0, save.shop.restockAt - Date.now());
       const m = Math.floor(ms / 60000), s = Math.floor((ms % 60000) / 1000);
-      rs.innerHTML = `다음 입고 <b>${m}:${String(s).padStart(2, '0')}</b> 또는 출격 후`;
+      const f = Math.ceil(RESTOCK_FIGHT - save.shop.fought);
+      rs.innerHTML = `다음 입고 <b>${m}:${String(s).padStart(2, '0')}</b> 또는 전투 <b>${Math.floor(f / 60)}:${String(f % 60).padStart(2, '0')}</b> 더`;
     };
     upd();
     this.restockTimer = window.setInterval(upd, 1000);

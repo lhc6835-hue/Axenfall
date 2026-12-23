@@ -4,7 +4,7 @@ import { askAgain, cloud, initCloud, submitScore } from './net/cloud';
 import { sfx } from './engine/audio';
 import { clamp, hex } from './engine/math';
 import { GUNS, SWORDS, gunById, jobById, skinById, swordById, type GunDef, type JobDef, type SkinDef, type SwordDef } from './game/data';
-import { claimRelics, persist, restock, save } from './game/save';
+import { claimRelics, persist, restockAfter, save } from './game/save';
 import { Run, type Loadout, type RunResult } from './game/run';
 import { drawHud, type Banner } from './ui/hud';
 import { installIcons } from './ui/icons';
@@ -389,7 +389,7 @@ function finishRun(r: RunResult) {
   if (r.time > save.best.time) save.best.time = r.time;
   if (r.kills > save.best.kills) save.best.kills = r.kills;
   if (r.level > save.best.level) save.best.level = r.level;
-  restock();
+  restockAfter(r.time);
   persist();
   touchLayer.classList.remove('on');
   sfx.music(null);

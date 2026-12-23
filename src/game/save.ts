@@ -17,7 +17,7 @@ export interface Save {
   skins: string[];
   jobs: string[];
   eq: { sword: string; gun: string; skin: string; job: string };
-  shop: { sword: Slot[]; gun: Slot[]; skin: Slot[]; job: Slot[]; rerolls: number; restockAt: number; gen: number };
+  shop: { sword: Slot[]; gun: Slot[]; skin: Slot[]; job: Slot[]; rerolls: number; restockAt: number; gen: number; /** seconds fought since the last delivery */ fought: number };
   best: { time: number; kills: number; level: number };
   runs: number;
   /** highest world beaten (0 = none) */
@@ -38,6 +38,8 @@ export const SLOTS_PER_CAT = 6;
 /** jobs are few and precious: a smaller shelf keeps the high tiers rare */
 export const JOB_SLOTS = 3;
 export const RESTOCK_MS = 15 * 60 * 1000;
+/** this many seconds of fighting, over one run or several, bring a delivery early */
+export const RESTOCK_FIGHT = 180;
 
 function fresh(): Save {
   const s: Save = {
@@ -47,7 +49,7 @@ function fresh(): Save {
     skins: ['k_basic'],
     jobs: ['j_merc'],
     eq: { sword: 's_dagger', gun: 'g_pistol', skin: 'k_basic', job: 'j_merc' },
-    shop: { sword: [], gun: [], skin: [], job: [], rerolls: 0, restockAt: 0, gen: 0 },
+    shop: { sword: [], gun: [], skin: [], job: [], rerolls: 0, restockAt: 0, gen: 0, fought: 0 },
     best: { time: 0, kills: 0, level: 0 },
     runs: 0,
     cleared: 0,
@@ -178,7 +180,14 @@ export function restock(s: Save = save) {
   s.shop.job = rollCategory(s, 'job');
   s.shop.rerolls = 0;
   s.shop.restockAt = Date.now() + RESTOCK_MS;
+  s.shop.fought = 0;
   s.shop.gen++;
+}
+
+/** a run is over: only time really spent fighting counts, so giving up at once brings nothing */
+export function restockAfter(seconds: number) {
+  save.shop.fought += Math.max(0, seconds);
+  if (save.shop.fought >= RESTOCK_FIGHT) restock();
 }
 
 export function checkTimedRestock() {
@@ -197,10 +206,9 @@ export function reroll(): boolean {
   if (save.gold < c) return false;
   save.gold -= c;
   const n = save.shop.rerolls + 1;
-  const at = save.shop.restockAt;
+  const { restockAt, fought } = save.shop;
   restock();
-  save.shop.rerolls = n;
-  save.shop.restockAt = at;
+  Object.assign(save.shop, { rerolls: n, restockAt, fought });
   persist();
   return true;
 }
