@@ -129,34 +129,76 @@ function moonFace() {
       // moonlight along the upper edge, dusk in two steps along the lower
       const e = dy + dx * 0.4;
       if (r > R - 1.3) c = e < -8 ? 0xffc4a8 : e < 12 ? 0xec4c3c : 0x8a1424;
-      else if (e > 27) c = mix(c, 0x2a040e, 0.5);
-      else if (e > 17) c = mix(c, 0x2a040e, 0.25);
+      else {
+        const dusk = e + (tileNoise(dx * 0.9 + 25, dy * 0.9 + 88) - 0.5) * 16;
+        if (dusk > 28) c = mix(c, 0x2a040e, 0.5);
+        else if (dusk > 17) c = mix(c, 0x2a040e, 0.25);
+      }
       px[iy * N + ix] = c;
     }
   return (face = px);
 }
 
-/** a flat full moon, its lower edge melting into blood; `a` fades it, `melt` 0..1 is how far it has begun to run */
+/** where the moon runs: x, half width at the root, full length, seconds a cycle takes, head start */
+const RUNS = [[-27, 4.5, 11, 4.6, 0.3], [-17, 6, 24, 5.4, 0.62], [-7.5, 4.5, 13, 3.9, 0.05], [3, 7, 33, 6.2, 0.4], [13, 4.5, 16, 4.3, 0.8], [22, 6, 21, 5, 0.18], [30, 3.5, 8, 4.1, 0.5]] as const;
+const sag = new Float32Array(MOON_R * 2);
+
+/** a flat full moon whose lower face melts: it sags, gathers into heavy drops and lets them fall. `t` counts from its rising, `a` fades it, `melt` 0..1 is how far it has gone */
 export function bloodMoon(g: Gfx, x: number, y: number, t: number, a: number, melt: number) {
   const R = MOON_R, px = moonFace(), mx = Math.round(x), my = Math.round(y), pulse = 0.5 + 0.5 * sin(t * 1.8);
+  const edge = (u: number) => Math.sqrt(Math.max(0, R * R - u * u));
+  sag.fill(0);
+  const runs = RUNS.map(([cx, W, most, dur, off0]) => {
+    const q = ((t + 3) / dur + off0) % 1, PINCH = 0.66;
+    // slow to gather, quick to stretch; once the drop is gone the rest draws back up
+    const u = q < PINCH ? q / PINCH : 0, back = q >= PINCH ? 1 - ease.outCubic((q - PINCH) / (1 - PINCH)) : 0;
+    const len = most * melt * (q < PINCH ? 0.3 + 0.7 * Math.pow(u, 1.9) : 0.3 + 0.42 * back);
+    const bulb = q < PINCH ? 1.3 + W * 0.36 * Math.sqrt(u) : 1.3, neck = q < PINCH ? W * 0.34 * (1 - u * 0.62) + 0.35 : 0.5 + W * 0.2 * (1 - back);
+    for (let ix = -R; ix < R; ix++) sag[ix + R] += Math.exp(-(((ix + 0.5 - cx) / (W * 1.25)) ** 2)) * (3 + len * 0.55);
+    return { cx, W, len, bulb, neck, y0: edge(cx), q, PINCH, most, left: t - (q - PINCH) * dur };
+  });
   for (let ix = -R; ix < R; ix++) {
-    const h = Math.floor(Math.sqrt(R * R - (ix + 0.5) ** 2));
+    const h = Math.floor(edge(ix + 0.5));
     for (let iy = -h; iy < h; iy++) {
-      const c = px[(iy + R) * R * 2 + ix + R];
+      // the lower face is dragged down towards the drops, markings and all
+      const k = clamp((iy / R - 0.1) / 0.9, 0, 1), c = px[Math.floor(iy - sag[ix + R] * k * k * melt + R) * R * 2 + ix + R];
       if (!c) continue;
       g.blend(mx + ix, my + iy, c, a);
       // light lying on the floor doesn't shine through it
       g.shade(mx + ix, my + iy, 1 - a);
     }
-    // columns three wide run down on their own clocks: each swells, stretches and lets a drop go
-    const col = Math.floor((ix + R) / 3), k3 = (ix + R) % 3, seed = hash2(col, 5);
-    if (seed < 0.42 || h < 8) continue;
-    const q = (t * (0.2 + seed * 0.2) + seed * 7) % 1, most = (6 + hash2(col, 9) * 22) * Math.min(1, h / 24) * melt;
-    const run = Math.round((q < 0.78 ? ease.outQuad(q / 0.78) : 1 - 0.7 * ((q - 0.78) / 0.22)) * most) - (k3 === 1 ? 0 : 2);
-    for (let k = -1; k < run; k++) g.blend(mx + ix, my + h + k, k > run - 3 ? 0xff5a4c : k3 === 0 ? 0xd02434 : 0x9a1424, a);
-    if (q > 0.78 && k3 === 1 && most > 4) {
-      const f = (q - 0.78) / 0.22, py = my + h + most + f * f * 34;
-      g.rect(mx + ix - 1, py, 2, 4, 0xe83038, (1 - f * f) * a);
+  }
+  for (const r of runs) {
+    if (r.len < 0.5) continue;
+    const top = -5, end = r.y0 + r.len, by = end - r.bulb, X = Math.ceil(r.W * 2);
+    for (let iy = Math.floor(r.y0 + top); iy <= end; iy++) {
+      const v = iy + 0.5 - r.y0;
+      // a wide root narrowing to the neck, and a round weight hanging from it
+      let w = v < r.len - r.bulb ? r.neck + r.W * 0.95 * Math.exp(-Math.max(0, v + 1.5) / (1.6 + r.len * 0.13)) : 0;
+      const dy = iy + 0.5 - by;
+      if (Math.abs(dy) < r.bulb) w = Math.max(w, Math.sqrt(r.bulb * r.bulb - dy * dy));
+      else if (dy < 0 && dy > -r.bulb * 2.2) w = Math.max(w, r.bulb * 0.8 * (1 + dy / (r.bulb * 2.2)));
+      for (let ix = -X; ix <= X; ix++) {
+        const dx = ix + 0.5, gx = Math.floor(r.cx) + ix, d = Math.abs(dx);
+        if (d > w || iy < Math.floor(edge(gx + 0.5))) continue;
+        // lit down the left side, shaded down the right; the colour of the melting face at the root
+        const s1 = dx / Math.max(1, w), c = s1 < -0.45 ? 0xd62c38 : s1 > 0.5 ? 0x6a0c1c : 0xa01828;
+        g.shade(mx + gx, my + iy, 1 - a);
+        g.blend(mx + gx, my + iy, v < 1 ? mix(0x7e1222, c, clamp((v + 4) / 5, 0, 1)) : c, a);
+      }
+    }
+    if (r.bulb > 2) {
+      g.blend(mx + Math.floor(r.cx) - 1, my + by - 1, 0xffb0a0, a);
+      g.blend(mx + Math.floor(r.cx) - 1, my + by, 0xff6a60, a);
+    }
+    if (r.q > r.PINCH && r.left > 0.9) {
+      // the drop: a teardrop drawn out by its fall
+      const f = (r.q - r.PINCH) / (1 - r.PINCH), rb = 1.2 + r.W * 0.34, cy = r.y0 + r.most * melt + f * f * 95, tail = rb * (1.6 + f * 3), al = a * clamp((1 - f) * 2.5, 0, 1), cx = Math.floor(r.cx) + 0.5;
+      for (let iy = Math.floor(-tail); iy <= rb; iy++) {
+        const dy = iy + 0.5, w = dy > 0 ? Math.sqrt(Math.max(0, rb * rb - dy * dy)) : rb * Math.pow(1 + dy / (tail + 1), 1.4);
+        for (let ix = -4; ix <= 4; ix++) if (Math.abs(ix) <= w) g.blend(mx + cx + ix, my + cy + iy, ix < -w * 0.4 ? 0xe23a44 : ix > w * 0.5 ? 0x7a0e20 : 0xb01c2c, al);
+      }
+      g.blend(mx + cx - 1, my + cy - 1, 0xffb0a0, al);
     }
   }
   for (let i = 0; i < 9; i++) {

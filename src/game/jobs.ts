@@ -1804,7 +1804,7 @@ export class JobCtl {
         g.rectBlend(-g.ox, -g.oy, g.w, g.h, 0x5a0010, 0.32 * k);
         // the moon comes up over the field, under everyone fighting on it
         const up = ease.outCubic(Math.min(1, e.t * 1.2));
-        bloodMoon(g, -g.ox + g.w * 0.3, -g.oy + g.h * 0.33 + (1 - up) * 60, e.t + 3, k, clamp((e.t - 0.4) / 1.6, 0, 1));
+        bloodMoon(g, -g.ox + g.w * 0.3, -g.oy + g.h * 0.33 + (1 - up) * 60, e.t, k, clamp((e.t - 0.3) / 1.1, 0, 1));
         g.ring(p.x, p.y + 3, 16 + sin(e.t * 5) * 2, 1, 0xff4a5a, 0.8 * k, 0.7);
         starLines(g, p.x, p.y + 3, 16, 5, 2, e.t, 0xff2a4a, 0.5 * k);
       },
