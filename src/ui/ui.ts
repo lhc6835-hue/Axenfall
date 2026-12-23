@@ -10,7 +10,7 @@ import {
 } from '../game/data';
 import { awaken, buy, catalog, checkTimedRestock, persist, priceOf, purchasable, rerollCost, reroll, resetSave, RESTOCK_FIGHT, save, type ShopCat, type Slot, type Spoil } from '../game/save';
 import type { RunResult } from '../game/run';
-import { drawWorn } from '../game/jobs';
+import { drawWorn } from '../game/aura';
 import { AWAKEN_COUNT, AWAKEN_LV, awakenCost, awakenOf, gunAt, levelMul, swordAt } from '../game/awaken';
 import { drawGunOf, drawSwordOf } from '../game/awakenArt';
 import { hex } from '../engine/math';

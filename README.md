@@ -44,7 +44,7 @@ npm run build    # dist/ 에 정적 빌드
 ## 직업
 
 상점의 **직업** 탭(재고 3칸, 무기와 같은 입고 확률)에서 사고, 장비에서 바꾼다. 직업마다 특성 1개와 스킬 2개가 있다.
-정의는 `src/game/data.ts`의 `JOBS`, 동작과 이펙트는 `src/game/jobs.ts`.
+정의는 `src/game/data.ts`의 `JOBS`, 동작과 이펙트는 `src/game/jobs.ts`, 큐브를 두르는 직업별 오라는 `src/game/aura.ts`.
 
 | 등급 | 직업 | 특성 | 스킬 |
 | --- | --- | --- | --- |

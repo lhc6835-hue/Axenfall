@@ -312,7 +312,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
   if (g.reloading) gauge(ctx, 20, by + 12, 80, 3, g.rt / g.rdur, '#9a7a30');
   else if (mag <= 16) for (let i = 0; i < mag; i++) gauge(ctx, 20 + i * 5, by + 12, 4, 3, i < g.ammo ? 1 : 0, '#ffd25a', '#2a2440');
   else {
-    const t = `${g.ammo}`, tw = textW(ctx, `${mag}`, 4.6) + 3;
+    const t = `${Math.floor(g.ammo + 1e-6)}`, tw = textW(ctx, `${mag}`, 4.6) + 3;
     gauge(ctx, 20, by + 12, 80 - tw, 3, g.ammo / mag, '#ffd25a', '#2a2440');
     txt(ctx, t, 100, by + 13.5, 4.6, '#ffe9a8', 'right', false);
   }
