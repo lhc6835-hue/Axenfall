@@ -71,6 +71,8 @@ export class Input {
             this.stick.dx = this.stick.dy = 0;
             stick.style.left = t.clientX - 60 + 'px';
             stick.style.top = t.clientY - 60 + 'px';
+            knob.style.left = stick.style.left;
+            knob.style.top = stick.style.top;
             stick.classList.add('on');
             knob.style.transform = 'translate(0px,0px)';
           }

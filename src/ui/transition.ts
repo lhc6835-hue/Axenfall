@@ -6,6 +6,13 @@ import { sfx } from '../engine/audio';
 let root: HTMLDivElement | null = null;
 let busy = false;
 
+/** the cut runs up the screen in steps, like everything else drawn here (points in percent) */
+const STAIR: [number, number][] = [];
+for (let i = 0, n = 24; i < n; i++) {
+  const y = +(64 - (28 * i) / (n - 1)).toFixed(2);
+  STAIR.push([+((100 * i) / n).toFixed(2), y], [+((100 * (i + 1)) / n).toFixed(2), y]);
+}
+
 function build() {
   if (root) return root;
   root = document.createElement('div');
@@ -13,9 +20,12 @@ function build() {
   root.innerHTML = `
     <div class="wp a"></div><div class="wp b"></div>
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      <line x1="-5" y1="66" x2="105" y2="34" vector-effect="non-scaling-stroke" />
+      <polyline points="${STAIR.map(([x, y]) => `${x},${y}`).join(' ')}" vector-effect="non-scaling-stroke" />
     </svg>`;
   document.body.appendChild(root);
+  const edge = STAIR.map(([x, y]) => `${x}% ${y}%`);
+  root.querySelector<HTMLElement>('.wp.a')!.style.clipPath = `polygon(0 0, 100% 0, ${[...edge].reverse().join(', ')})`;
+  root.querySelector<HTMLElement>('.wp.b')!.style.clipPath = `polygon(${edge.join(', ')}, 100% 100%, 0 100%)`;
   root.querySelectorAll<HTMLElement>('.wp').forEach((el) => (el.style.transform = 'translateX(-102%)'));
   root.querySelector<HTMLElement>('.wp.b')!.style.transform = 'translateX(102%)';
   return root;

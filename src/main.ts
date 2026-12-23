@@ -7,6 +7,7 @@ import { GUNS, SWORDS, gunById, jobById, skinById, swordById, type GunDef, type 
 import { claimRelics, persist, restock, save } from './game/save';
 import { Run, type Loadout, type RunResult } from './game/run';
 import { drawHud, type Banner } from './ui/hud';
+import { installIcons } from './ui/icons';
 import { bossInfo, LAST_WORLD, WORLDS, worldById } from './game/worlds';
 import { Tutorial } from './game/tutorial';
 import { CoopDriver } from './game/coop';
@@ -39,6 +40,8 @@ function layout() {
   W = Math.round(clamp((H * vw) / vh, 300, 460));
   scale = Math.min(vw / W, vh / H);
   dpr = Math.min(2, devicePixelRatio || 1);
+  // a small window on a plain screen: draw the HUD at twice its size so it keeps its letters
+  if (H * scale * dpr < 480) dpr = 2;
   if (g.w !== W) g.resize(W, H);
   world.width = W;
   world.height = H;
@@ -93,6 +96,7 @@ function newDemo() {
   run = new Run(g, loadout(), input, null, true, mouseWorld);
 }
 
+installIcons();
 const ui = new UI({
   startRun,
   startTutorial() {
@@ -492,14 +496,15 @@ function step(now: number) {
   run.render(wctx);
   hctx.setTransform(1, 0, 0, 1, 0, 0);
   hctx.clearRect(0, 0, hud.width, hud.height);
-  // the HUD has its own virtual resolution so text stays a sensible size
-  const hs = (H * scale) / HUD_H;
-  hctx.setTransform(hs * dpr, 0, 0, hs * dpr, 0, 0);
-  drawHud(hctx, run, (W * scale) / hs, HUD_H, scale / hs, mode === 'play' ? banner : null, mode === 'play', input.touchMode);
+  // the HUD has pixels of its own: whole device pixels to each, so every block and letter is sharp
+  const hp = Math.max(1, Math.round(hud.height / HUD_H)), hs = hp / dpr;
+  hctx.setTransform(hp, 0, 0, hp, 0, 0);
+  drawHud(hctx, run, hud.width / hp, hud.height / hp, hp, scale / hs, mode === 'play' ? banner : null, mode === 'play', isTouch || input.touchMode);
   tickPreviews(dt);
-  if (mode === 'play' && input.touchMode) skillButtons();
+  if (mode === 'play' && (isTouch || input.touchMode)) skillButtons();
   if (import.meta.env.DEV) {
     (window as any).__run = run;
+    (window as any).__ui = ui;
     (window as any).__swords = SWORDS;
     (window as any).__guns = GUNS;
   }

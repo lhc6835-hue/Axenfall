@@ -1,6 +1,7 @@
 import { Gfx, Xf } from '../engine/gfx';
 import { sfx } from '../engine/audio';
-import { BLADE_LEN, MUZZLE, blankPose, drawCube, drawGun, drawSword } from '../game/art';
+import { BLADE_LEN, MUZZLE, blankPose, drawCube } from '../game/art';
+import { ic } from './icons';
 import {
   ENHANCE_MAX, GUNS, JOBS, RARITY, RARITY_ORDER, SKINS, SWORDS, UPGRADES,
   gunById, gunLook, jobById, skinById, swordById, swordLook, type GunDef, type JobDef, type SkinDef, type SwordDef, type Upgrade, type Edge,
@@ -209,12 +210,60 @@ function defOf(cat: ShopCat, id: string): GunDef | SwordDef | SkinDef | JobDef {
   return cat === 'job' ? jobById(id) : cat === 'gun' ? gunById(id) : cat === 'sword' ? swordById(id) : skinById(id);
 }
 
+/** a window's title bar; `close` puts the way out in the corner, where it can't scroll away */
+const head = (title: string, close = '') => `<header class="wh"><h2>${title}</h2>${close ? `<button class="xbtn" type="button" data-a="${close}" aria-label="닫기">${ic('close')}</button>` : ''}</header>`;
+
+/** the switches and sliders shared by the settings and the pause window */
+const soundRows = () => {
+  const one = (k: 'snd' | 'bgm', v: 'sfx' | 'music', icon: string, name: string, on: boolean, vol: number) => `<div class="set">${ic(icon)}<span>${name}</span>
+    <button type="button" class="sw${on ? ' on' : ''}" data-a="${k}" aria-label="${name}">${on ? '켜짐' : '꺼짐'}</button>
+    <label class="vol"><input type="range" min="0" max="100" step="5" data-v="${v}" value="${vol}" style="--v:${vol}%" aria-label="${name} 크기"><b>${vol}</b></label></div>`;
+  return `<div class="set-grid" style="display:grid;gap:8px">${one('snd', 'sfx', 'sound', '효과음', save.sound, Math.round(save.sfxVol * 100))}${one('bgm', 'music', 'music', '배경음', save.music, Math.round(save.musicVol * 100))}</div>
+    ${canFullscreen() ? `<div class="set">${ic('full')}<span>전체화면</span><button type="button" class="sw${save.fullscreen ? ' on' : ''}" data-a="fs" aria-label="전체화면">${save.fullscreen ? '자동' : '끔'}</button></div>` : ''}`;
+};
+/** the four kinds of gear, the same row in the shop and the loadout */
+const tabBar = (on: ShopCat) => `<div class="tabs">${([['gun', '총'], ['sword', '검'], ['job', '직업'], ['skin', '스킨']] as const).map(([k, n]) => `<button data-t="${k}" class="${on === k ? 'on' : ''}">${ic(k)}${n}</button>`).join('')}</div>`;
+
+function bindSound(m: HTMLElement) {
+  const sw = (a: string, flip: () => boolean, on: string, off: string) => {
+    const b = m.querySelector<HTMLElement>(`[data-a=${a}]`);
+    if (!b) return;
+    b.onclick = () => {
+      const v = flip();
+      persist();
+      b.classList.toggle('on', v);
+      b.textContent = v ? on : off;
+    };
+  };
+  sw('snd', () => {
+    save.sound = !save.sound;
+    sfx.setEnabled(save.sound);
+    sfx.cue('ui_toggle');
+    return save.sound;
+  }, '켜짐', '꺼짐');
+  sw('bgm', () => {
+    save.music = !save.music;
+    sfx.setMusic(save.music);
+    sfx.cue('ui_toggle');
+    return save.music;
+  }, '켜짐', '꺼짐');
+  sw('fs', () => {
+    save.fullscreen = !save.fullscreen;
+    sfx.cue('ui_toggle');
+    if (save.fullscreen) enterFullscreen();
+    else exitFullscreen();
+    return save.fullscreen;
+  }, '자동', '끔');
+  bindVolume(m);
+}
+
 function bindVolume(m: HTMLElement) {
   m.querySelectorAll<HTMLInputElement>('input[data-v]').forEach((inp) => {
     const out = inp.parentElement!.querySelector('b')!;
     inp.oninput = () => {
       const v = Number(inp.value) / 100;
       out.textContent = inp.value;
+      inp.style.setProperty('--v', `${inp.value}%`);
       if (inp.dataset.v === 'sfx') {
         save.sfxVol = v;
         sfx.setVolume(v);
@@ -234,30 +283,7 @@ function bindVolume(m: HTMLElement) {
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 // ---------------- title decoration ----------------
-/** crossed katana and revolver, drawn with the game's own pixel art, keyed to transparent */
-function paintEmblem(c: HTMLCanvasElement) {
-  const g = new Gfx(c.width, c.height);
-  g.vignette = 0;
-  g.buildVignette();
-  g.ox = 0;
-  g.oy = 0;
-  const KEY = 0x010203;
-  g.clear(KEY);
-  const cx = c.width / 2, cy = c.height / 2;
-  const kat = swordById('s_katana');
-  drawSword(new Xf(g, cx - 13, cy + 11, -0.62, 1), 'katana', kat.color, 0);
-  drawGun(new Xf(g, cx + 9, cy + 8, Math.PI + 0.62, -1), 'revolver', blankPose(), 0);
-  const ctx = c.getContext('2d')!;
-  g.present(ctx);
-  const img = ctx.getImageData(0, 0, c.width, c.height);
-  const d = img.data;
-  for (let i = 0; i < d.length; i += 4) if (d[i] === 1 && d[i + 1] === 2 && d[i + 2] === 3) d[i + 3] = 0;
-  ctx.putImageData(img, 0, 0);
-}
-
 function decorateLogo(w: HTMLElement) {
-  const em = w.querySelector<HTMLCanvasElement>('.logo-emblem');
-  if (em) paintEmblem(em);
   // sparks thrown off the cut when PARRY is sliced
   const burst = w.querySelector<HTMLElement>('.logo-burst');
   if (burst)
@@ -293,7 +319,20 @@ export class UI {
   private restockTimer = 0;
   current: 'lobby' | 'shop' | 'loadout' | 'none' | 'result' | 'coop' | 'coop-wait' | 'coop-result' = 'none';
 
-  constructor(private app: AppApi) {}
+  constructor(private app: AppApi) {
+    // Esc steps back: the window on top first, then the side panel. (In a run Esc is the pause key.)
+    addEventListener('keydown', (e) => {
+      if (e.code !== 'Escape' || e.repeat) return;
+      const top = [...document.querySelectorAll<HTMLElement>('#screens .modal')].pop();
+      const out = top ? top.querySelector<HTMLElement>('.xbtn') : document.querySelector<HTMLElement>('.panel [data-a=back]');
+      out?.click();
+    });
+    // so does a click on the shade around a window that can be closed
+    root().addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      if (t.classList.contains('modal')) t.querySelector<HTMLElement>('.xbtn')?.click();
+    });
+  }
 
   clear() {
     root().innerHTML = '';
@@ -314,60 +353,52 @@ export class UI {
     this.app.setPanelSide('none');
     const eq = save.eq;
     const w = el('div', 'lobby');
+    const newbie = !save.tutorial && save.runs === 0;
+    const tag = (icon: string, c: string, name: string) => `<span class="tag" style="--tc:${c}">${ic(icon)}<span>${name}</span></span>`;
+    const dock = (a: string, icon: string, name: string, cls = '') => `<button data-a="${a}"${cls ? ` class="${cls}"` : ''}>${ic(icon)}<span>${name}</span></button>`;
     w.innerHTML = `
+      <button class="eqline" data-a="loadout2" aria-label="장비 바꾸기">
+        ${tag('job', hex(jobById(eq.job).a), jobById(eq.job).name)}
+        ${tag('gun', 'var(--gun)', gunAt(gunById(eq.gun), lvOf('gun', eq.gun)).name)}
+        ${tag('sword', 'var(--sword)', swordAt(swordById(eq.sword), lvOf('sword', eq.sword)).name)}
+        ${tag('skin', 'var(--body)', skinById(eq.skin).name)}
+      </button>
       <div class="topbar"><span class="acct-slot"></span>${this.goldChip()}</div>
       <div class="title logo">
-        <div class="logo-aura" aria-hidden="true"></div>
-        <canvas class="logo-emblem" width="84" height="44" aria-hidden="true"></canvas>
         <div class="logo-embers" aria-hidden="true"></div>
         <h1 class="logo-parry" aria-label="PARRY CUBE">
           <span class="half top">PARRY</span><span class="half bot">PARRY</span>
-          <svg class="cut" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <defs><linearGradient id="cutg" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".25" stop-color="#fff" stop-opacity=".9"/><stop offset=".75" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-            <line x1="-6" y1="76" x2="106" y2="34" stroke="url(#cutg)" vector-effect="non-scaling-stroke" />
-            <line class="glint" x1="-6" y1="76" x2="106" y2="34" vector-effect="non-scaling-stroke" />
-          </svg>
+          <svg class="cut" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="-6" y1="76" x2="106" y2="34" stroke="#fff" vector-effect="non-scaling-stroke" /></svg>
           <span class="logo-burst" aria-hidden="true"></span>
         </h1>
         <div class="logo-cube" aria-hidden="true"><b>C</b><b>U</b><b>B</b><b>E</b><span class="cc"></span><span class="cc"></span><span class="cc"></span></div>
-        <p class="logo-sub"><i></i>패리 큐브 · 검 하나, 총 하나<i></i></p>
       </div>
-      <div class="eqline">
-        <span class="tag job" style="--jc:${hex(jobById(eq.job).a)}"><i></i>${jobById(eq.job).name}</span>
-        <span class="tag gun"><i></i>${gunAt(gunById(eq.gun), lvOf('gun', eq.gun)).name}</span>
-        <span class="tag sword"><i></i>${swordAt(swordById(eq.sword), lvOf('sword', eq.sword)).name}</span>
-        <span class="tag skin"><i></i>${skinById(eq.skin).name}</span>
-      </div>
-      <div class="worlds">${WORLDS.map((wd) => {
-        const locked = wd.id > save.cleared + 1;
-        const sel = !locked && wd.id === (save.world <= save.cleared + 1 ? save.world : 1);
-        const done = wd.id <= save.cleared;
-        return `<button class="world w${wd.id}${sel ? ' sel' : ''}${locked ? ' locked' : ''}" data-w="${wd.id}"${locked ? ' disabled' : ''}>
-          <i>WORLD ${wd.id}</i><b>${wd.name}</b><small>${locked ? `월드 ${wd.id - 1} 클리어 시 해금` : done ? '클리어' : wd.sub}</small></button>`;
-      }).join('')}</div>
-      <div class="menu">
-        <div class="menu-main">
+      <div class="deck">
+        ${newbie ? '<p class="tut-nudge">처음이라면 <b>튜토리얼</b>부터. 3분이면 패리까지 익힌다 · 완료 보상 <b class="coin"></b> 300</p>' : ''}
+        <div class="worlds">${WORLDS.map((wd) => {
+          const locked = wd.id > save.cleared + 1;
+          const sel = !locked && wd.id === (save.world <= save.cleared + 1 ? save.world : 1);
+          const done = wd.id <= save.cleared;
+          return `<button class="world w${wd.id}${sel ? ' sel' : ''}${locked ? ' locked' : ''}" data-w="${wd.id}"${locked ? ' disabled' : ''}>
+            <i class="wn">WORLD ${wd.id}</i><b>${wd.name}</b><small>${locked ? `월드 ${wd.id - 1} 클리어 시 해금` : done ? '클리어' : wd.sub}</small>${locked ? ic('lock') : done ? ic('check') : ''}</button>`;
+        }).join('')}</div>
+        <div class="menu">
           <button class="btn primary go-btn" data-a="go">출격</button>
-          <button class="btn coop-btn" data-a="coop">협동 2인</button>
+          <button class="btn cyan coop-btn" data-a="coop">${ic('coop')}협동 2인</button>
+          <nav class="dock">
+            ${dock('shop', 'shop', '상점')}${dock('loadout', 'sword', '장비')}${dock('rank', 'rank', '랭킹')}${dock('tut', 'help', '튜토리얼', newbie ? 'fresh' : '')}${dock('opt', 'opt', '설정')}
+          </nav>
         </div>
-        <nav class="dock">
-          <button data-a="shop">상점</button>
-          <button data-a="loadout">장비</button>
-          <button data-a="rank">랭킹</button>
-          <button class="tut-btn${!save.tutorial && save.runs === 0 ? ' fresh' : ''}" data-a="tut">튜토리얼</button>
-          <button data-a="opt">설정</button>
-        </nav>
-      </div>
-      ${!save.tutorial && save.runs === 0 ? '<p class="tut-nudge">처음이라면 <b>튜토리얼</b>부터. 3분이면 패리까지 익힌다 · 완료 보상 <b class="coin"></b>300</p>' : ''}
-      <div class="best">
-        <span><i>최고 생존</i>${Math.floor(save.best.time / 60)}:${String(Math.floor(save.best.time % 60)).padStart(2, '0')}</span>
-        <span><i>최다 처치</i>${fmt(save.best.kills)}</span>
-        <span><i>출격</i>${fmt(save.runs)}회</span>
-      </div>
-      <div class="help">
-        <span><kbd>WASD</kbd>이동</span><span><kbd>Space</kbd><kbd>클릭</kbd>베기·패리</span><span><kbd>Shift</kbd>대시</span><span><kbd>Q</kbd><kbd>E</kbd>직업 스킬</span><span><kbd>R</kbd>재장전</span><span><kbd>Esc</kbd>일시정지</span>
-        <p>총은 자동 사격 · 적의 <em>!</em> 신호에 맞춰 베면 패리 · 공격 직전에 베면 <em>PERFECT</em></p>
+        <div class="deck-foot">
+          <div class="best">
+            <span><i>최고 생존</i>${Math.floor(save.best.time / 60)}:${String(Math.floor(save.best.time % 60)).padStart(2, '0')}</span>
+            <span><i>최다 처치</i>${fmt(save.best.kills)}</span>
+            <span><i>출격</i>${fmt(save.runs)}회</span>
+          </div>
+          <div class="help"><span><kbd>WASD</kbd>이동</span><span><kbd>Space</kbd>베기·패리</span><span><kbd>Shift</kbd>대시</span><span><kbd>Q</kbd><kbd>E</kbd>스킬</span><span><kbd>R</kbd>장전</span><span><kbd>Esc</kbd>정지</span></div>
+        </div>
       </div>`;
+    w.querySelector<HTMLElement>('[data-a=loadout2]')!.onclick = () => { sfx.cue('ui_open'); this.loadout(); };
     w.querySelector<HTMLElement>('[data-a=go]')!.onclick = () => { sfx.cue('ui_go'); this.app.startRun(); };
     w.querySelector<HTMLElement>('[data-a=tut]')!.onclick = () => { sfx.cue('ui_go'); this.app.startTutorial(); };
     w.querySelector<HTMLElement>('[data-a=coop]')!.onclick = () => { sfx.cue('ui_open'); this.coopMenu(); };
@@ -390,50 +421,34 @@ export class UI {
 
   options() {
     const m = el('div', 'modal');
-    m.innerHTML = `<div class="box small">
-      <h2>설정</h2>
-      <button class="btn" data-a="snd">효과음: ${save.sound ? '켜짐' : '꺼짐'}</button>
-      <button class="btn" data-a="bgm">배경음: ${save.music ? '켜짐' : '꺼짐'}</button>
-      <label class="vol"><span>효과음 크기</span><input type="range" min="0" max="100" step="5" data-v="sfx" value="${Math.round(save.sfxVol * 100)}"><b>${Math.round(save.sfxVol * 100)}</b></label>
-      <label class="vol"><span>배경음 크기</span><input type="range" min="0" max="100" step="5" data-v="music" value="${Math.round(save.musicVol * 100)}"><b>${Math.round(save.musicVol * 100)}</b></label>
-      ${canFullscreen() ? `<button class="btn" data-a="fs">전체화면: ${save.fullscreen ? '자동' : '끔'}</button>` : ''}
-      <button class="btn ghost danger" data-a="reset">저장 데이터 초기화</button>
-      <button class="btn" data-a="close">닫기</button>
+    m.innerHTML = `<div class="box small set-box">
+      ${head('설정', 'close')}
+      ${soundRows()}
+      <button class="btn small danger" data-a="reset">저장 데이터 초기화</button>
       <p class="credits">음악 Komiku (CC0) · 총기 녹음 Free Firearm Sound Library (CC0) · 효과음 Kenney, artisticdude, Ben Burnes, Wyzowl, Karoryfer 외 (CC0),
       "Oculus Audio Pack 01" by Oculus VR, LLC (CC BY 4.0)</p>
     </div>`;
-    m.querySelector<HTMLElement>('[data-a=snd]')!.onclick = (e) => {
-      save.sound = !save.sound;
-      sfx.setEnabled(save.sound);
-      sfx.cue('ui_toggle');
-      persist();
-      (e.target as HTMLElement).textContent = `효과음: ${save.sound ? '켜짐' : '꺼짐'}`;
-    };
-    m.querySelector<HTMLElement>('[data-a=bgm]')!.onclick = (e) => {
-      save.music = !save.music;
-      sfx.setMusic(save.music);
-      sfx.cue('ui_toggle');
-      persist();
-      (e.target as HTMLElement).textContent = `배경음: ${save.music ? '켜짐' : '꺼짐'}`;
-    };
-    bindVolume(m);
-    const fsBtn = m.querySelector<HTMLElement>('[data-a=fs]');
-    if (fsBtn)
-      fsBtn.onclick = (e) => {
-        save.fullscreen = !save.fullscreen;
-        persist();
-        if (save.fullscreen) enterFullscreen();
-        else exitFullscreen();
-        (e.target as HTMLElement).textContent = `전체화면: ${save.fullscreen ? '자동' : '끔'}`;
-      };
+    bindSound(m);
     m.querySelector<HTMLElement>('[data-a=reset]')!.onclick = () => {
-      if (confirm('골드, 무기, 스킨이 모두 삭제됩니다. 초기화하시겠습니까?')) {
+      sfx.cue('ui_open');
+      this.ask('초기화', '골드, 무기, 스킨, 직업, 기록이 모두 사라진다. 되돌릴 수 없다.', '모두 지우기', () => {
         resetSave();
         this.app.refreshDemo();
         this.lobby();
-      }
+      });
     };
-    m.querySelector<HTMLElement>('[data-a=close]')!.onclick = () => m.remove();
+    m.querySelector<HTMLElement>('[data-a=close]')!.onclick = () => { sfx.cue('ui_close'); m.remove(); };
+    root().appendChild(m);
+  }
+
+  /** a yes-or-no question before something that can't be undone */
+  private ask(title: string, text: string, yes: string, run: () => void) {
+    const m = el('div', 'modal');
+    m.innerHTML = `<div class="box small">${head(title, 'close')}<p class="warn-big">${text}</p><div class="btnrow"><button class="btn ghost" data-a="no">취소</button><button class="btn danger" data-a="yes">${yes}</button></div></div>`;
+    const shut = () => { sfx.cue('ui_close'); m.remove(); };
+    m.querySelector<HTMLElement>('[data-a=close]')!.onclick = shut;
+    m.querySelector<HTMLElement>('[data-a=no]')!.onclick = shut;
+    m.querySelector<HTMLElement>('[data-a=yes]')!.onclick = () => { shut(); run(); };
     root().appendChild(m);
   }
 
@@ -442,31 +457,25 @@ export class UI {
     checkTimedRestock();
     const prev = this.current === 'shop' ? document.querySelector<HTMLElement>('.panel') : null;
     const keepScroll = prev && tab === this.shopTab ? prev.scrollTop : 0;
+    const again = this.current === 'shop' && !!document.querySelector('.panel');
     this.clear();
     this.current = 'shop';
     this.shopTab = tab;
     this.app.setPanelSide('right');
     const w = el('div', 'panel-wrap');
     const p = el('div', 'panel');
-    const odds = RARITY_ORDER.filter((r) => RARITY[r].weight > 0).map((r) => `<span style="color:${RARITY[r].color}">${RARITY[r].name} ${RARITY[r].weight}%</span>`).join(' · ');
+    const odds = RARITY_ORDER.filter((r) => RARITY[r].weight > 0).map((r) => `<span style="color:${RARITY[r].color}">${RARITY[r].name} ${RARITY[r].weight}%</span>`).join('');
     p.innerHTML = `
-      <div class="phead">
-        <button class="btn back" data-a="back">← 로비</button>
-        <h2>상점</h2>
-        ${this.goldChip()}
+      <div class="ptop">
+        <div class="phead"><button class="btn back" data-a="back">${ic('left')}로비</button><h2>상점</h2>${this.goldChip()}</div>
+        ${tabBar(tab)}
       </div>
-      <div class="tabs">
-        <button data-t="gun" class="${tab === 'gun' ? 'on' : ''}">총</button>
-        <button data-t="sword" class="${tab === 'sword' ? 'on' : ''}">검</button>
-        <button data-t="skin" class="${tab === 'skin' ? 'on' : ''}">큐브 스킨</button>
-        <button data-t="job" class="${tab === 'job' ? 'on' : ''}">직업</button>
-      </div>
-      <div class="grid"></div>
       <div class="pfoot">
         <div class="restock"></div>
         <button class="btn small" data-a="reroll">새로고침 <b class="coin"></b>${fmt(rerollCost())}</button>
       </div>
-      <div class="odds">입고 확률 ${odds}</div>
+      <div class="grid"></div>
+      <div class="odds"><span>입고 확률</span>${odds}</div>
       <div class="hint">${tab === 'job' ? '카드나 스킬을 누르면 큐브가 시연 · 등급이 높은 직업일수록 드물게 입고된다' : `카드를 선택하면 큐브가 시연 · 보유한 무기를 다시 구매하면 강화(+${Math.round(levelMul(1) * 100 - 100)}% 피해, 최대 +${ENHANCE_MAX})`}</div>`;
     const grid = p.querySelector('.grid')!;
     grid.classList.toggle('jobs', tab === 'job');
@@ -497,17 +506,16 @@ export class UI {
     this.restockTimer = window.setInterval(upd, 1000);
     w.appendChild(p);
     root().appendChild(w);
-    if (prev) {
-      // redrawn in place (a purchase, a reroll): no slide-in, same scroll position
-      p.style.animation = 'none';
-      p.scrollTop = keepScroll;
-    }
+    // redrawn in place (a tab, a purchase, a reroll): no slide-in, and the same tab keeps its scroll
+    if (again) p.style.animation = 'none';
+    p.scrollTop = keepScroll;
   }
 
   shopCard(cat: ShopCat, slot: Slot) {
     const def = defOf(cat, slot.id);
     const r = RARITY[def.rarity];
     const card = el('div', `card r-${def.rarity}`);
+    card.style.setProperty('--rc', r.color);
     const soldOut = slot.stock <= 0;
     const canBuy = purchasable(cat, slot.id);
     let owned = '';
@@ -518,12 +526,12 @@ export class UI {
     }
     if (soldOut) card.classList.add('soldout');
     const hold = cat === 'skin' || cat === 'job' ? (def as SkinDef | JobDef).desc : (def as GunDef | SwordDef).hold;
-    const stats = cat === 'gun' ? statHtml(gunStats(def as GunDef)) : cat === 'sword' ? statHtml(swordStats(def as SwordDef)) : cat === 'job' ? jobHtml(def as JobDef) : `<div class="stats"><span>${(def as SkinDef).desc}</span></div>`;
+    const stats = cat === 'gun' ? statHtml(gunStats(def as GunDef)) : cat === 'sword' ? statHtml(swordStats(def as SwordDef)) : cat === 'job' ? jobHtml(def as JobDef) : '';
     card.innerHTML = `
-      <div class="rar" style="color:${r.color}">${r.name}</div>
+      <div class="rar">${r.name}</div>
       <div class="pvbox"></div>
       <div class="nm">${def.name}</div>
-      <div class="hold">${cat === 'skin' ? '큐브 스킨' : hold}</div>
+      <div class="hold">${hold}</div>
       ${stats}
       <div class="meta">
         <span class="stock ${soldOut ? 'none' : ''}">${soldOut ? '재고 없음' : `재고 ${slot.stock}/${slot.max}`}</span>
@@ -565,25 +573,31 @@ export class UI {
   }
 
   // ---------------- loadout ----------------
-  loadout() {
+  /** the loadout's open tab, and where each tab's list was scrolled */
+  private loTab: ShopCat = 'gun';
+  loadout(tab: ShopCat = this.loTab, scroll = 0) {
+    const again = this.current === 'loadout' && !!document.querySelector('.panel');
     this.clear();
     this.current = 'loadout';
+    this.loTab = tab;
     this.app.preview(null);
     this.app.setPanelSide('right');
     const w = el('div', 'panel-wrap');
     const p = el('div', 'panel');
     p.innerHTML = `
-      <div class="phead">
-        <button class="btn back" data-a="back">← 로비</button>
-        <h2>장비</h2>
-        ${this.goldChip()}
+      <div class="ptop">
+        <div class="phead"><button class="btn back" data-a="back">${ic('left')}로비</button><h2>장비</h2>${this.goldChip()}</div>
+        ${tabBar(tab)}
       </div>
-      <section class="lo-sec"><h3>직업<span data-n="job"></span></h3><div class="list" data-c="job"></div><div class="locked-strip" data-l="job"></div></section>
-      <div class="aw-hint"><b>무기 각성</b><span>+5까지 강화한 무기는 새 모습과 힘을 얻는다. 모든 무기 ${AWAKEN_COUNT}종이 저마다 다르게 각성한다</span></div>
-      <section class="lo-sec"><h3>총<span data-n="gun"></span></h3><div class="list" data-c="gun"></div><div class="locked-strip" data-l="gun"></div></section>
-      <section class="lo-sec"><h3>검<span data-n="sword"></span></h3><div class="list" data-c="sword"></div><div class="locked-strip" data-l="sword"></div></section>
-      <section class="lo-sec"><h3>큐브 스킨<span data-n="skin"></span></h3><div class="list" data-c="skin"></div><div class="locked-strip" data-l="skin"></div></section>
+      ${tab === 'gun' || tab === 'sword' ? `<div class="aw-hint"><b>무기 각성</b><span>+5까지 강화하면 새 모습과 힘을 얻는다. ${AWAKEN_COUNT}종 모두 다르다</span></div>` : ''}
+      <div class="count"><span>보유 <b data-n="${tab}"></b></span><span>누르면 바로 장착</span></div>
+      <div class="list" data-c="${tab}"></div><div class="locked-strip" data-l="${tab}"></div>
       <div class="hint">아직 없는 장비는 상점에 입고될 때 살 수 있다</div>`;
+    p.querySelectorAll<HTMLElement>('[data-t]').forEach((b) => (b.onclick = () => {
+      if (b.dataset.t === tab) return;
+      sfx.cue('ui_tab');
+      this.loadout(b.dataset.t as ShopCat);
+    }));
     const fill = (cat: ShopCat) => {
       const list = p.querySelector(`[data-c=${cat}]`)!;
       const all = cat === 'gun' ? GUNS : cat === 'sword' ? SWORDS : cat === 'job' ? JOBS : SKINS;
@@ -602,7 +616,7 @@ export class UI {
       } else strip.remove();
       // relics aren't sold: say who holds each one
       if (relics.length) {
-        const box = el('div', 'relic-strip', `<b>유물</b><small>상점에 없다. 월드 ${LAST_WORLD}의 왕을 쓰러뜨리면 하나씩 얻는다</small>${relics.map((d) => `<span><i></i>${d.name}<em>${kingName(d.king!)}</em></span>`).join('')}`);
+        const box = el('div', 'relic-strip', `<b>유물</b><small>상점에 없다. 월드 ${LAST_WORLD}의 왕을 쓰러뜨리면 하나씩 얻는다</small>${relics.map((d) => `<span>${d.name}<em>${kingName(d.king!)}</em></span>`).join('')}`);
         list.after(box);
       }
       for (const d of all) {
@@ -612,7 +626,7 @@ export class UI {
         const aw = lv !== undefined && lv >= AWAKEN_LV ? awakenOf(d.id) : undefined, ready = lv === ENHANCE_MAX && !!awakenOf(d.id);
         const row = el('div', `row r-${d.rarity} ${d.id === eqId ? 'eq' : ''} ${has ? '' : 'locked'}${aw ? ' aw' : ''}`);
         if (aw) row.style.setProperty('--ac', hex(aw.c));
-        row.innerHTML = `<div class="pvbox"></div><div class="rinfo"><div class="nm"><span style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}</span> ${aw ? aw.name : d.name}${aw ? ' <em class="awk">각성</em>' : lv ? ` <em>+${lv}</em>` : ''}</div>
+        row.innerHTML = `<div class="pvbox"></div><div class="rinfo"><div class="nm"><span class="rr" style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}</span>${aw ? aw.name : d.name}${aw ? ' <em class="awk">각성</em>' : lv ? ` <em>+${lv}</em>` : ''}</div>
           <div class="hold">${cat === 'job' ? jobHtml(d as JobDef) : cat === 'skin' ? (d as SkinDef).desc : aw ? `<b class="awp">${aw.power}</b> ${aw.desc}` : (d as GunDef | SwordDef).hold}</div></div>
           ${ready ? '<button class="awbtn" data-aw>각성</button>' : ''}
           <div class="eqmark">${d.id === eqId ? '장착 중' : has ? '장착' : ''}</div>`;
@@ -645,17 +659,12 @@ export class UI {
         list.appendChild(row);
       }
     };
-    fill('job');
-    fill('gun');
-    fill('sword');
-    fill('skin');
-    p.querySelector<HTMLElement>('[data-a=back]')!.onclick = () => { sfx.cue('ui_close'); this.loScroll = 0; this.lobby(); };
+    fill(tab);
+    p.querySelector<HTMLElement>('[data-a=back]')!.onclick = () => { sfx.cue('ui_close'); this.lobby(); };
     w.appendChild(p);
     root().appendChild(w);
-    if (this.loScroll) {
-      p.style.animation = 'none';
-      p.scrollTop = this.loScroll;
-    }
+    if (again) p.style.animation = 'none';
+    p.scrollTop = scroll;
   }
 
   // ---------------- awakening ----------------
@@ -675,27 +684,27 @@ export class UI {
     const now = cat === 'gun' ? gunStats(next as GunDef, AWAKEN_LV) : swordStats(next as SwordDef, AWAKEN_LV);
     const rows = now.map(([k, v]) => {
       const o = was.find((r) => r[0] === k)?.[1];
-      return `<tr class="${o === v ? 'same' : ''}"><th>${k}</th><td>${o ?? '-'}</td><td class="ar">→</td><td class="to">${v}</td></tr>`;
+      return `<tr class="${o === v ? 'same' : ''}"><th>${k}</th><td>${o ?? '-'}</td><td class="ar">${ic('right')}</td><td class="to">${v}</td></tr>`;
     });
     const w = el('div', 'panel-wrap'), p = el('div', 'panel awaken');
     p.style.setProperty('--ac', hex(aw.c));
     p.innerHTML = `
-      <div class="phead"><button class="btn back" data-a="back">← 장비</button><h2>무기 각성</h2>${this.goldChip()}</div>
+      <div class="ptop"><div class="phead"><button class="btn back" data-a="back">${ic('left')}장비</button><h2>무기 각성</h2>${this.goldChip()}</div></div>
       <div class="aw-pair">
         <figure><div class="pvbox" data-p="0"></div><figcaption>${base.name} <em>+${ENHANCE_MAX}</em></figcaption></figure>
-        <span class="aw-ar">▶</span>
+        <span class="aw-ar">${ic('go')}</span>
         <figure class="to"><div class="pvbox" data-p="1"></div><figcaption>${aw.name}</figcaption></figure>
       </div>
       <div class="aw-power"><small>각성 능력</small><b>${aw.power}</b><p>${aw.desc}</p></div>
       <table class="aw-stats">${rows.join('')}</table>
-      <button class="btn aw-go" data-a="go" ${poor ? 'disabled' : ''}><b class="coin"></b>${fmt(cost)} · ${poor ? '골드 부족' : '각성'}</button>
+      <div class="aw-foot"><button class="btn primary aw-go" data-a="go" ${poor ? 'disabled' : ''}><b class="coin"></b>${fmt(cost)} · ${poor ? '골드 부족' : '각성'}</button></div>
       <div class="hint">각성하면 원래 모습으로 되돌릴 수 없다. 왼쪽 큐브가 각성한 무기를 미리 휘두르고 있다</div>`;
     p.querySelector('[data-p="0"]')!.appendChild(previewCanvas({ cat, id }));
     p.querySelector('[data-p="1"]')!.appendChild(previewCanvas({ cat, id, awake: true }));
     p.querySelector<HTMLElement>('[data-a=back]')!.onclick = () => {
       sfx.cue('ui_close');
       this.app.refreshDemo();
-      this.loadout();
+      this.loadout(cat, this.loScroll);
     };
     const go = p.querySelector<HTMLButtonElement>('[data-a=go]')!;
     go.onclick = () => {
@@ -738,7 +747,7 @@ export class UI {
       if (!done) return;
       sfx.cue('ui_close');
       this.app.refreshDemo();
-      this.loadout();
+      this.loadout(cat, this.loScroll);
     };
   }
 
@@ -748,7 +757,7 @@ export class UI {
     this.current = 'none';
     // in co-op the world keeps going: the choice sits low on the screen and lets the game through
     const m = el('div', `modal lv${live ? ' live' : ''}`);
-    m.innerHTML = `<div class="box wide"><h2>레벨 업!</h2><p class="sub">${live ? '게임은 계속된다 · ' : ''}강화 하나 선택 (1 · 2 · 3)</p><div class="choices"></div></div>`;
+    m.innerHTML = `<div class="box wide"><h2 class="headline win">레벨 업!</h2><p class="sub">${live ? '레벨 업! 게임은 계속된다 · ' : ''}강화 하나 선택 (1 · 2 · 3)</p><div class="choices"></div></div>`;
     const box = m.querySelector('.choices')!;
     const choose = (u: Upgrade) => {
       sfx.cue('pick_up');
@@ -783,41 +792,14 @@ export class UI {
   pause() {
     this.clear();
     const m = el('div', 'modal');
-    m.innerHTML = `<div class="box small">
-      <h2>일시정지</h2>
+    m.innerHTML = `<div class="box small set-box">
+      ${head('일시정지')}
       <button class="btn primary" data-a="resume">계속하기</button>
-      <button class="btn" data-a="snd">효과음: ${save.sound ? '켜짐' : '꺼짐'}</button>
-      <button class="btn" data-a="bgm">배경음: ${save.music ? '켜짐' : '꺼짐'}</button>
-      <label class="vol"><span>효과음 크기</span><input type="range" min="0" max="100" step="5" data-v="sfx" value="${Math.round(save.sfxVol * 100)}"><b>${Math.round(save.sfxVol * 100)}</b></label>
-      <label class="vol"><span>배경음 크기</span><input type="range" min="0" max="100" step="5" data-v="music" value="${Math.round(save.musicVol * 100)}"><b>${Math.round(save.musicVol * 100)}</b></label>
-      ${canFullscreen() ? `<button class="btn" data-a="fs">전체화면: ${save.fullscreen ? '자동' : '끔'}</button>` : ''}
-      <button class="btn ghost danger" data-a="quit">포기하고 로비로 (획득 골드 유지)</button>
+      ${soundRows()}
+      <button class="btn small danger" data-a="quit">포기하고 로비로 (주운 골드는 남는다)</button>
     </div>`;
     m.querySelector<HTMLElement>('[data-a=resume]')!.onclick = () => this.app.resume();
-    m.querySelector<HTMLElement>('[data-a=snd]')!.onclick = (e) => {
-      save.sound = !save.sound;
-      sfx.setEnabled(save.sound);
-      sfx.cue('ui_toggle');
-      persist();
-      (e.target as HTMLElement).textContent = `효과음: ${save.sound ? '켜짐' : '꺼짐'}`;
-    };
-    m.querySelector<HTMLElement>('[data-a=bgm]')!.onclick = (e) => {
-      save.music = !save.music;
-      sfx.setMusic(save.music);
-      sfx.cue('ui_toggle');
-      persist();
-      (e.target as HTMLElement).textContent = `배경음: ${save.music ? '켜짐' : '꺼짐'}`;
-    };
-    bindVolume(m);
-    const fsBtn = m.querySelector<HTMLElement>('[data-a=fs]');
-    if (fsBtn)
-      fsBtn.onclick = (e) => {
-        save.fullscreen = !save.fullscreen;
-        persist();
-        if (save.fullscreen) enterFullscreen();
-        else exitFullscreen();
-        (e.target as HTMLElement).textContent = `전체화면: ${save.fullscreen ? '자동' : '끔'}`;
-      };
+    bindSound(m);
     m.querySelector<HTMLElement>('[data-a=quit]')!.onclick = () => this.app.quitRun();
     root().appendChild(m);
   }
@@ -827,8 +809,8 @@ export class UI {
     const m = el('div', 'modal');
     this.current = coop ? 'coop-result' : 'result';
     const t = `${Math.floor(r.time / 60)}분 ${Math.floor(r.time % 60)}초`;
-    m.innerHTML = `<div class="box">
-      <h2 class="${r.won ? 'win' : 'lose'}">${r.won ? '승리' : '패배'}</h2>
+    m.innerHTML = `<div class="box result">
+      <h2 class="headline ${r.won ? 'win' : 'lose'}">${r.won ? '승리' : '패배'}</h2>
       <div class="res">
         <div><i>생존 시간</i><b>${t}</b></div>
         <div><i>처치</i><b>${r.kills}</b></div>
@@ -837,13 +819,13 @@ export class UI {
         <div><i>주운 골드</i><b>${fmt(r.gold)}</b></div>
         <div><i>보너스</i><b>+${fmt(bonus)}</b></div>
       </div>
-      <div class="total"><b class="coin"></b> +${fmt(r.gold + bonus)} <span>보유 ${fmt(save.gold)}</span></div>
+      <div class="total"><b class="coin"></b>+${fmt(r.gold + bonus)}<span>보유 ${fmt(save.gold)}</span></div>
       ${note ? `<p class="unlock">${note}</p>` : ''}
       ${spoils.length ? `<div class="spoils"><h3>왕의 유물</h3><div class="sp-list"></div></div>` : ''}
       <p class="rank-note"></p>
-      <p class="sub">상점에 새 물품 입고</p>
-      ${coop ? '<button class="btn primary" data-a="again">한 판 더</button><p class="votes"></p>' : ''}
-      <button class="btn ${coop ? '' : 'primary'}" data-a="ok">로비로</button>
+      <p class="sub">상점에 새 물품이 들어왔다</p>
+      ${coop ? '<p class="votes"></p>' : ''}
+      <div class="btnrow">${coop ? '<button class="btn primary" data-a="again">한 판 더</button>' : ''}<button class="btn ${coop ? '' : 'primary'}" data-a="ok">로비로</button></div>
     </div>`;
     const sp = m.querySelector('.sp-list');
     for (const s of spoils) {
@@ -889,7 +871,7 @@ export class UI {
     this.current = 'coop';
     const m = el('div', 'modal coop');
     m.innerHTML = `<div class="box">
-      <h2>협동 2인</h2>
+      ${head('협동 2인', 'close')}
       <p class="sub">둘이 같은 경기장에서 끝까지 버틴다. 쓰러진 동료는 곁에 3초 서 있으면 일으킬 수 있다.</p>
       <div class="coop-opts">
         <button class="btn primary" data-a="quick"><b>빠른 매칭</b><small>아무나와 바로</small></button>
@@ -898,7 +880,6 @@ export class UI {
       </div>
       <form class="coop-join"><input name="code" maxlength="5" placeholder="방 코드" autocomplete="off" spellcheck="false" value="${escapeHtml(prefill)}"><button class="btn" type="submit">참가</button></form>
       <p class="coop-note">빠른 매칭은 월드 1에서 한다. 방을 만든 사람이 고른 월드로 시작한다 (지금 로비에서 고른 월드).<br>서버는 미국 서부를 거쳐서 핑이 100ms를 넘는다. 패리는 내 화면 기준으로 판정한다.</p>
-      <button class="btn ghost" data-a="close">닫기</button>
     </div>`;
     m.querySelector<HTMLElement>('[data-a=quick]')!.onclick = () => { sfx.cue('ui_go'); this.app.coopQuick(); };
     m.querySelector<HTMLElement>('[data-a=create]')!.onclick = () => { sfx.cue('ui_open'); this.app.coopCreate(); };
@@ -930,10 +911,10 @@ export class UI {
     }
     const link = `${location.origin}${location.pathname}?room=${v.code}`;
     m.innerHTML = `<div class="box">
-      <h2>${v.title}</h2>
+      ${head(v.title)}
       ${v.code ? `<div class="room-code">${v.code}</div>` : '<div class="spinner"></div>'}
       <p class="sub">${v.sub}</p>
-      ${v.share ? `<div class="share"><button class="btn small" data-a="copy">초대 링크 복사</button><button class="btn small" data-a="copycode">코드 복사</button></div>` : ''}
+      ${v.share ? `<div class="btnrow"><button class="btn small cyan" data-a="copy">${ic('copy')}초대 링크 복사</button><button class="btn small" data-a="copycode">${ic('copy')}코드 복사</button></div>` : ''}
       <div class="seats">${v.seats.map((n, i) => `<div class="seat ${n ? 'in' : ''}"><i>${i + 1}P</i><b>${n ? escapeHtml(n) : '기다리는 중'}</b></div>`).join('')}</div>
       <p class="coop-status">${v.status}</p>
       <button class="btn ghost" data-a="cancel">나가기</button>
@@ -962,7 +943,7 @@ export class UI {
       }
       const label = st === 'nodb' ? '서버 미연결' : cloud.user ? cloud.user : '로그인';
       const dot = st === 'syncing' ? 'sync' : st === 'error' || st === 'nodb' ? 'err' : cloud.user ? 'ok' : '';
-      slot.innerHTML = `<button class="acct ${dot}"><i></i>${escapeHtml(label)}</button>`;
+      slot.innerHTML = `<button class="acct ${dot}"><i class="dot"></i>${escapeHtml(label)}</button>`;
       slot.querySelector<HTMLElement>('button')!.onclick = () => {
         sfx.cue('ui_open');
         if (cloud.user) this.accountPanel();
@@ -981,6 +962,7 @@ export class UI {
     // nothing on this device to lose: no scary warning
     const fresh = isFresh(save);
     m.innerHTML = `<form class="box small acct-form" autocomplete="on">
+      ${first ? '' : head('계정', 'close')}
       ${first ? `<div class="welcome-head"><b>PARRY CUBE</b><span>${signup ? '계정을 만들면 진행이 저장되고 랭킹에 이름이 오른다' : '로그인하면 진행이 저장되고 랭킹에 이름이 오른다'}</span></div>` : ''}
       <div class="tabs acct-tabs">
         <button type="button" data-m="login" class="${signup ? '' : 'on'}">로그인</button>
@@ -994,7 +976,7 @@ export class UI {
       <p class="form-err" role="alert"></p>
       <button class="btn primary" type="submit">${signup ? '가입하기' : '로그인'}</button>
       <p class="acct-switch">${signup ? '이미 계정이 있나요? <button type="button" data-m="login">로그인</button>' : '처음이신가요? <button type="button" data-m="signup">회원가입</button>'}</p>
-      <button class="btn ghost" type="button" data-a="close">${first ? '게스트로 시작' : '닫기'}</button>
+      ${first ? '<button class="btn ghost" type="button" data-a="close">게스트로 시작</button>' : ''}
     </form>`;
     const form = m.querySelector('form')!;
     const err = m.querySelector<HTMLElement>('.form-err')!;
@@ -1047,13 +1029,12 @@ export class UI {
     const world = board[0], coop = board[1] === 'c';
     const tab = (b: Board, label: string, on: boolean) => `<button type="button" data-b="${b}" class="${on ? 'on' : ''}">${label}</button>`;
     m.innerHTML = `<div class="box rank-box">
-      <h2>랭킹</h2>
-      <div class="tabs rank-tabs">${WORLDS.map((w) => tab(`${w.id}${coop ? 'c' : 's'}` as Board, w.name, String(w.id) === world)).join('')}</div>
-      <div class="tabs rank-tabs mode">${tab(`${world}s` as Board, '혼자', !coop)}${tab(`${world}c` as Board, '협동 2인', coop)}</div>
+      ${head('랭킹', 'close')}
+      <div class="rank-tabs-wrap" style="display:grid;gap:4px"><div class="tabs rank-tabs">${WORLDS.map((w) => tab(`${w.id}${coop ? 'c' : 's'}` as Board, w.name, String(w.id) === world)).join('')}</div>
+      <div class="tabs rank-tabs mode">${tab(`${world}s` as Board, '혼자', !coop)}${tab(`${world}c` as Board, '협동 2인', coop)}</div></div>
       <div class="rank-list"><div class="spinner"></div></div>
       <div class="rank-me"></div>
       <p class="form-note rank-formula">점수 = 생존 초×10 + 처치×3 + 퍼펙트×20 + 레벨×15 + 클리어 5,000 · 계정마다 최고 기록 하나</p>
-      <button class="btn" data-a="close">닫기</button>
     </div>`;
     m.querySelectorAll<HTMLElement>('[data-b]').forEach((b) => {
       b.onclick = () => {
@@ -1149,7 +1130,7 @@ export class UI {
     const dots = Array.from({ length: v.total }, (_, i) => `<i class="${i < v.idx ? 'done' : i === v.idx ? 'now' : ''}"></i>`).join('');
     card.className = `tut${v.cleared ? ' cleared' : ''}${fresh ? ' enter' : ''}`;
     card.innerHTML = `
-      <div class="tut-top"><span class="tut-step">${v.idx + 1} / ${v.total}</span><b class="tut-title">${v.title}</b>
+      <div class="tut-top"><span class="tut-step">튜토리얼 ${v.idx + 1} / ${v.total}</span><b class="tut-title">${v.title}</b>
         ${v.progress ? `<span class="tut-prog">${v.progress}</span>` : ''}<button class="tut-skip" type="button">건너뛰기</button></div>
       <p class="tut-body">${v.body}</p>
       ${v.cleared ? '<p class="tut-ok">좋아! 다음 단계로</p>' : v.hint ? `<p class="tut-hint">${v.hint}</p>` : ''}
@@ -1164,9 +1145,9 @@ export class UI {
     this.clear();
     const m = el('div', 'modal');
     m.innerHTML = `<div class="box">
-      <h2 class="win">튜토리얼 완료</h2>
+      <h2 class="headline win">튜토리얼 완료</h2>
       <p class="sub">이동 · 자동 사격 · 베기 · 패리 · 반사 · PERFECT · 대시 · 레벨업</p>
-      ${reward ? `<div class="total"><b class="coin"></b> +${fmt(reward)} <span>보유 ${fmt(save.gold)}</span></div>` : ''}
+      ${reward ? `<div class="total"><b class="coin"></b>+${fmt(reward)}<span>보유 ${fmt(save.gold)}</span></div>` : ''}
       <p class="sub">상점에서 무기를 사고, 출격해서 최종 보스를 쓰러뜨리자. +5까지 강화한 무기는 각성할 수 있다.</p>
       <button class="btn primary" data-a="ok">로비로</button>
     </div>`;
@@ -1185,13 +1166,12 @@ export class UI {
         `골드 ${fmt(s.gold)} · 무기 ${s.weapons}개 · 스킨 ${s.skins}개 · 출격 ${s.runs}회 · 최고 ${Math.floor(s.bestTime / 60)}분 ${Math.floor(s.bestTime % 60)}초`;
       const signup = info.mode === 'signup';
       m.innerHTML = `<div class="box small">
-        <h2 class="lose">주의</h2>
+        ${head('주의')}
         <p class="warn-big">${signup ? '새 계정은 처음부터 시작한다.' : info.account ? '이 기기의 진행이 계정에 저장된 진행으로 바뀐다.' : '이 계정에는 저장된 진행이 없다. 처음부터 시작한다.'}</p>
         <div class="acct-info"><span>사라지는 진행 (이 기기)</span></div>
         <p class="sum lose-sum">${line(info.local)}</p>
         ${info.account ? `<div class="acct-info"><span>불러올 진행 (계정)</span></div><p class="sum">${line(info.account)}</p>` : ''}
-        <button class="btn primary" data-a="go">계속</button>
-        <button class="btn ghost" data-a="no">취소</button>
+        <div class="btnrow"><button class="btn ghost" data-a="no">취소</button><button class="btn primary" data-a="go">계속</button></div>
       </div>`;
       const done = (v: boolean) => {
         sfx.ui();
@@ -1209,12 +1189,11 @@ export class UI {
     const m = el('div', 'modal acct-modal');
     const when = cloud.lastSync ? new Date(cloud.lastSync).toLocaleString('ko-KR', { hour12: false }) : '-';
     m.innerHTML = `<div class="box small">
-      <h2>계정</h2>
+      ${head('계정', 'close')}
       <div class="acct-info"><span>아이디</span><b>${escapeHtml(cloud.user)}</b></div>
       <div class="acct-info"><span>마지막 동기화</span><b class="when">${when}</b></div>
       <button class="btn" data-a="sync">지금 동기화</button>
-      <button class="btn ghost danger" data-a="out">로그아웃</button>
-      <button class="btn" data-a="close">닫기</button>
+      <button class="btn danger" data-a="out">로그아웃</button>
     </div>`;
     m.querySelector<HTMLElement>('[data-a=close]')!.onclick = () => m.remove();
     m.querySelector<HTMLElement>('[data-a=sync]')!.onclick = async () => {
@@ -1251,7 +1230,7 @@ export class UI {
         ${s.updated ? `<em>${new Date(s.updated).toLocaleString('ko-KR', { hour12: false })}</em>` : '<em>현재 기기</em>'}
       </button>`;
     m.innerHTML = `<div class="box">
-      <h2>저장 데이터 선택</h2>
+      ${head('저장 데이터 선택')}
       <p class="sub">이 기기와 클라우드의 진행 상황이 다르다. 남길 쪽을 선택하면 다른 쪽은 덮어쓴다.</p>
       <div class="picks">${card('이 기기', c.local, 'local')}${card('클라우드', c.cloud, 'cloud')}</div>
     </div>`;
