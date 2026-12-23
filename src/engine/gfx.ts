@@ -431,6 +431,22 @@ export class Gfx {
       }
   }
 
+  /** the light goes out of everything drawn so far, by k; with a `gap`, only further than that from the line through (x, y) along `ang` */
+  dim(k: number, c: number, x = 0, y = 0, ang = 0, gap = 0) {
+    if (k <= 0.01) return;
+    const { col, L, w, h } = this, sa = Math.sin(ang), ca = Math.cos(ang), cx = x + this.ox, cy = y + this.oy, n = 1 - k;
+    const c0 = (c >> 16) & 255, c1 = (c >> 8) & 255, c2 = c & 255;
+    for (let iy = 0, i = 0; iy < h; iy++)
+      for (let ix = 0; ix < w; ix++, i++) {
+        if (gap > 0 && Math.abs((iy + 0.5 - cy) * ca - (ix + 0.5 - cx) * sa) < gap) continue;
+        const q = col[i];
+        col[i] = ((((q >> 16) & 255) * n + c0 * k) << 16) | ((((q >> 8) & 255) * n + c1 * k) << 8) | ((q & 255) * n + c2 * k);
+        L[i * 3] *= n;
+        L[i * 3 + 1] *= n;
+        L[i * 3 + 2] *= n;
+      }
+  }
+
   // ---------- output ----------
   present(ctx: CanvasRenderingContext2D) {
     const { col, L, vig, o32 } = this;

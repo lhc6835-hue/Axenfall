@@ -223,7 +223,10 @@ export class Player {
     if (s.def.kind === 'katana') this.run.fx.flare(...s.sheathMouth(this.x, this.y), 3, 0xcfe8ff, 0.05);
   }
 
+  /** until when (on the run's clock) he is nowhere to be seen */
+  goneT = -1;
   draw(g: Gfx, time: number) {
+    if (time < this.goneT) return;
     const skin = this.skin;
     const hc = handColor(skin);
     // dash / prism after-images

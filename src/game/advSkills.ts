@@ -790,42 +790,136 @@ const clones: Cast = (c, aim) => {
   }
 };
 
-const thousandCuts: Cast = (c, aim) =>
-  c.iai(aim, 14, 3.9, (x, y) => {
-    const run = c.run, fx = run.fx, a = rand(0, 1) < 0.5 ? -0.5 : 0.5, ca = cos(a), sa = sin(a);
-    c.later(0.16, () => {
-      sfx.cue('j_shade_cross');
-      c.shake(11);
+/** a stroke of light through (x, y): broad where it crossed, nothing at its ends. `from`…`to` is the part drawn so far */
+function stroke(g: Gfx, x: number, y: number, a: number, L: number, w: number, c: number, k: number, from = -1, to = 1) {
+  if (to - from < 0.02 || k <= 0.01) return;
+  const ca = cos(a), sa = sin(a), m = clamp(0, from, to), P = (u: number, v: number): [number, number] => [x + ca * u * L - sa * v, y + sa * u * L + ca * v];
+  for (const [q, col] of [[1, c], [0.4, 0xffffff]] as const) {
+    const h = Math.max(0.55, w * q);
+    g.poly([...P(from, 0), ...P(m, h), ...P(to, 0), ...P(m, -h)], col, k, true);
+  }
+}
+
+// He is gone before the light goes out. Fourteen strokes cross the dark, he stands on the far side with his back
+// turned, nothing moves; then the blade clicks home and every one of them opens at once.
+const thousandCuts: Cast = (c, aim) => {
+  const p = c.p, run = c.run, fx = run.fx, sx = p.x, sy = p.y, N = 14;
+  const prey: Enemy[] = [];
+  for (let i = 0, x = sx, y = sy; i < N; i++) {
+    const v = c.foes(x, y, i ? 90 : 130).find((q) => !prey.includes(q));
+    if (!v) break;
+    prey.push(v);
+    x = v.x;
+    y = v.y;
+  }
+  let mx = sx + cos(aim) * 62, my = sy + sin(aim) * 62;
+  if (prey.length) {
+    mx = prey.reduce((q, v) => q + v.x, 0) / prey.length;
+    my = prey.reduce((q, v) => q + v.y, 0) / prey.length;
+  }
+  const a = Math.hypot(mx - sx, my - sy) > 8 ? Math.atan2(my - sy, mx - sx) : aim, ca = cos(a), sa = sin(a);
+  // out beyond the last of them, on the line he left by
+  const past = Math.max(48, ...prey.map((v) => (v.x - mx) * ca + (v.y - my) * sa + 24)), ex = mx + ca * Math.min(past, 92), ey = my + sa * Math.min(past, 92);
+  const GO = 0.1, CUTS = 0.56, HUSH = GO + CUTS + 0.05, CLICK = HUSH + 0.24;
+  const cuts = Array.from({ length: N }, (_, i) => {
+    const v = prey[i % Math.max(1, prey.length)], again = i >= prey.length;
+    return {
+      // slow, then faster than can be followed
+      t: GO + CUTS * (1 - Math.pow(1 - i / N, 1.9)), a: a + (i % 2 ? 1 : -1) * rand(0.22, 0.62), d: i % 4 < 2 ? 1 : -1, L: rand(150, 215),
+      x: (v ? v.x : mx) + (again ? rand(-26, 26) : 0), y: (v ? v.y : my) + (again ? rand(-22, 22) : 0),
+    };
+  });
+  // a teammate's night is theirs alone: ours would hide what is coming at us
+  const dark = c.puppet ? 0 : 0.84;
+  let made = 0, home = false;
+  sfx.cue('j_ninja_dash');
+  puffAway(c, sx, sy, 12);
+  c.add(CLICK, {
+    upd: (_dt, e) => {
+      const k = ease.inOutCubic(clamp((e.t - GO * 0.5) / (HUSH - GO * 0.5), 0, 1));
       if (!c.puppet) {
-        run.hitstop(0.12);
-        run.flash(0.14, 0xb890ff);
+        p.x = sx + (ex - sx) * k;
+        p.y = sy + (ey - sy) * k;
+        p.vx = p.vy = 0;
+        p.inv = Math.max(p.inv, 0.35);
       }
-      fx.light(x, y, 180, 0x8a4aff, 0.8, 0.4);
-      c.area(x, y, 105, 2.5, 160, { stun: 0.7, crit: true });
-      // one stroke, and the world slides apart along it
-      c.add(0.85, {
+      if (e.t > 0.04 && e.t < HUSH) p.goneT = run.clock + 0.05;
+      while (made < N && e.t >= cuts[made].t) {
+        const q = cuts[made++];
+        sfx.cue('j_shade_cut', 0.8, 0.92 + made * 0.025);
+        c.shake(1.6);
+        fx.sparks(q.x, q.y, q.a + (q.d < 0 ? PI : 0), 0.12, 4, 330, 0xb890ff, 0xffffff, 0.2);
+      }
+      if (!home && e.t >= HUSH) {
+        home = true;
+        puffAway(c, ex, ey, 5);
+      }
+    },
+    floor: (g, e) => g.dim(dark * ease.outCubic(clamp(e.t / 0.16, 0, 1)), 0x07030f),
+    over: (g, e) => {
+      for (const q of cuts) {
+        const t = e.t - q.t;
+        if (t < 0) continue;
+        const run_ = ease.outQuad(clamp(t / 0.07, 0, 1)), tip = -1 + 2 * run_, cool = clamp((t - 0.05) / 0.16, 0, 1);
+        // it burns while it is drawn, then hangs there as a hair of light
+        if (cool < 1) stroke(g, q.x, q.y, q.a, q.L * q.d, 4.6 * (1 - cool), 0x8a4aff, 0.95, -1, tip);
+        if (cool > 0) {
+          const hx = cos(q.a) * q.L, hy = sin(q.a) * q.L;
+          for (const [r, col] of [[1, 0x7a4ae0], [0.72, 0xd8c8ff]] as const) g.line(q.x - hx * r, q.y - hy * r, q.x + hx * r, q.y + hy * r, col, 0.9 * cool);
+        }
+        g.glowLine(q.x - cos(q.a) * q.L * 0.6, q.y - sin(q.a) * q.L * 0.6, q.x + cos(q.a) * q.L * 0.6, q.y + sin(q.a) * q.L * 0.6, 6, 0x8a4aff, 0.4 * (1 - cool * 0.6) * run_);
+        // the shadow that made it, a blink ahead of the light
+        const f = 1 - clamp((t - 0.05) / 0.07, 0, 1), u = Math.min(1, tip + 0.1) * q.L * q.d;
+        if (f > 0) shade(g, q.x + cos(q.a) * u, q.y + sin(q.a) * u, cos(q.a) * q.d, sin(q.a) * q.d, e.t, f);
+      }
+      // the last thing to move is a point of light sliding down the scabbard
+      const s = clamp((e.t - HUSH - 0.05) / (CLICK - HUSH - 0.05), 0, 1);
+      if (s > 0 && s < 1) {
+        const x = p.x + 9 - 15 * s, y = p.y - 2 + 6 * s, r = 4 + 9 * sin(s * PI);
+        g.poly([x - r, y, x, y - 1.2, x + r, y, x, y + 1.2], 0xffffff, 1, true);
+        g.poly([x, y - r, x + 1.2, y, x, y + r, x - 1.2, y], 0xffffff, 1, true);
+        g.glow(x, y, 14, 0xb890ff, 0.8);
+      }
+    },
+    end: () => {
+      sfx.cue('j_ninja_iai');
+      sfx.cue('j_shade_cross');
+      c.shake(12);
+      if (!c.puppet) {
+        run.hitstop(0.13);
+        run.g.mono = Math.max(run.g.mono, 0.85);
+        run.flash(0.16, 0xc8a8ff);
+      }
+      fx.light(mx, my, 170, 0x8a4aff, 0.7, 0.4);
+      for (const v of prey) c.hit(v, 3.9, ca * 70, sa * 70, { crit: true });
+      // every stroke opens and closes
+      c.add(0.2, {
         over: (g, e) => {
-          const q = e.t / e.dur, open = Math.min(1, e.t / 0.05) * (1 - ease.inOutCubic(clamp((q - 0.25) / 0.6, 0, 1))), L = 250;
-          g.shear(x, y, L * 0.9, a, 13 * open);
-          const w = 7.5 * open + 1.2 * (1 - q);
-          for (const [h, col, al] of [[w + 2.4, 0x5a1ab8, 0.75], [w, 0x0c0418, 1], [w * 0.4, 0xffffff, 1 - clamp(q * 4 - 0.4, 0, 1)]] as const)
-            if (h > 0.4) g.poly([x - ca * L, y - sa * L, x - sa * h, y + ca * h, x + ca * L, y + sa * L, x + sa * h, y - ca * h], col, al * Math.min(1, (1 - q) * 3), true);
-          for (const s of [-1, 1]) {
-            // lit lips either side of the wound
-            const h = w + 0.8;
-            g.line(x - ca * L, y - sa * L, x - sa * h * s, y + ca * h * s, 0xe8d8ff, clamp((1 - q) * 3 - 0.8, 0, 1));
-            g.line(x - sa * h * s, y + ca * h * s, x + ca * L, y + sa * L, 0xe8d8ff, clamp((1 - q) * 3 - 0.8, 0, 1));
-          }
-          g.glowLine(x - ca * L * 0.8, y - sa * L * 0.8, x + ca * L * 0.8, y + sa * L * 0.8, 26, 0x8a4aff, 0.5 * open);
+          const q = e.t / e.dur, w = 4.4 * Math.pow(1 - q, 1.4);
+          for (const s of cuts) stroke(g, s.x, s.y, s.a, s.L * (1 + 0.25 * q), w, 0x8a4aff, 1 - q * q);
         },
       });
-      for (let i = 0; i < 44; i++) {
-        const u = rand(-1, 1) * 170, s = i % 2 ? 1 : -1, v = rand(20, 110);
-        fx.spawn(PK.Mote, x + ca * u, y + sa * u, -sa * s * v, ca * s * v, rand(0.4, 0.9), 0x9a5aff, { c2: 0xffffff });
+      c.later(0.07, () => c.area(mx, my, 105, 2.5, 160, { stun: 0.7, crit: true }));
+      // and the dark itself comes apart along the way he went
+      c.add(0.62, {
+        floor: (g, e) => {
+          const q = e.t / e.dur, gap = 300 * ease.inCubic(q) + 10 * ease.outCubic(clamp(q * 5, 0, 1));
+          g.dim(dark * (1 - q * q), 0x07030f, mx, my, a, gap);
+        },
+        over: (g, e) => {
+          const q = e.t / e.dur, open = Math.min(1, e.t / 0.04) * (1 - ease.inOutCubic(clamp((q - 0.15) / 0.6, 0, 1))), L = 330;
+          if (!c.puppet) g.shear(mx, my, 230, a, 15 * open);
+          stroke(g, mx, my, a, L, 11 * open, 0x7a34f0, open > 0.1 ? Math.min(1, (1 - q) * 2.4) : 0);
+          g.glowLine(mx - ca * L * 0.8, my - sa * L * 0.8, mx + ca * L * 0.8, my + sa * L * 0.8, 24, 0x8a4aff, 0.55 * open);
+        },
+      });
+      for (let i = 0; i < 40; i++) {
+        const u = rand(-1, 1) * 190, s = i % 2 ? 1 : -1, v = rand(20, 120);
+        fx.spawn(PK.Mote, mx + ca * u, my + sa * u, -sa * s * v, ca * s * v, rand(0.4, 0.9), 0x9a5aff, { c2: 0xffffff });
       }
-    });
+    },
   });
-
+};
 // ---------------- ninja → wind demon ----------------
 /** the great shuriken: four sickle blades swept back from an open hub */
 function greatStar(g: Gfx, x: number, y: number, R: number, rot: number, k: number) {

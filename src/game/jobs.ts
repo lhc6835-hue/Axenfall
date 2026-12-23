@@ -780,7 +780,8 @@ export class JobCtl {
     }
   }
 
-  iai(aim: number, N = 8, mul = 3.8, after?: (x: number, y: number) => void) {
+  private iai(aim: number) {
+    const N = 8;
     const p = this.p, run = this.run;
     // the path: always on to the nearest one not yet passed
     const path: Enemy[] = [];
@@ -801,7 +802,7 @@ export class JobCtl {
         pts.push([e.x + cos(a) * (e.r + 12), e.y + sin(a) * (e.r + 12)]);
       }
     else pts.push([p.x + cos(aim) * 90, p.y + sin(aim) * 90]);
-    const step = N > 8 ? 0.05 : 0.07, n = pts.length - 1, total = n * step;
+    const step = 0.07, n = pts.length - 1, total = n * step;
     let done = 0;
     this.add(total + 0.5, {
       upd: (_dt, e) => {
@@ -829,7 +830,7 @@ export class JobCtl {
           const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
           const dx = (bx - ax) * 0.16, dy = (by - ay) * 0.16;
           if (after > 0) {
-            slash(g, ax - dx, ay - dy, bx + dx, by + dy, (N > 8 ? 2.2 : 3.4) * (1 - after), 0x8a5aff, 1 - after * after);
+            slash(g, ax - dx, ay - dy, bx + dx, by + dy, 3.4 * (1 - after), 0x8a5aff, 1 - after * after);
           } else {
             g.beam(ax, ay, bx, by, 2.4, 0x6a3ae0, 0.4);
             g.line(ax - dx, ay - dy, bx + dx, by + dy, 0xe8dcff, 0.9);
@@ -849,15 +850,11 @@ export class JobCtl {
       for (const e of path) {
         if (e.dead) continue;
         const a = rand(0, TAU);
-        if (N <= 8) for (const o of [0, 1.3]) run.fx.tracer(e.x - cos(a + o) * 24, e.y - sin(a + o) * 24, e.x + cos(a + o) * 24, e.y + sin(a + o) * 24, 0xa884ff, 1.6, 0.18);
-        run.fx.sparks(e.x, e.y, a, 0.5, N > 8 ? 4 : 9, 230, 0xc8a8ff, 0xffffff, 0.3);
-        if (N <= 8) run.fx.ring(e.x, e.y, 3, 22, 0.25, 0xa884ff, 2);
+        for (const o of [0, 1.3]) run.fx.tracer(e.x - cos(a + o) * 24, e.y - sin(a + o) * 24, e.x + cos(a + o) * 24, e.y + sin(a + o) * 24, 0xa884ff, 1.6, 0.18);
+        run.fx.sparks(e.x, e.y, a, 0.5, 9, 230, 0xc8a8ff, 0xffffff, 0.3);
+        run.fx.ring(e.x, e.y, 3, 22, 0.25, 0xa884ff, 2);
         for (let q = 0; q < 5; q++) run.fx.spawn(PK.Smoke, e.x + rand(-6, 6), e.y + rand(-6, 6), rand(-30, 30), rand(-30, 6), rand(0.4, 0.8), 0x2a1a52, { s: rand(2, 4) });
-        this.hit(e, mul, cos(a) * 60, sin(a) * 60, { crit: true });
-      }
-      if (after) {
-        const m = pts.slice(1);
-        after(m.reduce((q, v) => q + v[0], 0) / m.length, m.reduce((q, v) => q + v[1], 0) / m.length);
+        this.hit(e, 3.8, cos(a) * 60, sin(a) * 60, { crit: true });
       }
     });
   }
