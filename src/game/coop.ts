@@ -8,7 +8,8 @@ import { sfx } from '../engine/audio';
 import { Enemy } from './enemies';
 import { Player } from './player';
 import { drawCube } from './art';
-import { gunById, jobById, skinById, swordById } from './data';
+import { jobByRef } from './advance';
+import { gunById, skinById, swordById } from './data';
 import type { Run, Shot } from './run';
 import { CoopLink, Local } from '../net/coop/link';
 import { ESTATES, ETYPES, type Ev, type ESnap, type Loadout, type PSnap } from '../net/coop/protocol';
@@ -187,7 +188,7 @@ export class CoopDriver {
     if (this.mates[s]) return this.mates[s];
     const lo: Loadout | null = this.link.roster[s];
     if (!lo) return null;
-    const m = new Player(this.run, gunById(lo.gun), lo.gunLvl, swordById(lo.sword), lo.swordLvl, skinById(lo.skin), jobById(lo.job));
+    const m = new Player(this.run, gunById(lo.gun), lo.gunLvl, swordById(lo.sword), lo.swordLvl, skinById(lo.skin), jobByRef(lo.job));
     m.gun.puppet = true;
     m.sword.puppet = true;
     m.job.puppet = true;

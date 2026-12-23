@@ -92,6 +92,8 @@ export interface Loadout {
   swordLvl: number;
   skin: SkinDef;
   job?: JobDef;
+  /** mastery level of that job */
+  jobLv?: number;
   world?: number;
 }
 
@@ -199,7 +201,7 @@ export class Run {
     this.bossDone = this.world.bosses.map(() => false);
     this.swarms = this.world.swarms.slice();
     if (this.world.toTheEnd && !demo) this.finale = new Finale(this);
-    if (load.job) JobCtl.mods(load.job, this.mods);
+    if (load.job) JobCtl.mods(load.job, this.mods, load.jobLv);
     this.player = new Player(this, load.gun, load.gunLvl, load.sword, load.swordLvl, load.skin, load.job);
     if (demo) this.setupDemo();
   }

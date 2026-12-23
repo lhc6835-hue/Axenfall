@@ -517,3 +517,55 @@ def ui():
     r('aw_seal_end', lambda: [S('sk/low-reversed-crash', .6, 2.4, d=.24, fo=.02), S('kit/cinematic-drum-massive', .8, 1.1, at=.24, d=.9), B([392, 587, 784, 1175], 1.0, .7, at=.24, dec=.4, seed=908), S('sk/warm-crash-cymbal', .35, 1.2, at=.24, d=.9), T(110, 30, .4, 1, at=.24, dec=.13)], .22, room=(.2, .8), fo=.35)
     r('awaken_rise', lambda: [T(110, 440, 1.3, .5, wave='tri', a=1.0, dec=.3), T(165, 660, 1.3, .3, wave='tri', a=1.0, dec=.3), S('sk/airy-shimmer-riser', .5, 1.2, d=1.4), N(1.3, .3, a=1.1, sweep=(400, 9000), dec=.2, seed=713)], .13, room=(.2, .6), fo=.1)
     r('awaken_done', lambda: [S('sfx1/gong_01', .5, 1.2, d=2.0), S('kit/cinematic-drum-massive', .8, 1.0, d=1.0), B([523, 659, 784, 1047, 1568], 2.0, .8, dec=.7, seed=714), S('kit/shimmer-long-sparkle', .5, 1.1, at=.05)], .22, room=(.35, 1.2), fo=.6)
+
+    # ------------------------------------------------------------------ advanced classes
+    # bombardier: more powder, thinner cases; a propeller overhead
+    for i, (a, b, c) in enumerate((('bang_08', 'fw_01', 1.25), ('bang_06', 'fw_03', 1.1), ('bang_04', 'fw_05', 1.35))):
+        r(f'j_merc_pop{i + 1}', lambda a=a, b=b, c=c: [S('bang/' + a, .9, c, d=.45), S('bang/' + b, .5, .9, d=.4), S('bfh/rock_falling_04', .25, 1.3, at=.06, d=.4), T(130, 45, .2, .7, dec=.06)], .16, snap=.01)
+    r('j_merc_plane', lambda: [S('mm/Engine2Loop', .9, .6, d=1.7, fi=.35, fo=.7, lp=900), S('kit/faller-1s-strong', .5, .8, at=.15), S('kar/medieval_drum_24', .5, .8), T(70, 96, 1.4, .4, wave='saw', a=.4, dec=1.1)], .17, fo=.5)
+    # warlord: horns, a heavy pole, drums and marching iron
+    r('j_lord_call', lambda: [S('sk/brass-fanfare-stinger', .8, 1.0, d=1.3), S('kit/whoosh-fast-hard', .6, .8), S('kar/medieval_drum_20', .5, 1.0, at=.05, d=.6)], .17)
+    r('j_lord_land', lambda: [S('kit/cinematic-drum-big', .9, 1.0, d=1.2), S('wm/metal_slam_01', .6, .9), S('sk/bright-cloth-swish', .6, .7, at=.08, d=.5), S('bfh/rock_breaking_01', .5, .9), B([196, 294, 392, 587], 1.1, .4, dec=.45, seed=401)], .23, snap=.012)
+    r('j_lord_beat1', lambda: [S('kar/frame_drum_16', .9, .8, d=.6), S('kar/medieval_drum_20', .4, .7, d=.5), B([196, 392], .5, .16, dec=.2, seed=402)], .12)
+    r('j_lord_beat2', lambda: [S('kar/medieval_drum_24', .9, .85, d=.6), S('kar/frame_drum_16', .4, .7, d=.5), B([220, 440], .5, .16, dec=.2, seed=403)], .12)
+    r('j_lord_charge', lambda: [S('sk/tight-snare-drumroll', .6, 1.0, d=.9), S('cre/roar_02', .5, .85, d=1.0), S('sk/brass-fanfare-stinger', .6, 1.25, at=.08, d=.9), S('kar/kick_marching_20_old', .8, .9, d=.7), S('kar/kick_marching_20_old', .8, 1.0, at=.22, d=.7)], .21)
+    r('j_lord_trample1', lambda: [S('oga/armor-light', .7, .9, d=.3), S('cur/hit_h2', .7, .8), S('kar/sword', .4, 1.2, d=.4)], .13, snap=.015)
+    r('j_lord_trample2', lambda: [S('kar/big_metal_rods', .5, 1.2, d=.35), S('cur/hit_h1', .7, .8), S('rpg/metal_01', .5, 1.0, d=.35)], .13, snap=.015)
+    # divine archer: a long creak, then the air torn open
+    r('j_bow_draw', lambda: [S('wm/wood_squeak_01', .6, .7, d=.6), S('sk/airy-shimmer-riser', .7, 1.3, d=.62), B([659, 988, 1319], .6, .3, a=.35, dec=.5, seed=404), S('pl/ratchet-2', .2, .7, d=.4)], .12)
+    r('j_bow_loose', lambda: [S('pl/bow-twang-4', .9, .55), S('batt/Bow', .8, .7, d=.4), S('pl/railgun-3', .45, 1.1, d=.8), S('woosh/Whistle 2', .7, .8, at=.02, d=.8), B([1319, 1976, 2637], 1.0, .35, at=.01, dec=.4, seed=405), T(180, 50, .25, .8, dec=.08)], .22, room=(.3, .8), snap=.01)
+    r('j_bow_great', lambda: [S('kit/impact-heavy-hard', .9, .8), S('batt/Bow', .6, .45, d=.7), S('bfh/rock_breaking_03', .6, .85, d=.8), B([523, 784, 1047, 1568], 1.6, .5, dec=.65, seed=406), S('kit/shimmer-long-bright', .4, 1.0, at=.05)], .24, room=(.35, 1.0), snap=.012)
+    # king of thorns: wet wood, splitting earth, then petals
+    r('j_thorn_sow', lambda: [S('pl/rock-crumble-2', .6, 1.1, d=.5), S('wm/wood_squeak_02', .7, .6, d=.6), S('mud/mud_07', .5, .9), S('woosh/Swish 2', .5, .7, d=.4)], .14)
+    r('j_thorn_burst1', lambda: [S('wm/wood_breaking_01', .8, .9, d=.5), S('mud/mud_01', .6, .8), S('pl/stab-1', .5, .8), S('sk/light-rope-whoosh', .5, .8, d=.4)], .15, snap=.02)
+    r('j_thorn_burst2', lambda: [S('wm/wood_breaking_02', .8, .85, d=.5), S('mud/mud_18', .6, .8), S('pl/stab-3', .5, .8), S('sk/light-rope-whoosh', .5, .95, d=.4)], .15, snap=.02)
+    r('j_thorn_bloom', lambda: [S('kit/pop-large-bubble', .5, .9), S('sk/magical-appearance-poof', .6, 1.2, d=.6), B([1047, 1319, 1760], .8, .5, dec=.3, seed=407), S('sk/fast-cloth-swish', .4, 1.3, d=.3)], .12)
+    r('j_thorn_wrath', lambda: [S('bfh/rock_breaking_02', .8, .7, d=.9), S('wm/wood_breaking_02', .9, .6, d=.9), S('wm/wood_squeak_01', .5, .45, d=1.0), S('cre2/roar_04', .4, .55, d=1.2), T(78, 30, .7, 1, dec=.25), S('kit/shimmer-medium-soft', .35, .9, at=.4)], .23, snap=.03, fo=.3)
+    # phantom: breath and steel, nothing solid
+    r('j_shade_split', lambda: [S('oga/shade7', .7, .8, d=.8), S('pl/teleport-2', .5, .7, d=.6), S('sk/magical-appearance-poof', .7, .8), S('pl/whisper-2', .5, 1.2, d=.9)], .15, room=(.3, .6))
+    for i, (a, b) in enumerate((('knife/Big Knife - Scrape 3', 'woosh/Classic Swish 1'), ('knife/Big Knife - Scrape 6', 'woosh/Classic Swish 2'), ('knife/Serrated Knife - Scrape 2', 'woosh/Classic Swish 3'))):
+        r(f'j_shade_cut{i + 1}', lambda a=a, b=b, i=i: [S(a, .6, 1.7, d=.18, hp=1200), S(b, .7, 1.3, d=.22), S('wf/blade_hitflsh%d' % (i + 1), .5, 1.2, d=.25), S('oga/shade5', .2, 1.6, d=.25)], .12, snap=.03)
+    r('j_shade_cross', lambda: [S('oga/sword-unsheathe3', .6, .8, d=.6), S('woosh/Slash', .9, .7, d=.6), S('kit/cinematic-slam-big', .7, 1.1, d=1.4), B([1245, 1865, 2489], 1.4, .35, at=.03, dec=.6, seed=408), S('oga/shade1', .5, .6, at=.06, d=1.1)], .24, room=(.4, 1.0), snap=.02)
+    # wind demon: moving air round a sheet of iron
+    r('j_wind_throw', lambda: [S('sk/fast-metal-whoosh', .8, .75, d=.7), S('woosh/Twirl 2', .8, .75, d=.6), S('rpg/blade_02', .5, .8, d=.4), S('sfx2/sfx100v2_air_02', .5, .9, d=.6)], .17, snap=.04)
+    r('j_wind_grind1', lambda: [S('jsaw/Scrape 01', .5, 1.7, d=.22), S('woosh/Twirl Smol 5', .7, .9, d=.26), S('k/impactMetal_light_003', .3, 1.0, d=.2)], .12)
+    r('j_wind_grind2', lambda: [S('jsaw/Scrape 02', .5, 1.8, d=.22), S('woosh/Twirl Smol 6', .7, .9, d=.26), S('k/impactMetal_light_000', .3, 1.1, d=.2)], .12)
+    r('j_wind_rise', lambda: [S('amb/eerie_wind', .9, 1.1, ss=.5, d=3.2, fi=.3, fo=.9), S('kit/whoosh-slow-hard', .8, .8, d=1.6), N(3.0, .45, a=.7, sweep=(250, 1100), dec=2.6, seed=409, am=.5, amr=7)], .17, fo=.6)
+    r('j_wind_cut1', lambda: [S('sk/quick-air-whoosh', .8, 1.2, d=.35), S('batt/swish_3', .5, 1.2, d=.25)], .1)
+    r('j_wind_cut2', lambda: [S('sk/quick-air-whoosh', .8, 1.4, d=.35), S('batt/swish_4', .5, 1.2, d=.25)], .1)
+    r('j_wind_burst', lambda: [S('sk/compressed-air-whoosh', .9, .8, d=1.0), S('kit/whoosh-fast-hard', .8, .7, d=.8), S('kit/boom-drop-medium', .7, 1.2, d=1.0), S('sfx2/sfx100v2_air_03', .5, .8, d=.8)], .22, snap=.03)
+    # inferno: a furnace swung in circles
+    r('j_hell_spin1', lambda: [S('chair/Woom 1', .9, .75, d=.45), S('k/thrusterFire_003', .6, .9, ss=.3, d=.45, fi=.05, fo=.2, lp=3200), S('rpg/spell_fire_04', .5, .8, d=.45)], .17)
+    r('j_hell_spin2', lambda: [S('chair/Woom 5', .9, .75, d=.45), S('k/thrusterFire_002', .6, .9, ss=.3, d=.45, fi=.05, fo=.2, lp=3200), S('rpg/spell_fire_06', .5, .8, d=.45)], .17)
+    r('j_hell_end', lambda: [S('rpg/spell_fire_02', 1, .65), S('ex/Explosion3', .7, .8, d=1.0), S('wf/lava_out', .6, .8, d=.9), T(90, 30, .5, .9, dec=.17)], .23, snap=.02)
+    r('j_zerk_pillar1', lambda: [S('rpg/spell_fire_01', .9, .85, d=.7), S('wf/lava_in', .6, .9, d=.6), T(120, 48, .22, .6, dec=.08)], .15, snap=.03)
+    r('j_zerk_pillar2', lambda: [S('rpg/spell_fire_07', .9, .8, d=.7), S('wf/lava_out', .6, 1.0, d=.6), T(112, 45, .22, .6, dec=.08)], .15, snap=.03)
+    # titan: everything slow, low and stone
+    r('j_titan_swing', lambda: [S('kit/whoosh-slow-medium', .9, .75, d=.9), S('chair/Woom 3', .9, .6, d=.6), S('rpg/stones_03', .3, .7, d=.5), N(.45, .4, sweep=(200, 900), a=.12, dec=.25, seed=410)], .18)
+    r('j_titan_hit1', lambda: [S('rpg/stones_01', .7, .8, d=.4), S('kit/impact-deep-firm', .9, .9, d=.5), S('cur/hit_h2', .5, .7)], .17, snap=.01)
+    r('j_titan_hit2', lambda: [S('rpg/stones_04', .7, .8, d=.4), S('kit/impact-deep-hard', .9, 1.0, d=.5), S('cur/hit_h1', .5, .7)], .17, snap=.01)
+    r('j_titan_leap', lambda: [S('sfx1/slam_04', .7, .8, d=.5), S('kit/whoosh-medium-hard', .8, .7, d=.8), S('bfh/rock_falling_08', .4, .9, at=.06, d=.6), S('cre/roar_03', .4, .65, d=.8)], .18)
+    r('j_titan_land', lambda: [S('kit/cinematic-slam-massive', .9, .8, d=2.0), S('bfh/rock_breaking_01', .8, .6), S('rpg/stones_01', .6, .55, at=.05), S('sfx1/slam_01', .7, .6), T(62, 22, .8, 1, dec=.3)], .27, snap=.012, fo=.4)
+    # mastery: a level gained, and the moment a job becomes something else
+    r('mastery_up', lambda: [B([784, 1047, 1319, 1568], .9, .7, dec=.35, seed=411), S('sk/power-up-apply-chime', .5, 1.0, d=.9), S('k/maximize_006', .3, .9, d=.3)], .12)
+    r('job_adv', lambda: [S('sfx1/gong_01', .6, .8, d=2.2), S('kit/cinematic-drum-massive', .8, 1.0, d=1.8), S('sk/brass-fanfare-stinger', .6, .8, at=.05, d=1.8), S('sk/warm-crash-cymbal', .4, 1.0, d=1.8), B([262, 392, 523, 784, 1047], 2.2, .55, at=.03, dec=1.0, seed=412)], .25, room=(.45, 1.3), snap=.015)

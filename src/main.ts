@@ -3,8 +3,10 @@ import { Input, isTyping } from './engine/input';
 import { askAgain, cloud, initCloud, submitScore } from './net/cloud';
 import { sfx } from './engine/audio';
 import { clamp, hex } from './engine/math';
-import { GUNS, SWORDS, gunById, jobById, skinById, swordById, type GunDef, type JobDef, type SkinDef, type SwordDef } from './game/data';
-import { claimRelics, persist, restockAfter, save } from './game/save';
+import { GUNS, SWORDS, gunById, skinById, swordById, type GunDef, type JobDef, type SkinDef, type SwordDef } from './game/data';
+import { claimRelics, masteryLv, myJob, persist, restockAfter, save } from './game/save';
+import { jobRef } from './game/advance';
+import { masteryGain, masteryOf } from './game/mastery';
 import { Run, type Loadout, type RunResult } from './game/run';
 import { drawHud, type Banner } from './ui/hud';
 import { installIcons } from './ui/icons';
@@ -82,7 +84,8 @@ function loadout(): Loadout {
     sword: previewOv?.sword ?? swordById(save.eq.sword),
     swordLvl: previewOv?.sword ? 0 : save.swords[save.eq.sword] ?? 0,
     skin: previewOv?.skin ?? skinById(save.eq.skin),
-    job: previewOv?.job ?? jobById(save.eq.job),
+    job: previewOv?.job ?? myJob(save.eq.job),
+    jobLv: masteryLv(save.eq.job),
     world: unlockedWorld(save.world),
   };
 }
@@ -203,7 +206,7 @@ function myLoad(): NetLoadout {
     sword: save.eq.sword,
     swordLvl: save.swords[save.eq.sword] ?? 0,
     skin: save.eq.skin,
-    job: save.eq.job,
+    job: jobRef(myJob(save.eq.job)),
     name: (cloud.user || '플레이어').slice(0, 16),
   };
 }
@@ -389,7 +392,12 @@ function finishRun(r: RunResult) {
   if (r.time > save.best.time) save.best.time = r.time;
   if (r.kills > save.best.kills) save.best.kills = r.kills;
   if (r.level > save.best.level) save.best.level = r.level;
-  restockAfter(r.time);
+  const restocked = restockAfter(r.time);
+  // the job that was brought along learns from the fight
+  const jid = save.eq.job, xp = masteryGain(r, run.bossDone.filter(Boolean).length + (r.won && !run.bossDone[run.bossDone.length - 1] ? 1 : 0)), before = masteryOf(save.mastery[jid]);
+  save.mastery[jid] = (save.mastery[jid] ?? 0) + xp;
+  const learned = { id: jid, xp, before, after: masteryOf(save.mastery[jid]) };
+  if (learned.after.lv > before.lv) sfx.cue('mastery_up', 1, 1, 0.9);
   persist();
   touchLayer.classList.remove('on');
   sfx.music(null);
@@ -405,6 +413,8 @@ function finishRun(r: RunResult) {
     bonus,
     note,
     spoils,
+    learned,
+    restocked,
     leave,
     coop && link === coop
       ? {
@@ -465,7 +475,7 @@ function skillButtons() {
   const j = run.player.job;
   skillBtns.forEach((b, i) => {
     const s = j.def.skills[i], left = Math.max(0, j.cds[i]);
-    const key = `${j.def.id}|${Math.ceil(left)}`;
+    const key = `${j.def.id}${j.def.adv ?? ''}|${Math.ceil(left)}`;
     if (b.dataset.k !== key) {
       b.dataset.k = key;
       b.innerHTML = `<b>${left > 0 ? Math.ceil(left) : s.icon}</b><small>${s.name}</small>`;

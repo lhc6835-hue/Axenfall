@@ -8,11 +8,13 @@ import {
   ENHANCE_MAX, GUNS, JOBS, RARITY, RARITY_ORDER, SKINS, SWORDS, UPGRADES,
   gunById, gunLook, jobById, skinById, swordById, swordLook, type GunDef, type JobDef, type SkinDef, type SwordDef, type Upgrade, type Edge,
 } from '../game/data';
-import { awaken, buy, catalog, checkTimedRestock, persist, priceOf, purchasable, rerollCost, reroll, resetSave, RESTOCK_FIGHT, save, type ShopCat, type Slot, type Spoil } from '../game/save';
+import { advance, awaken, buy, canAdvance, catalog, checkTimedRestock, hasPath, masteryLv, myJob, persist, priceOf, purchasable, rerollCost, reroll, resetSave, RESTOCK_FIGHT, save, type ShopCat, type Slot, type Spoil } from '../game/save';
 import type { RunResult } from '../game/run';
 import { drawWorn } from '../game/aura';
 import { AWAKEN_COUNT, AWAKEN_LV, awakenCost, awakenOf, gunAt, levelMul, swordAt } from '../game/awaken';
 import { drawGunOf, drawSwordOf } from '../game/awakenArt';
+import { ADVANCES, jobAt, type Path } from '../game/advance';
+import { ADVANCE_LV, MASTERY_MAX, advanceCost, masteryBonus, masteryOf } from '../game/mastery';
 import { hex } from '../engine/math';
 import { LAST_WORLD, WORLDS, worldById } from '../game/worlds';
 import type { TutView } from '../game/tutorial';
@@ -41,6 +43,9 @@ export interface AppApi {
   playAsGuest(): void;
 }
 
+/** what the job in use took from a run */
+export interface Learned { id: string; xp: number; before: ReturnType<typeof masteryOf>; after: ReturnType<typeof masteryOf> }
+
 const root = () => document.getElementById('screens')!;
 const fmt = (n: number) => n.toLocaleString('ko-KR');
 
@@ -61,8 +66,13 @@ const JOB_W = 48, JOB_H = 46;
 const jobG = new Gfx(JOB_W, JOB_H);
 jobG.vignette = 0;
 jobG.buildVignette();
+// an advanced class reaches further still
+const ADV_W = 72, ADV_H = 69;
+const advG = new Gfx(ADV_W, ADV_H);
+advG.vignette = 0;
+advG.buildVignette();
 
-type Item = { cat: ShopCat; id: string; awake?: boolean; /** no card behind it */ bare?: boolean };
+type Item = { cat: ShopCat; id: string; awake?: boolean; /** the class a job is shown as */ path?: 0 | Path; /** no card behind it */ bare?: boolean };
 /** the level this player's copy of a weapon has */
 const lvOf = (cat: ShopCat, id: string) => (cat === 'gun' ? save.guns[id] : cat === 'sword' ? save.swords[id] : undefined) ?? 0;
 const animated: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; item: Item }[] = [];
@@ -79,7 +89,7 @@ function cardCtx(c: HTMLCanvasElement) {
 }
 
 function paintPreview(ctx: CanvasRenderingContext2D, item: Item, time: number) {
-  const g = item.cat === 'job' ? jobG : pvG;
+  const g = item.cat === 'job' ? (item.path ? advG : jobG) : pvG;
   g.ox = 0;
   g.oy = 0;
   g.clear(item.bare ? 0 : 0x15121f);
@@ -110,11 +120,11 @@ function paintPreview(ctx: CanvasRenderingContext2D, item: Item, time: number) {
     const x = new Xf(g, cx, PV_H / 2 + (diag ? 1 : 0), ang, 1);
     drawSwordOf(x, def, time);
   } else if (item.cat === 'job') {
-    const def = jobById(item.id), x = JOB_W / 2, y = JOB_H / 2 + 1;
+    const def = jobAt(jobById(item.id), item.path ?? 0), x = g.w / 2, y = g.h / 2 + (item.path ? 4 : 1);
     g.glow(x, y, 30, def.a, 0.16);
     const ang = Math.sin(time * 1.5) * 0.06;
     const pose = { ang, sx: 1, sy: 1, face: 1, vx: 30, vy: 0, ph: time * 4, wing: 0.9, rage: 0.4 };
-    drawWorn(g, def, x, y, time, true, pose);
+    drawWorn(g, def, x, y, time, true, pose, 3);
     drawCube(g, skinById(save.eq.skin), x, y, 11, ang, time);
     drawWorn(g, def, x, y, time, false, pose);
   } else {
@@ -135,8 +145,8 @@ function paintPreview(ctx: CanvasRenderingContext2D, item: Item, time: number) {
 
 function previewCanvas(item: Item) {
   const job = item.cat === 'job', c = el('canvas', job ? 'pv job' : 'pv');
-  c.width = job ? JOB_W : PV_W;
-  c.height = job ? JOB_H : PV_H;
+  c.width = job ? (item.path ? ADV_W : JOB_W) : PV_W;
+  c.height = job ? (item.path ? ADV_H : JOB_H) : PV_H;
   const ctx = cardCtx(c);
   paintPreview(ctx, item, 0);
   if (item.cat !== 'gun' || item.awake) {
@@ -204,6 +214,14 @@ const jobHtml = (d: JobDef, m = 1) => `<div class="jobinfo" style="--jc:${hex(d.
   <p class="trait"><b>특성 · ${d.trait.name}</b>${d.trait.desc}</p>
   ${d.skills.map((s, i) => `<button class="sk" data-s="${i}"><i>${s.icon}</i><span><b>${s.name}</b><em>${Math.round(s.cd * m * 10) / 10}초</em><small>${s.desc}</small></span></button>`).join('')}
 </div>`;
+
+/** how far along a job is: its level, the bar to the next one, and what the levels have given so far */
+function masteryHtml(id: string) {
+  const m = masteryOf(save.mastery[id]), b = masteryBonus(m.lv), max = m.lv >= MASTERY_MAX;
+  const gains = [b.dmg ? `스킬 피해 +${Math.round(b.dmg * 100)}%` : '', b.cd ? `스킬 쿨타임 -${Math.round(b.cd * 100)}%` : '', b.hp ? `체력 +${b.hp}` : ''].filter(Boolean).join(' · ');
+  const n = 20, full = max ? n : Math.floor((m.into / m.need) * n);
+  return `<div class="mastery"><b>숙련도 ${m.lv}</b><span class="mbar">${Array.from({ length: n }, (_, i) => `<i${i < full ? ' class="on"' : ''}></i>`).join('')}</span><em>${max ? '최고 단계' : `${fmt(Math.floor(m.into))} / ${fmt(m.need)}`}</em><small>${gains || '전투에 데려가면 오른다'}${ADVANCES[id] ? '' : ' · 전직은 준비 중'}</small></div>`;
+}
 
 /** who holds a relic: a king of the last world */
 const kingName = (i: number) => worldById(LAST_WORLD).bosses[i]?.name ?? '';
@@ -330,7 +348,7 @@ export class UI {
     const dock = (a: string, icon: string, name: string, cls = '') => `<button data-a="${a}"${cls ? ` class="${cls}"` : ''}>${ic(icon)}<span>${name}</span></button>`;
     w.innerHTML = `
       <button class="eqline" data-a="loadout2" aria-label="장비 바꾸기">
-        ${tag('job', hex(jobById(eq.job).a), jobById(eq.job).name)}
+        ${tag('job', hex(myJob(eq.job).a), myJob(eq.job).name)}
         ${tag('gun', 'var(--gun)', gunAt(gunById(eq.gun), lvOf('gun', eq.gun)).name)}
         ${tag('sword', 'var(--sword)', swordAt(swordById(eq.sword), lvOf('sword', eq.sword)).name)}
         ${tag('skin', 'var(--body)', skinById(eq.skin).name)}
@@ -557,6 +575,7 @@ export class UI {
         ${tabBar(tab)}
       </div>
       ${tab === 'gun' || tab === 'sword' ? `<div class="aw-hint"><b>무기 각성</b><span>+5까지 강화하면 새 모습과 힘을 얻는다. ${AWAKEN_COUNT}종 모두 다르다</span></div>` : ''}
+      ${tab === 'job' ? `<div class="aw-hint"><b>직업 숙련도</b><span>전투에 데려간 직업이 자란다. 숙련도 ${ADVANCE_LV}에 두 갈래 중 하나로 전직한다</span></div>` : ''}
       <div class="count"><span>보유 <b data-n="${tab}"></b></span><span>누르면 바로 장착</span></div>
       <div class="list" data-c="${tab}"></div><div class="locked-strip" data-l="${tab}"></div>
       <div class="hint">아직 없는 장비는 상점에 입고될 때 살 수 있다</div>`;
@@ -593,18 +612,24 @@ export class UI {
         const aw = lv !== undefined && lv >= AWAKEN_LV ? awakenOf(d.id) : undefined, ready = lv === ENHANCE_MAX && !!awakenOf(d.id);
         const row = el('div', `row r-${d.rarity} ${d.id === eqId ? 'eq' : ''} ${has ? '' : 'locked'}${aw ? ' aw' : ''}`);
         if (aw) row.style.setProperty('--ac', hex(aw.c));
-        row.innerHTML = `<div class="pvbox"></div><div class="rinfo"><div class="nm"><span class="rr" style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}</span>${aw ? aw.name : d.name}${aw ? ' <em class="awk">각성</em>' : lv ? ` <em>+${lv}</em>` : ''}</div>
-          <div class="hold">${cat === 'job' ? jobHtml(d as JobDef) : cat === 'skin' ? (d as SkinDef).desc : aw ? `<b class="awp">${aw.power}</b> ${aw.desc}` : (d as GunDef | SwordDef).hold}</div></div>
-          ${ready ? '<button class="awbtn" data-aw>각성</button>' : ''}
+        const jd = cat === 'job' ? myJob(d.id) : null, path = jd?.adv ?? 0;
+        if (jd && path) {
+          row.classList.add('aw');
+          row.style.setProperty('--ac', hex(jd.a));
+        }
+        const adv = jd && ADVANCES[d.id] ? `<button class="awbtn${canAdvance(d.id) && !path ? '' : ' calm'}" data-aw>${path ? '갈래' : '전직'}</button>` : '';
+        row.innerHTML = `<div class="pvbox"></div><div class="rinfo"><div class="nm"><span class="rr" style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}</span>${aw ? aw.name : jd ? jd.name : d.name}${aw ? ' <em class="awk">각성</em>' : path ? ` <em class="awk">${d.name} 전직</em>` : lv ? ` <em>+${lv}</em>` : ''}</div>
+          <div class="hold">${jd ? masteryHtml(d.id) + jobHtml(jd) : cat === 'skin' ? (d as SkinDef).desc : aw ? `<b class="awp">${aw.power}</b> ${aw.desc}` : (d as GunDef | SwordDef).hold}</div></div>
+          ${adv || (ready ? '<button class="awbtn" data-aw>각성</button>' : '')}
           <div class="eqmark">${d.id === eqId ? '장착 중' : has ? '장착' : ''}</div>`;
-        if (has) row.querySelector('.pvbox')!.appendChild(previewCanvas({ cat, id: d.id, awake: !!aw }));
+        if (has) row.querySelector('.pvbox')!.appendChild(previewCanvas({ cat, id: d.id, awake: !!aw, path }));
         else row.querySelector('.pvbox')!.innerHTML = '<div class="lockbox">?</div>';
         if (has)
           row.onclick = (e) => {
             if ((e.target as HTMLElement).closest('[data-aw]')) {
               this.loScroll = p.scrollTop;
               sfx.cue('ui_open');
-              return this.awakenView(cat as 'gun' | 'sword', d.id);
+              return cat === 'job' ? this.classView(d.id) : this.awakenView(cat as 'gun' | 'sword', d.id);
             }
             sfx.cue(`eq_${cat}`);
             const sk = (e.target as HTMLElement).closest<HTMLElement>('[data-s]');
@@ -694,7 +719,14 @@ export class UI {
       <div class="aw-name"><small>각성</small><b>${aw.name}</b><p>${aw.power}</p></div><div class="aw-tap">화면을 누르면 계속</div>`;
     m.querySelector('.aw-old')!.appendChild(previewCanvas({ cat, id, bare: true }));
     m.querySelector('.aw-new')!.appendChild(previewCanvas({ cat, id, awake: true, bare: true }));
-    // blocks fly in, then out
+    this.revealing(m, 'awaken_done', () => {
+      this.app.refreshDemo();
+      this.loadout(cat, this.loScroll);
+    });
+  }
+
+  /** blocks fly in, the page opens in light, and a touch afterwards goes on */
+  private revealing(m: HTMLElement, cue: 'awaken_done' | 'job_adv', then: () => void) {
     const st = m.querySelector<HTMLElement>('.aw-stage')!;
     for (let i = 0; i < 22; i++) {
       const b = el('i', 'aw-bit'), a = (i / 22) * Math.PI * 2 + (i % 3) * 0.2, r = 120 + (i % 5) * 34;
@@ -707,15 +739,89 @@ export class UI {
     setTimeout(() => {
       if (!m.isConnected) return;
       m.classList.add('open');
-      sfx.cue('awaken_done');
+      sfx.cue(cue);
       setTimeout(() => (done = true), 500);
     }, 1250);
     m.onclick = () => {
       if (!done) return;
       sfx.cue('ui_close');
-      this.app.refreshDemo();
-      this.loadout(cat, this.loScroll);
+      then();
     };
+  }
+
+  // ---------------- advancement ----------------
+  /** the fork in the road: both classes a job can become, side by side, each performing its skills on request */
+  private classView(id: string, show?: Path) {
+    const base = jobById(id), lv = masteryLv(id), cost = advanceCost(base.rarity), cur = save.adv[id]?.on ?? 0;
+    let seen: Path = show ?? (cur || 1);
+    this.clear();
+    this.current = 'loadout';
+    this.app.setPanelSide('right');
+    this.app.preview({ job: jobAt(base, seen) });
+    const w = el('div', 'panel-wrap'), p = el('div', 'panel fork');
+    const state = (q: Path) =>
+      cur === q ? '<button class="btn" disabled>지금 이 길</button>'
+      : hasPath(id, q) ? '<button class="btn primary" data-go>이 길로 바꾸기</button>'
+      : lv < ADVANCE_LV ? `<button class="btn" disabled>숙련도 ${ADVANCE_LV} 필요</button>`
+      : `<button class="btn primary" data-go ${save.gold < cost ? 'disabled' : ''}><b class="coin"></b>${fmt(cost)} · ${save.gold < cost ? '골드 부족' : '전직'}</button>`;
+    p.innerHTML = `
+      <div class="ptop"><div class="phead"><button class="btn back" data-a="back">${ic('left')}장비</button><h2>${base.name} 전직</h2>${this.goldChip()}</div></div>
+      ${masteryHtml(id)}
+      <div class="fork-row">${([1, 2] as Path[]).map((q) => {
+        const d = jobAt(base, q);
+        return `<section class="way${q === seen ? ' sel' : ''}" data-q="${q}" style="--ac:${hex(d.a)}">
+          <div class="pvbox"></div><h3>${d.name}</h3><p class="role">${ADVANCES[id][q - 1].role}</p><p class="say">${d.desc}</p>
+          ${jobHtml(d)}${state(q)}</section>`;
+      }).join('')}</div>
+      <div class="hint">카드를 누르면 왼쪽 큐브가 그 길을 보여 준다. 한 길을 연 뒤에도 다른 길을 따로 열 수 있고, 연 길끼리는 언제든 무료로 바꾼다</div>`;
+    p.querySelectorAll<HTMLElement>('.way').forEach((c) => {
+      const q = Number(c.dataset.q) as Path;
+      c.querySelector('.pvbox')!.appendChild(previewCanvas({ cat: 'job', id, path: q }));
+      c.onclick = (e) => {
+        const t = e.target as HTMLElement;
+        if (t.closest('[data-go]')) {
+          const fresh = !hasPath(id, q);
+          if (advance(id, q) !== 'ok') return void sfx.deny();
+          save.eq.job = id;
+          persist();
+          if (fresh) return this.classShow(id, q);
+          sfx.cue('eq_job');
+          this.app.refreshDemo();
+          return this.classView(id, q);
+        }
+        if (t.closest('button[disabled]')) return;
+        const sk = t.closest<HTMLElement>('[data-s]');
+        if (q !== seen) {
+          seen = q;
+          sfx.cue('ui_tab');
+          p.querySelectorAll('.way').forEach((o) => o.classList.toggle('sel', o === c));
+          this.app.preview({ job: jobAt(base, q) });
+        }
+        this.app.demoSkill(Number(sk?.dataset.s ?? 0));
+      };
+    });
+    p.querySelector<HTMLElement>('[data-a=back]')!.onclick = () => {
+      sfx.cue('ui_close');
+      this.app.refreshDemo();
+      this.loadout('job', this.loScroll);
+    };
+    w.appendChild(p);
+    root().appendChild(w);
+  }
+
+  /** the job gathers itself and steps out as something greater */
+  private classShow(id: string, path: Path) {
+    const d = jobAt(jobById(id), path), m = el('div', 'aw-show job');
+    m.style.setProperty('--ac', hex(d.a));
+    m.innerHTML = `<div class="aw-stage"><span class="aw-rays"></span><span class="aw-ring"></span><span class="aw-ring b"></span><div class="aw-old"></div><div class="aw-new"></div></div>
+      <div class="aw-name"><small>${jobById(id).name} 전직</small><b>${d.name}</b><p>${d.desc}</p></div><div class="aw-tap">화면을 누르면 계속</div>`;
+    m.querySelector('.aw-old')!.appendChild(previewCanvas({ cat: 'job', id, bare: true }));
+    m.querySelector('.aw-new')!.appendChild(previewCanvas({ cat: 'job', id, path, bare: true }));
+    this.revealing(m, 'job_adv', () => {
+      this.app.refreshDemo();
+      this.classView(id, path);
+      this.app.demoSkill(1);
+    });
   }
 
   // ---------------- in-run overlays ----------------
@@ -771,7 +877,7 @@ export class UI {
     root().appendChild(m);
   }
 
-  result(r: RunResult, bonus: number, note: string, spoils: Spoil[], onDone: () => void, coop?: { again: () => void; votes: () => boolean[]; seat: number; alone: () => boolean }) {
+  result(r: RunResult, bonus: number, note: string, spoils: Spoil[], learned: Learned, restocked: boolean, onDone: () => void, coop?: { again: () => void; votes: () => boolean[]; seat: number; alone: () => boolean }) {
     this.clear();
     const m = el('div', 'modal');
     this.current = coop ? 'coop-result' : 'result';
@@ -790,7 +896,12 @@ export class UI {
       ${note ? `<p class="unlock">${note}</p>` : ''}
       ${spoils.length ? `<div class="spoils"><h3>왕의 유물</h3><div class="sp-list"></div></div>` : ''}
       <p class="rank-note"></p>
-      <p class="sub">상점에 새 물품이 들어왔다</p>
+      <div class="learn" style="--jc:${hex(myJob(learned.id).a)}"><b>${myJob(learned.id).name}</b><span>숙련도 ${learned.before.lv}${learned.after.lv > learned.before.lv ? ` ${ic('right')} <em>${learned.after.lv}</em>` : ''}</span>
+        <span class="mbar">${Array.from({ length: 20 }, (_, i) => {
+          const at = (q: Learned['before']) => (q.need <= 1 ? 20 : Math.floor((q.into / q.need) * 20)), up = learned.after.lv > learned.before.lv, a = up ? 0 : at(learned.before), b = at(learned.after);
+          return `<i class="${i < a ? 'on' : i < b ? 'on new' : ''}"></i>`;
+        }).join('')}</span><span>+${fmt(learned.xp)}</span>${learned.before.lv < ADVANCE_LV && learned.after.lv >= ADVANCE_LV && ADVANCES[learned.id] ? '<strong>전직할 수 있다 · 장비의 직업 탭으로</strong>' : ''}</div>
+      ${restocked ? '<p class="sub">상점에 새 물품이 들어왔다</p>' : ''}
       ${coop ? '<p class="votes"></p>' : ''}
       <div class="btnrow">${coop ? '<button class="btn primary" data-a="again">한 판 더</button>' : ''}<button class="btn ${coop ? '' : 'primary'}" data-a="ok">로비로</button></div>
     </div>`;

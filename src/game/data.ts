@@ -513,6 +513,8 @@ export interface JobDef {
   trait: { name: string; desc: string };
   skills: [SkillDef, SkillDef];
   starter?: boolean;
+  /** which of its two ways it has advanced along (see advance.ts) */
+  adv?: 1 | 2;
 }
 
 export const JOBS: JobDef[] = [

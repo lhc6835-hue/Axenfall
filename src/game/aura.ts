@@ -3,6 +3,7 @@
 import type { Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, hash2, mix } from '../engine/math';
 import type { JobDef } from './data';
+import { drawAdvanced } from './auraAdv';
 import { Fuel, flameTongue, tileNoise } from './fire';
 
 const { sin, cos, PI } = Math;
@@ -25,11 +26,11 @@ export interface Pose {
 }
 
 /** faint edge to bright heart */
-type Tones = [number, number, number, number];
+export type Tones = [number, number, number, number];
 const STEP = [0.1, 0.3, 0.52, 0.76], VEIL = [0.26, 0.44, 0.64, 0.85];
 
 /** paint a patch of light in four flat tones; `f` says how strong it is at an offset from (x, y) */
-function field(g: Gfx, x: number, y: number, rx: number, up: number, down: number, tones: Tones, f: (dx: number, dy: number) => number, power = 1, light = 0.1) {
+export function field(g: Gfx, x: number, y: number, rx: number, up: number, down: number, tones: Tones, f: (dx: number, dy: number) => number, power = 1, light = 0.1) {
   for (let iy = Math.floor(-up); iy <= down; iy++)
     for (let ix = Math.floor(-rx); ix <= rx; ix++) {
       const v = f(ix + 0.5, iy + 0.5);
@@ -40,10 +41,10 @@ function field(g: Gfx, x: number, y: number, rx: number, up: number, down: numbe
     }
 }
 /** distance from the cube's sides */
-const off = (dx: number, dy: number) => Math.hypot(Math.max(0, Math.abs(dx) - 4.5), Math.max(0, Math.abs(dy) - 4.5));
+export const off = (dx: number, dy: number) => Math.hypot(Math.max(0, Math.abs(dx) - 4.5), Math.max(0, Math.abs(dy) - 4.5));
 
 /** a rising mantle: `side` wide, `top` tall, torn by noise that climbs at `spd` */
-function mantle(g: Gfx, x: number, y: number, t: number, w: Pose, tones: Tones, side: number, top: number, spd: number, tear: number, power = 1, grain = 1) {
+export function mantle(g: Gfx, x: number, y: number, t: number, w: Pose, tones: Tones, side: number, top: number, spd: number, tear: number, power = 1, grain = 1) {
   field(
     g, x, y, side + 11, top + 7, 8, tones,
     (dx, dy) => {
@@ -58,7 +59,7 @@ function mantle(g: Gfx, x: number, y: number, t: number, w: Pose, tones: Tones, 
 }
 
 /** one tongue of flame pointing any way */
-function plume(g: Gfx, x: number, y: number, a: number, L: number, wide: number, t: number, seed: number, tones: Tones) {
+export function plume(g: Gfx, x: number, y: number, a: number, L: number, wide: number, t: number, seed: number, tones: Tones) {
   const ca = cos(a), sa = sin(a), R = L + 2, s = seed * 31;
   field(
     g, x, y, R, R, R, tones,
@@ -75,7 +76,7 @@ function plume(g: Gfx, x: number, y: number, a: number, L: number, wide: number,
 }
 
 /** a jagged spark from angle a to angle b round the body */
-function arcBolt(g: Gfx, x: number, y: number, a: number, b: number, r: number, seed: number, c: number, core: number) {
+export function arcBolt(g: Gfx, x: number, y: number, a: number, b: number, r: number, seed: number, c: number, core: number) {
   const N = 6;
   let px = 0, py = 0;
   for (let i = 0; i <= N; i++) {
@@ -90,7 +91,7 @@ function arcBolt(g: Gfx, x: number, y: number, a: number, b: number, r: number, 
   }
 }
 
-const spark4 = (g: Gfx, x: number, y: number, r: number, c: number, k: number) => {
+export const spark4 = (g: Gfx, x: number, y: number, r: number, c: number, k: number) => {
   // a four-pointed twinkle on the pixel grid
   const n = Math.round(r * k);
   x = Math.floor(x) + 0.5;
@@ -103,6 +104,27 @@ const spark4 = (g: Gfx, x: number, y: number, r: number, c: number, k: number) =
   if (k > 0.3) g.blend(x, y, 0xffffff, 1);
   g.glow(x, y, r * 2.6, c, 0.4 * k);
 };
+
+/** the ninja's two scarf tails, streaming against the motion */
+export function scarf(g: Gfx, at: (u: number, v: number) => [number, number], hind: number, t: number, w: Pose, c: [number, number, number, number], long = 1) {
+  const spdK = clamp(Math.hypot(w.vx, w.vy) / 80, 0, 1);
+  for (const [v0, n0, th, c0, c1, seed] of [[1.6, 9, 3.2, c[0], c[1], 0], [2.4, 7, 2.4, c[2], c[3], 2.1]] as const) {
+    let [px, py] = at(hind * 4, v0);
+    const n = Math.round(n0 * long);
+    for (let i = 1; i <= n; i++) {
+      // the breeze of standing still, blended into the wind of running
+      const u = i / n;
+      let dx = hind * (0.95 - u * 0.35) * (1 - spdK) - w.vx * 0.0125, dy = (0.35 + u * 0.6) * (1 - spdK) - w.vy * 0.0125 + 0.12 * spdK;
+      const L = Math.hypot(dx, dy) || 1;
+      dx /= L;
+      dy /= L;
+      const wob = sin(t * (4 + spdK * 8) - i * 0.95 + seed) * (0.25 + 0.3 * spdK) * u, qx = px + (dx - dy * wob) * 2.6, qy = py + (dy + dx * wob) * 2.6;
+      g.beam(px, py, qx, qy, th * (1 - u * 0.55), mix(c0, c1, u));
+      px = qx;
+      py = qy;
+    }
+  }
+}
 
 /** the face of the moon the blood lord calls up, worked out once: seas as overlapping pools, craters with a lit lip. 0 is off the disc */
 const MOON_R = 40;
@@ -228,10 +250,12 @@ export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, b
     if (def.id === 'j_ninja') {
       // the scarf's wrap, so that what streams behind is tied to something
       const p = [at(-5.7, 1), at(5.7, 1), at(5.7, 3.4), at(-5.7, 3.4)];
-      g.poly(p.flat(), 0x6a44c8);
+      g.poly(p.flat(), def.adv === 2 ? 0x24948a : def.adv ? 0x7a3ae0 : 0x6a44c8);
     }
     return;
   }
+
+  if (def.adv && drawAdvanced(g, def, x, y, t, w, souls, at, hind)) return;
 
   switch (def.id) {
     case 'j_merc': {
@@ -278,22 +302,7 @@ export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, b
         1.15,
         0.05,
       );
-      const spdK = clamp(spd / 80, 0, 1);
-      for (const [v0, n, th, c0, c1, seed] of [[1.6, 9, 3.2, 0xa884ff, 0x4a2a9a, 0], [2.4, 7, 2.4, 0x7a58d0, 0x3a2080, 2.1]] as const) {
-        let [px, py] = at(hind * 4, v0);
-        for (let i = 1; i <= n; i++) {
-          // the breeze of standing still, blended into the wind of running
-          const u = i / n;
-          let dx = hind * (0.95 - u * 0.35) * (1 - spdK) - w.vx * 0.0125, dy = (0.35 + u * 0.6) * (1 - spdK) - w.vy * 0.0125 + 0.12 * spdK;
-          const L = Math.hypot(dx, dy) || 1;
-          dx /= L;
-          dy /= L;
-          const wob = sin(t * (4 + spdK * 8) - i * 0.95 + seed) * (0.25 + 0.3 * spdK) * u, qx = px + (dx - dy * wob) * 2.6, qy = py + (dy + dx * wob) * 2.6;
-          g.beam(px, py, qx, qy, th * (1 - u * 0.55), mix(c0, c1, u));
-          px = qx;
-          py = qy;
-        }
-      }
+      scarf(g, at, hind, t, w, [0xa884ff, 0x4a2a9a, 0x7a58d0, 0x3a2080]);
       break;
     }
     case 'j_berserker': {

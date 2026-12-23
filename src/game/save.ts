@@ -1,5 +1,7 @@
 import { AWAKEN_LV, awakenCost, awakenOf } from './awaken';
-import { GUNS, JOBS, SKINS, SWORDS, RARITY, RARITY_ORDER, ENHANCE_MAX, type Rarity } from './data';
+import { ADVANCES, jobAt, type Path } from './advance';
+import { ADVANCE_LV, advanceCost, masteryOf } from './mastery';
+import { GUNS, JOBS, jobById, type JobDef, SKINS, SWORDS, RARITY, RARITY_ORDER, ENHANCE_MAX, type Rarity } from './data';
 import { LAST_WORLD } from './worlds';
 
 export type ShopCat = 'sword' | 'gun' | 'skin' | 'job';
@@ -16,6 +18,10 @@ export interface Save {
   guns: Record<string, number>;
   skins: string[];
   jobs: string[];
+  /** job id -> mastery experience */
+  mastery: Record<string, number>;
+  /** job id -> the ways it has advanced (bit 0, bit 1) and the one in use */
+  adv: Record<string, { own: number; on: Path }>;
   eq: { sword: string; gun: string; skin: string; job: string };
   shop: { sword: Slot[]; gun: Slot[]; skin: Slot[]; job: Slot[]; rerolls: number; restockAt: number; gen: number; /** seconds fought since the last delivery */ fought: number };
   best: { time: number; kills: number; level: number };
@@ -48,6 +54,8 @@ function fresh(): Save {
     guns: { g_pistol: 0 },
     skins: ['k_basic'],
     jobs: ['j_merc'],
+    mastery: {},
+    adv: {},
     eq: { sword: 's_dagger', gun: 'g_pistol', skin: 'k_basic', job: 'j_merc' },
     shop: { sword: [], gun: [], skin: [], job: [], rerolls: 0, restockAt: 0, gen: 0, fought: 0 },
     best: { time: 0, kills: 0, level: 0 },
@@ -187,7 +195,9 @@ export function restock(s: Save = save) {
 /** a run is over: only time really spent fighting counts, so giving up at once brings nothing */
 export function restockAfter(seconds: number) {
   save.shop.fought += Math.max(0, seconds);
-  if (save.shop.fought >= RESTOCK_FIGHT) restock();
+  if (save.shop.fought < RESTOCK_FIGHT) return false;
+  restock();
+  return true;
 }
 
 export function checkTimedRestock() {
@@ -251,6 +261,29 @@ export function awaken(cat: 'gun' | 'sword', id: string): 'ok' | 'gold' | 'no' {
   if (save.gold < price) return 'gold';
   save.gold -= price;
   book[id] = AWAKEN_LV;
+  persist();
+  return 'ok';
+}
+
+// ---------------- job mastery ----------------
+/** a job as this player has it: advanced along the way in use, if any */
+export const myJob = (id: string): JobDef => jobAt(jobById(id), save.adv[id]?.on ?? 0);
+export const masteryLv = (id: string) => masteryOf(save.mastery[id]).lv;
+export const hasPath = (id: string, path: Path) => !!((save.adv[id]?.own ?? 0) & path);
+/** can this job take a way it hasn't yet, gold aside? */
+export const canAdvance = (id: string) => !!ADVANCES[id] && masteryLv(id) >= ADVANCE_LV && (save.adv[id]?.own ?? 0) < 3;
+
+/** learn one of a job's two classes, or go over to it if it was learned before */
+export function advance(id: string, path: Path): 'ok' | 'gold' | 'no' {
+  if (!ADVANCES[id] || !save.jobs.includes(id)) return 'no';
+  const now = save.adv[id];
+  if (!hasPath(id, path)) {
+    if (masteryLv(id) < ADVANCE_LV) return 'no';
+    const price = advanceCost(jobById(id).rarity);
+    if (save.gold < price) return 'gold';
+    save.gold -= price;
+  }
+  save.adv[id] = { own: (now?.own ?? 0) | path, on: path };
   persist();
   return 'ok';
 }
