@@ -80,29 +80,63 @@ export function drawAdvanced(g: Gfx, def: JobDef, x: number, y: number, t: numbe
       return true;
     }
     case 'j_hunter.1': {
-      // the divine archer: seven arrows of light wait in a fan, and rise one after another
-      const cx = x + wx, cy = y + 2 + wy;
-      g.glow(cx, cy - 6, 34, 0xb8f04a, 0.22);
-      field(g, cx, cy, 25, 27, 8, [0x3a5a14, 0x6a9a1e, 0xb8e84a, 0xfaffe0], (dx, dy) => {
-        const r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
-        // a feathered half disc of light under them
-        return r > 25 ? 0 : (1 - r / 25) * (0.35 + 0.75 * tileNoise(a * 26 + 80, r * 0.5 - t * 22)) * clamp(1.2 - (dy + 2) / 7, 0, 1);
-      }, 0.75);
-      for (let i = 0; i < 7; i++) {
-        const a = -PI / 2 + (i - 3) * 0.42 - w.vx * 0.0014, turn = (t * 1.3 - i / 7) % 1, up = turn > 0 && turn < 0.3 ? sin((turn / 0.3) * PI) : 0, L = 13, d = 12.5 + up * 4 + sin(t * 2.4 + i) * 0.8;
-        const ca = cos(a), sa = sin(a), p = (u: number, v: number): [number, number] => [cx + ca * u - sa * v, cy + sa * u + ca * v];
-        const hot = mix(0xd8ff6a, 0xffffff, up);
-        g.beam(...p(d, 0), ...p(d + L, 0), 3, 0x5a8a1a, 0.7);
-        g.line(...p(d, 0), ...p(d + L, 0), hot);
-        g.tri(...p(d + L + 5, 0), ...p(d + L - 2, 3.2), ...p(d + L, 0), 0xb8e84a);
-        g.tri(...p(d + L + 5, 0), ...p(d + L - 2, -3.2), ...p(d + L, 0), 0xffffff);
-        for (const s of [-1, 1]) g.line(...p(d + 2, 0), ...p(d - 1.4, s * 2.6), hot);
-        if (up > 0.05) g.glow(...p(d + L, 0), 11, 0xd8ff6a, 0.7 * up);
+      // the divine archer: one great bow of light arches over him, draws, and looses into the sky
+      const lean = -w.vx * 0.0022, ca = cos(lean), sa = sin(lean), cx = x + wx * 0.8, cy = y - 1 + wy * 0.8 + sin(t * 1.8) * 0.8;
+      const P = (u: number, v: number): [number, number] => [cx + ca * u - sa * v, cy + sa * u + ca * v];
+      // one breath: draw slowly, hold, let go; the string shivers and the next arrow gathers
+      const q = (t / 2.6) % 1, draw = q < 0.55 ? ease.inOutSine(q / 0.55) : q < 0.7 ? 1 : 0, gone = q < 0.7 ? 0 : (q - 0.7) / 0.3;
+      const hum = gone ? sin(gone * 60) * 2.2 * Math.exp(-gone * 7) : 0, flex = draw * 2.6 - (gone ? 1.6 * Math.exp(-gone * 9) : 0);
+      g.glow(cx, cy - 8, 34, 0xb8f04a, 0.16 + 0.12 * draw);
+      mantle(g, x, y, t, w, [0x2e4a14, 0x5e8e1e, 0xb8e84a, 0xfaffe0], 5, 7, 26, 0.42, 0.7);
+      // the limb: a deep belly that turns up again at the tips
+      const limb = (k: number): [number, number] => {
+        const a = Math.abs(k);
+        return P(Math.sign(k) * (a < 0.8 ? a * 31 : 24.8 + 5.4 * sin(((a - 0.8) / 0.2) * 1.5)) * (1 - flex * 0.03), -20 + 21 * Math.pow(Math.min(a, 0.86) / 0.86, 1.9) + flex * a * a - (a > 0.8 ? Math.pow((a - 0.8) / 0.2, 1.5) * 7.5 : 0));
+      };
+      const N = 26, wide = (k: number) => 1.5 + 5 * Math.pow(1 - Math.abs(k), 0.8);
+      const nock = P(0, -3 + draw * 8 + hum), tipL = limb(-0.86), tipR = limb(0.86);
+      for (const T of [tipL, tipR]) {
+        g.line(...T, ...nock, 0xe8ffb0, 0.6 + 0.4 * draw);
+        g.glowLine(...T, ...nock, 4, 0xb8f04a, 0.25 + 0.3 * draw);
       }
-      for (let i = 0; i < 8; i++) {
-        // feathers of light drift down
-        const [k, n] = life(i, 2.1), fx = cx + (hash2(i, n) - 0.5) * 44 + sin(t * 2.4 + i * 2) * 3, fy = cy - 24 + k * 34, a = 0.5 + sin(t * 2.4 + i * 2) * 0.7;
-        g.beam(fx - cos(a) * 1.8, fy - sin(a) * 1.8, fx + cos(a) * 1.8, fy + sin(a) * 1.8, 1.2, i % 2 ? 0xe8ffb0 : 0xc8f04a, sin(k * PI) * 0.95);
+      // lit along its upper edge, deep green underneath
+      for (const [grow, up, col] of [[2.4, 0, 0x16280c], [0, 0, 0x4e8a1c], [-1.8, -0.9, 0xa8e03a], [-3.4, -1.7, 0xf4ffc8]] as const)
+        for (let i = -N; i < N; i++) {
+          const k = i / N, d = wide(k) + grow, [ax, ay] = limb(k), [bx, by] = limb((i + 1) / N);
+          if (d > 0.3) g.beam(ax, ay + up, bx, by + up, d, col);
+        }
+      // bands of gold bind each limb
+      for (const k of [-0.62, -0.34, 0.34, 0.62]) {
+        const [ax, ay] = limb(k - 0.03), [bx, by] = limb(k + 0.03), a = Math.atan2(by - ay, bx - ax), h = wide(k) / 2 + 0.9;
+        g.quad((ax + bx) / 2, (ay + by) / 2, a, -0.9, -h, 1.8, h * 2, 0xffd86a);
+      }
+      for (let i = -N; i < N; i++) if (((i + 60 - Math.floor(t * 22)) % 26 + 26) % 26 < 4) g.beam(...limb(i / N), ...limb((i + 1) / N), 1.4, 0xffffff);
+      // the grip
+      g.quad(...P(0, -20), lean, -3.6, -3.6, 7.2, 7.2, 0x16280c);
+      g.quad(...P(0, -20), lean, -2.6, -2.6, 5.2, 5.2, 0xffd86a);
+      g.quad(...P(0, -20), lean, -2.6, -2.6, 5.2, 1.6, 0xfffbe0);
+      if (!gone) {
+        // the arrow on the string, brighter the further it is drawn
+        const tip = P(0, -30 + draw * 8), hot = mix(0xd8ff6a, 0xffffff, draw);
+        g.beam(...nock, ...tip, 3, 0x5e8e1e, 0.8);
+        g.beam(...nock, ...tip, 1.2, hot);
+        g.poly([...P(0, -39 + draw * 8), ...P(5, -28 + draw * 8), ...P(0, -31 + draw * 8), ...P(-5, -28 + draw * 8)], 0x5e8e1e);
+        g.poly([...P(0, -37.6 + draw * 8), ...P(3.8, -29 + draw * 8), ...P(0, -31.6 + draw * 8)], 0xffffff);
+        g.poly([...P(0, -37.6 + draw * 8), ...P(-3.8, -29 + draw * 8), ...P(0, -31.6 + draw * 8)], hot);
+        g.glow(...tip, 8 + 7 * draw, 0xd8ff6a, 0.3 + 0.6 * draw);
+      } else if (gone < 0.45) {
+        // and gone: a streak straight up, a ring where it left
+        const f = gone / 0.45, h = -30 - 60 * ease.outCubic(f);
+        g.beam(...P(0, -16), ...P(0, h), 4 * (1 - f), 0xd8ff6a, 1 - f);
+        g.beam(...P(0, -16), ...P(0, h), 1.6 * (1 - f) + 0.4, 0xffffff, 1 - f);
+        g.ring(...P(0, -22), 3 + 12 * ease.outCubic(f), 1.2, 0xe8ffb0, 0.9 * (1 - f), 0.4);
+        g.glow(...P(0, -24), 20, 0xd8ff6a, 0.7 * (1 - f));
+      }
+      for (let i = 0; i < 6; i++) {
+        // motes of light sink towards the string while it is drawn
+        const [k, n] = life(i, 1.6), a = hash2(i, n) * TAU, r = (1 - k) * 22 + 3, s = i % 2 ? 1 : 2;
+        const [mx, my] = P(cos(a) * r, -10 + sin(a) * r * 0.8);
+        g.rectBlend(Math.round(mx), Math.round(my), s, s, i % 3 ? 0xd8ff6a : 0xffffff, sin(k * PI) * 0.85);
       }
       return true;
     }

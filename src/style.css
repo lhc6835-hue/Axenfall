@@ -562,7 +562,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 24px; border: 0; bord
 .tbtn.skill { --bc: #8379ad; width: 60px; height: 60px; align-content: center; gap: 0; color: var(--dim); overflow: hidden; }
 .tbtn.skill > * { position: relative; pointer-events: none; }
 .tbtn.skill b { font: var(--t2); }
-.tbtn.skill small { font: 8px/10px 'Galmuri9', monospace; white-space: nowrap; }
+.tbtn.skill small { font: 8px/9px 'Galmuri9', monospace; max-width: 54px; text-align: center; word-break: keep-all; }
 /* the shade drains downwards, a row at a time */
 .tbtn.skill::before { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(6, 4, 14, .7) calc(var(--cd, 0) * 100%), transparent 0); }
 .tbtn.skill.ready { --bc: var(--jc); color: #fff; }
