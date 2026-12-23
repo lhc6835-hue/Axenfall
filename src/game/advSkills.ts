@@ -4,6 +4,7 @@ import type { Gfx } from '../engine/gfx';
 import { sfx } from '../engine/audio';
 import { TAU, clamp, ease, hash2, mix, rand } from '../engine/math';
 import { INK, arrow, brackets, crag, cracks, crescent, front, horn, lava, rays, zone } from './advArt';
+import { HALF, type Stem, briar, even, runner, tendril } from './briar';
 import type { Enemy } from './enemies';
 import { Fuel, flameTongue, tileNoise } from './fire';
 import { PK } from './fx';
@@ -535,23 +536,17 @@ const petals = (c: JobCtl, x: number, y: number, n: number, v = 1) => {
     c.run.fx.spawn(PK.Shard, x, y, cos(a) * s, sin(a) * s, rand(0.7, 1.5), i % 3 ? 0xff9acc : 0xffe0f0, { c2: 0xd85a9a, vz: rand(30, 110), g: 150, va: rand(-9, 9), s: rand(2, 3.6), drag: 1.8, z: 4 });
   }
 };
-const THORN = 0x2f8a4a, THORN_D = 0x123a24, TIP = 0xff5a8a;
-/** a thorn of the king: dark wood that ends in a red point */
-function thorn(g: Gfx, x: number, y: number, a: number, len: number, w: number, bend: number) {
-  horn(g, x, y, a, len, w, bend, THORN, THORN_D, 1, 0x9ae88a);
-  if (len < 8) return;
-  // the last third again, in red, along the same curve
-  let px = x, py = y;
-  for (let i = 0; i < 9; i++) {
-    const u = i / 9, b = a + bend * u * u, qx = px + (cos(b) * len) / 9, qy = py + (sin(b) * len) / 9;
-    if (i > 5) g.beam(px, py, qx, qy, Math.max(1, w * Math.pow(1 - u, 0.72) * 0.9), i > 6 ? TIP : 0xa82a5a);
-    px = qx;
-    py = qy;
+/** a burst of torn leaves */
+const leaves = (c: JobCtl, x: number, y: number, n: number, v = 1) => {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, TAU), s = rand(30, 120) * v;
+    c.run.fx.spawn(PK.Shard, x, y, cos(a) * s, sin(a) * s, rand(0.5, 1), i % 3 ? 0x4aa84a : 0xb4e46a, { c2: 0x1d5230, vz: rand(20, 90), g: 170, va: rand(-10, 10), s: rand(1.8, 3.2), drag: 2, z: 3 });
   }
-}
+};
 
+// One briar per victim. It runs out along the floor, winds twice round whatever stands there, and pulls tight.
 const thorns: Cast = (c, aim) => {
-  const p = c.p, fx = c.run.fx, list = c.foes(p.x, p.y, 165), picks: [number, number, Enemy | null][] = [], SPACE = 42;
+  const p = c.p, fx = c.run.fx, list = c.foes(p.x, p.y, 165), picks: [number, number, Enemy | null][] = [], SPACE = 42, ox = p.x, oy = p.y + 3;
   const free = (x: number, y: number) => picks.every(([a, b]) => Math.hypot(x - a, y - b) > SPACE);
   for (const v of list) if (picks.length < 5 && free(v.x, v.y)) picks.push([v.x, v.y, v]);
   for (let i = 0; i < 9 && picks.length < 5; i++) {
@@ -559,63 +554,82 @@ const thorns: Cast = (c, aim) => {
     if (free(x, y)) picks.push([x, y, null]);
   }
   sfx.cue('j_thorn_sow');
+  leaves(c, ox, oy, 12, 0.8);
   picks.forEach(([x, y, prey], i) =>
-    c.later(0.12 + i * 0.07, () => {
-      if (prey && !prey.dead) [x, y] = [prey.x, prey.y];
-      const R = 25, D = 2.3, seed = rand(0, 99), SHUT = 0.24;
-      let tk = 0, bit = false;
-      sfx.cue('j_thorn_burst');
-      c.shake(3);
-      fx.dust(x, y + 4, 8);
-      fx.shards(x, y, 6, 0x6a4a34, 0x3a281e, 1);
-      c.area(x, y, R, 1.45, 0, { stun: 2 });
-      // a jaw of great thorns: it stands open for a blink, then shuts
-      const teeth = Array.from({ length: 7 }, (_, j) => {
-        const a = (j / 7) * TAU + 0.35 + (hash2(j, seed) - 0.5) * 0.25;
-        return { a, x: x + cos(a) * R, y: y + 5 + sin(a) * R * 0.62, len: 44 + 10 * hash2(seed, j) - sin(a) * 6, w: 10.5 + 3 * hash2(j, seed + 2) };
-      }).sort((u, v) => u.y - v.y);
-      const jaw = (g: Gfx, e: Ent, near: boolean) => {
-        const up = e.t < 0.12 ? ease.outCubic(e.t / 0.12) : 1 - ease.inQuad(clamp((e.t - D + 0.22) / 0.22, 0, 1)), s = clamp((e.t - SHUT) / 0.09, 0, 1), sq = s * (1 + 0.05 * sin(e.t * 9));
-        for (const q of teeth) {
-          if (sin(q.a) > 0.05 !== near) continue;
-          const o = cos(q.a);
-          thorn(g, q.x, q.y, -PI / 2 + o * (1.1 - 0.45 * sq), q.len * up, q.w, -o * (0.5 + 1.75 * sq));
+    c.later(0.03 + i * 0.05, () => {
+      const R = 25, GO = 0.2, WIND = 0.2, SHUT = GO + WIND, D = GO + 2.3, OUT = 0.34, seed = rand(0, 99), side = i % 2 ? 1 : -1;
+      const coil = Math.max(R + 1, prey ? prey.r + 11 : 0);
+      let tk = 0, there = false, bit = false, stem: Stem = { pts: [[ox, oy]], w0: 5, w1: 3.8, seed, leaf: 13, out: -side }, lane = 0;
+      const lay = (sq: number) => {
+        const d = Math.hypot(x - ox, y - oy) || 1, a = Math.atan2(y - oy, x - ox), sx = ox + cos(a) * 9, sy = oy + sin(a) * 9;
+        // it meets the ring edge-on, so the run and the winding are one line
+        const r0 = coil * sq, f = a + PI - side * 1.15, tx = x + cos(f) * r0, ty = y + sin(f) * r0, h = f + side * HALF, pull = Math.min(46, d * 0.42);
+        const b = a - side * 0.7, raw: [number, number][] = [];
+        for (let q = 0; q <= 26; q++) {
+          const u = q / 26, v = 1 - u, k0 = v * v * v, k1 = 3 * v * v * u, k2 = 3 * v * u * u, k3 = u * u * u;
+          raw.push([k0 * sx + k1 * (sx + cos(b) * pull) + k2 * (tx - cos(h) * pull) + k3 * tx, k0 * sy + k1 * (sy + sin(b) * pull) + k2 * (ty - sin(h) * pull) + k3 * ty]);
         }
+        lane = even(raw).length;
+        for (let q = 1; q <= 80; q++) {
+          // no two turns share a centre: the loops lean every way and cross
+          const u = q / 80, r = r0 * (1 - 0.26 * u), w = f + side * u * TAU * 2.4, m = f - side * u * TAU * 0.9 + 1, o = r0 * 0.24 * Math.min(1, u * 4);
+          raw.push([x + cos(w) * r + (cos(m) - cos(f + 1) * (1 - u)) * o, y + sin(w) * r * 0.94 + (sin(m) - sin(f + 1) * (1 - u)) * o]);
+        }
+        stem.pts = even(raw);
+        stem.knot = lane;
       };
+      lay(1);
       c.add(D, {
         upd: (dt, e) => {
-          if (!bit && e.t > SHUT + 0.05) {
+          if (!there) {
+            if (prey && !prey.dead) [x, y] = [prey.x, prey.y];
+            lay(1);
+            const at = stem.pts[Math.min(stem.pts.length - 1, Math.floor(lane * (e.t / GO)))];
+            if (Math.random() < 0.6) fx.dust(at[0], at[1] + 2, 1);
+            if (e.t < GO) return;
+            there = true;
+            sfx.cue('j_thorn_burst');
+            c.shake(2);
+            c.area(x, y, R, 1.45, 0, { stun: 2 });
+          }
+          const sq = 1 - 0.17 * ease.outBack(clamp((e.t - SHUT) / 0.12, 0, 1)) - 0.1 * ease.inQuad(clamp((e.t - D + 0.25) / 0.25, 0, 1));
+          lay(sq);
+          if (!bit && e.t > SHUT) {
             bit = true;
             c.shake(4);
+            leaves(c, x, y, 9);
             fx.dust(x, y + 6, 6);
-            fx.sparks(x, y - 16, -PI / 2, 1.4, 8, 170, 0x8affa0, 0xffffff, 0.25);
           }
           tk -= dt;
           if (tk <= 0) {
             tk = c.tick * 1.5;
             c.area(x, y, R, 0.95 * tk, 0);
           }
-          if (Math.random() < dt * 9) fx.spawn(PK.Mote, x + rand(-R, R), y + rand(-14, 8), rand(-6, 6), rand(-26, -8), 0.7, 0x5ae07a, { c2: 0xffc8e4 });
         },
         floor: (g, e) => {
-          const k = inOut(e, 0.1, 0.25);
-          g.ellipse(x, y + 5, R + 7, (R + 7) * 0.66, 0x07140a, 0.75 * k, true);
-          g.ellipse(x, y + 5, R - 1, (R - 1) * 0.62, 0x1a5a2a, 0.35 * k, true);
-          g.glow(x, y, R * 1.7, 0x3ecf6a, 0.25 * k);
-          jaw(g, e, false);
+          const k = clamp((e.t - GO) / 0.15, 0, 1) * clamp((D - e.t) / 0.2, 0, 1);
+          g.disc(x, y, coil + 5, 0x07140a, 0.45 * k, true);
+          g.glow(x, y, coil * 1.6, 0x3ecf6a, 0.22 * k);
+          // the run along the floor lies under everyone's feet
+          const to = e.t < GO ? lane * ease.inOutSine(e.t / GO) : lane, gone = clamp((e.t - D + OUT) / (OUT * 0.55), 0, 1);
+          if (gone < 1) briar(g, stem, to + (e.t < GO ? 0 : 9), lane * gone);
         },
         over: (g, e) => {
-          jaw(g, e, true);
-          const b = ease.outBack(clamp((e.t - 0.85) / 0.4, 0, 1)), sh = e.t > D - 0.3 ? sin(e.t * 60) * 1.2 : 0;
+          if (e.t < GO) return;
+          const n = stem.pts.length - 1, gone = clamp((e.t - D + OUT * 0.45) / (OUT * 0.45), 0, 1), to = lane + (n + 8 - lane) * ease.outQuad(clamp((e.t - GO) / WIND, 0, 1));
+          briar(g, stem, to, lane + (n - lane) * 0.8 * gone - (gone ? 0 : 0.01));
+          // it flowers where it ends
+          const b = ease.outBack(clamp((e.t - 0.75) / 0.4, 0, 1)), [fx_, fy] = stem.pts[n];
           if (b > 0.05) {
-            rose(g, x + sh, y - 26, 13 * b, seed + sin(e.t * 1.6) * 0.12, 1);
-            g.glow(x, y - 26, 22, 0xff6aa8, 0.35 * b);
+            rose(g, fx_, fy, 9.5 * b + 2.5 * gone, seed + sin(e.t * 1.6) * 0.1, 1);
+            g.glow(fx_, fy, 20, 0xff6aa8, (0.3 + 0.5 * gone) * b);
           }
         },
         end: () => {
-          petals(c, x, y - 20, 22, 1.25);
-          strike(c, x, y - 4, 40, 0xff8ac0, 0.34, 10);
-          fx.light(x, y - 8, 70, 0xff8ac0, 0.8, 0.35);
+          petals(c, x, y - 4, 20, 1.25);
+          leaves(c, x, y, 10, 1.2);
+          strike(c, x, y, 40, 0xff8ac0, 0.34, 8);
+          fx.light(x, y, 70, 0xff8ac0, 0.8, 0.35);
           sfx.cue('j_thorn_bloom');
           c.area(x, y, R + 7, 1.6, 130);
         },
@@ -624,65 +638,64 @@ const thorns: Cast = (c, aim) => {
   );
 };
 
+// The whole forest in one breath: six briars sweep outward the same way round, each throws a branch, and every one
+// of them ends in a curl with a rose at its heart.
 const wrath: Cast = (c) => {
-  const p = c.p, run = c.run, fx = run.fx, x = p.x, y = p.y, L = 132, N = 9, SEG = 18, D = 1.75, hit = new Set<Enemy>(), seed = rand(0, 99);
+  const p = c.p, run = c.run, fx = run.fx, x = p.x, y = p.y, L = 132, N = 6, GROW = 0.55, D = 1.85, hit = new Set<Enemy>(), seed = rand(0, 99), a0 = rand(0, TAU), way = Math.random() < 0.5 ? 1 : -1;
   sfx.cue('j_thorn_wrath');
   c.shake(9);
   fx.dust(x, y + 4, 26);
-  strike(c, x, y, L + 8, 0x5ae88a, 0.55, 16);
-  fx.light(x, y, 150, 0x3ecf6a, 0.9, 0.5);
-  fx.shards(x, y, 22, 0x6a4a34, 0x3a281e, 1.7);
-  petals(c, x, y, 26, 1.6);
-  const roots = Array.from({ length: N }, (_, i) => ({ a: (i / N) * TAU + rand(-0.1, 0.1), len: L * rand(0.86, 1.08), w: rand(11.5, 14.5), i }));
-  /** the root as it lies right now; it writhes while it grows and then tightens */
-  const lie = (r: (typeof roots)[number], t: number) => {
-    const live = 0.5 + 0.5 * Math.exp(-t * 2.4), ca = cos(r.a), sa = sin(r.a), out: [number, number][] = [];
-    for (let q = 0; q <= SEG; q++) {
-      const u = q / SEG, b = (sin(u * 7.5 + r.i * 2 - t * 5) * 0.8 + sin(u * 3 + r.i)) * 17 * Math.sqrt(u) * u * (0.6 + 0.6 * live), d = 4 + r.len * u;
-      out.push([x + ca * d - sa * b, y + 3 + (sa * d + ca * b) * 0.92]);
-    }
-    return out;
-  };
-  const reach = (e: Ent) => ease.outQuad(clamp(e.t / 0.5, 0, 1)) * (1 - ease.inCubic(clamp((e.t - D + 0.32) / 0.32, 0, 1)));
-  const root = (g: Gfx, r: (typeof roots)[number], e: Ent) => {
-    const pts = lie(r, e.t), n = SEG * reach(e), wide = (q: number) => r.w * Math.pow(clamp(1 - q / (SEG + 1.5), 0, 1), 0.8) * clamp((n - q) / 3, 0.15, 1);
-    // hooked thorns first, so they grow out from under the bark
-    for (let q = 2; q < n - 1; q += 2) {
-      const s = (q / 2) % 2 ? 1 : -1, [ax, ay] = pts[q], [bx, by] = pts[q + 1], a = Math.atan2(by - ay, bx - ax), grow = ease.outBack(clamp((n - q) / 5, 0, 1));
-      thorn(g, ax - sin(a) * s * wide(q) * 0.25, ay + cos(a) * s * wide(q) * 0.25, a + s * 1.25, (27 - q * 0.75) * grow, 8 - q * 0.2, -s * 1.1);
-    }
-    for (const [grow, up, col] of [[2.6, 0, INK], [0, 0, 0x102e1e], [-3, -1, 0x1f5a34], [-8.5, -2.6, 0x4aa85a]] as const)
-      for (let q = 0; q < SEG && q < n; q++) {
-        const f = Math.min(1, n - q), [ax, ay] = pts[q], [bx, by] = pts[q + 1], w = wide(q) + grow;
-        if (w > 0.4) g.beam(ax, ay + up, ax + (bx - ax) * f, ay + (by - ay) * f + up, w, col);
-      }
-    const b = ease.outBack(clamp((e.t - 0.42) / 0.3, 0, 1)) * clamp((D - 0.3 - e.t) / 0.12, 0, 1);
-    if (b > 0.05) rose(g, ...pts[SEG], (9 + (r.i % 3) * 2) * b, r.i + sin(e.t * 2 + r.i) * 0.2, 1);
-  };
+  fx.light(x, y, 130, 0x3ecf6a, 0.6, 0.4);
+  leaves(c, x, y, 34, 2);
+  interface Arm { stem: Stem; at: number; r: number }
+  const arms: Arm[] = [];
+  for (let i = 0; i < N; i++) {
+    const a = a0 + (i / N) * TAU, k = 0.94 + 0.12 * hash2(i, seed);
+    // sweeps one way, then thinks better of it and curls up the other
+    const main = runner(x + cos(a) * 9, y + sin(a) * 9, a - way * 0.5, 190 * k, (u) => way * (u < 0.42 ? 0.0145 : 0.0145 - 0.024 * Math.min(1, (u - 0.42) / 0.12)) - way * (u > 0.54 ? 0.145 * Math.pow((u - 0.54) / 0.46, 1.5) : 0));
+    arms.push({ stem: { pts: main, w0: 7.6, w1: 3.2, seed: seed + i * 13, leaf: 12 }, at: 0, r: 10.5 });
+    const q = Math.round(main.length * 0.3), [bx, by] = main[q], [cx, cy] = main[q + 1], b = Math.atan2(cy - by, cx - bx);
+    const twig = runner(bx, by, b + way * 0.55, 98 * k, (u) => way * (0.004 + 0.19 * Math.pow(u, 1.7)));
+    arms.push({ stem: { pts: twig, w0: 4.8, w1: 2.8, seed: seed + i * 13 + 5, leaf: 9 }, at: 0.3, r: 7 });
+  }
   let shed = false;
   c.add(D, {
     upd: (_dt, e) => {
-      if (!shed && e.t > D - 0.42) {
+      if (!shed && e.t > D - 0.4) {
         shed = true;
-        for (const r of roots) petals(c, ...lie(r, e.t)[SEG], 7, 0.8);
+        for (const m of arms) {
+          const [ex, ey] = m.stem.pts[m.stem.pts.length - 1];
+          petals(c, ex, ey, m.at ? 4 : 8, 0.9);
+        }
       }
-      const r = 10 + L * ease.outQuad(clamp(e.t / 0.5, 0, 1));
       if (e.t > 0.55) return;
-      for (const v of c.foes(x, y, r)) {
+      for (const v of c.foes(x, y, 10 + L * ease.outQuad(clamp(e.t / 0.5, 0, 1)))) {
         if (hit.has(v)) continue;
         hit.add(v);
         const d = Math.hypot(v.x - x, v.y - y) || 1;
         c.hit(v, 4.4, ((v.x - x) / d) * 250, ((v.y - y) / d) * 250, { stun: 1 });
-        fx.sparks(v.x, v.y, -PI / 2, 1, 6, 170, 0x8affa0, 0xffffff, 0.3);
+        leaves(c, v.x, v.y, 3);
         sfx.cue('j_thorn_burst');
       }
-      for (const q of roots) if (Math.random() < 0.3) fx.dust(...lie(q, e.t)[Math.min(SEG, Math.floor(SEG * reach(e)))], 1);
     },
     floor: (g, e) => {
-      const k = clamp((D - e.t) / 0.3, 0, 1);
-      cracks(g, x, y, 60, 9, seed, clamp(e.t / 0.15, 0, 1), 0.6 * k, 0x3ecf6a, k);
-      g.glow(x, y, L * reach(e), 0x3ecf6a, 0.24 * k);
-      for (const r of roots) root(g, r, e);
+      const k = clamp((D - e.t) / 0.3, 0, 1), gone = ease.inQuad(clamp((e.t - D + 0.4) / 0.4, 0, 1)), all = ease.outQuad(clamp(e.t / GROW, 0, 1));
+      cracks(g, x, y, 46, 9, seed, clamp(e.t / 0.15, 0, 1), 0.5 * k, 0x3ecf6a, k);
+      g.glow(x, y, L * all, 0x3ecf6a, 0.2 * k);
+      for (const pass of [1, 0])
+        for (const m of arms) {
+          if (m.at > 0 !== !!pass) continue;
+          const n = m.stem.pts.length - 1, u = (all - m.at) / (1 - m.at);
+          if (u > 0) briar(g, m.stem, (n + 8) * u, n * gone);
+          const [tx, ty] = m.stem.pts[Math.round(n * 0.62)];
+          if (!pass && gone < 0.6) tendril(g, tx, ty, Math.atan2(ty - y, tx - x) + way * 0.5, 7, way, (e.t - 0.4) / 0.3 - gone * 2);
+        }
+      for (const [i, m] of arms.entries()) {
+        const b = ease.outBack(clamp((e.t - 0.46 - (i % 4) * 0.045) / 0.28, 0, 1)) * clamp((D - 0.28 - e.t) / 0.12, 0, 1), [ex, ey] = m.stem.pts[m.stem.pts.length - 1];
+        if (b < 0.05) continue;
+        rose(g, ex, ey, m.r * b, i + sin(e.t * 1.5 + i) * 0.12, 1);
+        g.glow(ex, ey, m.r * 2, 0xff6aa8, 0.28 * b);
+      }
     },
   });
 };
