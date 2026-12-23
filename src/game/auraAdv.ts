@@ -81,10 +81,10 @@ export function drawAdvanced(g: Gfx, def: JobDef, x: number, y: number, t: numbe
     }
     case 'j_hunter.1': {
       // the divine archer: one great bow of light arches over him, draws, and looses into the sky
-      const lean = -w.vx * 0.0022, ca = cos(lean), sa = sin(lean), cx = x + wx * 0.8, cy = y - 1 + wy * 0.8 + sin(t * 1.8) * 0.8;
-      const P = (u: number, v: number): [number, number] => [cx + ca * u - sa * v, cy + sa * u + ca * v];
+      const held = w.bow, S = held?.s ?? 1, lean = held ? held.a + PI / 2 : -w.vx * 0.0022, ca = cos(lean), sa = sin(lean), cx = x + wx * 0.8, cy = y - 1 + wy * 0.8 + sin(t * 1.8) * 0.8;
+      const P = (u: number, v: number): [number, number] => [cx + (ca * u - sa * v) * S, cy + (sa * u + ca * v) * S];
       // one breath: draw slowly, hold, let go; the string shivers and the next arrow gathers
-      const q = (t / 2.6) % 1, draw = q < 0.55 ? ease.inOutSine(q / 0.55) : q < 0.7 ? 1 : 0, gone = q < 0.7 ? 0 : (q - 0.7) / 0.3;
+      const q = held ? 0 : (t / 2.6) % 1, draw = held ? held.draw : q < 0.55 ? ease.inOutSine(q / 0.55) : q < 0.7 ? 1 : 0, gone = q < 0.7 ? 0 : (q - 0.7) / 0.3;
       const hum = gone ? sin(gone * 60) * 2.2 * Math.exp(-gone * 7) : 0, flex = draw * 2.6 - (gone ? 1.6 * Math.exp(-gone * 9) : 0);
       g.glow(cx, cy - 8, 34, 0xb8f04a, 0.16 + 0.12 * draw);
       mantle(g, x, y, t, w, [0x2e4a14, 0x5e8e1e, 0xb8e84a, 0xfaffe0], 5, 7, 26, 0.42, 0.7);
@@ -93,7 +93,7 @@ export function drawAdvanced(g: Gfx, def: JobDef, x: number, y: number, t: numbe
         const a = Math.abs(k);
         return P(Math.sign(k) * (a < 0.8 ? a * 31 : 24.8 + 5.4 * sin(((a - 0.8) / 0.2) * 1.5)) * (1 - flex * 0.03), -20 + 21 * Math.pow(Math.min(a, 0.86) / 0.86, 1.9) + flex * a * a - (a > 0.8 ? Math.pow((a - 0.8) / 0.2, 1.5) * 7.5 : 0));
       };
-      const N = 26, wide = (k: number) => 1.5 + 5 * Math.pow(1 - Math.abs(k), 0.8);
+      const N = 26, wide = (k: number) => S * 1.5 + S * 5 * Math.pow(1 - Math.abs(k), 0.8);
       const nock = P(0, -3 + draw * 8 + hum), tipL = limb(-0.86), tipR = limb(0.86);
       for (const T of [tipL, tipR]) {
         g.line(...T, ...nock, 0xe8ffb0, 0.6 + 0.4 * draw);
@@ -103,7 +103,7 @@ export function drawAdvanced(g: Gfx, def: JobDef, x: number, y: number, t: numbe
       for (const [grow, up, col] of [[2.4, 0, 0x16280c], [0, 0, 0x4e8a1c], [-1.8, -0.9, 0xa8e03a], [-3.4, -1.7, 0xf4ffc8]] as const)
         for (let i = -N; i < N; i++) {
           const k = i / N, d = wide(k) + grow, [ax, ay] = limb(k), [bx, by] = limb((i + 1) / N);
-          if (d > 0.3) g.beam(ax, ay + up, bx, by + up, d, col);
+          if (d > 0.3) g.beam(ax + sa * up * -1, ay + ca * up, bx - sa * up, by + ca * up, d, col);
         }
       // bands of gold bind each limb
       for (const k of [-0.62, -0.34, 0.34, 0.62]) {

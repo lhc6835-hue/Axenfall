@@ -71,19 +71,19 @@ export function slash(g: Gfx, ax: number, ay: number, bx: number, by: number, w:
   g.glowLine(ax, ay, bx, by, w * 2 + 4, c, 0.22 * k);
 }
 /** the streaked wake behind a blade swinging round (x, y) */
-export function wake(g: Gfx, x: number, y: number, r0: number, r1: number, head: number, span: number, hot: number, cool: number, k: number) {
+export function wake(g: Gfx, x: number, y: number, r0: number, r1: number, head: number, span: number, hot: number, cool: number, k: number, dir = 1) {
   const X0 = Math.max(Math.floor(x - r1), Math.floor(-g.ox)), X1 = Math.min(Math.ceil(x + r1), g.w - Math.floor(g.ox));
   const Y0 = Math.max(Math.floor(y - r1), Math.floor(-g.oy)), Y1 = Math.min(Math.ceil(y + r1), g.h - Math.floor(g.oy));
   for (let iy = Y0; iy <= Y1; iy++)
     for (let ix = X0; ix <= X1; ix++) {
       const dx = ix + 0.5 - x, dy = iy + 0.5 - y, d = Math.hypot(dx, dy);
       if (d < r0 || d > r1) continue;
-      let q = (head - Math.atan2(dy, dx)) % TAU;
+      let q = ((head - Math.atan2(dy, dx)) * dir) % TAU;
       if (q < 0) q += TAU;
       if (q > span) continue;
       const u = q / span, v = (d - r0) / (r1 - r0);
       // long streaks along the swing, strongest out at the tip
-      const st = tileNoise(d * 5, (head - q) * 9 + d);
+      const st = tileNoise(d * 5, (head * dir - q) * 9 + d);
       const al = (1 - u) * (0.25 + 0.75 * v) * (0.4 + 1.1 * st) * k;
       if (al < 0.05) continue;
       const c = u < 0.08 && v > 0.55 ? 0xffffff : mix(hot, cool, Math.min(1, u * 1.5));

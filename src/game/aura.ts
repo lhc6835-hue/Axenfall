@@ -23,6 +23,8 @@ export interface Pose {
   wing: number;
   /** 0..1 how worked up it is (the berserker's lost health) */
   rage: number;
+  /** the divine archer's bow while a skill holds it: where it points, how far it is drawn, how large it is */
+  bow?: { a: number; draw: number; s: number } | null;
 }
 
 /** faint edge to bright heart */

@@ -2,29 +2,71 @@
 // the base skill it grew out of rather than changing it. Same rule as in jobs.ts: damage only through hit / area.
 import type { Gfx } from '../engine/gfx';
 import { sfx } from '../engine/audio';
-import { TAU, angDiff, clamp, ease, hash2, mix, rand } from '../engine/math';
+import { TAU, clamp, ease, hash2, mix, rand } from '../engine/math';
+import { INK, arrow, brackets, crag, cracks, crescent, front, horn, lava, rays, zone } from './advArt';
 import type { Enemy } from './enemies';
 import { Fuel, flameTongue, tileNoise } from './fire';
 import { PK } from './fx';
 import type { Ent, JobCtl } from './jobs';
-import { liquid, scorched, slash, wake } from './skillArt';
+import { scorched } from './skillArt';
 
 type Cast = (c: JobCtl, aim: number) => void;
 const { cos, sin, PI } = Math;
-const INK = 0x0c0a14;
 
 /** how strongly a thing that lives dur seconds shows: in over `a`, out over `b` */
 const inOut = (e: Ent, a: number, b: number) => clamp(Math.min(e.t / a, (e.dur - e.t) / b), 0, 1);
 
+/** the moment of a blow: torn light over it and one wave under it */
+function strike(c: JobCtl, x: number, y: number, r: number, col: number, dur = 0.38, spikes = 14) {
+  const seed = rand(0, 99);
+  c.add(dur, {
+    floor: (g, e) => {
+      const q = e.t / dur;
+      front(g, x, y, r * (0.25 + 0.75 * ease.outCubic(q)), r * 0.24 * (1 - q * 0.6), col, (1 - q) * 0.95);
+    },
+    over: (g, e) => {
+      const q = e.t / (dur * 0.6);
+      if (q < 1 && spikes) rays(g, x, y, r * (0.7 + 0.5 * ease.outCubic(q)), spikes, seed, col, (1 - q) * 0.95, 0.09 * (1 - q * 0.6));
+    },
+  });
+}
+
 // ---------------- mercenary → bombardier ----------------
-/** a finned bomb, nose along ang */
+/** an explosion: a white heart, a rolling ball, smoke and a burnt mark; only the big ones push a wave out */
+function blast(c: JobCtl, x: number, y: number, r: number, k: number, wave = false) {
+  const fx = c.run.fx, seed = rand(0, 99);
+  fx.flare(x, y, 6 + r * 0.22, 0xffffff, 0.08);
+  fx.light(x, y, r * 2.4, 0xff6a2a, 0.7 * Math.min(1, k + 0.2), 0.35);
+  fx.fireball(x, y, r * 0.85, Fuel.Fire, Math.min(1.25, 0.5 + k * 0.5));
+  // the ball rises as it rolls
+  for (let i = 0; i < 5 * k + 3; i++) fx.flame(x + rand(-r, r) * 0.3, y, rand(-14, 14), -r * rand(2, 4.4), rand(0.35, 0.65), r * rand(0.16, 0.28), Fuel.Fire, { drag: 3.4, heat: 1.1 });
+  fx.sparks(x, y, -PI / 2, 1.5, Math.round(8 + 10 * k), 270, 0xff8a3a, 0xffffff, 0.4);
+  c.later(0.18, () => fx.smoke(x, y - r * 0.4, Math.round(5 + 5 * k), 0x2a2228, 3 + r * 0.1, 1.2));
+  c.scar(x, y, r * 0.75, 0xff5a1a);
+  c.shake(3 + 6 * k);
+  if (wave) strike(c, x, y, r * 1.3, 0xffb060, 0.4, 16);
+  else c.add(0.12, { over: (g, e) => rays(g, x, y, r * 1.15, 9, seed, 0xffb060, 1 - e.t / e.dur, 0.12) });
+}
+/** a finned shell, nose along ang */
 function bomb(g: Gfx, x: number, y: number, ang: number, s: number) {
-  g.quad(x, y, ang, -6 * s, -4 * s, 3 * s, 8 * s, INK);
-  g.quad(x, y, ang, -5.4 * s, -3.2 * s, 2 * s, 6.4 * s, 0xc83a22);
-  g.quad(x, y, ang, -4 * s, -3.4 * s, 8 * s, 6.8 * s, INK);
-  g.quad(x, y, ang, -3.2 * s, -2.5 * s, 6.6 * s, 5 * s, 0x5a5662);
-  g.quad(x, y, ang, -3.2 * s, -2.5 * s, 6.6 * s, 1.6 * s, 0x8a8694);
-  g.quad(x, y, ang, 1 * s, -2.5 * s, 1.5 * s, 5 * s, 0xffd27a);
+  const ca = cos(ang), sa = sin(ang), p = (u: number, v: number) => [x + (ca * u - sa * v) * s, y + (sa * u + ca * v) * s];
+  g.poly([...p(7.4, 0), ...p(3.4, 4.2), ...p(-4.4, 3.4), ...p(-8, 5.4), ...p(-8, -5.4), ...p(-4.4, -3.4), ...p(3.4, -4.2)], INK);
+  g.poly([...p(-4, 0), ...p(-7.2, 4.4), ...p(-7.2, -4.4)], 0xc83a22);
+  g.poly([...p(-4.4, 2.4), ...p(3, 3.2), ...p(6.2, 0), ...p(-4.4, 0)], 0x4a4652);
+  g.poly([...p(-4.4, -2.4), ...p(3, -3.2), ...p(6.2, 0), ...p(-4.4, 0)], 0x8a8694);
+  g.poly([...p(0.2, 3), ...p(2, 3.1), ...p(2, -3.1), ...p(0.2, -3)], 0xffd27a);
+}
+/** a burning trail through the places it has been: at(q) for q from now back to `len` */
+function trail(g: Gfx, at: (back: number) => [number, number], len: number, w: number, k: number) {
+  const n = 9;
+  let [px, py] = at(0);
+  for (let i = 1; i <= n; i++) {
+    const u = i / n, [x, y] = at(u * len);
+    g.beam(px, py, x, y, w * (1 - u) + 0.6, u < 0.2 ? 0xfff0c0 : u < 0.45 ? 0xffa83a : u < 0.7 ? 0xd8481a : 0x5a2a24, k * (1 - u * 0.75));
+    if (u < 0.5) g.glowLine(px, py, x, y, w * 1.6, 0xff7a2a, 0.3 * k * (1 - u));
+    px = x;
+    py = y;
+  }
 }
 /** heat round the body for as long as a cry lasts */
 function fervour(c: JobCtl, dur: number, a: number, b: number) {
@@ -34,53 +76,57 @@ function fervour(c: JobCtl, dur: number, a: number, b: number) {
       if (Math.random() < dt * 26) fx.spawn(PK.Ember, p.x + rand(-10, 10), p.y + 5, rand(-4, 4), rand(-80, -34), 0.6, a, { c2: b });
     },
     floor: (g, e) => {
-      const k = Math.min(1, (e.dur - e.t) * 2);
-      for (let q = 0; q < 2; q++) {
-        const u = (e.t * 1.2 + q / 2) % 1;
-        g.ring(p.x, p.y + 4, 9 + u * 18, 1.6, a, 0.75 * (1 - u) * k, 0.7);
-      }
+      const k = Math.min(1, (e.dur - e.t) * 2), u = (e.t * 0.9) % 1;
+      front(g, p.x, p.y + 2, 8 + u * 20, 9, a, 0.6 * (1 - u) * k);
       g.glow(p.x, p.y, 30, a, 0.3 * k);
     },
   });
 }
 
 const cluster: Cast = (c) => {
-  const p = c.p, fx = c.run.fx, sx = p.x, sy = p.y, [tx, ty] = c.crowd(155, 46), R = 48;
+  const p = c.p, sx = p.x, sy = p.y, [tx, ty] = c.crowd(155, 46), R = 48, T = 0.5;
   sfx.cue('j_merc_pin');
-  c.add(0.5, {
+  c.add(T, {
     floor: (g, e) => {
-      const k = e.t / e.dur;
-      g.disc(tx, ty, R, 0xff4a1a, 0.06 + 0.13 * k, true);
-      g.ring(tx, ty, R, 1, 0xff8a4a, 0.5 + k * 0.5);
-      g.ring(tx, ty, R * (1 - k), 2, 0xffd27a, 0.8);
-      // a sight closes on the spot
-      for (let i = 0; i < 4; i++) {
-        const a = (i * PI) / 2 + (1 - k) * 1.4, r0 = R * 1.25 - k * 12;
-        g.beam(tx + cos(a) * r0, ty + sin(a) * r0, tx + cos(a) * (r0 - 14), ty + sin(a) * (r0 - 14), 2, 0xffd27a, k);
-      }
+      const k = e.t / T;
+      zone(g, tx, ty, R * (0.6 + 0.4 * ease.outCubic(k)), 0xff4a1a, 0xff8a4a, 0.5 + 0.4 * k);
+      brackets(g, tx, ty, R * (1.25 - 0.55 * ease.outCubic(k)), (1 - ease.outCubic(k)) * 1.2, 0xffd27a, Math.min(1, k * 4));
+      g.ellipse(sx + (tx - sx) * k, sy + (ty - sy) * k, 7, 4, 0x000000, 0.45, true);
     },
     over: (g, e) => {
-      const k = e.t / e.dur, h = sin(k * PI) * 58, x = sx + (tx - sx) * k, y = sy + (ty - sy) * k - h, a = Math.atan2(ty - sy - cos(k * PI) * 150, tx - sx);
-      bomb(g, x, y, a, 1.25);
-      g.glow(x - cos(a) * 8, y - sin(a) * 8, 13, 0xff8a3a, 0.9);
-      fx.flame(x - cos(a) * 8, y - sin(a) * 8, -cos(a) * 40, -sin(a) * 40, 0.25, 2.6);
+      const at = (q: number): [number, number] => {
+        const k = clamp((e.t - q) / T, 0, 1);
+        return [sx + (tx - sx) * k, sy + (ty - sy) * k - sin(k * PI) * 66];
+      };
+      const [x, y] = at(0), [bx, by] = at(0.02);
+      trail(g, at, 0.24, 7, 1);
+      bomb(g, x, y, Math.atan2(y - by, x - bx), 1.6);
     },
     end: () => {
-      c.boom(tx, ty, R, 0xff5a1a, 0xffe0a0, 1.2);
+      blast(c, tx, ty, R, 1.1, true);
       sfx.cue('j_merc_boom');
       c.run.hitstop(c.puppet ? 0 : 0.06);
       c.area(tx, ty, R, 3.3, 200);
+      // seven charges are thrown clear and go off one after another, round the clock
+      const turn = rand(0, TAU);
       for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * TAU + rand(-0.25, 0.25), d = rand(32, 62), x = tx + cos(a) * d, y = ty + sin(a) * d * 0.88, dur = 0.34 + i * 0.055;
+        const a = turn + (i / 7) * TAU, d = 50 + (i % 2) * 12, x = tx + cos(a) * d, y = ty + sin(a) * d * 0.88, dur = 0.42 + i * 0.065;
+        const at = (t: number): [number, number] => {
+          const k = clamp(t / dur, 0, 1), m = ease.outQuad(k);
+          return [tx + (x - tx) * m, ty + (y - ty) * m - sin(k * PI) * 40];
+        };
         c.add(dur, {
-          floor: (g, e) => g.ring(x, y, 20 * (1.3 - (0.3 * e.t) / dur), 1, 0xff8a4a, e.t / dur),
+          floor: (g, e) => {
+            const [bx] = at(e.t), m = ease.outQuad(e.t / dur);
+            g.ellipse(bx, ty + (y - ty) * m, 4, 2.4, 0x000000, 0.45, true);
+          },
           over: (g, e) => {
-            const k = e.t / dur, bx = tx + (x - tx) * k, by = ty + (y - ty) * k - sin(k * PI) * 30;
-            bomb(g, bx, by, e.t * 15 + i, 0.62);
-            g.glow(bx, by, 8, 0xff8a3a, 0.7);
+            const [bx, by] = at(e.t), [qx, qy] = at(e.t - 0.02);
+            trail(g, (q) => at(e.t - q), 0.2, 4.4, 1);
+            bomb(g, bx, by, Math.atan2(by - qy, bx - qx), 0.85);
           },
           end: () => {
-            c.boom(x, y, 21, 0xff5a1a, 0xffe0a0, 0.45);
+            blast(c, x, y, 21, 0.4);
             sfx.cue('j_merc_pop');
             c.area(x, y, 21, 1.3, 110);
           },
@@ -91,34 +137,56 @@ const cluster: Cast = (c) => {
 };
 
 const carpet: Cast = (c, aim) => {
-  const p = c.p, ox = p.x, oy = p.y, ca = cos(aim), sa = sin(aim), N = 14;
+  const p = c.p, ox = p.x, oy = p.y, ca = cos(aim), sa = sin(aim), N = 14, LEN = 222, HALF = 34;
+  const at = (u: number, v: number): [number, number] => [ox + ca * u - sa * v, oy + sa * u + ca * v];
   sfx.cue('j_merc_plane');
   c.buff(6, 0, 0.35);
   fervour(c, 6, 0xff6a2a, 0xffd27a);
-  // the shadow of something large and square passes over the ground
-  c.add(1.35, {
+  // one marked lane, its chevrons running the way the bombs will
+  c.add(1.15, {
     floor: (g, e) => {
-      const d = -190 + (e.t / e.dur) * 480, x = ox + ca * d, y = oy + sa * d, a = 0.42 * inOut(e, 0.2, 0.3);
-      for (const [lx, ly, w, h] of [[-34, -6, 72, 12], [-6, -50, 20, 100], [-34, -18, 11, 36], [38, -3, 7, 6]]) g.quad(x, y, aim, lx, ly, w, h, 0x000000, a, 1, true);
+      const k = inOut(e, 0.14, 0.25), L = LEN * ease.outCubic(Math.min(1, e.t / 0.3));
+      g.poly([...at(10, -HALF), ...at(10 + L, -HALF), ...at(10 + L, HALF), ...at(10, HALF)], 0xff3a12, 0.15 * k, true);
+      for (const s of [-1, 1]) {
+        g.beam(...at(10, s * HALF), ...at(10 + L, s * HALF), 2.6, 0xff7a3a, 0.95 * k);
+        g.glowLine(...at(10, s * HALF), ...at(10 + L, s * HALF), 9, 0xff4a1a, 0.4 * k);
+      }
+      for (let i = 0; i < 7; i++) {
+        const u = 10 + ((i * 34 + e.t * 190) % (LEN + 10)), f = clamp(Math.min(u - 10, L - u + 10) / 24, 0, 1) * k * 0.85;
+        if (f > 0) for (const s of [-1, 1]) g.poly([...at(u + 13, 0), ...at(u - 3, s * 19), ...at(u - 11, s * 19), ...at(u + 5, 0)], 0xffb060, f, true);
+      }
+    },
+  });
+  // the shadow of a flying wing, very large, goes over
+  c.add(0.95, {
+    floor: (g, e) => {
+      const d = -210 + (e.t / e.dur) * 620, k = 0.62, P = (u: number, v: number): [number, number] => at(d + u, v);
+      const N0 = P(52, 0), C = P(-16, 0);
+      for (const s of [-1, 1]) {
+        g.tri(...N0, ...P(-46, s * 92), ...P(-26, s * 40), 0x000000, k, true);
+        g.tri(...N0, ...P(-26, s * 40), ...C, 0x000000, k, true);
+        for (const v of [14, 27]) g.glow(...P(-22 - v * 0.2, s * v), 11, 0xff6a2a, 0.8);
+      }
     },
   });
   for (let i = 0; i < N; i++) {
-    const d = 24 + Math.floor(i / 2) * 27 + (i % 2) * 9, side = (i % 2 ? 1 : -1) * 17 + rand(-4, 4), x = ox + ca * d - sa * side, y = oy + sa * d + ca * side;
+    const d = 24 + Math.floor(i / 2) * 28 + (i % 2) * 11, side = (i % 2 ? 1 : -1) * 17 + rand(-3, 3), [x, y] = at(d, side);
     c.later(0.34 + i * 0.05, () =>
-      c.add(0.36, {
+      c.add(0.34, {
         floor: (g, e) => {
           const k = e.t / e.dur;
-          g.disc(x, y, 27, 0xff4a1a, 0.13 * k, true);
-          g.ring(x, y, 27, 1, 0xff8a4a, 0.3 + 0.6 * k);
-          g.ellipse(x, y, 2 + 5 * k, 1.4 + 3 * k, 0x000000, 0.5 * k, true);
+          g.ellipse(x, y, 3 + 6 * k, 2 + 4 * k, 0x000000, 0.55 * k, true);
         },
         over: (g, e) => {
-          const k = ease.inQuad(e.t / e.dur), z = (1 - k) * 170;
-          bomb(g, x - ca * z * 0.3, y - z, Math.atan2(1, ca * 0.3), 1.05);
-          g.glowLine(x - ca * z * 0.3, y - z - 6, x - ca * (z + 30) * 0.3, y - z - 34, 5, 0xffa05a, 0.5);
+          const pos = (q: number): [number, number] => {
+            const z = (1 - ease.inQuad(clamp((e.t - q) / e.dur, 0, 1))) * 175;
+            return [x - ca * z * 0.34, y - z];
+          };
+          trail(g, pos, 0.13, 5, 0.85);
+          bomb(g, ...pos(0), Math.atan2(1, ca * 0.34), 1.35);
         },
         end: () => {
-          c.boom(x, y, 27, 0xff5a1a, 0xffe0a0, 0.6);
+          blast(c, x, y, 27, 0.55);
           sfx.cue('j_merc_pop');
           c.area(x, y, 27, 1.75, 130, { stun: 0.4 });
         },
@@ -128,28 +196,35 @@ const carpet: Cast = (c, aim) => {
 };
 
 // ---------------- mercenary → warlord ----------------
-/** a war flag: a pole and a cloth that ripples in columns */
+/** a war banner hung from a crossbar: gold-edged, forked at the foot, a square crown on it; its pole stands at (x, y) */
 function banner(g: Gfx, x: number, y: number, t: number, H: number, a: number) {
-  g.beam(x, y, x, y - H, 3.4, INK, a);
-  g.line(x, y, x, y - H, 0xd8a03a, a);
-  g.quad(x, y - H - 2, PI / 4, -3, -3, 6, 6, INK, a);
-  g.quad(x, y - H - 2, PI / 4, -2, -2, 4, 4, 0xfff2c0, a);
-  const W = 27, top = -H + 2, tall = 22;
+  const W = 34, tall = 44, top = y - H + 5, x0 = Math.round(x - W / 2);
+  g.beam(x, y, x, y - H - 4, 4.4, INK, a);
+  g.beam(x, y, x, y - H - 4, 2.2, 0x9a6a2a, a);
+  g.line(x - 1, y, x - 1, y - H - 4, 0xe8b85a, a);
   for (let i = 0; i < W; i++) {
-    const u = i / W, f = sin(t * 7 - i * 0.34), dy = Math.round(f * 3.2 * u), cut = i > W - 9 ? Math.abs(tall / 2 - 0) * ((i - (W - 9)) / 9) : 0;
-    const lit = cos(t * 7 - i * 0.34);
-    for (let j = 0; j < tall; j++) {
-      // swallow-tailed: the middle of the free end is cut away
-      if (cut && Math.abs(j - tall / 2) < cut * 0.75) continue;
-      const rim = j < 2 || j >= tall - 2 || i < 2, em = Math.abs(i - 11) + Math.abs(j - tall / 2) < 6, hole = Math.abs(i - 11) + Math.abs(j - tall / 2) < 3;
-      const col = rim || (em && !hole) ? 0xffd45a : 0xb8261e;
-      g.blend(x + 2 + i, y + top + j + dy, mix(col, lit > 0 ? 0xffffff : 0x000000, Math.abs(lit) * 0.2), a);
+    const u = (i + 0.5) / W, m = Math.abs(u - 0.5) * 2, end = tall - (1 - m) * 13;
+    for (let j = 0; j < end; j++) {
+      const v = j / tall, sway = sin(t * 4.2 - v * 5 + u * 1.6), dx = Math.round(sway * 3.4 * v), lit = cos(t * 4.2 - v * 5 + u * 1.6 + u * 5);
+      const px = i, py = j, rim = px < 2 || px >= W - 2 || j > end - 3 || j < 2, in2 = (px === 4 || px === W - 5) && j > 4 && j < end - 5;
+      // the crest: a crown of three blocks over a bar
+      const ex = px - W / 2 + 0.5, ey = j - 17, ax = Math.abs(ex);
+      const crown = (ey >= 4 && ey <= 7 && ax < 8.6) || (ey >= -1 && ey < 4 && ((ax > 5.2 && ax < 8.6) || ax < 1.8)) || (ey >= -4 && ey < -1 && ax < 1.8);
+      const col = rim || in2 ? 0xe8a83a : crown ? 0xffe9a8 : 0xa81e1a;
+      g.blend(x0 + i + dx, top + j, mix(col, lit > 0 ? 0xffd0a0 : 0x1a0408, Math.abs(lit) * (lit > 0 ? 0.2 : 0.42)), a);
     }
   }
+  g.beam(x - W / 2 - 4, top, x + W / 2 + 4, top, 5, INK, a);
+  g.beam(x - W / 2 - 3, top, x + W / 2 + 3, top, 2.6, 0xe8b85a, a);
+  for (const s of [-1, 1]) g.quad(x + s * (W / 2 + 4), top, PI / 4, -2.5, -2.5, 5, 5, 0xffe9a8, a);
+  // spearhead on top
+  g.poly([x - 5, y - H - 3, x, y - H - 17, x + 5, y - H - 3, x, y - H + 1], INK, a);
+  g.poly([x - 3.6, y - H - 3.4, x, y - H - 15, x, y - H - 0.6], 0xffffff, a);
+  g.poly([x + 3.6, y - H - 3.4, x, y - H - 15, x, y - H - 0.6], 0xe8a83a, a);
 }
 
 const standard: Cast = (c) => {
-  const p = c.p, run = c.run, fx = run.fx, m = run.mods, [x, y] = c.crowd(95, 50), R = 64;
+  const p = c.p, run = c.run, fx = run.fx, m = run.mods, [x, y] = c.crowd(95, 50), R = 64, H = 62, seed = rand(0, 99);
   sfx.cue('j_lord_call');
   let on = false, tk = 0.9, beat = 9;
   const lift = (to: boolean) => {
@@ -158,18 +233,17 @@ const standard: Cast = (c) => {
     m.fireRate += to ? 0.4 : -0.4;
   };
   c.add(0.28, {
-    floor: (g, e) => g.ellipse(x, y, 12 * (e.t / e.dur), 6 * (e.t / e.dur), 0x000000, 0.5, true),
+    floor: (g, e) => g.ellipse(x, y, 20 * (e.t / e.dur), 11 * (e.t / e.dur), 0x000000, 0.55, true),
     over: (g, e) => {
-      const z = (1 - ease.inQuad(e.t / e.dur)) * 190;
-      g.beam(x, y - z, x, y - z - 120, 9, 0xffb82a, 0.35);
-      banner(g, x, y - z, 0, 44, 1);
+      const z = (1 - ease.inQuad(e.t / e.dur)) * 210;
+      g.poly([x - 9, y - z - 40, x, y - z - 210, x + 9, y - z - 40], 0xffc84a, 0.5, true);
+      banner(g, x, y - z, 0, H, 1);
     },
     end: () => {
-      fx.ring(x, y, 6, R + 14, 0.4, 0xffe08a, 4);
-      fx.light(x, y, 110, 0xffb82a, 1, 0.4);
+      strike(c, x, y, R + 22, 0xffc84a, 0.45, 18);
+      fx.light(x, y, 120, 0xffb82a, 1, 0.4);
       fx.dust(x, y, 22);
-      fx.shards(x, y, 12, 0xffd45a, 0x8a5a1a, 1.3);
-      fx.sparks(x, y, -PI / 2, 1.3, 22, 260, 0xffc84a, 0xffffff, 0.45);
+      fx.shards(x, y, 14, 0xffd45a, 0x8a5a1a, 1.4);
       c.shake(8);
       run.hitstop(c.puppet ? 0 : 0.06);
       sfx.cue('j_lord_land');
@@ -185,34 +259,24 @@ const standard: Cast = (c) => {
             c.area(x, y, R, 0.95, 60);
             sfx.cue('j_lord_beat');
           }
-          if (Math.random() < dt * 22) {
-            const a = rand(0, TAU);
-            fx.spawn(PK.Mote, x + cos(a) * R, y + sin(a) * R * 0.9, 0, rand(-40, -16), rand(0.5, 0.9), 0xffb82a, { c2: 0xfff2c0 });
+          if (Math.random() < dt * 24) {
+            const a = rand(0, TAU), r = R * rand(0.75, 1);
+            fx.spawn(PK.Ember, x + cos(a) * r, y + sin(a) * r, 0, rand(-55, -22), rand(0.5, 0.95), 0xffa82a, { c2: 0xfff2c0 });
           }
         },
         floor: (g, e) => {
-          const k = inOut(e, 0.25, 0.5), w = ease.outCubic(Math.min(1, beat * 1.6));
-          g.disc(x, y, R, 0xffb82a, 0.08 * k, true);
-          if (w < 1) {
-            g.ring(x, y, R * w - 7, 12, 0xffb82a, 0.24 * (1 - w) * k);
-            g.ring(x, y, R * w, 2, 0xfff2c0, (1 - w) * k);
-          }
-          // the edge of the held ground is marked in blocks
-          for (let i = 0; i < 24; i++) {
-            const a = (i / 24) * TAU + e.t * 0.22, big = i % 3 === 0;
-            g.quad(x + cos(a) * R, y + sin(a) * R, a, -2, big ? -5 : -3, big ? 4 : 2.4, big ? 10 : 6, big ? 0xfff2c0 : 0xffb82a, 0.9 * k);
-          }
-          for (let i = 0; i < 8; i++) {
-            const a = (i / 8) * TAU - e.t * 0.3, b = a + PI / 4;
-            g.line(x + cos(a) * R * 0.6, y + sin(a) * R * 0.6, x + cos(b) * R * 0.6, y + sin(b) * R * 0.6, 0xffb82a, 0.55 * k);
-            g.tri(x + cos(a) * R * 0.86, y + sin(a) * R * 0.86, x + cos(a - 0.09) * R * 0.63, y + sin(a - 0.09) * R * 0.63, x + cos(a + 0.09) * R * 0.63, y + sin(a + 0.09) * R * 0.63, 0xffb82a, 0.4 * k, true);
-          }
-          g.ellipse(x, y + 1, 9, 4, 0x000000, 0.45 * k, true);
-          g.glow(x, y, R * 1.1, 0xffa82a, 0.2 * k);
+          const k = inOut(e, 0.25, 0.5), w = beat * 1.5;
+          zone(g, x, y, R, 0xffa01e, 0xffd868, (0.85 + 0.15 * Math.max(0, 1 - beat * 3)) * k);
+          cracks(g, x, y, 30, 7, seed, 1, 0.75 + 0.25 * Math.max(0, 1 - beat * 2), 0xffb82a, k);
+          // each beat of the drum runs out to the edge
+          if (w < 1) front(g, x, y, R * ease.outQuad(w), 12, 0xffc84a, (1 - w) * 0.95 * k);
+          // light travels round the border
+          for (let i = 0; i < 3; i++) crescent(g, x, y, R + 1, e.t * 1.1 + (i / 3) * TAU, e.t * 1.1 + (i / 3) * TAU + 1.05, 5, 0xffc84a, 0.95 * k, 0xfffbe0);
         },
         over: (g, e) => {
-          banner(g, x, y, e.t, 44, Math.min(1, (e.dur - e.t) * 3));
-          g.glow(x + 12, y - 32, 26, 0xffa82a, 0.3 * inOut(e, 0.1, 0.4));
+          const k = Math.min(1, (e.dur - e.t) * 3);
+          banner(g, x, y, e.t, H, k);
+          g.glow(x, y - 38, 42, 0xffa82a, (0.2 + 0.25 * Math.max(0, 1 - beat * 2.4)) * k);
         },
         end: () => lift(false),
       });
@@ -220,14 +284,29 @@ const standard: Cast = (c) => {
   });
 };
 
+/** one knight of the charge: a square of red and gold behind a lance longer than itself */
+function lancer(g: Gfx, x: number, y: number, a: number, s: number, f: number) {
+  const ca = cos(a), sa = sin(a), p = (u: number, v: number): [number, number] => [x + (ca * u - sa * v) * s, y + (sa * u + ca * v) * s], up = ca >= 0 ? -1 : 1;
+  // lance: butt, guard, long tapering cone
+  g.poly([...p(49, 0), ...p(8, 5.4), ...p(-10, 2.4), ...p(-10, -2.4), ...p(8, -5.4)], INK, f);
+  g.beam(...p(-9, 0), ...p(8, 0), 2.6 * s, 0x9a6a2a, f);
+  g.tri(...p(46, 0), ...p(9, 0), ...p(9, up * 4), 0xfffbe0, f);
+  g.tri(...p(46, 0), ...p(9, 0), ...p(9, -up * 4), 0xd8942a, f);
+  g.quad(x, y, a, -8 * s, -8 * s, 16 * s, 16 * s, INK, f);
+  g.quad(x, y, a, -7 * s, -7 * s, 14 * s, 14 * s, 0xffc84a, f);
+  g.quad(x, y, a, -5.4 * s, -5.4 * s, 10.8 * s, 10.8 * s, 0xa81e1a, f);
+  g.quad(x, y, a, -5.4 * s, (up < 0 ? -5.4 : 2.4) * s, 10.8 * s, 3 * s, 0xe0503a, f);
+  g.quad(x, y, a, -2 * s, -2 * s, 4 * s, 4 * s, 0xffe9a8, f);
+}
+
 const charge: Cast = (c, aim) => {
   const p = c.p, fx = c.run.fx, ca = cos(aim), sa = sin(aim), ox = p.x, oy = p.y, T = 0.95;
   sfx.cue('j_lord_charge');
   c.shake(6);
   c.buff(6, 0.2, 0.35);
   fervour(c, 6, 0xffb82a, 0xfff2c0);
-  for (let i = 0; i < 7; i++) {
-    const side = (i - 3) * 20, lag = Math.abs(i - 3) * 0.05, seen = new Set<Enemy>();
+  for (const i of [0, 6, 1, 5, 2, 4, 3]) {
+    const o = Math.abs(i - 3), side = (i - 3) * 20, lag = o * 0.055, seen = new Set<Enemy>(), size = 1.15 - o * 0.09;
     const at = (t: number): [number, number] => {
       const q = clamp((t - lag) / T, 0, 1), d = -34 + 285 * (q * q * 0.55 + q * 0.45);
       return [ox + ca * d - sa * side, oy + sa * d + ca * side];
@@ -237,167 +316,136 @@ const charge: Cast = (c, aim) => {
       upd: (dt, e) => {
         const [x, y] = at(e.t);
         if (e.t < lag || e.t > T + lag) return;
-        dust += dt * 26;
+        dust += dt * 30;
         if (dust > 1) {
           dust = 0;
-          fx.dust(x - ca * 6, y + 6, 1);
-          fx.sparks(x, y, aim + PI, 0.5, 1, 120, 0xffc84a, 0xffffff, 0.25);
+          fx.dust(x - ca * 8, y + 6, 1);
+          fx.spawn(PK.Ember, x - ca * 10 + rand(-4, 4), y - sa * 10 + rand(-4, 4), -ca * 60, -sa * 60 - 16, rand(0.3, 0.6), 0xffa82a, { c2: 0xfff2c0 });
         }
         for (const v of c.foes(x, y, 12)) {
           if (seen.has(v)) continue;
           seen.add(v);
           c.hit(v, 2.5, ca * 230, sa * 230, { stun: 0.5 });
-          fx.ring(v.x, v.y, 3, 20, 0.22, 0xffe08a, 2);
-          fx.sparks(v.x, v.y, aim, 0.8, 7, 220, 0xffc84a, 0xffffff, 0.3);
+          const vx = v.x, vy = v.y, seed = rand(0, 99);
+          c.add(0.16, { over: (g, e2) => rays(g, vx, vy, 17, 4, seed, 0xffc84a, 1 - e2.t / 0.16, 0.13) });
+          fx.sparks(v.x, v.y, aim, 0.6, 4, 280, 0xffc84a, 0xffffff, 0.3);
           sfx.cue('j_lord_trample');
         }
       },
-      over: (g, e) => {
-        const f = inOut(e, 0.12, 0.25);
-        const [x, y] = at(e.t);
-        for (let q = 5; q > 0; q--) {
-          const [tx, ty] = at(e.t - q * 0.028);
-          g.quad(tx, ty, aim, -6, -6, 12, 12, 0xff9a1a, f * (0.34 - q * 0.055), 1, true);
+      floor: (g, e) => {
+        // a road of light behind each of them, narrowing to nothing
+        const f = inOut(e, 0.1, 0.25), n = 10, L = 0.34;
+        for (let q = 0; q < n; q++) {
+          const [ax, ay] = at(e.t - (q / n) * L), [bx, by] = at(e.t - ((q + 1) / n) * L), w0 = 7.4 * (1 - q / n), w1 = 7.4 * (1 - (q + 1) / n);
+          g.poly([ax - sa * w0, ay + ca * w0, bx - sa * w1, by + ca * w1, bx + sa * w1, by - ca * w1, ax + sa * w0, ay - ca * w0], mix(0xffc84a, 0xc82a1a, q / n), f * 0.75 * (1 - q / n), true);
         }
-        // a flat golden cube behind a levelled lance
-        g.quad(x, y, aim, -7, -7, 14, 14, 0x6a3a08, f);
-        g.quad(x, y, aim, -6, -6, 12, 12, 0xffb82a, f);
-        g.quad(x, y, aim, -6, -6, 12, 3, 0xfff2c0, f);
-        g.quad(x, y, aim, -3, -1, 6, 4, 0xd8861a, f);
-        g.tri(x + ca * 34, y + sa * 34, x + ca * 9 - sa * 4, y + sa * 9 + ca * 4, x + ca * 9 + sa * 4, y + sa * 9 - ca * 4, 0xffe08a, f);
-        g.tri(x + ca * 32, y + sa * 32, x + ca * 10 - sa * 1.4, y + sa * 10 + ca * 1.4, x + ca * 10 + sa * 1.4, y + sa * 10 - ca * 1.4, 0xffffff, f);
-        g.glow(x, y, 24, 0xffa82a, 0.55 * f);
+        const [x, y] = at(e.t), [bx, by] = at(e.t - L);
+        g.glowLine(x, y, bx, by, 13, 0xffa82a, 0.3 * f);
+      },
+      over: (g, e) => {
+        const f = inOut(e, 0.1, 0.2), [x, y] = at(e.t), v = clamp((e.t - lag) / 0.35, 0, 1) * f;
+        lancer(g, x, y, aim, size, f);
+        // one bow wave stands before the whole line, carried by the one who leads it
+        if (i === 3)
+          crescent(g, x - ca * 52, y - sa * 52, 122, aim - 0.95, aim + 0.95, 11, 0xffc84a, 0.85 * v);
+        g.glow(x + ca * 30, y + sa * 30, 24, 0xffa82a, 0.4 * v);
       },
     });
   }
 };
 
 // ---------------- hunter → divine archer ----------------
-/** a great bow of light: limbs, string and the arrow lying on it */
-function lightBow(g: Gfx, x: number, y: number, a: number, r: number, draw: number, k: number) {
-  const ca = cos(a), sa = sin(a), nock = -draw * r * 0.62;
-  let px = 0, py = 0;
-  for (let i = -8; i <= 8; i++) {
-    // the limbs bend back as the string is drawn, and curl forward at the tips
-    const u = i / 8, bx = r * 0.42 * (1 - u * u * (1.25 + draw * 0.35)) + (Math.abs(u) > 0.8 ? (Math.abs(u) - 0.8) * r * 0.9 : 0), by = u * r;
-    const qx = x + ca * bx - sa * by, qy = y + sa * bx + ca * by;
-    if (i > -8) {
-      const w = 4.4 - Math.abs(u) * 2.8;
-      g.beam(px, py, qx, qy, w + 2, 0x6a9a1a, 0.5 * k);
-      g.beam(px, py, qx, qy, w, 0xd8ff6a, k);
-      g.line(px, py, qx, qy, 0xffffff, k);
-      g.glowLine(px, py, qx, qy, 7, 0xb8f04a, 0.3 * k);
-    }
-    px = qx;
-    py = qy;
-  }
-  const end = (s: number): [number, number] => {
-    const bx = r * 0.42 * (1 - 1.25 - draw * 0.35) + 0.2 * r * 0.9, by = s * r;
-    return [x + ca * bx - sa * by, y + sa * bx + ca * by];
-  };
-  const nx = x + ca * nock, ny = y + sa * nock;
-  for (const s of [-1, 1]) g.line(...end(s), nx, ny, 0xfaffe0, 0.9 * k);
-  return [nx, ny] as const;
-}
-function lightArrow(g: Gfx, x: number, y: number, a: number, L: number, w: number, k: number) {
-  const ca = cos(a), sa = sin(a), pt = (u: number, v: number): [number, number] => [x + ca * u - sa * v, y + sa * u + ca * v];
-  g.beam(...pt(-L, 0), ...pt(-w * 2, 0), w * 0.8 + 1.4, 0x9ad02a, 0.6 * k);
-  g.beam(...pt(-L, 0), ...pt(-w * 2, 0), Math.max(1, w * 0.4), 0xffffff, k);
-  g.tri(...pt(0, 0), ...pt(-w * 3.6, w * 1.5), ...pt(-w * 2.4, 0), 0xd8ff6a, k);
-  g.tri(...pt(0, 0), ...pt(-w * 3.6, -w * 1.5), ...pt(-w * 2.4, 0), 0xffffff, k);
-  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) g.beam(...pt(-L + i * w * 1.2, 0), ...pt(-L - w * 1.6 + i * w * 1.2, s * w * 1.5), Math.max(1, w * 0.45), 0xd8ff6a, k);
-  g.glowLine(...pt(-L, 0), ...pt(0, 0), 5 + w * 2, 0xb8f04a, 0.5 * k);
-}
-
 const lightShot: Cast = (c) => {
   const p = c.p, run = c.run, fx = run.fx, T = 0.55;
   sfx.cue('j_bow_draw');
   c.add(T, {
-    upd: () => {
-      // light runs in to the arrowhead
-      const a = p.swordAim, b = rand(0, TAU), d = rand(24, 46), x = p.x + cos(a) * 12, y = p.y + sin(a) * 12;
+    upd: (_dt, e) => {
+      // his own bow swings round to the mark and is drawn
+      const a = p.swordAim, q = e.t / T, b = rand(0, TAU), d = rand(26, 50), x = p.x + cos(a) * 24, y = p.y + sin(a) * 24;
+      c.bow = { a, draw: ease.outCubic(q), s: 1 + 0.5 * ease.outBack(Math.min(1, q * 2.4)) };
       fx.spawn(PK.Mote, x + cos(b) * d, y + sin(b) * d, -cos(b) * d * 3, -sin(b) * d * 3, 0.3, 0xb8f04a, { c2: 0xffffff, drag: 0 });
     },
     floor: (g, e) => {
-      const a = p.swordAim, k = e.t / T;
-      g.beam(p.x + cos(a) * 20, p.y + sin(a) * 20, p.x + cos(a) * 420, p.y + sin(a) * 420, 1 + 9 * k, 0xb8f04a, 0.05 + 0.12 * k);
-      g.line(p.x + cos(a) * 20, p.y + sin(a) * 20, p.x + cos(a) * 420, p.y + sin(a) * 420, 0xfaffe0, 0.3 + 0.4 * k);
-    },
-    over: (g, e) => {
-      const k = ease.outCubic(e.t / T), a = p.swordAim, x = p.x + cos(a) * 11, y = p.y + sin(a) * 11 - 1;
-      const [nx, ny] = lightBow(g, x, y, a, 17 + 13 * k, k, Math.min(1, e.t * 9));
-      const L = 30;
-      lightArrow(g, nx + cos(a) * L, ny + sin(a) * L, a, L, 2.4, k);
-      g.glow(nx + cos(a) * L, ny + sin(a) * L, 12 + 14 * k, 0xd8ff6a, 0.8 * k);
+      // the line of the shot, widening out of nothing
+      const a = p.swordAim, k = e.t / T, ca = cos(a), sa = sin(a), L = 420 * ease.outCubic(k), w = 7 * k;
+      g.poly([p.x, p.y, p.x + ca * L - sa * w, p.y + sa * L + ca * w, p.x + ca * L + sa * w, p.y + sa * L - ca * w], 0xb8f04a, 0.1 + 0.2 * k, true);
+      g.glow(p.x + ca * 30, p.y + sa * 30, 30 + 20 * k, 0xb8f04a, 0.5 * k);
     },
     end: () => {
-      const a = p.swordAim, ca = cos(a), sa = sin(a), x = p.x + ca * 12, y = p.y + sa * 12, L = 440;
+      const a = p.swordAim, ca = cos(a), sa = sin(a), x = p.x + ca * 16, y = p.y + sa * 16, L = 440, seed = rand(0, 99);
+      c.bow = { a, draw: 0, s: 1.5 };
+      c.later(0.3, () => (c.bow = null));
       sfx.cue('j_bow_loose');
       if (!c.puppet) {
         run.camKick(a, 9);
         run.hitstop(0.08);
-        run.flash(0.12, 0xe8ffb0);
+        run.flash(0.1, 0xe8ffb0);
       }
       c.shake(9);
-      fx.flare(x, y, 18, 0xe8ffb0, 0.12);
+      fx.light(x, y, 110, 0xb8f04a, 1, 0.3);
       for (const v of run.enemies) {
         if (v.dead || v.spawnT > 0.2) continue;
         const dx = v.x - x, dy = v.y - y, u = dx * ca + dy * sa;
         if (u < -8 || u > L || Math.abs(-dx * sa + dy * ca) > 13 + v.r) continue;
         c.hit(v, 8, ca * 210, sa * 210, { crit: true, stun: 0.4 });
-        fx.sparks(v.x, v.y, a, 0.5, 10, 300, 0xc8f04a, 0xffffff, 0.35);
-        fx.ring(v.x, v.y, 3, 22, 0.22, 0xe8ffb0, 2);
+        fx.sparks(v.x, v.y, a, 0.4, 12, 340, 0xc8f04a, 0xffffff, 0.35);
       }
-      // the air closes behind it in rings
-      for (let i = 0; i < 6; i++) c.later(i * 0.018, () => fx.ring(x + ca * (30 + i * 52), y + sa * (30 + i * 52), 3, 24 - i * 1.6, 0.3, 0xd8ff6a, 2));
-      c.add(0.7, {
+      const P = (u: number, v: number): [number, number] => [x + ca * u - sa * v, y + sa * u + ca * v];
+      c.add(0.62, {
         over: (g, e) => {
-          const q = e.t / e.dur, w = 17 * Math.pow(1 - q, 1.6), h = 60 + 380 * clamp(e.t / 0.09, 0, 1), ex = x + ca * h, ey = y + sa * h;
-          g.beam(x, y, ex, ey, w + 6, 0x8ad02a, 0.3 * (1 - q));
-          g.beam(x, y, ex, ey, w, 0xd8ff6a, 0.8 * (1 - q));
-          g.beam(x, y, ex, ey, w * 0.5, 0xffffff, 1 - q * q);
-          g.glowLine(x, y, ex, ey, 30, 0xb8f04a, 0.7 * (1 - q));
-          // two ribbons wind round the path it took
-          for (const s of [0, PI]) {
-            let px = 0, py = 0;
-            for (let i = 0; i <= 44; i++) {
-              const u = i * 10, v = sin(u * 0.07 - e.t * 16 + s) * (7 + q * 16), rx = x + ca * u - sa * v, ry = y + sa * u + ca * v;
-              if (i && u < h) g.line(px, py, rx, ry, s ? 0xc8f04a : 0xfaffe0, (1 - q) * 0.9);
-              px = rx;
-              py = ry;
-            }
+          const q = e.t / e.dur, head = 70 + 420 * clamp(e.t / 0.12, 0, 1), k = Math.pow(1 - q, 1.4), tail = 460 * ease.inQuad(clamp((e.t - 0.1) / 0.5, 0, 1));
+          // one long blade of light, broad behind the head and fine where it left the string
+          const mid = tail + (head - tail) * 0.72;
+          for (const [w, col, al] of [[15, 0x7ac81e, 0.5], [9.5, 0xc8f45a, 0.9], [4.6, 0xffffff, 1]] as const) {
+            const h = w * k;
+            g.poly([...P(tail, 0), ...P(mid, h), ...P(head, 0), ...P(mid, -h)], col, al * Math.min(1, k * 1.6), true);
           }
-          if (e.t < 0.12) lightArrow(g, ex, ey, a, 60, 5, 1);
+          g.glowLine(...P(tail, 0), ...P(head, 0), 26, 0xb8f04a, 0.55 * k);
+          if (e.t < 0.16) arrow(g, ...P(head + 8, 0), a, 74, 8, 1);
+          // the air bows out ahead of it, again and again down the line
+          for (let i = 0; i < 4; i++) {
+            const s = (e.t - 0.015 - i * 0.022) / 0.34;
+            if (s <= 0 || s >= 1) continue;
+            const r = (20 + 22 * ease.outCubic(s)) * (1 - i * 0.12);
+            crescent(g, ...P(52 + i * 88 - r, 0), r, a - 1.05, a + 1.05, 6 * (1 - s) + 1, 0xb8f04a, (1 - s) * 0.95);
+          }
+          if (e.t < 0.12) rays(g, x + ca * 12, y + sa * 12, 40, 11, seed, 0xc8f45a, 1 - e.t / 0.12, 0.1);
         },
       });
       for (let i = 0; i < 46; i++) {
         const u = rand(10, L), v = rand(-9, 9);
-        fx.spawn(PK.Mote, x + ca * u - sa * v, y + sa * u + ca * v, -sa * v * 5, ca * v * 5 - 14, rand(0.4, 1), 0xb8f04a, { c2: 0xffffff });
+        fx.spawn(PK.Mote, ...P(u, v), -sa * v * 5 + ca * 40, ca * v * 5 + sa * 40 - 14, rand(0.4, 1), 0xb8f04a, { c2: 0xffffff });
       }
     },
   });
 };
 
 const skyArrows: Cast = (c) => {
-  const p = c.p, run = c.run, fx = run.fx, [cx, cy] = c.crowd(170, 60), R = 66, T = 2.5;
+  const p = c.p, run = c.run, fx = run.fx, [cx, cy] = c.crowd(170, 60), R = 66, T = 2.5, LEAN = -0.24;
   let acc = 0, tk = 0;
   sfx.cue('j_hunt_volley');
-  for (let i = 0; i < 16; i++)
-    c.later(i * 0.014, () => {
-      const x = p.x + rand(-9, 9), l = (cx - x) * 0.16 + rand(-12, 12);
-      fx.tracer(x, p.y - 8, x + l, p.y - 200, 0xd8ff6a, 2, 0.18);
-    });
-  const falls: { x: number; y: number; t: number }[] = [];
+  // a sheaf goes up from the bow
+  c.add(0.34, {
+    upd: () => (c.bow = { a: -PI / 2 + clamp((cx - p.x) * 0.002, -0.4, 0.4), draw: 0, s: 1.25 }),
+    over: (g, e) => {
+      for (let i = 0; i < 7; i++) {
+        const q = (e.t - i * 0.014) / 0.24, a = -PI / 2 + (i - 3) * 0.1 + clamp((cx - p.x) * 0.002, -0.4, 0.4), d = 20 + 260 * ease.inQuad(clamp(q, 0, 1));
+        if (q > 0 && q < 1) arrow(g, p.x + cos(a) * d, p.y - 6 + sin(a) * d, a, 24, 2.6, 1, 46);
+      }
+    },
+    end: () => (c.bow = null),
+  });
+  const falls: { x: number; y: number; t: number; s: number }[] = [];
   c.add(T, {
     upd: (dt, e) => {
       if (e.t < 0.2) return;
-      if (e.t < T - 0.3) acc += dt * 58;
+      if (e.t < T - 0.3) acc += dt * 44;
       while (acc > 1) {
         acc--;
-        const a = rand(0, TAU), r = Math.sqrt(Math.random()) * R;
-        falls.push({ x: cx + cos(a) * r, y: cy + sin(a) * r, t: e.t });
+        const a = rand(0, TAU), r = Math.sqrt(Math.random()) * R * 0.95;
+        falls.push({ x: cx + cos(a) * r, y: cy + sin(a) * r, t: e.t, s: rand(0, 99) });
       }
-      while (falls.length && e.t - falls[0].t > 0.5) falls.shift();
+      while (falls.length && e.t - falls[0].t > 0.62) falls.shift();
       tk -= dt;
       if (tk <= 0) {
         tk = c.tick * 1.2;
@@ -407,64 +455,54 @@ const skyArrows: Cast = (c) => {
     },
     floor: (g, e) => {
       const k = inOut(e, 0.2, 0.2);
-      g.disc(cx, cy, R, 0x8ad02a, 0.13 * k, true);
-      g.ring(cx, cy, R, 1.6, 0xfaffe0, 0.9 * k);
-      g.ring(cx, cy, R * 0.72, 1, 0xc8f04a, 0.6 * k);
-      // compass points turn round the target
-      for (let q = 0; q < 8; q++) {
-        const a = e.t * (q % 2 ? -0.9 : 0.9) + (q / 8) * TAU, r0 = q % 2 ? R * 0.72 : R, s = q % 2 ? 7 : 12;
-        g.tri(cx + cos(a) * (r0 - s), cy + sin(a) * (r0 - s), cx + cos(a - 0.09) * r0, cy + sin(a - 0.09) * r0, cx + cos(a + 0.09) * r0, cy + sin(a + 0.09) * r0, 0xd8ff6a, 0.85 * k);
-      }
+      zone(g, cx, cy, R, 0x8ad02a, 0xe8ffa0, 0.85 * k);
+      for (let i = 0; i < 2; i++) crescent(g, cx, cy, R + 1, -e.t * 1.4 + i * PI, -e.t * 1.4 + i * PI + 1.3, 5, 0xc8f45a, 0.9 * k);
       for (const f of falls) {
-        const q = (e.t - f.t - 0.12) / 0.38;
-        if (q > 0) g.ring(f.x, f.y, 2 + q * 10, 1, 0xfaffe0, 0.8 * (1 - q), 0.6);
+        const q = (e.t - f.t - 0.13) / 0.2;
+        if (q > 0 && q < 1) front(g, f.x, f.y, 3 + 10 * ease.outCubic(q), 6, 0xc8f45a, (1 - q) * 0.8);
       }
     },
     over: (g, e) => {
       for (const f of falls) {
-        const q = (e.t - f.t) / 0.12, k = 1 - clamp((e.t - f.t - 0.12) / 0.38, 0, 1), up = Math.max(0, 1 - q) * 130;
-        lightArrow(g, f.x - up * 0.2, f.y - up, PI / 2 - 0.2, q < 1 ? 30 : 13, 1, k);
-        if (q >= 1 && q < 2) g.glow(f.x, f.y, 9, 0xe8ffb0, 0.6);
+        const q = (e.t - f.t) / 0.13, up = Math.max(0, 1 - q) * 190, k = 1 - clamp((e.t - f.t - 0.3) / 0.32, 0, 1);
+        arrow(g, f.x + sin(LEAN) * up, f.y - up, PI / 2 + LEAN, 24, 2.8, k, q < 1 ? 60 : 0);
+        if (q >= 1 && q < 1.9) rays(g, f.x, f.y, 13, 6, f.s, 0xc8f45a, 1.9 - q, 0.16);
       }
-      // the last one hangs in the sky while it gathers
+      // where the last one will come down, the sky opens
       const w = clamp((e.t - (T - 0.75)) / 0.75, 0, 1);
       if (w > 0) {
-        g.beam(cx, cy - 260, cx, cy, 2 + 12 * w, 0xb8f04a, 0.16 * w);
-        g.line(cx, cy - 260, cx, cy, 0xfaffe0, 0.6 * w);
+        const h = 2 + 15 * w * w;
+        g.poly([cx - h * 1.8, cy - 270, cx + h * 1.8, cy - 270, cx + h, cy, cx - h, cy], 0xb8f04a, 0.3 * w, true);
+        g.glowLine(cx, cy - 260, cx, cy, 14 + 14 * w, 0xb8f04a, 0.4 * w);
       }
     },
     end: () => {
-      c.add(0.13, {
-        over: (g, e) => {
-          const up = (1 - e.t / e.dur) * 240;
-          g.beam(cx, cy - up - 160, cx, cy - up, 22, 0xb8f04a, 0.3);
-          lightArrow(g, cx, cy - up, PI / 2, 96, 9, 1);
-        },
+      c.add(0.12, {
+        over: (g, e) => arrow(g, cx, cy - (1 - e.t / e.dur) * 260, PI / 2, 104, 13, 1, 150),
         end: () => {
+          const seed = rand(0, 99);
           sfx.cue('j_bow_great');
           c.shake(10);
           if (!c.puppet) {
             run.hitstop(0.09);
-            run.flash(0.16, 0xe8ffb0);
+            run.flash(0.12, 0xe8ffb0);
           }
           fx.light(cx, cy, 170, 0xb8f04a, 1, 0.5);
-          for (let i = 0; i < 3; i++) fx.ring(cx, cy, 8, R + 6 + i * 16, 0.35 + i * 0.1, i ? 0xc8f04a : 0xffffff, 4 - i);
+          strike(c, cx, cy, R + 34, 0xc8f45a, 0.5, 20);
           fx.dust(cx, cy, 24);
-          fx.sparks(cx, cy, -PI / 2, 1.5, 34, 320, 0xc8f04a, 0xffffff, 0.5);
+          fx.sparks(cx, cy, -PI / 2, 1.5, 34, 330, 0xc8f04a, 0xffffff, 0.5);
           c.area(cx, cy, R + 4, 3.6, 260, { stun: 1, crit: true });
-          c.add(0.9, {
+          c.add(1.15, {
             floor: (g, e) => {
-              const k = 1 - e.t / e.dur;
-              // the ground splits in rays from where it struck
-              for (let i = 0; i < 12; i++) {
-                const a = (i / 12) * TAU + 0.2, L = R * (0.6 + 0.5 * hash2(i, 5));
-                g.tri(cx + cos(a) * L, cy + sin(a) * L, cx + cos(a + 1.5) * 4, cy + sin(a + 1.5) * 4, cx + cos(a - 1.5) * 4, cy + sin(a - 1.5) * 4, 0xe8ffb0, 0.8 * k);
-              }
+              const k = clamp((e.dur - e.t) * 2, 0, 1);
+              g.ellipse(cx, cy, 15, 9, 0x0a1406, 0.7 * k, true);
+              cracks(g, cx, cy, R * 0.95, 11, seed, clamp(e.t / 0.16, 0, 1), 1 - e.t / e.dur, 0xc8f45a, k);
             },
             over: (g, e) => {
-              const k = clamp((e.dur - e.t) * 2.2, 0, 1), sh = sin(e.t * 80) * 2 * Math.exp(-e.t * 9);
-              g.beam(cx, cy - 200, cx, cy, 34 * k * (1 - e.t), 0xb8f04a, 0.26 * k);
-              lightArrow(g, cx + sh, cy, PI / 2 + sh * 0.01, 96, 9, k);
+              const k = clamp((e.dur - e.t) * 2.6, 0, 1), sh = sin(e.t * 80) * 2.4 * Math.exp(-e.t * 9), b = Math.pow(clamp(1 - e.t / 0.6, 0, 1), 2);
+              if (b > 0) g.poly([cx - 26 * b, cy - 260, cx + 26 * b, cy - 260, cx + 17 * b, cy + 3, cx - 17 * b, cy + 3], 0xc8f45a, 0.55 * b, true);
+              arrow(g, cx + sh * 0.4, cy + 8, PI / 2 + sh * 0.012, 104, 13, k);
+              if (k < 1) for (let i = 0; i < 2; i++) fx.spawn(PK.Mote, cx + rand(-13, 13), cy - rand(0, 104), rand(-12, 12), rand(-50, -10), rand(0.4, 0.8), 0xb8f04a, { c2: 0xffffff });
             },
           });
           for (let i = 0; i < 34; i++) fx.spawn(PK.Mote, cx + rand(-R, R), cy + rand(-R, R) * 0.8, rand(-8, 8), rand(-70, -20), rand(0.6, 1.3), 0xb8f04a, { c2: 0xffffff });
@@ -475,28 +513,21 @@ const skyArrows: Cast = (c) => {
 };
 
 // ---------------- hunter → king of thorns ----------------
-/** one vine along a list of points, thick at the root, thorned on alternate sides */
-function vine(g: Gfx, pts: [number, number][], n: number, w: number, k: number) {
-  for (const [grow, col] of [[2.2, INK], [0, 0x1f6a34]] as const)
-    for (let i = 1; i < n; i++) g.beam(...pts[i - 1], ...pts[i], w * (1 - (i / pts.length) * 0.75) + grow, col, k);
-  for (let i = 1; i < n; i++) {
-    const [ax, ay] = pts[i - 1], [bx, by] = pts[i], d = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / d, ny = (bx - ax) / d, q = w * (1 - (i / pts.length) * 0.75);
-    // light down one side
-    g.line(ax - nx * q * 0.25, ay - ny * q * 0.25, bx - nx * q * 0.25, by - ny * q * 0.25, 0x5ae07a, k);
-    if (i % 2) {
-      const s = i % 4 === 1 ? 1 : -1, r = q * 0.5 + 3;
-      g.tri(bx + nx * s * r, by + ny * s * r, bx + nx * s * q * 0.4 - (nx * 0 + (bx - ax) / d) * 1.7, by + ny * s * q * 0.4 - ((by - ay) / d) * 1.7, bx + nx * s * q * 0.4 + ((bx - ax) / d) * 1.7, by + ny * s * q * 0.4 + ((by - ay) / d) * 1.7, 0xd8ffc0, k);
+/** a flat rose: three rounds of petals, each turned against the last */
+function rose(g: Gfx, x: number, y: number, r: number, rot: number, k: number) {
+  if (r < 1.5) return;
+  if (r > 6)
+    for (let i = 0; i < 3; i++) {
+      const a = rot * 0.4 + (i / 3) * TAU + 0.4, L = r * 1.45;
+      g.poly([x, y, x + cos(a - 0.35) * L * 0.75, y + sin(a - 0.35) * L * 0.75, x + cos(a) * L, y + sin(a) * L, x + cos(a + 0.35) * L * 0.75, y + sin(a + 0.35) * L * 0.75], 0x1f7a3a, k);
     }
-  }
-}
-/** a flat five-petalled flower */
-function flower(g: Gfx, x: number, y: number, r: number, rot: number, k: number) {
-  for (const [R, W, col] of [[1, 0.52, 0xff7ab8], [0.78, 0.36, 0xffc8e4]] as const)
+  for (const [R, off, dark, light] of [[1, 0, 0xc82a6a, 0xff6aa8], [0.68, 0.63, 0xe84a8a, 0xff9ac8], [0.38, 0.2, 0xff8abc, 0xffe0f0]] as const)
     for (let i = 0; i < 5; i++) {
-      const a = rot + (i / 5) * TAU, L = r * R, w = r * W;
-      g.poly([x, y, x + cos(a) * L * 0.55 - sin(a) * w, y + sin(a) * L * 0.55 + cos(a) * w, x + cos(a) * L, y + sin(a) * L, x + cos(a) * L * 0.55 + sin(a) * w, y + sin(a) * L * 0.55 - cos(a) * w], col, k);
+      const a = rot + off + (i / 5) * TAU, L = r * R, w = L * 0.62, p = (u: number, v: number) => [x + cos(a) * u - sin(a) * v, y + sin(a) * u + cos(a) * v];
+      g.poly([x, y, ...p(L * 0.55, w), ...p(L * 0.95, w * 0.5), ...p(L * 0.95, -w * 0.5), ...p(L * 0.55, -w)], dark, k);
+      g.poly([...p(L * 0.2, 0), ...p(L * 0.55, w * 0.7), ...p(L * 0.86, w * 0.3), ...p(L * 0.86, -w * 0.4), ...p(L * 0.55, -w * 0.72)], light, k);
     }
-  g.disc(x, y, Math.max(1, r * 0.22), 0xffe86a, k);
+  g.disc(x, y, Math.max(1, r * 0.16), 0xffe86a, k);
 }
 const petals = (c: JobCtl, x: number, y: number, n: number, v = 1) => {
   for (let i = 0; i < n; i++) {
@@ -504,69 +535,89 @@ const petals = (c: JobCtl, x: number, y: number, n: number, v = 1) => {
     c.run.fx.spawn(PK.Shard, x, y, cos(a) * s, sin(a) * s, rand(0.7, 1.5), i % 3 ? 0xff9acc : 0xffe0f0, { c2: 0xd85a9a, vz: rand(30, 110), g: 150, va: rand(-9, 9), s: rand(2, 3.6), drag: 1.8, z: 4 });
   }
 };
+const THORN = 0x2f8a4a, THORN_D = 0x123a24, TIP = 0xff5a8a;
+/** a thorn of the king: dark wood that ends in a red point */
+function thorn(g: Gfx, x: number, y: number, a: number, len: number, w: number, bend: number) {
+  horn(g, x, y, a, len, w, bend, THORN, THORN_D, 1, 0x9ae88a);
+  if (len < 8) return;
+  // the last third again, in red, along the same curve
+  let px = x, py = y;
+  for (let i = 0; i < 9; i++) {
+    const u = i / 9, b = a + bend * u * u, qx = px + (cos(b) * len) / 9, qy = py + (sin(b) * len) / 9;
+    if (i > 5) g.beam(px, py, qx, qy, Math.max(1, w * Math.pow(1 - u, 0.72) * 0.9), i > 6 ? TIP : 0xa82a5a);
+    px = qx;
+    py = qy;
+  }
+}
 
 const thorns: Cast = (c, aim) => {
-  const p = c.p, fx = c.run.fx, list = c.foes(p.x, p.y, 165), picks: [number, number, Enemy | null][] = [];
-  for (const v of list) {
-    if (picks.length >= 5) break;
-    if (picks.every(([x, y]) => Math.hypot(v.x - x, v.y - y) > 24)) picks.push([v.x, v.y, v]);
+  const p = c.p, fx = c.run.fx, list = c.foes(p.x, p.y, 165), picks: [number, number, Enemy | null][] = [], SPACE = 42;
+  const free = (x: number, y: number) => picks.every(([a, b]) => Math.hypot(x - a, y - b) > SPACE);
+  for (const v of list) if (picks.length < 5 && free(v.x, v.y)) picks.push([v.x, v.y, v]);
+  for (let i = 0; i < 9 && picks.length < 5; i++) {
+    const a = aim + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.55, d = 54 + (i % 3) * 24, x = p.x + cos(a) * d, y = p.y + sin(a) * d;
+    if (free(x, y)) picks.push([x, y, null]);
   }
-  for (let i = picks.length; i < 5; i++) picks.push([p.x + cos(aim + (i - 2) * 0.5) * (50 + (i % 2) * 22), p.y + sin(aim + (i - 2) * 0.5) * (50 + (i % 2) * 22), null]);
   sfx.cue('j_thorn_sow');
   picks.forEach(([x, y, prey], i) =>
     c.later(0.12 + i * 0.07, () => {
       if (prey && !prey.dead) [x, y] = [prey.x, prey.y];
-      const R = 25, D = 2.3, seed = rand(0, 99);
-      let tk = 0;
+      const R = 25, D = 2.3, seed = rand(0, 99), SHUT = 0.24;
+      let tk = 0, bit = false;
       sfx.cue('j_thorn_burst');
       c.shake(3);
-      fx.dust(x, y, 8);
+      fx.dust(x, y + 4, 8);
       fx.shards(x, y, 6, 0x6a4a34, 0x3a281e, 1);
-      c.area(x, y, R, 1.1, 0, { stun: 2 });
-      // tendrils climb around the spot and close over it
-      const arms = Array.from({ length: 6 }, (_, j) => {
-        const a = (j / 6) * TAU + seed, turn = j % 2 ? 1 : -1, out: [number, number][] = [];
-        for (let q = 0; q <= 13; q++) {
-          const u = q / 13, b = a + turn * u * 2.5, r = R * (1 - u * 0.72), up = sin(u * PI * 0.62) * 25;
-          out.push([x + cos(b) * r, y + 4 + sin(b) * r * 0.72 - up]);
+      c.area(x, y, R, 1.45, 0, { stun: 2 });
+      // a jaw of great thorns: it stands open for a blink, then shuts
+      const teeth = Array.from({ length: 7 }, (_, j) => {
+        const a = (j / 7) * TAU + 0.35 + (hash2(j, seed) - 0.5) * 0.25;
+        return { a, x: x + cos(a) * R, y: y + 5 + sin(a) * R * 0.62, len: 44 + 10 * hash2(seed, j) - sin(a) * 6, w: 10.5 + 3 * hash2(j, seed + 2) };
+      }).sort((u, v) => u.y - v.y);
+      const jaw = (g: Gfx, e: Ent, near: boolean) => {
+        const up = e.t < 0.12 ? ease.outCubic(e.t / 0.12) : 1 - ease.inQuad(clamp((e.t - D + 0.22) / 0.22, 0, 1)), s = clamp((e.t - SHUT) / 0.09, 0, 1), sq = s * (1 + 0.05 * sin(e.t * 9));
+        for (const q of teeth) {
+          if (sin(q.a) > 0.05 !== near) continue;
+          const o = cos(q.a);
+          thorn(g, q.x, q.y, -PI / 2 + o * (1.1 - 0.45 * sq), q.len * up, q.w, -o * (0.5 + 1.75 * sq));
         }
-        return { out, back: sin(a) < 0 };
-      });
-      const grown = (e: Ent) => Math.round(14 * (e.t < 0.3 ? ease.outCubic(e.t / 0.3) : 1 - ease.inQuad(clamp((e.t - D + 0.25) / 0.25, 0, 1))));
+      };
       c.add(D, {
-        upd: (dt) => {
+        upd: (dt, e) => {
+          if (!bit && e.t > SHUT + 0.05) {
+            bit = true;
+            c.shake(4);
+            fx.dust(x, y + 6, 6);
+            fx.sparks(x, y - 16, -PI / 2, 1.4, 8, 170, 0x8affa0, 0xffffff, 0.25);
+          }
           tk -= dt;
           if (tk <= 0) {
             tk = c.tick * 1.5;
-            c.area(x, y, R, 0.7 * tk, 0);
+            c.area(x, y, R, 0.95 * tk, 0);
           }
           if (Math.random() < dt * 9) fx.spawn(PK.Mote, x + rand(-R, R), y + rand(-14, 8), rand(-6, 6), rand(-26, -8), 0.7, 0x5ae07a, { c2: 0xffc8e4 });
         },
         floor: (g, e) => {
-          const k = inOut(e, 0.15, 0.3);
-          g.disc(x, y + 3, R + 3, 0x0e2a16, 0.5 * k, true);
-          // roots in the ground round it
-          for (let j = 0; j < 9; j++) {
-            const a = (j / 9) * TAU + seed * 2, L = (R + 8 + 8 * hash2(j, 3)) * Math.min(1, e.t * 5);
-            g.beam(x + cos(a) * 8, y + 3 + sin(a) * 6, x + cos(a + 0.22) * L, y + 3 + sin(a + 0.22) * L * 0.8, 2, 0x2a8a44, 0.9 * k);
-          }
-          g.glow(x, y, R * 1.6, 0x3ecf6a, 0.22 * k);
-          for (const v of arms) if (v.back) vine(g, v.out, grown(e), 5, 1);
+          const k = inOut(e, 0.1, 0.25);
+          g.ellipse(x, y + 5, R + 7, (R + 7) * 0.66, 0x07140a, 0.75 * k, true);
+          g.ellipse(x, y + 5, R - 1, (R - 1) * 0.62, 0x1a5a2a, 0.35 * k, true);
+          g.glow(x, y, R * 1.7, 0x3ecf6a, 0.25 * k);
+          jaw(g, e, false);
         },
         over: (g, e) => {
-          for (const v of arms) if (!v.back) vine(g, v.out, grown(e), 5, 1);
-          const b = ease.outBack(clamp((e.t - 0.9) / 0.5, 0, 1));
-          if (b > 0) {
-            for (let j = 0; j < 3; j++) flower(g, x + cos(seed + j * 2.1) * 13, y - 10 + sin(seed + j * 2.1) * 8, 5 * b, j + e.t * 0.5, 1);
-            flower(g, x, y - 20, 9 * b + (e.t > D - 0.3 ? sin(e.t * 60) : 0), e.t * 0.6, 1);
+          jaw(g, e, true);
+          const b = ease.outBack(clamp((e.t - 0.85) / 0.4, 0, 1)), sh = e.t > D - 0.3 ? sin(e.t * 60) * 1.2 : 0;
+          if (b > 0.05) {
+            rose(g, x + sh, y - 26, 13 * b, seed + sin(e.t * 1.6) * 0.12, 1);
+            g.glow(x, y - 26, 22, 0xff6aa8, 0.35 * b);
           }
         },
         end: () => {
-          petals(c, x, y - 12, 20, 1.2);
-          fx.ring(x, y - 6, 5, 38, 0.35, 0xffc8e4, 3);
+          petals(c, x, y - 20, 22, 1.25);
+          strike(c, x, y - 4, 40, 0xff8ac0, 0.34, 10);
           fx.light(x, y - 8, 70, 0xff8ac0, 0.8, 0.35);
           sfx.cue('j_thorn_bloom');
-          c.area(x, y, R + 7, 1.2, 130);
+          c.area(x, y, R + 7, 1.6, 130);
         },
       });
     }),
@@ -574,39 +625,48 @@ const thorns: Cast = (c, aim) => {
 };
 
 const wrath: Cast = (c) => {
-  const p = c.p, run = c.run, fx = run.fx, x = p.x, y = p.y, L = 132, N = 11, SEG = 15, D = 1.75, hit = new Set<Enemy>();
+  const p = c.p, run = c.run, fx = run.fx, x = p.x, y = p.y, L = 132, N = 9, SEG = 18, D = 1.75, hit = new Set<Enemy>(), seed = rand(0, 99);
   sfx.cue('j_thorn_wrath');
   c.shake(9);
   fx.dust(x, y + 4, 26);
-  fx.ring(x, y, 6, L, 0.55, 0x8affa0, 4);
+  strike(c, x, y, L + 8, 0x5ae88a, 0.55, 16);
   fx.light(x, y, 150, 0x3ecf6a, 0.9, 0.5);
+  fx.shards(x, y, 22, 0x6a4a34, 0x3a281e, 1.7);
   petals(c, x, y, 26, 1.6);
-  const roots = Array.from({ length: N }, (_, i) => {
-    const a = (i / N) * TAU + rand(-0.12, 0.12), len = L * rand(0.82, 1.08), pts: [number, number][] = [];
+  const roots = Array.from({ length: N }, (_, i) => ({ a: (i / N) * TAU + rand(-0.1, 0.1), len: L * rand(0.86, 1.08), w: rand(11.5, 14.5), i }));
+  /** the root as it lies right now; it writhes while it grows and then tightens */
+  const lie = (r: (typeof roots)[number], t: number) => {
+    const live = 0.5 + 0.5 * Math.exp(-t * 2.4), ca = cos(r.a), sa = sin(r.a), out: [number, number][] = [];
     for (let q = 0; q <= SEG; q++) {
-      const u = q / SEG, b = sin(u * 7 + i * 2) * 11 * u;
-      pts.push([x + cos(a) * (6 + len * u) - sin(a) * b, y + 3 + (sin(a) * (6 + len * u) + cos(a) * b) * 0.92]);
+      const u = q / SEG, b = (sin(u * 7.5 + r.i * 2 - t * 5) * 0.8 + sin(u * 3 + r.i)) * 17 * Math.sqrt(u) * u * (0.6 + 0.6 * live), d = 4 + r.len * u;
+      out.push([x + ca * d - sa * b, y + 3 + (sa * d + ca * b) * 0.92]);
     }
-    return { pts, a };
-  });
-  const front = (e: Ent) => ease.outQuad(clamp(e.t / 0.5, 0, 1));
-  /** a thorn as tall as a cube, standing where a root has passed */
-  const spike = (g: Gfx, sx: number, sy: number, h: number, lean: number) => {
-    if (h < 2) return;
-    g.poly([sx - 4.4, sy + 1.5, sx + lean, sy - h - 1.6, sx + 4.4, sy + 1.5], INK);
-    g.poly([sx - 3.4, sy + 1, sx + lean, sy - h, sx, sy + 1], 0x7af08a);
-    g.poly([sx, sy + 1, sx + lean, sy - h, sx + 3.4, sy + 1], 0x1f7a3a);
+    return out;
   };
-  const thornsUp = roots
-    .flatMap((r, i) => [4, 7, 10, 13].map((q) => ({ x: r.pts[q][0] + rand(-3, 3), y: r.pts[q][1] + rand(-2, 2), u: q / SEG, h: rand(15, 25) * (1.12 - (q / SEG) * 0.35), lean: cos(r.a) * 7, i })))
-    .sort((u, v) => u.y - v.y);
-  const tall = (e: Ent, u: number) => {
-    const q = e.t - u * 0.5;
-    return q <= 0 ? 0 : (q < 0.1 ? ease.outCubic(q / 0.1) * 1.2 : q < 0.2 ? 1.2 - 2 * (q - 0.1) : 1) * clamp((D - e.t - (1 - u) * 0.15) / 0.3, 0, 1);
+  const reach = (e: Ent) => ease.outQuad(clamp(e.t / 0.5, 0, 1)) * (1 - ease.inCubic(clamp((e.t - D + 0.32) / 0.32, 0, 1)));
+  const root = (g: Gfx, r: (typeof roots)[number], e: Ent) => {
+    const pts = lie(r, e.t), n = SEG * reach(e), wide = (q: number) => r.w * Math.pow(clamp(1 - q / (SEG + 1.5), 0, 1), 0.8) * clamp((n - q) / 3, 0.15, 1);
+    // hooked thorns first, so they grow out from under the bark
+    for (let q = 2; q < n - 1; q += 2) {
+      const s = (q / 2) % 2 ? 1 : -1, [ax, ay] = pts[q], [bx, by] = pts[q + 1], a = Math.atan2(by - ay, bx - ax), grow = ease.outBack(clamp((n - q) / 5, 0, 1));
+      thorn(g, ax - sin(a) * s * wide(q) * 0.25, ay + cos(a) * s * wide(q) * 0.25, a + s * 1.25, (27 - q * 0.75) * grow, 8 - q * 0.2, -s * 1.1);
+    }
+    for (const [grow, up, col] of [[2.6, 0, INK], [0, 0, 0x102e1e], [-3, -1, 0x1f5a34], [-8.5, -2.6, 0x4aa85a]] as const)
+      for (let q = 0; q < SEG && q < n; q++) {
+        const f = Math.min(1, n - q), [ax, ay] = pts[q], [bx, by] = pts[q + 1], w = wide(q) + grow;
+        if (w > 0.4) g.beam(ax, ay + up, ax + (bx - ax) * f, ay + (by - ay) * f + up, w, col);
+      }
+    const b = ease.outBack(clamp((e.t - 0.42) / 0.3, 0, 1)) * clamp((D - 0.3 - e.t) / 0.12, 0, 1);
+    if (b > 0.05) rose(g, ...pts[SEG], (9 + (r.i % 3) * 2) * b, r.i + sin(e.t * 2 + r.i) * 0.2, 1);
   };
+  let shed = false;
   c.add(D, {
     upd: (_dt, e) => {
-      const r = 10 + L * front(e);
+      if (!shed && e.t > D - 0.42) {
+        shed = true;
+        for (const r of roots) petals(c, ...lie(r, e.t)[SEG], 7, 0.8);
+      }
+      const r = 10 + L * ease.outQuad(clamp(e.t / 0.5, 0, 1));
       if (e.t > 0.55) return;
       for (const v of c.foes(x, y, r)) {
         if (hit.has(v)) continue;
@@ -616,59 +676,60 @@ const wrath: Cast = (c) => {
         fx.sparks(v.x, v.y, -PI / 2, 1, 6, 170, 0x8affa0, 0xffffff, 0.3);
         sfx.cue('j_thorn_burst');
       }
-      if (Math.random() < 0.6) {
-        const a = rand(0, TAU);
-        fx.dust(x + cos(a) * r, y + sin(a) * r * 0.92, 2);
-      }
+      for (const q of roots) if (Math.random() < 0.3) fx.dust(...lie(q, e.t)[Math.min(SEG, Math.floor(SEG * reach(e)))], 1);
     },
     floor: (g, e) => {
-      const f = front(e), k = clamp((D - e.t) / 0.35, 0, 1), n = Math.ceil(f * (SEG + 1));
-      g.disc(x, y, L * f, 0x1a5a2a, 0.14 * k, true);
-      for (const r of roots) vine(g, r.pts, n, 9, k);
-      g.glow(x, y, L * f, 0x3ecf6a, 0.2 * k);
-      for (const s of thornsUp) if (s.y <= p.y + 5) spike(g, s.x, s.y, s.h * tall(e, s.u), s.lean);
+      const k = clamp((D - e.t) / 0.3, 0, 1);
+      cracks(g, x, y, 60, 9, seed, clamp(e.t / 0.15, 0, 1), 0.6 * k, 0x3ecf6a, k);
+      g.glow(x, y, L * reach(e), 0x3ecf6a, 0.24 * k);
+      for (const r of roots) root(g, r, e);
     },
-    over: (g, e) => {
-      for (const s of thornsUp) if (s.y > p.y + 5) spike(g, s.x, s.y, s.h * tall(e, s.u), s.lean);
-      const k = clamp((D - e.t) / 0.3, 0, 1), b = ease.outBack(clamp((e.t - 0.45) / 0.35, 0, 1));
-      if (b > 0) roots.forEach((r, i) => flower(g, r.pts[SEG][0], r.pts[SEG][1] - 3, (6 + (i % 3) * 1.6) * b * k, e.t + i, k));
-    },
-    end: () => roots.forEach((r) => petals(c, ...r.pts[SEG], 5, 0.7)),
   });
 };
 
 // ---------------- ninja → phantom ----------------
-/** a cube of shadow */
-function shade(g: Gfx, x: number, y: number, a: number, k: number) {
-  g.quad(x, y, a, -7.5, -7.5, 15, 15, 0x9a5aff, 0.4 * k, 1, true);
-  g.quad(x, y, a, -6, -6, 12, 12, 0xb07cff, k);
-  g.quad(x, y, a, -5, -5, 10, 10, 0x3a1a78, k);
-  g.quad(x, y, a, -5, -5, 10, 4, 0x5a2ab0, k);
-  g.glow(x, y, 18, 0x9a5aff, 0.4 * k);
+/** a shadow of the ninja: black, edged in violet, its scarf streaming away from (dx, dy) */
+function shade(g: Gfx, x: number, y: number, dx: number, dy: number, t: number, k: number) {
+  const a = Math.atan2(-dy, -dx) || 0, L = 13 + 9 * Math.min(1, Math.hypot(dx, dy));
+  for (const s of [0, 1]) {
+    let px = x, py = y + 2, w = 2.6;
+    for (let i = 1; i <= 6; i++) {
+      const u = i / 6, b = a + (s - 0.5) * 0.5 + sin(t * 13 - i * 0.9 + s * 2) * 0.35 * u, qx = px + (cos(b) * L) / 6, qy = py + (sin(b) * L) / 6, w1 = 2.6 * (1 - u * 0.8);
+      g.beam(px, py, qx, qy, (w + w1) * 0.9, s ? 0x7a3ae0 : 0xb88aff, k);
+      px = qx;
+      py = qy;
+      w = w1;
+    }
+  }
+  g.quad(x, y, 0, -7, -7, 14, 14, INK, k);
+  g.quad(x, y, 0, -6, -6, 12, 12, 0x2c1260, k);
+  g.quad(x, y, 0, -6, -6, 12, 2, 0x8a4ae8, k);
+  g.quad(x, y, 0, -6, -6, 2, 12, 0x5a2ab8, k);
+  g.glow(x, y, 18, 0x8a4aff, 0.3 * k);
 }
 const puffAway = (c: JobCtl, x: number, y: number, n = 7) => {
   for (let q = 0; q < n; q++) c.run.fx.spawn(PK.Smoke, x + rand(-5, 5), y + rand(-5, 5), rand(-34, 34), rand(-36, 10), rand(0.35, 0.75), q % 2 ? 0x3a2070 : 0x1a1034, { s: rand(2.4, 4.6) });
 };
+/** a cut that sweeps round: the arc opens from one end and closes after it */
+function sweep(g: Gfx, x: number, y: number, r: number, a: number, dir: number, w: number, c: number, q: number) {
+  if (q < 0 || q >= 1) return;
+  const h = ease.outCubic(Math.min(1, q * 1.8)), t = ease.inQuad(clamp((q - 0.3) / 0.7, 0, 1)), S = 2.5;
+  crescent(g, x, y, r, a + dir * S * (t - 0.5), a + dir * S * (h - 0.5), w * (1 - q * 0.5), c, Math.min(1, (1 - q) * 1.7));
+}
 
 /** what is left behind by a dash stands a moment and cuts */
 export function husk(c: JobCtl) {
-  const { x, y } = c.p;
-  c.add(0.62, {
+  const { x, y } = c.p, a = rand(0, TAU);
+  c.add(0.66, {
     over: (g, e) => {
-      const k = e.t / e.dur;
-      shade(g, x, y, 0, 1 - k * 0.5);
-      if (k > 0.6) {
-        const q = (k - 0.6) / 0.4;
-        for (let i = 0; i < 3; i++) {
-          const a = i * 1.05 + 0.4, r = 32;
-          slash(g, x - cos(a) * r, y - sin(a) * r, x + cos(a) * r, y + sin(a) * r, 4 * (1 - q), 0x9a5aff, 1 - q);
-        }
-      }
+      if (e.t < 0.46) shade(g, x, y, 0.1, 0, e.t, 1 - clamp((e.t - 0.38) / 0.08, 0, 1));
+      sweep(g, x, y, 32, a, 1, 10, 0x9a5aff, (e.t - 0.36) / 0.24);
+      sweep(g, x, y, 26, a + PI, 1, 9, 0x9a5aff, (e.t - 0.42) / 0.24);
     },
-    end: () => puffAway(c, x, y),
   });
   c.later(0.38, () => {
     sfx.cue('j_shade_cut');
+    puffAway(c, x, y);
     c.area(x, y, 30, 1.7, 110);
   });
 }
@@ -677,7 +738,6 @@ const clones: Cast = (c, aim) => {
   const p = c.p, fx = c.run.fx;
   sfx.cue('j_shade_split');
   puffAway(c, p.x, p.y, 18);
-  fx.ring(p.x, p.y, 5, 40, 0.3, 0x9a5aff, 3);
   const taken = new Set<Enemy>();
   const pick = (x: number, y: number) => {
     const near = c.foes(x, y, 190), v = near.find((q) => !taken.has(q)) ?? near[0];
@@ -685,9 +745,9 @@ const clones: Cast = (c, aim) => {
     return v;
   };
   for (let i = 0; i < 5; i++) {
-    const a0 = aim + ((i - 2) * TAU) / 5, me = { x: p.x, y: p.y, a: 0, cuts: 0, fx: p.x, fy: p.y, tx: p.x + cos(a0) * 34, ty: p.y + sin(a0) * 34, mt: 0 };
+    const a0 = aim + ((i - 2) * TAU) / 5, me = { x: p.x, y: p.y, a: a0, cuts: 0, fx: p.x, fy: p.y, tx: p.x + cos(a0) * 34, ty: p.y + sin(a0) * 34, mt: 0 };
     let prey: Enemy | undefined, gap = 0.22 + i * 0.03;
-    const marks: { ax: number; ay: number; bx: number; by: number; t: number }[] = [];
+    const marks: { x: number; y: number; a: number; d: number; t: number; r: number }[] = [];
     c.add(1.6, {
       upd: (dt, e) => {
         me.mt += dt;
@@ -705,25 +765,25 @@ const clones: Cast = (c, aim) => {
         // each cut carries it out the other side
         const ox = prey ? prey.x : me.x + cos(a0) * 26, oy = prey ? prey.y : me.y + sin(a0) * 26, b = Math.atan2(oy - me.y, ox - me.x) + rand(-0.5, 0.5), far = (prey?.r ?? 5) + 21;
         Object.assign(me, { fx: me.x, fy: me.y, tx: ox + cos(b) * far, ty: oy + sin(b) * far, mt: 0, a: b });
-        marks.push({ ax: ox - cos(b) * 30, ay: oy - sin(b) * 30, bx: ox + cos(b) * 30, by: oy + sin(b) * 30, t: e.t });
+        const last = me.cuts === 5;
+        marks.push({ x: ox - cos(b) * 7, y: oy - sin(b) * 7, a: b, d: me.cuts % 2 ? 1 : -1, t: e.t, r: last ? 31 : 22 });
         sfx.cue('j_shade_cut');
         if (prey) {
-          c.hit(prey, 1.35, cos(b) * 26, sin(b) * 26, { crit: me.cuts === 5 });
+          c.hit(prey, 1.35, cos(b) * 26, sin(b) * 26, { crit: last });
           for (const o of c.foes(ox, oy, 18)) if (o !== prey) c.hit(o, 0.5, 0, 0);
-          fx.sparks(ox, oy, b, 0.6, 5, 200, 0xc8a0ff, 0xffffff, 0.22);
+          fx.sparks(ox, oy, b, 0.4, 3, 220, 0xc8a0ff, 0xffffff, 0.2);
         }
       },
       over: (g, e) => {
-        for (const m of marks) {
-          const q = (e.t - m.t) / 0.24;
-          if (q < 1) slash(g, m.ax, m.ay, m.bx, m.by, 4.4 * (1 - q), 0x9a5aff, 1 - q * q);
+        // the dash is one smear, broad at the body
+        const q = me.mt / 0.2;
+        if (q < 1) {
+          const dx = me.x - me.fx, dy = me.y - me.fy, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d, w = 6.5 * (1 - q);
+          g.poly([me.fx + dx * q * 0.7, me.fy + dy * q * 0.7, me.x + nx * w, me.y + ny * w, me.x - nx * w, me.y - ny * w], 0x5a2ab8, 0.75 * (1 - q), true);
+          g.poly([me.fx + dx * q, me.fy + dy * q, me.x + nx * w * 0.4, me.y + ny * w * 0.4, me.x - nx * w * 0.4, me.y - ny * w * 0.4], 0xd8c0ff, 0.8 * (1 - q), true);
         }
-        const k = clamp(e.t * 8, 0, 1);
-        for (let q = 3; q > 0; q--) {
-          const u = clamp((me.mt - q * 0.022) / 0.11, 0, 1), s = ease.outCubic(u);
-          g.quad(me.fx + (me.tx - me.fx) * s, me.fy + (me.ty - me.fy) * s, 0, -5.5, -5.5, 11, 11, 0x7a3aff, 0.3 - q * 0.07, 1, true);
-        }
-        shade(g, me.x, me.y, sin(me.a) * 0.16, k);
+        for (const m of marks) sweep(g, m.x, m.y, m.r, m.a, m.d, m.r * 0.34, 0x9a5aff, (e.t - m.t) / 0.22);
+        shade(g, me.x, me.y, cos(me.a), sin(me.a), e.t + i, clamp(e.t * 8, 0, 1));
       },
       end: () => puffAway(c, me.x, me.y),
     });
@@ -732,58 +792,48 @@ const clones: Cast = (c, aim) => {
 
 const thousandCuts: Cast = (c, aim) =>
   c.iai(aim, 14, 3.9, (x, y) => {
-    const run = c.run, fx = run.fx;
+    const run = c.run, fx = run.fx, a = rand(0, 1) < 0.5 ? -0.5 : 0.5, ca = cos(a), sa = sin(a);
     c.later(0.16, () => {
       sfx.cue('j_shade_cross');
       c.shake(11);
       if (!c.puppet) {
         run.hitstop(0.12);
-        run.flash(0.2, 0xb890ff);
+        run.flash(0.14, 0xb890ff);
       }
-      fx.light(x, y, 200, 0x9a5aff, 1, 0.5);
-      fx.ring(x, y, 8, 120, 0.5, 0xc8a0ff, 4);
+      fx.light(x, y, 180, 0x8a4aff, 0.8, 0.4);
       c.area(x, y, 105, 2.5, 160, { stun: 0.7, crit: true });
-      c.add(0.7, {
+      // one stroke, and the world slides apart along it
+      c.add(0.85, {
         over: (g, e) => {
-          const q = e.t / e.dur, L = 150 + 26 * ease.outCubic(q), w = 15 * Math.pow(1 - q, 1.5);
-          for (const a of [-0.62, 0.62]) slash(g, x - cos(a) * L, y - sin(a) * L, x + cos(a) * L, y + sin(a) * L, w, 0x8a3aff, 1 - q * q);
-          // finer cuts splinter off the two great ones
-          for (let i = 0; i < 9; i++) {
-            const a = hash2(i, 3) * PI, d = (hash2(i, 9) - 0.5) * 130, l = 40 + 45 * hash2(i, 5), sx = x + d, sy = y + (hash2(i, 13) - 0.5) * 90, k = clamp(1 - Math.abs(q * 1.6 - 0.2 - i * 0.05) * 3, 0, 1);
-            if (k > 0) slash(g, sx - cos(a) * l, sy - sin(a) * l, sx + cos(a) * l, sy + sin(a) * l, 3 * k, 0xa86aff, k);
+          const q = e.t / e.dur, open = Math.min(1, e.t / 0.05) * (1 - ease.inOutCubic(clamp((q - 0.25) / 0.6, 0, 1))), L = 250;
+          g.shear(x, y, L * 0.9, a, 13 * open);
+          const w = 7.5 * open + 1.2 * (1 - q);
+          for (const [h, col, al] of [[w + 2.4, 0x5a1ab8, 0.75], [w, 0x0c0418, 1], [w * 0.4, 0xffffff, 1 - clamp(q * 4 - 0.4, 0, 1)]] as const)
+            if (h > 0.4) g.poly([x - ca * L, y - sa * L, x - sa * h, y + ca * h, x + ca * L, y + sa * L, x + sa * h, y - ca * h], col, al * Math.min(1, (1 - q) * 3), true);
+          for (const s of [-1, 1]) {
+            // lit lips either side of the wound
+            const h = w + 0.8;
+            g.line(x - ca * L, y - sa * L, x - sa * h * s, y + ca * h * s, 0xe8d8ff, clamp((1 - q) * 3 - 0.8, 0, 1));
+            g.line(x - sa * h * s, y + ca * h * s, x + ca * L, y + sa * L, 0xe8d8ff, clamp((1 - q) * 3 - 0.8, 0, 1));
           }
+          g.glowLine(x - ca * L * 0.8, y - sa * L * 0.8, x + ca * L * 0.8, y + sa * L * 0.8, 26, 0x8a4aff, 0.5 * open);
         },
       });
-      for (let i = 0; i < 40; i++) {
-        const a = rand(0, TAU), v = rand(30, 190);
-        fx.spawn(PK.Mote, x + cos(a) * 20, y + sin(a) * 20, cos(a) * v, sin(a) * v, rand(0.4, 0.9), 0x9a5aff, { c2: 0xffffff });
+      for (let i = 0; i < 44; i++) {
+        const u = rand(-1, 1) * 170, s = i % 2 ? 1 : -1, v = rand(20, 110);
+        fx.spawn(PK.Mote, x + ca * u, y + sa * u, -sa * s * v, ca * s * v, rand(0.4, 0.9), 0x9a5aff, { c2: 0xffffff });
       }
     });
   });
 
 // ---------------- ninja → wind demon ----------------
-/** the great shuriken: four hooked blades round an open hub */
+/** the great shuriken: four sickle blades swept back from an open hub */
 function greatStar(g: Gfx, x: number, y: number, R: number, rot: number, k: number) {
-  for (const [s, c0, c1] of [[1.1, INK, INK], [1, 0xd0f0ea, 0x3aa89c]] as const)
-    for (let i = 0; i < 4; i++) {
-      const a = rot + (i * PI) / 2, tip = R * s, hip = R * 0.3 * s + (s > 1 ? 1 : 0);
-      const T = [x + cos(a) * tip, y + sin(a) * tip] as const, A = [x + cos(a + 0.86) * hip * 1.25, y + sin(a + 0.86) * hip * 1.25] as const, B = [x + cos(a - 0.7) * hip, y + sin(a - 0.7) * hip] as const;
-      // light on the leading half of each blade, dark on the trailing one
-      g.tri(...T, ...A, x, y, c0, k);
-      g.tri(...T, ...B, x, y, c1, k);
-      if (s === 1) g.line(...T, ...A, 0xffffff, k);
-    }
-  g.disc(x, y, R * 0.2, INK, k);
-  g.ring(x, y, R * 0.2, 1.4, 0x3fe0cc, k);
+  for (let i = 0; i < 4; i++) horn(g, x + cos(rot + (i * PI) / 2) * R * 0.12, y + sin(rot + (i * PI) / 2) * R * 0.12, rot + (i * PI) / 2 + 0.35, R * 1.02, R * 0.52, -1.25, 0xe8fffa, 0x2a9a90, k, 0xffffff);
+  g.disc(x, y, R * 0.27, INK, k);
+  g.disc(x, y, R * 0.21, 0x3fe0cc, k);
+  g.disc(x, y, R * 0.11, INK, k);
 }
-const gust = (g: Gfx, x: number, y: number, r: number, a: number, span: number, w: number, c: number, k: number) => {
-  // a streak of wind: thick at the head, gone at the tail
-  const n = Math.max(6, Math.round((r * span) / 4));
-  for (let i = 0; i < n; i++) {
-    const u = i / n, b = a - u * span, b2 = a - ((i + 1) / n) * span;
-    g.beam(x + cos(b) * r, y + sin(b) * r, x + cos(b2) * r, y + sin(b2) * r, Math.max(1, w * (1 - u)), c, k * (1 - u * 0.8));
-  }
-};
 
 const demonStar: Cast = (c, aim) => {
   const p = c.p, run = c.run, fx = run.fx, [tx, ty] = c.crowd(170, 50), sx = p.x, sy = p.y, R = 27, OUT = 0.26, GRIND = 1.7;
@@ -792,7 +842,7 @@ const demonStar: Cast = (c, aim) => {
   const a0 = Math.atan2(ty - sy, tx - sx);
   sfx.cue('j_wind_throw');
   if (!c.puppet) run.camKick(aim, 5);
-  const trail: number[] = [], passed = new Set<Enemy>();
+  const past: number[] = [], passed = new Set<Enemy>();
   c.add(3.6, {
     upd: (dt, e) => {
       const spinning = e.t > OUT && e.t < OUT + GRIND;
@@ -819,7 +869,7 @@ const demonStar: Cast = (c, aim) => {
         s.y += (dy / d) * v * dt;
         if (d < 14) {
           e.t = e.dur;
-          fx.ring(p.x, p.y, 4, 26, 0.25, 0x9affee, 2);
+          strike(c, p.x, p.y, 30, 0x5af0dc, 0.25, 8);
         }
       }
       c.sweepShots(s.x, s.y, R);
@@ -835,7 +885,7 @@ const demonStar: Cast = (c, aim) => {
           if (c.area(s.x, s.y, R + 3, 3.4 * tk, -30)) c.shake(2.4);
         }
         const a = rand(0, TAU);
-        fx.sparks(s.x + cos(a) * R, s.y + sin(a) * R, a + PI / 2, 0.3, 2, 240, 0x8affea, 0xffffff, 0.25);
+        fx.sparks(s.x + cos(a) * R, s.y + sin(a) * R, a + PI / 2, 0.25, 2, 260, 0x8affea, 0xffffff, 0.25);
       } else {
         for (const v of c.foes(s.x, s.y, R * 0.8)) {
           if (passed.has(v)) continue;
@@ -843,37 +893,40 @@ const demonStar: Cast = (c, aim) => {
           c.hit(v, 1.6, cos(a0) * 90 * (home ? -1 : 1), sin(a0) * 90 * (home ? -1 : 1));
         }
       }
-      trail.push(s.x, s.y);
-      if (trail.length > 22) trail.splice(0, 2);
+      past.push(s.x, s.y);
+      if (past.length > 20) past.splice(0, 2);
     },
     floor: (g, e) => {
-      g.ellipse(s.x, s.y + 9, R * 0.9, R * 0.6, 0x000000, 0.28, true);
-      if (e.t > OUT && e.t < OUT + GRIND) {
-        const k = clamp(Math.min(e.t - OUT, OUT + GRIND - e.t) * 5, 0, 1);
-        for (let i = 0; i < 5; i++) gust(g, s.x, s.y + 3, R + 8 + i * 5 + sin(e.t * 6 + i) * 3, e.t * (9 - i) + i * 1.9, 1.7, 3, i % 2 ? 0x9affee : 0x3fe0cc, 0.5 * k);
-        g.ring(s.x, s.y + 3, R + 6, 1, 0x3fe0cc, 0.5 * k);
-      }
+      g.ellipse(s.x, s.y + 9, R * 0.95, R * 0.62, 0x000000, 0.34, true);
+      const k = clamp(Math.min(e.t - OUT, OUT + GRIND - e.t) * 5, 0, 1);
+      if (k > 0)
+        for (let i = 0; i < 5; i++) {
+          // sheets of wind thrown off as it grinds, each wider and slower than the last
+          const u = (e.t * 1.7 + i / 5) % 1, a = i * 2.51 + e.t * 7;
+          crescent(g, s.x, s.y, R + 6 + 30 * u, a, a + 1.9 - u * 0.5, 9 * (1 - u) + 2, 0x3fe0cc, 0.8 * sin(u * PI) * k, 0xc8fff6);
+        }
     },
     over: (g, e) => {
-      for (let q = 2; q < trail.length; q += 2) {
-        const u = q / trail.length;
-        g.beam(trail[q - 2], trail[q - 1], trail[q], trail[q + 1], 3 + u * 20, 0x3fe0cc, u * 0.14);
+      const n = past.length / 2;
+      for (let q = 1; q < n; q++) {
+        const u = q / n, ax = past[q * 2 - 2], ay = past[q * 2 - 1], bx = past[q * 2], by = past[q * 2 + 1];
+        if (Math.hypot(bx - ax, by - ay) > 1.5) g.beam(ax, ay, bx, by, u * R * 1.1, 0x3fe0cc, u * 0.3);
       }
       const rot = e.t * 27;
-      wake(g, s.x, s.y, R * 0.35, R * 1.12, rot, 1.4, 0xeafffa, 0x2ab8a8, 0.8);
-      wake(g, s.x, s.y, R * 0.35, R * 1.12, rot + PI, 1.4, 0xeafffa, 0x2ab8a8, 0.8);
+      for (let i = 0; i < 4; i++) crescent(g, s.x, s.y, R * 1.02, rot + (i * PI) / 2 - 1.75, rot + (i * PI) / 2 - 0.35, 8, 0x3fe0cc, 0.75, 0xc8fff6);
       greatStar(g, s.x, s.y, R, rot, 1);
-      g.glow(s.x, s.y, R * 1.7, 0x3fe0cc, 0.4);
+      g.glow(s.x, s.y, R * 1.8, 0x3fe0cc, 0.4);
     },
   });
 };
 
 const twister: Cast = (c) => {
-  const run = c.run, fx = run.fx, p = c.p, [x0, y0] = c.crowd(155, 60), D = 3, R = 88, H = 104, solo = !run.coop;
+  const run = c.run, fx = run.fx, [x0, y0] = c.crowd(155, 60), D = 3, R = 88, H = 122, solo = !run.coop;
   let tk = 0, snd = 0;
   sfx.cue('j_wind_rise');
-  fx.ring(p.x, p.y, 4, 34, 0.3, 0x9affee, 2);
   const at = (e: Ent): [number, number] => [x0 + sin(e.t * 1.7) * 12, y0 + sin(e.t * 2.3) * 7];
+  /** the axis bends as it climbs */
+  const axis = (t: number, u: number) => sin(t * 3.4 - u * 3.6) * 13 * u, wide = (t: number, u: number) => 7 + 40 * Math.pow(u, 1.35) + sin(t * 8 + u * 9) * 2.4 * u;
   c.add(D, {
     upd: (dt, e) => {
       const [x, y] = at(e);
@@ -900,39 +953,49 @@ const twister: Cast = (c) => {
         snd = 0.4;
         sfx.cue('j_wind_cut');
       }
-      // dust and scraps are drawn in and flung round
+      // scraps are drawn in along the ground, and stones thrown out of the top
       if (Math.random() < dt * 60) {
         const a = rand(0, TAU), r = rand(40, R);
         fx.spawn(PK.Mote, x + cos(a) * r, y + sin(a) * r * 0.8, -cos(a) * 90 - sin(a) * 130, -sin(a) * 70 + cos(a) * 100, 0.5, 0x3fe0cc, { c2: 0xffffff, drag: 1 });
       }
-      if (Math.random() < dt * 14) fx.dust(x + rand(-14, 14), y + 4, 2);
+      if (Math.random() < dt * 16) fx.spawn(PK.Shard, x + rand(-10, 10), y, rand(-90, 90), rand(-20, 20), rand(0.7, 1.1), 0x8a84a8, { c2: 0x3a3650, vz: rand(150, 260), g: 300, va: rand(-9, 9), s: rand(2, 4), z: 6, drag: 1 });
+      if (Math.random() < dt * 22) fx.dust(x + rand(-18, 18), y + 5, 2);
     },
     floor: (g, e) => {
       const [x, y] = at(e), k = inOut(e, 0.3, 0.3);
-      g.disc(x, y, R * 0.55, 0x0e3a38, 0.3 * k, true);
+      g.ellipse(x, y + 4, 34, 21, 0x061a1c, 0.6 * k, true);
       for (let i = 0; i < 7; i++) {
-        const r = 22 + i * 10;
-        gust(g, x, y, r, e.t * (7.5 - i * 0.6) + i * 1.3, 1.5, 3.6 - i * 0.3, i % 2 ? 0x9affee : 0x3fe0cc, (0.75 - i * 0.07) * k);
+        // wind pours in towards the foot
+        const u = 1 - ((e.t * 0.95 + i / 7) % 1), a = i * 2.4 - u * 4.2 + e.t * 3;
+        crescent(g, x, y, 14 + (R - 10) * u, a, a + 1.5, 3 + 6 * (1 - u), 0x3fe0cc, 0.75 * sin(u * PI) * k, 0xc8fff6);
       }
-      g.glow(x, y, R, 0x3fe0cc, 0.16 * k);
+      g.glow(x, y, R, 0x3fe0cc, 0.18 * k);
     },
     over: (g, e) => {
-      const [x, y] = at(e), k = inOut(e, 0.35, 0.25), h = H * k;
-      // the funnel, as a stack of flat bands that widen upward, each sliding at its own pace
+      const [x, y] = at(e), k = inOut(e, 0.35, 0.25), h = H * k, t = e.t;
       for (let iy = 0; iy < h; iy++) {
-        const u = iy / H, w = (7 + 34 * Math.pow(u, 1.25)) * (0.9 + 0.1 * sin(e.t * 9 + iy * 0.14)), cx = x + sin(e.t * 4.2 - u * 4) * 9 * u, row = y + 4 - iy;
+        const u = iy / H, w = wide(t, u) * (0.5 + 0.5 * k), cx = x + axis(t, u), row = y + 6 - iy;
         for (let ix = Math.floor(-w); ix <= w; ix++) {
-          const q = ix / w, n = tileNoise(ix * 0.55 + (e.t * 150) / (0.6 + u) + iy * 2.4, iy * 2.1 - e.t * 26), rim = Math.abs(q) > 0.86;
-          const v = n * 1.25 + (rim ? 0.32 : 0) - q * 0.12;
-          if (v < 0.5) continue;
-          g.blend(cx + ix, row, v > 1.02 ? 0xffffff : v > 0.84 ? 0xb8fff2 : v > 0.66 ? 0x4ad8c8 : 0x1a7a74, (v > 0.84 ? 0.9 : 0.6) * (1 - u * 0.35));
-          if ((ix & 1) === 0) g.lit(cx + ix, row, 0x3fe0cc, 0.1);
+          const q = (ix + 0.5) / w;
+          if (q < -1 || q > 1) continue;
+          // bands wind round it and climb: read as one spiral, not as noise
+          // every turn of it sags towards us, so the bands are bows and not stripes
+          const sag = Math.sqrt(1 - q * q) * w * 0.34, lv = iy + sag, top = clamp((h - lv) / 40, 0, 1), uu = lv / H;
+          if (lv < 0) continue;
+          const th = Math.asin(q), n = tileNoise(th * 26 - t * 60, lv * 0.8 + 11), s = 0.5 + 0.5 * sin(th * 0.9 + 46 * Math.pow(uu + 0.1, 0.6) - t * 17 + (n - 0.5) * 1.5), rim = Math.abs(q) > 0.9 ? 0.16 : 0;
+          const v = s + rim + (n - 0.5) * 0.35 - (1 - top) * (0.15 + 1.1 * tileNoise(ix * 1.5 - t * 50, iy * 0.6));
+          if (v < 0.3) {
+            if (top > 0.3 + 0.5 * n) g.blend(cx + ix, row, 0x0f4648, 0.78);
+            continue;
+          }
+          g.blend(cx + ix, row, v > 1.02 ? 0xffffff : v > 0.86 ? 0x9af4e6 : v > 0.58 ? 0x3fc4b6 : 0x1e7f7c, 0.92);
+          if ((ix & 1) === 0) g.lit(cx + ix, row, 0x3fe0cc, 0.12 * v);
         }
       }
-      // blades of wind come round its middle
+      // its mouth throws off long blades of wind
       for (let i = 0; i < 4; i++) {
-        const u = 0.2 + i * 0.2, a = e.t * (13 - i * 1.5) + i * 2, w = 14 + 34 * u, cy = y + 4 - h * u, cx = x + sin(e.t * 4.2 - u * 4) * 9 * u, q = cos(a);
-        if (sin(a) > 0) slash(g, cx + q * w - 13, cy + 4, cx + q * w + 13, cy - 4, 3, 0x3fe0cc, k * sin(a));
+        const u = (t * 1.5 + i / 4) % 1, a = t * 5 + i * 1.9, hy = y + 6 - h * (0.5 + 0.14 * i);
+        crescent(g, x + axis(t, 0.5 + 0.14 * i), hy, wide(t, 0.5 + 0.14 * i) + 5 + 13 * u, a, a + 1.25, 6 * (1 - u) + 1, 0x5af0dc, 0.9 * sin(u * PI) * k);
       }
     },
     end: () => {
@@ -940,11 +1003,17 @@ const twister: Cast = (c) => {
       sfx.cue('j_wind_burst');
       c.shake(8);
       fx.light(x, y, 150, 0x3fe0cc, 0.9, 0.4);
-      for (let i = 0; i < 3; i++) fx.ring(x, y, 8, 60 + i * 20, 0.3 + i * 0.1, i ? 0x3fe0cc : 0xffffff, 4 - i);
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * TAU;
-        fx.crescent(x + cos(a) * 18, y + sin(a) * 18, 38, a - 0.7, a + 0.7, 5, 0x9affee, 0.32);
-      }
+      strike(c, x, y, R + 14, 0x5af0dc, 0.45, 0);
+      // it comes apart into a wheel of blades
+      c.add(0.42, {
+        over: (g, e) => {
+          const q = e.t / e.dur, o = ease.outCubic(q);
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * TAU + o * 1.6;
+            crescent(g, x + cos(a) * 34 * o, y + sin(a) * 34 * o, 34 + 26 * o, a - 0.75, a + 0.75, 13 * (1 - q), 0x5af0dc, 1 - q * q);
+          }
+        },
+      });
       fx.sparks(x, y, 0, PI, 30, 330, 0x8affea, 0xffffff, 0.45);
       c.area(x, y, R, 2, 300, { stun: 0.5 });
     },
@@ -956,7 +1025,6 @@ const twister: Cast = (c) => {
 export function firePillar(c: JobCtl, x: number, y: number, H: number) {
   const fx = c.run.fx, seed = rand(0, 99);
   fx.light(x, y, 60, 0xff6a1e, 0.9, 0.35);
-  fx.ring(x, y, 3, 26, 0.28, 0xffc060, 2);
   fx.sparks(x, y, -PI / 2, 0.6, 9, 260, 0xff9a3a, 0xffffff, 0.45);
   for (let i = 0; i < 9; i++) fx.flame(x + rand(-7, 7), y + rand(-3, 3), rand(-24, 24), rand(-190, -70), rand(0.35, 0.65), rand(3.5, 6), Fuel.Fire, { heat: 1.2, drag: 2.4 });
   c.add(0.65, {
@@ -970,7 +1038,7 @@ export function firePillar(c: JobCtl, x: number, y: number, H: number) {
 }
 
 const hellWhirl: Cast = (c) => {
-  const p = c.p, run = c.run, fx = run.fx, R = 50, D = 2.8;
+  const p = c.p, run = c.run, fx = run.fx, R = 50, D = 2.8, SPIN = 13;
   let tk = 0, snd = 0, fire = 0;
   c.buff(D, 0.3, 0);
   c.add(D, {
@@ -989,41 +1057,41 @@ const hellWhirl: Cast = (c) => {
           c.shake(2.8);
         }
       }
-      const a = e.t * 15;
-      fire += dt * 170;
+      // gouts leave the points of the blades and are carried round before they die
+      fire += dt * 80;
       while (fire > 1) {
         fire--;
-        const b = a - rand(0, 0.4) + (Math.floor(rand(0, 3)) * TAU) / 3, r = R * rand(0.5, 1.05);
-        fx.flame(p.x + cos(b) * r, p.y + sin(b) * r, -sin(b) * 100 + cos(b) * 34, cos(b) * 100 + sin(b) * 34, rand(0.2, 0.42), rand(2.8, 5), Fuel.Fire, { heat: 1.1, drag: 3.6 });
+        const b = e.t * SPIN - 0.5 + (Math.floor(rand(0, 3)) * TAU) / 3, r = R * rand(0.85, 1.08);
+        fx.flame(p.x + cos(b) * r, p.y + sin(b) * r, -sin(b) * 170 + cos(b) * 60, cos(b) * 170 + sin(b) * 60, rand(0.22, 0.42), rand(3, 5), Fuel.Fire, { heat: 1, drag: 4.4 });
       }
-      if (Math.random() < 0.5) fx.spawn(PK.Ember, p.x + cos(a) * R, p.y + sin(a) * R, -sin(a) * 140, cos(a) * 140 - 30, 0.6, 0xff6a1e, { c2: 0xffe48a });
+      if (Math.random() < 0.5) {
+        const b = rand(0, TAU);
+        fx.spawn(PK.Ember, p.x + cos(b) * R, p.y + sin(b) * R, -sin(b) * 140, cos(b) * 140 - 30, 0.6, 0xff6a1e, { c2: 0xffe48a });
+      }
     },
     floor: (g, e) => {
       const k = inOut(e, 0.15, 0.2);
-      scorched(g, p.x, p.y + 2, R * 0.8, 0.9 * k, 0.8 * k, e.t, 0xff5a1a);
-      g.ring(p.x, p.y, R, 2, 0xff8a3a, 0.6 * k);
-      g.glow(p.x, p.y, R * 1.6, 0xff4a1a, 0.42 * k);
-      // tongues stand all round the rim
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * TAU - e.t * 1.3;
-        if (sin(a) < 0) flameTongue(g, p.x + cos(a) * R, p.y + sin(a) * R * 0.92 + 4, 9, 20 * k, e.t, i + 3, Fuel.Fire);
-      }
+      scorched(g, p.x, p.y + 2, R * 1.05, 0.9 * k, 0.85 * k, e.t, 0xff5a1a);
+      g.glow(p.x, p.y, R * 1.7, 0xff4a1a, 0.45 * k);
     },
     over: (g, e) => {
-      const k = inOut(e, 0.15, 0.2), a = e.t * 15, L = R * k;
+      const k = inOut(e, 0.15, 0.2), a = e.t * SPIN, L = (R + 3) * k;
       for (let s = 0; s < 3; s++) {
         const b = a + (s * TAU) / 3;
-        wake(g, p.x, p.y, 10, L, b, 1.75, 0xffe8a0, 0xf0420e, k);
-        // a blade red at the hilt and white at the edge
-        g.quad(p.x, p.y, b, 10, -4, L - 10, 8, INK);
-        g.quad(p.x, p.y, b, 11, -3, L - 13, 6, 0xe8501a);
-        g.quad(p.x, p.y, b, 11, -0.5, L - 13, 3.5, 0xffb838);
-        g.quad(p.x, p.y, b, 11, 1.4, L - 12, 1.6, 0xffffff);
-        g.glow(p.x + cos(b) * L * 0.8, p.y + sin(b) * L * 0.8, 18, 0xff7a1e, 0.4 * k);
+        // the wake is fire itself: laid thick behind the edge and thinning as it is left behind
+        for (let q = 0; q < 13; q++) {
+          // a scythe of flame: as deep as the blade where it starts, a thread at the rim where it ends
+          const u = q / 13, inner = 0.3 + 0.62 * Math.sqrt(u);
+          for (let v = 1; v > inner; v -= 0.13) {
+            const back = u * 1.75 + v * v * 0.34 - 0.06, r = L * v;
+            fx.heat.splat(g, p.x + cos(b - back) * r, p.y + sin(b - back) * r, 7.4 * (1 - u * 0.5), 1.15 * (1 - u * 0.75) * k, Fuel.Fire);
+          }
+        }
       }
-      for (let i = 0; i < 14; i++) {
-        const q = (i / 14) * TAU - e.t * 1.3;
-        if (sin(q) >= 0) flameTongue(g, p.x + cos(q) * R, p.y + sin(q) * R * 0.92 + 4, 9, 20 * k, e.t, i + 3, Fuel.Fire);
+      for (let s = 0; s < 3; s++) {
+        const b = a + (s * TAU) / 3;
+        horn(g, p.x + cos(b) * 7, p.y + sin(b) * 7, b + 0.25, L, 13, -1.0, 0xffffff, 0xffa02a, k, 0xffffff);
+        g.glow(p.x + cos(b - 0.25) * L * 0.8, p.y + sin(b - 0.25) * L * 0.8, 20, 0xff8a2a, 0.5 * k);
       }
     },
     end: () => {
@@ -1031,76 +1099,94 @@ const hellWhirl: Cast = (c) => {
       c.shake(9);
       run.hitstop(c.puppet ? 0 : 0.05);
       c.fireRing(p.x, p.y, 82);
-      fx.ring(p.x, p.y, 8, 92, 0.4, 0xffe48a, 4);
+      strike(c, p.x, p.y, 92, 0xffa84a, 0.42, 14);
       c.area(p.x, p.y, 84, 2.6, 250, { stun: 0.5 });
     },
   });
 };
 
 const eruption: Cast = (c, aim) => {
-  const p = c.p, fx = c.run.fx, ox = p.x, oy = p.y, ca = cos(aim), sa = sin(aim), N = 8;
-  fx.ring(ox, oy, 4, 34, 0.3, 0xffc060, 3);
+  const p = c.p, fx = c.run.fx, ox = p.x, oy = p.y, ca = cos(aim), sa = sin(aim), N = 8, seed = rand(0, 99);
+  strike(c, ox, oy, 42, 0xffa84a, 0.32, 10);
   c.shake(8);
   sfx.cue('j_zerk_smash');
-  const LAVA = [0xb02a0a, 0xd8480e, 0xff8a1e, 0xffe078];
-  for (let i = 0; i < N; i++) {
-    const d = 20 + i * 19, side = (i % 2 ? 1 : -1) * (5 + i * 0.6), x = ox + ca * d - sa * side, y = oy + sa * d + ca * side, R = 15 + i * 0.7, seed = rand(0, 99);
-    c.later(0.08 + i * 0.07, () => {
+  const wells = Array.from({ length: N }, (_, i) => {
+    const d = 20 + i * 19, side = (i % 2 ? 1 : -1) * (3 + i * 0.9) + (hash2(i, seed) - 0.5) * 7;
+    return { x: ox + ca * d - sa * side, y: oy + sa * d + ca * side, R: 15 + i * 0.7, at: 0.08 + i * 0.07, r: 0 };
+  });
+  // the whole rift is one sheet of lava, however many places it broke through
+  c.add(3.9, {
+    floor: (g, e) => {
+      const k = clamp((e.dur - e.t) / 0.6, 0, 1), cool = clamp((e.t - 1.2) / 2.2, 0, 1);
+      for (const w of wells) w.r = e.t < w.at ? 0 : w.R * (0.35 + 0.65 * ease.outCubic(clamp((e.t - w.at) / 0.3, 0, 1))) * (1 - 0.25 * cool);
+      lava(g, wells, e.t, cool, k);
+      for (const w of wells) if (w.r > 1) g.glow(w.x, w.y, w.R * 2, 0xff5a1a, 0.26 * k * (1 - cool * 0.8));
+    },
+  });
+  wells.forEach((w, i) => {
+    const { x, y, R } = w;
+    c.later(w.at, () => {
       let tk = 0.35;
       sfx.cue(i % 2 ? 'j_zerk_split' : 'j_zerk_pillar');
-      firePillar(c, x, y, 52 + i * 4);
+      firePillar(c, x, y, 52 + i * 5);
       fx.shards(x, y, 7, 0x8a5a44, 0x3a2420, 1.4);
       c.shake(5);
       c.area(x, y, 21, 2.9, 110, { stun: 0.8 });
       c.add(3.2, {
-        upd: (dt) => {
+        upd: (dt, e) => {
           tk -= dt;
           if (tk <= 0) {
             tk = c.tick * 2;
             c.area(x, y, R, 1.05 * tk, 0);
           }
-          if (Math.random() < dt * 5) fx.flame(x + rand(-R, R) * 0.7, y + rand(-R, R) * 0.5, rand(-6, 6), rand(-60, -30), rand(0.3, 0.5), rand(2, 3.4), Fuel.Fire, { floor: true });
+          const live = 1 - e.t / e.dur;
+          if (Math.random() < dt * 5 * live) fx.flame(x + rand(-R, R) * 0.6, y + rand(-R, R) * 0.4, rand(-6, 6), rand(-60, -30), rand(0.3, 0.5), rand(2, 3.6), Fuel.Fire, { heat: 1.1 });
+          // gobs spit up out of it now and then
+          if (Math.random() < dt * 2.4 * live) fx.spawn(PK.Shard, x, y, rand(-30, 30), rand(-14, 14), 0.8, 0xffc04a, { c2: 0xf0601a, vz: rand(60, 120), g: 260, s: rand(2, 3.4), z: 2, drag: 1 });
           if (Math.random() < dt * 5) fx.spawn(PK.Ember, x + rand(-R, R) * 0.8, y, rand(-8, 8), rand(-60, -20), rand(0.6, 1), 0xff7a1a, { c2: 0xffe48a });
-        },
-        floor: (g, e) => {
-          // it glows, crusts over from the edge and goes dark
-          const k = inOut(e, 0.2, 0.7), cool = clamp((e.t - 1.7) / 1.5, 0, 1);
-          scorched(g, x, y, R * 1.5, k, k, e.t, 0xff5a1a);
-          liquid(g, x, y, R * (0.4 + 0.6 * ease.outCubic(Math.min(1, e.t * 4))) * (1 - cool * 0.35), seed, e.t * 0.6, k, LAVA.map((q) => mix(q, 0x2a0c0a, cool * 0.6)));
-          g.glow(x, y, R * 1.9, 0xff5a1a, 0.3 * k * (1 - cool * 0.7));
         },
       });
     });
-  }
+  });
 };
 
 // ---------------- berserker → titan ----------------
-/** a slab of rock with one lit face, foot at (x, y) */
-function slab(g: Gfx, x: number, y: number, w: number, h: number, lean: number) {
-  if (h < 2) return;
-  const tx = x + lean, ty = y - h, mx = x + lean * 0.35 + w * 0.15, my = y - h * 0.45;
-  g.poly([x - w - 1, y + 2, x + w + 1, y + 2, x + w * 0.8 + lean * 0.5 + 1, y - h * 0.55, tx + 1.4, ty - 1.6, tx - 1.4, ty - 0.8, x - w * 0.8 + lean * 0.4 - 1, y - h * 0.45], INK);
-  g.poly([x - w, y + 1, mx, y + 1, mx, my, tx, ty, x - w * 0.8 + lean * 0.4, y - h * 0.45], 0xc89a6a);
-  g.poly([mx, y + 1, x + w, y + 1, x + w * 0.8 + lean * 0.5, y - h * 0.55, tx, ty, mx, my], 0x6a4a36);
-  g.line(x - w * 0.8 + lean * 0.4, y - h * 0.45, tx, ty, 0xfff0d2);
-}
-/** the titan's axe: haft along ang, a double head of pale stone */
+/** the titan's axe: a thick haft and two broad crescent blades of pale stone, gold at the socket */
 function greatAxe(g: Gfx, x: number, y: number, a: number, L: number, k: number) {
-  g.quad(x, y, a, 6, -2.5, L - 6, 5, INK, k);
-  g.quad(x, y, a, 7, -1.5, L - 8, 3, 0x9a6a42, k);
-  g.quad(x, y, a, 7, -1.5, L - 8, 1, 0xe0a868, k);
   const ca = cos(a), sa = sin(a), pt = (u: number, v: number): [number, number] => [x + ca * u - sa * v, y + sa * u + ca * v];
-  for (const s of [-1, 1])
-    for (const [o, c0, c1] of [[2, INK, INK], [0, 0xd8b890, 0x9a7452]] as const) {
-      const u0 = L - 25, u1 = L + 1;
-      g.poly([...pt(u0 + 8, 0), ...pt(u0 - 3 - o, s * (17 + o)), ...pt(L - 12, s * (27 + o)), ...pt(u1 + 3 + o, s * (17 + o)), ...pt(u1 - 8, 0)], c0, k);
-      if (!o) {
-        g.poly([...pt(u0 + 8, 0), ...pt(u0 + 1, s * 12), ...pt(L - 12, s * 17), ...pt(u1 - 1, s * 12), ...pt(u1 - 8, 0)], c1, k);
-        g.beam(...pt(u0 - 3, s * 17), ...pt(L - 12, s * 27), 1.6, 0xffffff, k);
-        g.beam(...pt(L - 12, s * 27), ...pt(u1 + 3, s * 17), 1.6, 0xffffff, k);
-      }
+  const lit = ca - sa > 0 ? -1 : 1, H = L - 16;
+  g.quad(x, y, a, 4, -3.4, L - 2, 6.8, INK, k);
+  g.quad(x, y, a, 5, -2.2, L - 5, 4.4, 0x6a4430, k);
+  g.quad(x, y, a, 5, lit < 0 ? -2.2 : 0.8, L - 5, 1.4, 0xc08a58, k);
+  for (let i = 0; i < 4; i++) g.quad(x, y, a, 14 + i * 5, -2.8, 2, 5.6, 0xffc868, k);
+  for (const s of [-1, 1]) {
+    // one blade: narrow at the socket, its sides sweeping out in a curve to a long bowed edge with hooked ends
+    const n = 7, side = (q: number, o: number, e: number): [number, number] => {
+      const t = q / n;
+      return pt(H + e * (5 + 24 * Math.pow(t, 2.3) + o), s * (3 + 23 * t));
+    };
+    const bow = (q: number, o: number): [number, number] => {
+      const t = (q / 10) * 2 - 1;
+      return pt(H + t * (29 + o), s * (26 + (1 - t * t) * 9 + o));
+    };
+    const fill = (o: number, c: number) => {
+      for (let q = 0; q < n; q++) g.poly([...side(q, o, -1), ...side(q + 1, o, -1), ...side(q + 1, o, 1), ...side(q, o, 1)], c, k);
+      for (let q = 0; q < 10; q++) g.poly([...pt(H + ((q / 10) * 2 - 1) * 29, s * 25), ...pt(H + (((q + 1) / 10) * 2 - 1) * 29, s * 25), ...bow(q + 1, o), ...bow(q, o)], c, k);
+    };
+    fill(1.8, INK);
+    fill(0, s === lit ? 0x9a7860 : 0x5e443c);
+    // the ground edge: a bevel and a white line
+    for (let q = 0; q < 10; q++) {
+      g.poly([...bow(q, -5), ...bow(q + 1, -5), ...bow(q + 1, 0), ...bow(q, 0)], s === lit ? 0xffe8c0 : 0xd0a878, k);
+      g.line(...bow(q, -0.4), ...bow(q + 1, -0.4), 0xffffff, k);
     }
-  g.quad(x, y, a, L - 17, -3, 10, 6, 0xfff0d2, k);
+    // gold let into the face
+    g.beam(...pt(H, s * 6), ...pt(H, s * 23), 2.4, 0xffc868, k);
+    for (const e of [-1, 1]) g.beam(...pt(H, s * 13), ...pt(H + e * 9, s * 21), 1.6, 0xffc868, k);
+  }
+  g.quad(x, y, a, H - 6, -5.4, 12, 10.8, INK, k);
+  g.quad(x, y, a, H - 5, -4.4, 10, 8.8, 0xffc868, k);
+  g.quad(x, y, a, H - 2.4, -2.4, 4.8, 4.8, 0xfff8e0, k);
 }
 
 const titanAxe: Cast = (c, aim) => {
@@ -1111,8 +1197,10 @@ const titanAxe: Cast = (c, aim) => {
   const pose = (t: number) => {
     let i = 0;
     while (i < 2 && t > blows[i].at + blows[i].d + 0.05) i++;
-    const b = blows[i], q = clamp((t - b.at) / b.d, 0, 1), k = q * q * (3 - 2 * q);
-    return { i, k, q, a: aim + b.from + (b.to - b.from) * k, dir: Math.sign(b.to - b.from) };
+    // drawn back a little before each blow, carried a little past after it
+    const b = blows[i], q = clamp((t - b.at) / b.d, 0, 1), dir = Math.sign(b.to - b.from), pre = t < b.at ? sin(clamp(1 - (b.at - t) / 0.1, 0, 1) * PI) * 0.35 : 0, post = q >= 1 ? 0.16 * (1 - Math.exp(-(t - b.at - b.d) * 14)) : 0;
+    const k = q < 0.5 ? 4 * q * q * q : 1 - Math.pow(2 - 2 * q, 3) / 2;
+    return { i, k, q, a: aim + b.from + (b.to - b.from) * k - dir * pre + dir * post, dir, since: t - b.at - b.d };
   };
   c.add(T, {
     upd: (_dt, e) => {
@@ -1122,6 +1210,7 @@ const titanAxe: Cast = (c, aim) => {
         begun[s.i] = true;
         sfx.cue('j_titan_swing', 1, s.i === 2 ? 0.85 : 1);
         aim = s.i < 2 ? aim : p.swordAim;
+        if (s.i === 2) c.later(b.d * 0.6, () => strike(c, p.x, p.y, R + 14, 0xffd090, 0.4, 0));
       }
       c.sweepShots(p.x, p.y, R);
       for (const v of c.foes(p.x, p.y, R)) {
@@ -1133,7 +1222,7 @@ const titanAxe: Cast = (c, aim) => {
         done[s.i].add(v);
         const last = s.i === 2;
         c.hit(v, b.mul, cos(a) * (last ? 330 : 190), sin(a) * (last ? 330 : 190), { stun: last ? 1 : 0.4, crit: last });
-        fx.sparks(v.x, v.y, a, 0.9, 9, 250, 0xffd8a0, 0xffffff, 0.35);
+        fx.sparks(v.x, v.y, a, 0.7, 9, 280, 0xffd8a0, 0xffffff, 0.35);
         fx.shards(v.x, v.y, 3, 0xc89a6a, 0x5a4030, 1.1);
         c.shake(last ? 9 : 5);
         sfx.cue('j_titan_hit');
@@ -1142,27 +1231,22 @@ const titanAxe: Cast = (c, aim) => {
       fx.dust(p.x + cos(s.a) * (R - 8), p.y + sin(s.a) * (R - 8), 2);
     },
     floor: (g, e) => {
-      const k = inOut(e, 0.1, 0.2);
-      g.ring(p.x, p.y, R, 1, 0xe0a868, 0.5 * k);
+      const s = pose(e.t), k = inOut(e, 0.1, 0.2);
+      g.ellipse(p.x + cos(s.a) * (R - 16), p.y + sin(s.a) * (R - 16) + 9, 26, 17, 0x000000, 0.3 * k, true);
       g.glow(p.x, p.y, R, 0xe0a868, 0.2 * k);
     },
     over: (g, e) => {
-      const s = pose(e.t), f = inOut(e, 0.1, 0.18), rev = s.dir < 0;
-      if (s.q > 0 && s.q < 1.0001) {
-        const span = Math.min(2.6, Math.abs(blows[s.i].to - blows[s.i].from) * s.k), fade = s.q < 1 ? 1 : 0;
-        if (!rev) wake(g, p.x, p.y, 22, R + 4, s.a, span, 0xfff0d2, 0xb87a42, fade);
-        else {
-          // the same streaks, mirrored for the backswing
-          const n = 64;
-          for (let i = 0; i < n; i++) {
-            const u = i / n, b = s.a + u * span, b2 = s.a + ((i + 1) / n) * span;
-            for (const [r0, r1, col, al] of [[24, 48, 0xb87a42, 0.3], [48, 70, 0xe0a868, 0.45], [70, R + 4, 0xfff0d2, 0.75]] as const)
-              g.poly([p.x + cos(b) * r0, p.y + sin(b) * r0, p.x + cos(b) * r1, p.y + sin(b) * r1, p.x + cos(b2) * r1, p.y + sin(b2) * r1, p.x + cos(b2) * r0, p.y + sin(b2) * r0], col, al * (1 - u) * fade, true);
-          }
+      const s = pose(e.t), f = inOut(e, 0.1, 0.18), b = blows[s.i];
+      if (s.q > 0) {
+        const fade = s.q < 1 ? 1 : clamp(1 - s.since / 0.12, 0, 1), sp = Math.min(2.9, Math.abs(b.to - b.from) * s.k);
+        if (fade > 0 && sp > 0.05) {
+          crescent(g, p.x, p.y, R + 11, s.a - s.dir * sp * 0.85, s.a, 40, 0x8a5a34, 0.4 * fade, 0xc89a64);
+          // and the edge itself leaves one clean line of light
+          crescent(g, p.x, p.y, R + 12, s.a - s.dir * sp, s.a, 13, 0xffc878, 0.9 * fade);
         }
       }
       greatAxe(g, p.x, p.y, s.a, R - 4, f);
-      g.glow(p.x + cos(s.a) * (R - 14), p.y + sin(s.a) * (R - 14), 30, 0xffc888, 0.35 * f);
+      g.glow(p.x + cos(s.a) * (R - 14), p.y + sin(s.a) * (R - 14), 34, 0xffc888, 0.35 * f);
     },
   });
 };
@@ -1186,62 +1270,50 @@ const crustfall: Cast = (c) => {
     },
     floor: (g, e) => {
       const k = e.t / T;
-      for (let i = 1; i <= 3; i++) g.ring(tx, ty, i * 31, 1.4, 0xe0a868, clamp(k * 3 - i * 0.5, 0, 0.85));
-      g.disc(tx, ty, 93 * k, 0xe0a868, 0.1, true);
-      g.ellipse(tx, ty, 8 + 18 * k, 5 + 12 * k, 0x000000, 0.42 * k, true);
+      zone(g, tx, ty, 93 * ease.outCubic(Math.min(1, k * 1.4)), 0xe0a050, 0xffd8a0, 0.35 + 0.4 * k);
+      g.ellipse(tx, ty, 8 + 24 * k, 5 + 16 * k, 0x000000, 0.55 * k, true);
     },
     over: (g, e) => {
       // the axe goes up with it and comes down first
-      const k = e.t / T, a = k < 0.78 ? -PI / 2 + 0.5 * sin(k * 4) : -PI / 2 + ease.inQuad((k - 0.78) / 0.22) * PI;
-      greatAxe(g, p.x, p.y - p.lift, a, 46, Math.min(1, k * 6));
+      const k = e.t / T, x = p.x, y = p.y - p.lift;
+      if (k > 0.78) g.poly([x - 12, y - 10, x, y - 130, x + 12, y - 10], 0xffd090, 0.55, true);
+      greatAxe(g, x, y, k < 0.78 ? -PI / 2 - 0.45 * sin(k * 3.4) : -PI / 2 - 0.2 + ease.inQuad((k - 0.78) / 0.22) * 3.1, 62, Math.min(1, k * 6));
     },
     end: () => {
       p.lift = 0;
-      const x = c.puppet ? tx : p.x, y = c.puppet ? ty : p.y;
+      const x = c.puppet ? tx : p.x, y = c.puppet ? ty : p.y, seed = rand(0, 99), hit = new Set<Enemy>();
       if (!c.puppet) {
         p.inv = Math.max(p.inv, 0.6);
         run.hitstop(0.12);
-        run.flash(0.14, 0xffe0b0);
+        run.flash(0.1, 0xffe0b0);
       }
       sfx.cue('j_titan_land');
       c.shake(12);
-      fx.light(x, y, 170, 0xffb060, 0.8, 0.4);
-      fx.flare(x, y, 20, 0xffe0b0, 0.1);
+      fx.light(x, y, 150, 0xffb060, 0.6, 0.35);
+      strike(c, x, y, 122, 0xffd090, 0.5, 18);
       fx.dust(x, y, 34);
       fx.shards(x, y, 26, 0xc89a6a, 0x4a3428, 1.8);
-      fx.ring(x, y, 8, 118, 0.5, 0xffe0b0, 5);
-      const seed = rand(0, 99), hit = new Set<Enemy>();
-      // cracks run out ahead of the rock
-      c.add(2.2, {
+      // the floor is broken before the rock comes through it
+      c.add(2.3, {
         floor: (g, e) => {
-          const f = ease.outCubic(clamp(e.t / 0.35, 0, 1)), k = clamp((e.dur - e.t) * 1.6, 0, 1);
-          for (let i = 0; i < 13; i++) {
-            let a = (i / 13) * TAU + hash2(i, seed) * 0.3, px = x, py = y;
-            const n = 7;
-            for (let q = 1; q <= n; q++) {
-              if (q / n > f + 0.01) break;
-              a += (hash2(i * 7 + q, seed) - 0.5) * 0.7;
-              const L = 11 + hash2(q, i) * 7, qx = px + cos(a) * L, qy = py + sin(a) * L * 0.9;
-              g.beam(px, py, qx, qy, 4 * (1 - q / (n + 1)) + 1, 0x140a08, 0.85 * k);
-              g.line(px, py, qx, qy, 0xffb060, 0.9 * k * clamp(1.2 - e.t, 0, 1));
-              px = qx;
-              py = qy;
-            }
-          }
-          g.glow(x, y, 90, 0xe0a868, 0.24 * k);
+          const k = clamp((e.dur - e.t) * 1.6, 0, 1);
+          g.ellipse(x, y + 2, 26, 18, 0x0a0608, 0.75 * k, true);
+          cracks(g, x, y, 112, 12, seed, ease.outCubic(clamp(e.t / 0.3, 0, 1)), clamp(1.25 - e.t * 0.8, 0, 1), 0xffa040, k);
+          g.glow(x, y, 96, 0xffa040, 0.3 * k * clamp(1.4 - e.t, 0.2, 1));
         },
       });
       for (let i = 0; i < 3; i++)
         c.later(0.05 + i * 0.13, () => {
-          const r = 24 + i * 32, n = 7 + i * 5, rocks = Array.from({ length: n }, (_, j) => {
-            const a = (j / n) * TAU + i * 0.4 + rand(-0.1, 0.1);
-            return { a, x: x + cos(a) * r, y: y + sin(a) * r * 0.88 + 3, w: rand(5, 7.4), h: rand(17, 26) + i * 3, d: rand(0, 0.05) };
+          // five, seven, nine clumps: a great crag and a lesser one leaning on it, all thrown outward
+          const r = 28 + i * 33, n = 4 + i * 2, rocks = Array.from({ length: n * 2 }, (_, j) => {
+            const big = j % 2 === 0, a = ((j >> 1) / n) * TAU + i * 0.5 + (big ? 0 : 0.2 + 0.1 * hash2(j, seed)) + (hash2(j, i + seed) - 0.5) * 0.16, d = r + (big ? 0 : 7), s = big ? 1 : 0.55;
+            return { a, x: x + cos(a) * d, y: y + sin(a) * d * 0.88 + 4, w: (13 + 5 * hash2(j, 5)) * s, h: (27 + 20 * hash2(j, 8) + i * 4) * s, d: rand(0, 0.05), seed: j + i * 30 + seed };
           }).sort((u, v) => u.y - v.y);
           sfx.cue('j_zerk_split');
           c.shake(6);
           for (const q of rocks) {
             fx.dust(q.x, q.y, 2);
-            if (Math.random() < 0.5) fx.shards(q.x, q.y, 2, 0xc89a6a, 0x4a3428, 1.2);
+            if (Math.random() < 0.4) fx.shards(q.x, q.y, 2, 0xc89a6a, 0x4a3428, 1.2);
           }
           for (const v of c.foes(x, y, r + 16)) {
             if (hit.has(v)) continue;
@@ -1249,14 +1321,25 @@ const crustfall: Cast = (c) => {
             const d = Math.hypot(v.x - x, v.y - y) || 1;
             c.hit(v, 5.2 - i * 0.7, ((v.x - x) / d) * 240, ((v.y - y) / d) * 240, { stun: 1.2 });
           }
-          const draw = (g: Gfx, e: Ent, front: boolean) => {
+          const LIFE = 1.25, draw = (g: Gfx, e: Ent, near: boolean) => {
             for (const b of rocks) {
-              if (b.y > p.y + 5 !== front) continue;
-              const q = e.t - b.d, up = q <= 0 ? 0 : q < 0.09 ? ease.outCubic(q / 0.09) * 1.18 : q < 0.2 ? 1.18 - 0.18 * ((q - 0.09) / 0.11) : 1 - ease.inQuad(clamp((q - 0.9) / 0.45, 0, 1));
-              slab(g, b.x, b.y, b.w, b.h * up, cos(b.a) * 9);
+              if (b.y > p.y + 5 !== near) continue;
+              const q = e.t - b.d, up = q <= 0 ? 0 : q < 0.09 ? ease.outCubic(q / 0.09) * 1.18 : q < 0.2 ? 1.18 - 0.18 * ((q - 0.09) / 0.11) : 1;
+              const sh = q > LIFE - 0.2 ? sin(q * 90) * 0.9 : 0;
+              crag(g, b.x + sh, b.y, b.w, b.h * up, cos(b.a) * b.h * 0.42, b.seed);
             }
           };
-          c.add(1.5, { floor: (g, e) => draw(g, e, false), over: (g, e) => draw(g, e, true) });
+          c.add(LIFE, {
+            floor: (g, e) => draw(g, e, false),
+            over: (g, e) => draw(g, e, true),
+            // then it all breaks up at once
+            end: () => {
+              for (const b of rocks) {
+                fx.shards(b.x + cos(b.a) * b.h * 0.2, b.y - b.h * 0.4, b.w > 8 ? 5 : 2, 0x86664e, 0x3e2b28, 0.9);
+                fx.dust(b.x, b.y - 4, 2);
+              }
+            },
+          });
         });
     },
   });

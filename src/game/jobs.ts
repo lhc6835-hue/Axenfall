@@ -15,6 +15,7 @@ import { PK } from './fx';
 import { Fuel, flameTongue, fuelOf, tileNoise } from './fire';
 import { boltLine, gon, liquid, scorched, slash, starLines, starPts, wake } from './skillArt';
 import { masteryBonus } from './mastery';
+import { front, rays } from './advArt';
 import { ADV_SKILLS, firePillar, husk } from './advSkills';
 
 export interface Ent {
@@ -118,6 +119,8 @@ export class JobCtl {
   /** warlord: how many wins in a row, and how long they still count */
   rally = 0;
   private rallyT = 0;
+  /** divine archer: set while a skill aims the bow */
+  bow: Pose['bow'] = null;
   private chainCd = 0;
   private drain = 6;
   private hist: { x: number; y: number; hp: number }[] = [];
@@ -415,34 +418,32 @@ export class JobCtl {
     // the call: a rune opens under the feet and the name rises
     run.fx.pop(p.x, p.y - 20, d.skills[i].name, hex(d.b), 1.05, true);
     run.fx.light(p.x, p.y, 50, d.a, 0.9, 0.25);
-    this.add(0.45, {
-      floor: (g, e) => {
-        const k = e.t / e.dur, r = 6 + ease.outCubic(k) * 16;
-        g.ring(p.x, p.y + 3, r, 1, d.b, 1 - k, 0.7);
-        g.ring(p.x, p.y + 3, r * 0.72, 1, d.a, 1 - k, 0.7);
-        starLines(g, p.x, p.y + 3, r * 0.72, 6, 2, k * 3, d.a, 0.7 * (1 - k));
-      },
-    });
+    if (!d.adv)
+      this.add(0.45, {
+        floor: (g, e) => {
+          const k = e.t / e.dur, r = 6 + ease.outCubic(k) * 16;
+          g.ring(p.x, p.y + 3, r, 1, d.b, 1 - k, 0.7);
+          g.ring(p.x, p.y + 3, r * 0.72, 1, d.a, 1 - k, 0.7);
+          starLines(g, p.x, p.y + 3, r * 0.72, 6, 2, k * 3, d.a, 0.7 * (1 - k));
+        },
+      });
     for (let q = 0; q < 10; q++) {
       const a = (q / 10) * TAU;
       run.fx.spawn(PK.Mote, p.x + cos(a) * 12, p.y + sin(a) * 9, -cos(a) * 10, -rand(20, 45), rand(0.3, 0.55), d.a, { c2: d.b });
     }
     if (d.adv) {
-      // an advanced class calls louder: a second circle, a column of light, a wave across the ground
-      run.fx.ring(p.x, p.y, 5, 44, 0.35, d.a, 2);
-      this.add(0.5, {
+      // an advanced class calls louder: a wave across the ground and a blade of light standing over it
+      const seed = rand(0, 99);
+      this.add(0.4, {
         floor: (g, e) => {
-          const k = e.t / e.dur, r = 14 + ease.outCubic(k) * 22;
-          g.poly(gon(p.x, p.y + 3, r, 4, k * 1.6, 0.72), d.a, 0.16 * (1 - k), true);
-          for (const q of [0, PI / 4]) for (let n = 0; n < 4; n++) {
-            const a0 = q + k * 1.6 + (n * PI) / 2, a1 = a0 + PI / 2;
-            g.beam(p.x + cos(a0) * r, p.y + 3 + sin(a0) * r * 0.72, p.x + cos(a1) * r, p.y + 3 + sin(a1) * r * 0.72, 1.6, q ? d.b : d.a, 1 - k);
-          }
+          const k = e.t / e.dur;
+          front(g, p.x, p.y + 2, 10 + 32 * ease.outCubic(k), 15, d.a, (1 - k) * 0.8);
         },
         over: (g, e) => {
-          const k = e.t / e.dur, w = 13 * (1 - k);
-          g.quad(p.x, p.y, 0, -w / 2, -90 * ease.outCubic(k), w, 90 * ease.outCubic(k), d.a, 0.26 * (1 - k), 1, true);
-          g.glowLine(p.x, p.y, p.x, p.y - 80, 14, d.a, 0.4 * (1 - k));
+          const k = e.t / e.dur, w = 8 * (1 - k) * (1 - k), h = 34 + 66 * ease.outCubic(k), y = p.y - p.lift;
+          g.poly([p.x, y - h, p.x + w, y - 8, p.x, y + 6, p.x - w, y - 8], d.a, 0.6 * (1 - k), true);
+          g.poly([p.x, y - h * 0.8, p.x + w * 0.4, y - 8, p.x, y, p.x - w * 0.4, y - 8], 0xffffff, 0.8 * (1 - k), true);
+          if (k < 0.5) rays(g, p.x, y, 26 + 20 * k, 9, seed, d.a, 1 - k * 2, 0.09);
         },
       });
     }
@@ -763,7 +764,7 @@ export class JobCtl {
           const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
           const dx = (bx - ax) * 0.16, dy = (by - ay) * 0.16;
           if (after > 0) {
-            slash(g, ax - dx, ay - dy, bx + dx, by + dy, 3.4 * (1 - after), 0x8a5aff, 1 - after * after);
+            slash(g, ax - dx, ay - dy, bx + dx, by + dy, (N > 8 ? 2.2 : 3.4) * (1 - after), 0x8a5aff, 1 - after * after);
           } else {
             g.beam(ax, ay, bx, by, 2.4, 0x6a3ae0, 0.4);
             g.line(ax - dx, ay - dy, bx + dx, by + dy, 0xe8dcff, 0.9);
@@ -783,9 +784,9 @@ export class JobCtl {
       for (const e of path) {
         if (e.dead) continue;
         const a = rand(0, TAU);
-        for (const o of [0, 1.3]) run.fx.tracer(e.x - cos(a + o) * 24, e.y - sin(a + o) * 24, e.x + cos(a + o) * 24, e.y + sin(a + o) * 24, 0xa884ff, 1.6, 0.18);
-        run.fx.sparks(e.x, e.y, a, 0.5, 9, 230, 0xc8a8ff, 0xffffff, 0.3);
-        run.fx.ring(e.x, e.y, 3, 22, 0.25, 0xa884ff, 2);
+        if (N <= 8) for (const o of [0, 1.3]) run.fx.tracer(e.x - cos(a + o) * 24, e.y - sin(a + o) * 24, e.x + cos(a + o) * 24, e.y + sin(a + o) * 24, 0xa884ff, 1.6, 0.18);
+        run.fx.sparks(e.x, e.y, a, 0.5, N > 8 ? 4 : 9, 230, 0xc8a8ff, 0xffffff, 0.3);
+        if (N <= 8) run.fx.ring(e.x, e.y, 3, 22, 0.25, 0xa884ff, 2);
         for (let q = 0; q < 5; q++) run.fx.spawn(PK.Smoke, e.x + rand(-6, 6), e.y + rand(-6, 6), rand(-30, 30), rand(-30, 6), rand(0.4, 0.8), 0x2a1a52, { s: rand(2, 4) });
         this.hit(e, mul, cos(a) * 60, sin(a) * 60, { crit: true });
       }
@@ -2119,6 +2120,7 @@ export class JobCtl {
     w.ang = ang;
     w.sx = sx;
     w.sy = sy;
+    w.bow = this.bow;
     w.rage = 1 - clamp(this.p.hp / this.run.mods.maxHp, 0, 1);
     drawWorn(g, this.def, x, y, time, back, w, this.def.id === 'j_merc' ? this.rally : this.souls);
     if (back && hot > 0) g.glow(x, y, 20, this.def.a, hot * 0.45);
