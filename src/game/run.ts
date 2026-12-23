@@ -153,6 +153,8 @@ export class Run {
   pending = 0;
   choosing = false;
   freeze = 0;
+  /** set while a skill lands a heavy blow: its number is written large */
+  weighty = false;
   slow = 0;
   slowScale = 0.3;
   shakeAmp = 0;
@@ -330,13 +332,13 @@ export class Run {
       sfx.cue('guard_break');
     }
     e.lose(dmg);
-    e.flash = src === 'gun' || src === 'skill' ? 0.05 : 0.1;
+    e.flash = src === 'gun' || (src === 'skill' && !this.weighty) ? 0.05 : 0.1;
     const m = Math.sqrt(e.spec.mass);
     e.kx += kx / m;
     e.ky += ky / m;
     const n = Math.round(dmg);
     // plain gun hits get small quick numbers; crits, blades and parries get the big ones
-    const minor = (src === 'gun' || src === 'skill') && !crit;
+    const minor = (src === 'gun' || src === 'skill') && !crit && !this.weighty;
     if (!minor || Math.random() < 0.5) this.fx.pop(e.x, e.y - e.r - 3, String(n), crit ? '#ffe04a' : minor ? '#d8c8b8' : '#ffffff', crit ? 1.3 : minor ? 0.7 : 1.1);
     if (src === 'gun') sfx.land(gunLook(this.player.gun.def));
     else if (src !== 'skill') sfx.body(e.type, src === 'sword');

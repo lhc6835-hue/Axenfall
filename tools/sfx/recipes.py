@@ -569,3 +569,14 @@ def ui():
     # mastery: a level gained, and the moment a job becomes something else
     r('mastery_up', lambda: [B([784, 1047, 1319, 1568], .9, .7, dec=.35, seed=411), S('sk/power-up-apply-chime', .5, 1.0, d=.9), S('k/maximize_006', .3, .9, d=.3)], .12)
     r('job_adv', lambda: [S('sfx1/gong_01', .6, .8, d=2.2), S('kit/cinematic-drum-massive', .8, 1.0, d=1.8), S('sk/brass-fanfare-stinger', .6, .8, at=.05, d=1.8), S('sk/warm-crash-cymbal', .4, 1.0, d=1.8), B([262, 392, 523, 784, 1047], 2.2, .55, at=.03, dec=1.0, seed=412)], .25, room=(.45, 1.3), snap=.015)
+    # ------------------------------------------------------------------ a skill landing: flesh of the blow first, low weight under it
+    for i, (a, b) in enumerate([('wf/blade_hitflsh1', 'bfh/hit_05'), ('wf/blade_hitflsh2', 'bfh/hit_09'), ('wf/blade_hitflsh3', 'bfh/hit_10')], 1):
+        r(f'sk_cut{i}', lambda a=a, b=b, i=i: [S(a, .9, .95, d=.28), S(b, .7, .85, d=.25), T(190, 60, .16, .8, dec=.05), N(.05, .5, hp=3200, dec=.014, seed=600 + i)], .19, snap=.006)
+    for i, (a, b) in enumerate([('kit/impact-deep-firm', 'k/impactPunch_heavy_001'), ('kit/impact-deep-hard', 'k/impactPunch_heavy_003'), ('kit/impact-heavy-hard', 'k/impactPunch_heavy_001')], 1):
+        r(f'sk_blunt{i}', lambda a=a, b=b, i=i: [S(a, 1, .95, d=.4), S(b, .8, .9, d=.3), T(130, 38, .28, 1, dec=.09), S('rpg/stones_01', .25, 1.3, d=.2)], .22, snap=.006)
+    for i, a in enumerate(['rpg/spell_fire_07', 'rpg/spell_fire_05'], 1):
+        r(f'sk_burn{i}', lambda a=a, i=i: [S('k/impactPunch_heavy_003', .9, .85, d=.3), S(a, .6, 1.4, d=.35), T(150, 44, .24, .9, dec=.08), N(.12, .5, lp=3000, hp=300, dec=.04, seed=610 + i)], .2, snap=.006)
+    for i, (a, b) in enumerate([('pl/stab-1', 'bfh/hit_11'), ('pl/stab-3', 'sfx1/hit_02')], 1):
+        r(f'sk_pierce{i}', lambda a=a, b=b, i=i: [S(a, .7, .9), S(b, .9, 1.05, d=.22), S('wm/wood_hit_01', .4, 1.2, d=.14), T(220, 62, .15, .8, dec=.045)], .19, snap=.006)
+    for i in (1, 2):
+        r(f'sk_arc{i}', lambda i=i: [crackle(.2, 1, rate_=260, dec=.07, seed=620 + i), S('k/impactPunch_heavy_001', .7, 1.05, d=.25), T(1500 + 300 * i, 240, .12, .5, wave='sq', dec=.03), T(160, 50, .18, .8, dec=.06)], .18, snap=.006)

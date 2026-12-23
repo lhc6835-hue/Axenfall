@@ -16,6 +16,7 @@ import { Fuel, flameTongue, fuelOf, tileNoise } from './fire';
 import { boltLine, gon, liquid, scorched, slash, starLines, starPts, wake } from './skillArt';
 import { masteryBonus } from './mastery';
 import { front, rays } from './advArt';
+import { BLOW_CUE, blowOf, burst, drawBlow, type Hit } from './impact';
 import { ADV_SKILLS, firePillar, husk } from './advSkills';
 
 export interface Ent {
@@ -300,9 +301,73 @@ export class JobCtl {
   }
 
   hit(e: Enemy, mul: number, kx: number, ky: number, o: HitOpt = {}) {
-    if (this.puppet || e.dead) return;
-    const crit = o.crit ?? Math.random() < 0.1;
-    this.run.damageEnemy(e, this.power * mul * (crit ? 1.5 : 1), kx, ky, crit, 'skill', o.stun ?? 0);
+    if (e.dead) return;
+    // struck again within a moment: something is grinding on it
+    const again = this.run.clock - e.struckAt < 0.45, crit = o.crit ?? Math.random() < 0.1;
+    const w = mul * (crit ? 1.25 : 1), x = e.x, y = e.y;
+    if (!this.puppet) {
+      this.run.weighty = w >= (again ? 2.2 : 1.6);
+      const hp = e.hp;
+      this.run.damageEnemy(e, this.power * mul * (crit ? 1.5 : 1), kx, ky, crit, 'skill', o.stun ?? 0);
+      this.run.weighty = false;
+      if (e.hp === hp && !e.dead) return; // it was out of reach after all
+    }
+    e.struckAt = this.run.clock;
+    this.feel(e, x, y, w, kx, ky, again);
+  }
+
+  /** what was landed since the last frame, answered once however many were struck */
+  private blow = { w: 0, n: 0, kills: 0, x: 0, y: 0, again: true };
+  /** stopped time is rationed, so a storm of blows doesn't turn into a slide show */
+  private stopLeft = 0.14;
+  /** where blows were just drawn: one mark to a spot, or a crowd turns into a white cloud */
+  private marks: { x: number; y: number; t: number }[] = [];
+
+  private feel(e: Enemy, x: number, y: number, w: number, kx: number, ky: number, again: boolean) {
+    if (again && w < 0.55) {
+      // smouldering, not striking
+      e.jolt = Math.max(e.jolt, 1);
+      if (Math.random() < 0.5) this.run.fx.sparks(x, y - e.z, -PI / 2, 1.2, 2, 120, this.def.a, 0xffffff, 0.16);
+      return;
+    }
+    const b = this.blow, away = Math.hypot(kx, ky) > 1 ? Math.atan2(ky, kx) : Math.atan2(y - this.p.y, x - this.p.x);
+    const k = clamp((0.35 + 0.25 * w) * (again ? 0.72 : 1), 0.4, 1.6), how = blowOf(this.def.id, this.def.adv);
+    b.w = Math.max(b.w, w);
+    b.n++;
+    if (e.dead || e.hp <= 0) b.kills++;
+    b.x += cos(away);
+    b.y += sin(away);
+    if (!again) b.again = false;
+    e.jolt = Math.max(e.jolt, 1.2 + 2 * k);
+    const now = this.run.clock, room = this.marks.every((m) => Math.hypot(m.x - x, m.y - y) > 27);
+    const h: Hit = { x: x - cos(away) * e.r * 0.35, y: y - e.z - sin(away) * e.r * 0.35, a: away + rand(-0.2, 0.2), r: e.r, k, how, c: this.def.a, seed: rand(0, 99) };
+    burst(this.run.fx, e, h, room);
+    if (!room) return;
+    this.marks.push({ x, y, t: now });
+    this.add(0.13 + 0.07 * k, { over: (g, q) => drawBlow(g, h, q.t / q.dur) });
+  }
+
+  /** stop, shove and sound for everything that landed this frame */
+  private land(dt: number) {
+    const b = this.blow, run = this.run;
+    this.stopLeft = Math.min(0.14, this.stopLeft + dt * 0.24);
+    this.marks = this.marks.filter((m) => run.clock - m.t < 0.1);
+    if (!b.n) return;
+    const w = Math.min(5, b.w), heavy = !b.again && w >= 1.6;
+    sfx.cue(BLOW_CUE[blowOf(this.def.id, this.def.adv)], clamp(0.45 + 0.16 * w, 0.5, 1.15) * (this.puppet ? 0.5 : 1), clamp(1.16 - 0.06 * w, 0.86, 1.12));
+    if (!this.puppet && !run.demo) {
+      const want = b.again ? (w >= 1.2 ? 0.032 : 0.016) : clamp(0.026 + 0.011 * w + 0.002 * b.n + 0.006 * b.kills, 0.03, 0.1), stop = Math.min(want, this.stopLeft);
+      if (stop > 0.012) {
+        run.hitstop(stop);
+        this.stopLeft -= stop;
+      }
+      run.shake(b.again ? 1.6 : Math.min(8, 2 + w * 1.1 + b.n * 0.15));
+      // the view goes with the blow
+      if (Math.hypot(b.x, b.y) > b.n * 0.5) run.camKick(Math.atan2(b.y, b.x) + PI, b.again ? 0.8 : Math.min(5, 1 + w * 0.8));
+      if (heavy) sfx.duckMusic(0.3, 0.1);
+    }
+    b.w = b.n = b.kills = b.x = b.y = 0;
+    b.again = true;
   }
 
   foes(x: number, y: number, r: number) {
@@ -2104,6 +2169,7 @@ export class JobCtl {
       this.ents = this.ents.filter((e) => !over.includes(e));
       for (const e of over) e.end?.();
     }
+    this.land(dt);
   }
 
   drawFloor(g: Gfx) {

@@ -1224,9 +1224,7 @@ const titanAxe: Cast = (c, aim) => {
         c.hit(v, b.mul, cos(a) * (last ? 330 : 190), sin(a) * (last ? 330 : 190), { stun: last ? 1 : 0.4, crit: last });
         fx.sparks(v.x, v.y, a, 0.7, 9, 280, 0xffd8a0, 0xffffff, 0.35);
         fx.shards(v.x, v.y, 3, 0xc89a6a, 0x5a4030, 1.1);
-        c.shake(last ? 9 : 5);
         sfx.cue('j_titan_hit');
-        run.hitstop(c.puppet ? 0 : last ? 0.07 : 0.035);
       }
       fx.dust(p.x + cos(s.a) * (R - 8), p.y + sin(s.a) * (R - 8), 2);
     },

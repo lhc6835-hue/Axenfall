@@ -94,6 +94,10 @@ export class Enemy {
   cd: number;
   stun = 0;
   flash = 0;
+  /** how hard it still quivers from a skill's blow, in pixels; it keeps quivering while time is stopped */
+  jolt = 0;
+  /** when a skill last struck it */
+  struckAt = -9;
   dead = false;
   elite = false;
   boss = false;
@@ -180,6 +184,7 @@ export class Enemy {
   /** a co-op puppet: the room moves it; only its idle animation runs here */
   puppetTick(dt: number) {
     this.flash = Math.max(0, this.flash - dt);
+    this.jolt = Math.max(0, this.jolt - dt * 26);
     this.spin += dt * (this.state === 'windup' ? 9 : 1.5);
     this.bob += dt * 6;
     this.guardCd -= dt;
@@ -206,6 +211,7 @@ export class Enemy {
     const s = this.spec;
     const p = run.player;
     this.flash = Math.max(0, this.flash - dt);
+    this.jolt = Math.max(0, this.jolt - dt * 26);
     this.spin += dt * (this.state === 'windup' ? 9 : 1.5);
     this.bob += dt * 6;
     if (this.spawnT > 0) this.spawnT -= dt;
@@ -1426,7 +1432,8 @@ export class Enemy {
     if (this.state === 'stun') c = mix(c, 0x6a6a7a, 0.5);
     const flash = this.flash > 0;
     const shake = this.scene() === AWAKE && this.t < 0.95 ? (Math.random() - 0.5) * 5 : wind ? (Math.random() - 0.5) * k * 2 : 0;
-    const x = this.x + shake, y = this.y - this.z - (this.state === 'chase' ? Math.abs(Math.sin(this.bob)) * 1 : 0);
+    const jx = this.jolt > 0 ? (Math.random() - 0.5) * this.jolt * 1.5 : 0, jy = this.jolt > 0 ? (Math.random() - 0.5) * this.jolt * 0.8 : 0;
+    const x = this.x + shake + jx, y = this.y + jy - this.z - (this.state === 'chase' ? Math.abs(Math.sin(this.bob)) * 1 : 0);
     const r = this.r * (this.spawnT > 0 ? 1 - this.spawnT / 0.35 : 1);
     if (r <= 0.5) return;
     const body = flash ? 0xffffff : wind && Math.sin(time * 30) > 0.3 ? mix(c, 0xffffff, 0.45) : c;
