@@ -50,19 +50,19 @@ export const AWAKEN_GUNS: Record<string, G> = {
   },
   g_flare: {
     name: '공습 신호탄', power: '융단 폭격', desc: '신호탄이 터진 자리로 폭격기가 지나가며 폭탄 다섯 발을 떨어뜨린다.',
-    ramp: [0x301010, 0xa82a1a, 0xff7038, 0xffe08a], c: 0xff5a3a, gun: { dmg: 80, rate: 1.5, splash: 30, tracer: 0xff6a3a, boss: BOSS },
+    ramp: [0x301010, 0xa82a1a, 0xff7038, 0xffe08a], c: 0xff5a3a, gun: { dmg: 92, rate: 1.5, splash: 30, tracer: 0xff6a3a, boss: BOSS },
   },
   g_shotgun: {
     name: '만유인력 산탄총', power: '되돌아오는 산탄', desc: '산탄이 허공에 멈췄다가 총으로 되돌아온다. 갈 때 한 번, 올 때 한 번 적을 꿰뚫는다.',
-    ramp: [0x180e34, 0x5230a8, 0xa88aff, 0xf4ecff], c: 0x9a6aff, gun: { dmg: 14, pellets: 8, rate: 1.45, reload: 0.28, range: 185, tracer: 0xb89aff, boss: BOSS },
+    ramp: [0x180e34, 0x5230a8, 0xa88aff, 0xf4ecff], c: 0x9a6aff, gun: { dmg: 25, pellets: 8, rate: 1.45, reload: 0.28, range: 185, tracer: 0xb89aff, boss: 1.8 },
   },
   g_sniper: {
     name: '궤도 저격총', power: '위성 조사', desc: '쏜 자리를 따라 하늘에서 광선이 내려와, 먼 곳부터 내 앞까지 태우며 훑는다.',
-    ramp: [0x0c1c30, 0x2a5a80, 0x8ad0f0, 0xffffff], c: 0x5ad4ff, gun: { dmg: 112, rate: 1.05, reload: 1.7, tracer: 0xaeeaff, boss: BOSS },
+    ramp: [0x0c1c30, 0x2a5a80, 0x8ad0f0, 0xffffff], c: 0x5ad4ff, gun: { dmg: 126, rate: 1.05, reload: 1.7, tracer: 0xaeeaff, boss: BOSS },
   },
   g_dbarrel: {
     name: '얼음과 불의 쌍발', power: '빙화', desc: '첫 발은 적을 얼리고, 둘째 발은 얼어붙은 적을 불길로 깨뜨려 주변까지 터뜨린다.',
-    ramp: [0x10283c, 0x3a7aa0, 0xa8e0f4, 0xffffff], c: 0x7ad8ff, gun: { dmg: 14, reload: 0.6, spread: 0.36, pierce: 2, range: 185, tracer: 0xffa060, boss: BOSS },
+    ramp: [0x10283c, 0x3a7aa0, 0xa8e0f4, 0xffffff], c: 0x7ad8ff, gun: { dmg: 32, reload: 0.5, spread: 0.3, pierce: 3, range: 185, tracer: 0xffa060, boss: 2 },
   },
   g_laser: {
     name: '임계 광자포', power: '임계 방출', desc: '과열되는 순간 쌓인 열을 굵은 광선으로 한꺼번에 뿜는다. 광선은 조준을 따라 움직인다.',
@@ -70,11 +70,11 @@ export const AWAKEN_GUNS: Record<string, G> = {
   },
   g_cannon: {
     name: '구르는 공성포', power: '포환', desc: '탄환 대신 쇠공이 굴러간다. 적을 칠 때마다 커지고, 다 구르면 커진 만큼 크게 터진다.',
-    ramp: [0x1c1c26, 0x5a5a6e, 0xc0a878, 0xfff0c8], c: 0xffb050, gun: { dmg: 106, rate: 1.15, tracer: 0xffd08a, boss: BOSS },
+    ramp: [0x1c1c26, 0x5a5a6e, 0xc0a878, 0xfff0c8], c: 0xffb050, gun: { dmg: 145, rate: 1.15, tracer: 0xffd08a, boss: BOSS },
   },
   g_musket: {
     name: '유령 연대의 머스킷', power: '일제 사격', desc: '쏠 때마다 옛 연대의 유령 여섯이 뒤에 늘어서서 함께 사격한다.',
-    ramp: [0x10302e, 0x2e706a, 0x8ae0cc, 0xf0fff8], c: 0x5af0d8, gun: { dmg: 165, reload: 1.9, tracer: 0xc8fff0, boss: BOSS },
+    ramp: [0x10302e, 0x2e706a, 0x8ae0cc, 0xf0fff8], c: 0x5af0d8, gun: { dmg: 182, reload: 1.9, tracer: 0xc8fff0, boss: BOSS },
   },
   g_nail: {
     name: '회로 못총', power: '합선', desc: '못 아홉 발마다 못 박힌 적들이 회로로 이어지고, 전류가 두 번 흘러 선에 닿은 적까지 태운다.',
@@ -86,11 +86,11 @@ export const AWAKEN_GUNS: Record<string, G> = {
   },
   g_harpoon: {
     name: '해일의 작살포', power: '해일', desc: '작살 뒤로 바다가 밀려온다. 넓은 파도가 적을 한꺼번에 쓸어 간다.',
-    ramp: [0x0a1c3c, 0x1c5a9a, 0x5ac0f0, 0xf0fcff], c: 0x3aa8f0, gun: { dmg: 172, reload: 1.7, tracer: 0xa0e4ff, boss: BOSS },
+    ramp: [0x0a1c3c, 0x1c5a9a, 0x5ac0f0, 0xf0fcff], c: 0x3aa8f0, gun: { dmg: 195, reload: 1.7, tracer: 0xa0e4ff, boss: BOSS },
   },
   g_blunder: {
     name: '종말의 나팔총', power: '종말의 나팔', desc: '총성이 세 번의 나팔 소리가 되어 부채꼴로 퍼져 나가며 앞의 적을 모두 때리고 밀어낸다.',
-    ramp: [0x2c1408, 0x8a4a12, 0xf0b43a, 0xfff4c8], c: 0xffb83a, gun: { dmg: 15, reload: 1.5, range: 185, tracer: 0xffd070, boss: BOSS },
+    ramp: [0x2c1408, 0x8a4a12, 0xf0b43a, 0xfff4c8], c: 0xffb83a, gun: { dmg: 36, reload: 1.1, range: 185, tracer: 0xffd070, boss: 2 },
   },
   g_slayer: {
     name: '신을 겨눈 대물총', power: '왕관 사냥', desc: '맞힐 때마다 적 머리 위에 왕관의 뿔이 하나씩 서고, 네 번째에 왕관이 부서지며 큰 피해를 준다.',
@@ -98,27 +98,27 @@ export const AWAKEN_GUNS: Record<string, G> = {
   },
   g_minigun: {
     name: '강철 폭풍', power: '탄피 회오리', desc: '탄피가 떨어지지 않고 내 주위를 맴돌며 적을 긁는다. 서른 개가 모이면 사방으로 한꺼번에 터져 나간다.',
-    ramp: [0x2a1c10, 0x8a5a20, 0xf0bc50, 0xfff4c0], c: 0xffc04a, gun: { dmg: 15, mag: 220, reload: 2.4, tracer: 0xffe08a, boss: BOSS },
+    ramp: [0x2a1c10, 0x8a5a20, 0xf0bc50, 0xfff4c0], c: 0xffc04a, gun: { dmg: 19, mag: 220, reload: 2.4, tracer: 0xffe08a, boss: BOSS },
   },
   g_railgun: {
     name: '심야 급행 레일건', power: '유령 열차', desc: '빔이 지나간 자리에 선로가 깔리고, 네 칸짜리 열차가 달려와 적을 치고 지나간다.',
-    ramp: [0x101c2c, 0x2c5478, 0x7ac4e8, 0xf4fdff], c: 0x6ad8ff, gun: { dmg: 218, rate: 0.95, mag: 5, reload: 2, tracer: 0xa8f0ff, boss: BOSS },
+    ramp: [0x101c2c, 0x2c5478, 0x7ac4e8, 0xf4fdff], c: 0x6ad8ff, gun: { dmg: 290, rate: 0.95, mag: 5, reload: 2, tracer: 0xa8f0ff, boss: BOSS },
   },
   g_launcher: {
     name: '불꽃놀이 발사기', power: '오색 불꽃', desc: '유탄이 터진 자리에서 폭죽 다섯 발이 솟아 저마다 다른 색 꽃으로 터진다.',
-    ramp: [0x2a1238, 0x8a2c6a, 0xff8a5a, 0xfff0b0], c: 0xff7a9a, gun: { dmg: 105, rate: 1.35, mag: 8, reload: 0.28, tracer: 0xffc85a, boss: BOSS },
+    ramp: [0x2a1238, 0x8a2c6a, 0xff8a5a, 0xfff0b0], c: 0xff7a9a, gun: { dmg: 130, rate: 1.35, mag: 8, reload: 0.28, tracer: 0xffc85a, boss: BOSS },
   },
   g_tesla: {
     name: '뇌운 코일건', power: '먹구름', desc: '번개를 열 번 맞히면 먹구름이 생긴다. 구름은 적을 따라다니며 계속 벼락을 내린다.',
-    ramp: [0x141c34, 0x3c5480, 0x9ac4e8, 0xffffff], c: 0x7ac8ff, gun: { dmg: 20, rate: 6, mag: 28, reload: 1.1, tracer: 0xb8e8ff, boss: BOSS },
+    ramp: [0x141c34, 0x3c5480, 0x9ac4e8, 0xffffff], c: 0x7ac8ff, gun: { dmg: 21.5, rate: 6, mag: 28, reload: 1.1, tracer: 0xb8e8ff, boss: BOSS },
   },
   g_drum: {
     name: '지뢰 살포기', power: '지뢰밭', desc: '두 발마다 지뢰 두 개를 뿌린다. 밟은 적은 크게 다친다.',
-    ramp: [0x1c2010, 0x5a6628, 0xc8d060, 0xfcffd0], c: 0xd0e04a, gun: { dmg: 12, rate: 3.6, mag: 24, reload: 1.6, range: 185, tracer: 0xe8f08a, boss: BOSS },
+    ramp: [0x1c2010, 0x5a6628, 0xc8d060, 0xfcffd0], c: 0xd0e04a, gun: { dmg: 27, rate: 3.6, mag: 24, reload: 1.6, range: 185, tracer: 0xe8f08a, boss: 1.8 },
   },
   g_dragon: {
     name: '용왕의 숨결', power: '화룡 강림', desc: '마흔네 발마다 총구에서 불의 용이 튀어나와 적 사이를 헤엄치며 물어뜯는다.',
-    ramp: [0x340c0a, 0xb0341a, 0xffa03a, 0xfff0b8], c: 0xff7a2a, gun: { dmg: 15, mag: 240, reload: 2.3, tracer: 0xffa04a, boss: BOSS },
+    ramp: [0x340c0a, 0xb0341a, 0xffa03a, 0xfff0b8], c: 0xff7a2a, gun: { dmg: 22, mag: 240, reload: 2.3, tracer: 0xffa04a, boss: BOSS },
   },
   g_nova: {
     name: '행성계 성운포', power: '태양과 세 행성', desc: '폭발한 자리에 작은 태양이 남고 행성 셋이 돌며 적을 친다. 끝에는 전부 태양으로 떨어져 초신성이 된다.',
@@ -126,7 +126,7 @@ export const AWAKEN_GUNS: Record<string, G> = {
   },
   g_void: {
     name: '차원문 저격총', power: '차원문', desc: '탄환이 문으로 들어가 적을 둘러싼 세 개의 문에서 다시 쏟아져 나온다.',
-    ramp: [0x140a28, 0x5a32a0, 0xc09aff, 0xffffff], c: 0xa86aff, gun: { dmg: 205, rate: 1.25, mag: 7, reload: 1.5, tracer: 0xdcc0ff, boss: BOSS },
+    ramp: [0x140a28, 0x5a32a0, 0xc09aff, 0xffffff], c: 0xa86aff, gun: { dmg: 250, rate: 1.25, mag: 7, reload: 1.5, tracer: 0xdcc0ff, boss: BOSS },
   },
   g_leech: {
     name: '심장 박동 기관단총', power: '혈관 연결', desc: '여덟 발을 맞힐 때마다 적과 내가 혈관으로 이어진다. 셋까지 이어지고, 맥박마다 피를 빨아 온다.',
@@ -134,23 +134,23 @@ export const AWAKEN_GUNS: Record<string, G> = {
   },
   g_meteor: {
     name: '산을 부르는 유성포', power: '거대 운석', desc: '세 번째 포탄마다 하늘에서 바위산이 떨어진다.',
-    ramp: [0x241416, 0x6a3a34, 0xe08a5a, 0xffe8c0], c: 0xff8a3a, gun: { dmg: 125, rate: 1.55, tracer: 0xffa85a, boss: 1.8 },
+    ramp: [0x241416, 0x6a3a34, 0xe08a5a, 0xffe8c0], c: 0xff8a3a, gun: { dmg: 158, rate: 1.55, tracer: 0xffa85a, boss: 1.8 },
   },
   g_lord: {
     name: '붉은 성채의 주포', power: '붉은 바둑판', desc: '세 발째마다 맞은 자리에 바둑판이 깔린다. 검은 칸이 먼저, 붉은 칸이 뒤이어 솟구친다.',
-    ramp: [0x2a060c, 0x9a1c20, 0xff5a40, 0xffe0a0], c: 0xff5a3a, gun: { dmg: 150, mag: 9, reload: 1.15, boss: RELIC },
+    ramp: [0x2a060c, 0x9a1c20, 0xff5a40, 0xffe0a0], c: 0xff5a3a, gun: { dmg: 120, mag: 9, reload: 1.15, boss: RELIC },
   },
   g_dusk: {
     name: '개기월식', power: '두 달의 만남', desc: '금빛 달과 보랏빛 달을 함께 쏜다. 튕기던 두 달이 한자리에서 만나면 월식이 일어나 터진다.',
-    ramp: [0x1a0c30, 0x5a3498, 0xff9a4a, 0xfff0d0], c: 0xff9a4a, gun: { dmg: 33, mag: 10, reload: 0.95, boss: RELIC },
+    ramp: [0x1a0c30, 0x5a3498, 0xff9a4a, 0xfff0d0], c: 0xff9a4a, gun: { dmg: 30, mag: 10, reload: 0.95, boss: RELIC },
   },
   g_rime: {
     name: '절대영도', power: '눈꽃 개화', desc: '광선이 냉기를 쌓는다. 가득 차면 적의 몸에서 거대한 눈꽃이 피어나고, 깨지며 한 번 더 벤다.',
-    ramp: [0x0c2444, 0x3a86c0, 0x9aeaff, 0xffffff], c: 0x8af0ff, gun: { dmg: 24, mag: 72, reload: 1.1, boss: RELIC },
+    ramp: [0x0c2444, 0x3a86c0, 0x9aeaff, 0xffffff], c: 0x8af0ff, gun: { dmg: 17, mag: 72, reload: 1.1, boss: RELIC },
   },
   g_origin: {
     name: '천지창조', power: '네 줄 지우기', desc: '조각이 두 번 무너질 때마다 하늘에서 우물이 내려온다. 긴 조각이 꽂히면 네 줄이 한꺼번에 지워진다.',
-    ramp: [0x1a1424, 0x9a6c20, 0xffd060, 0xffffff], c: 0xffd86a, gun: { dmg: 70, mag: 36, reload: 1.25, boss: RELIC },
+    ramp: [0x1a1424, 0x9a6c20, 0xffd060, 0xffffff], c: 0xffd86a, gun: { dmg: 48, mag: 36, reload: 1.25, boss: RELIC },
   },
 };
 
@@ -161,7 +161,7 @@ export const AWAKEN_SWORDS: Record<string, S> = {
   },
   s_longsword: {
     name: '왕의 롱소드', power: '하늘의 검', desc: '벨 때마다 하늘에서 검이 떨어져 꽂힌다. 마지막 찌르기에는 거대한 검이 떨어진다.',
-    ramp: [0x1a2048, 0x4a5cb0, 0xb8c8ff, 0xffffff], c: 0x9ab4ff, sword: { dmg: 46, reach: 30, parry: 0.2, color: 0xc8d4ff, boss: BOSS },
+    ramp: [0x1a2048, 0x4a5cb0, 0xb8c8ff, 0xffffff], c: 0x9ab4ff, sword: { dmg: 56, reach: 30, parry: 0.2, color: 0xc8d4ff, boss: BOSS },
   },
   s_saber: {
     name: '기병대장의 세이버', power: '기마 돌격', desc: '벤 방향으로 창날 세 개가 나란히 돌격하며 적을 밀어낸다.',
@@ -177,7 +177,7 @@ export const AWAKEN_SWORDS: Record<string, S> = {
   },
   s_gladius: {
     name: '백인대장의 검', power: '방패벽', desc: '벤 자리에 방패 다섯 장이 솟아 적을 밀치고, 서 있는 동안 날아오는 탄환을 튕겨 낸다.',
-    ramp: [0x381408, 0x9a3a1c, 0xe8b04a, 0xfff0c0], c: 0xffb84a, sword: { dmg: 44, reach: 27, parry: 0.2, color: 0xffe0a0, boss: BOSS },
+    ramp: [0x381408, 0x9a3a1c, 0xe8b04a, 0xfff0c0], c: 0xffb84a, sword: { dmg: 54, reach: 27, parry: 0.2, color: 0xffe0a0, boss: BOSS },
   },
   s_rapier: {
     name: '장미의 레이피어', power: '장미꽃', desc: '찌른 자리에 장미가 피어나 꽃잎이 소용돌이치며 여러 번 벤다.',
@@ -189,7 +189,7 @@ export const AWAKEN_SWORDS: Record<string, S> = {
   },
   s_spear: {
     name: '꿰뚫는 용창', power: '투창', desc: '찌르기와 함께 빛의 창이 날아가 줄지어 선 적을 모두 꿰뚫고, 되돌아오며 한 번 더 꿰뚫는다.',
-    ramp: [0x0a2a1a, 0x1e7a44, 0x7af08a, 0xf0ffe8], c: 0x6aff8a, sword: { dmg: 46, reach: 52, parry: 0.23, color: 0xb0ffc0, boss: BOSS },
+    ramp: [0x0a2a1a, 0x1e7a44, 0x7af08a, 0xf0ffe8], c: 0x6aff8a, sword: { dmg: 56, reach: 52, parry: 0.23, color: 0xb0ffc0, boss: BOSS },
   },
   s_axe: {
     name: '돌아오는 도끼', power: '회귀', desc: '내리찍을 때마다 도끼의 혼이 빙글빙글 날아갔다가 휘어져 손으로 돌아온다.',
@@ -221,7 +221,7 @@ export const AWAKEN_SWORDS: Record<string, S> = {
   },
   s_hammer: {
     name: '대지를 깨우는 망치', power: '지진', desc: '내려친 자리부터 바닥이 고리 모양으로 차례차례 튀어 올라 적을 날려 버린다.',
-    ramp: [0x161c30, 0x46587e, 0xa0b8e0, 0xffffff], c: 0x8ab8ff, sword: { dmg: 74, reach: 37, parry: 0.23, color: 0xc0d0f0, boss: BOSS },
+    ramp: [0x161c30, 0x46587e, 0xa0b8e0, 0xffffff], c: 0x8ab8ff, sword: { dmg: 98, reach: 37, parry: 0.23, color: 0xc0d0f0, boss: BOSS },
   },
   s_flamberge: {
     name: '불사조 플랑베르주', power: '불사조', desc: '벨 때마다 불새가 날아올라 적을 꿰뚫고, 스친 적은 계속 불탄다. 마지막 베기의 새는 더 크다.',
@@ -229,7 +229,7 @@ export const AWAKEN_SWORDS: Record<string, S> = {
   },
   s_mace: {
     name: '왕좌를 부순 철퇴', power: '압쇄', desc: '내려친 적을 양쪽에서 돌벽이 덮쳐 으깬다. 패리할 때마다 왕의 자세를 한 칸 더 깎는다.',
-    ramp: [0x241c14, 0x7a6038, 0xe8c878, 0xfffbe0], c: 0xffd070, sword: { dmg: 97, reach: 30, parry: 0.21, color: 0xf0dca8, boss: 1.8 },
+    ramp: [0x241c14, 0x7a6038, 0xe8c878, 0xfffbe0], c: 0xffd070, sword: { dmg: 106, reach: 30, parry: 0.21, color: 0xf0dca8, boss: 1.8 },
   },
   s_scythe: {
     name: '명계의 낫', power: '영혼 참수', desc: '벤 자리 근처의 영혼이 몸에서 뽑혀 나오고, 낫이 영혼을 벤다. 적이 적을수록 더 깊게 벤다.',
@@ -237,19 +237,19 @@ export const AWAKEN_SWORDS: Record<string, S> = {
   },
   s_plasma: {
     name: '격자 플라즈마', power: '빛의 격자', desc: '벨 때마다 앞쪽에 광선 격자가 지나가며 안에 든 것을 바둑판처럼 썬다.',
-    ramp: [0x0c2438, 0x2a7a9a, 0x7af6ff, 0xffffff], c: 0x5ae8ff, sword: { dmg: 62, reach: 38, parry: 0.24, color: 0x9affff, boss: BOSS },
+    ramp: [0x0c2438, 0x2a7a9a, 0x7af6ff, 0xffffff], c: 0x5ae8ff, sword: { dmg: 70, reach: 38, parry: 0.24, color: 0x9affff, boss: BOSS },
   },
   s_chainsword: {
     name: '폭주 체인소드', power: '구르는 톱날', desc: '톱날이 칼에서 튀어나와 바닥을 가르며 굴러간다. 적을 만나면 그 자리에 붙어 계속 갈아 낸다.',
-    ramp: [0x240e0c, 0x7a2c1c, 0xe89a6a, 0xfff0dc], c: 0xff6a3a, sword: { dmg: 46, reach: 31, parry: 0.19, color: 0xffa080, boss: BOSS },
+    ramp: [0x240e0c, 0x7a2c1c, 0xe89a6a, 0xfff0dc], c: 0xff6a3a, sword: { dmg: 50, reach: 31, parry: 0.19, color: 0xffa080, boss: BOSS },
   },
   s_glaive: {
     name: '만월의 글레이브', power: '달의 위상', desc: '벨 때마다 머리 위의 달이 차오르고 밀물이 퍼진다. 네 번째에 보름달이 떨어진다.',
-    ramp: [0x101e38, 0x3a6090, 0xa8d8ff, 0xffffff], c: 0x9ad0ff, sword: { dmg: 92, reach: 48, parry: 0.26, color: 0xc8ecff, boss: BOSS },
+    ramp: [0x101e38, 0x3a6090, 0xa8d8ff, 0xffffff], c: 0x9ad0ff, sword: { dmg: 100, reach: 48, parry: 0.26, color: 0xc8ecff, boss: BOSS },
   },
   s_void: {
     name: '공간을 끊는 검', power: '공간 절단', desc: '벤 선을 따라 화면이 통째로 어긋난다. 선 위에 있던 적은 함께 잘린다.',
-    ramp: [0x100820, 0x4c2a8a, 0xb08aff, 0xf4ecff], c: 0xa86aff, sword: { dmg: 138, reach: 39, parry: 0.22, color: 0xc8a8ff, wave: 0, boss: BOSS },
+    ramp: [0x100820, 0x4c2a8a, 0xb08aff, 0xf4ecff], c: 0xa86aff, sword: { dmg: 162, reach: 39, parry: 0.22, color: 0xc8a8ff, wave: 0, boss: BOSS },
   },
   s_star: {
     name: '은하수의 검', power: '오망성', desc: '적 위에 별을 한붓그리기로 그리며 다섯 번 베고, 다 그리면 별이 터진다.',
@@ -265,7 +265,7 @@ export const AWAKEN_SWORDS: Record<string, S> = {
   },
   s_lord: {
     name: '무너지는 옥좌', power: '쓰러지는 탑', desc: '벨 때마다 붉은 탑이 솟았다가 벤 쪽으로 쓰러져 길게 내리찍는다. 마무리 일격의 탑은 더 크다.',
-    ramp: [0x2a060c, 0x9a1c20, 0xff5a40, 0xffe0a0], c: 0xff5a3a, sword: { dmg: 96, reach: 46, parry: 0.28, color: 0xff7a5a, wave: 0, boss: RELIC },
+    ramp: [0x2a060c, 0x9a1c20, 0xff5a40, 0xffe0a0], c: 0xff5a3a, sword: { dmg: 118, reach: 46, parry: 0.28, color: 0xff7a5a, wave: 0, boss: RELIC },
   },
   s_dusk: {
     name: '밤을 걸어 둔 태도', power: '걸린 달', desc: '벤 자리마다 초승달이 허공에 걸린다. 다섯 번째 달이 걸리면 모두 한 적에게 날아든다.',

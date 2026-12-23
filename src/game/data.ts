@@ -93,7 +93,7 @@ export const GUNS: GunDef[] = [
   {
     id: 'g_shotgun', kind: 'shotgun', name: '펌프 액션 샷건', rarity: 'rare', price: 3300,
     desc: '산탄 7발. 사격마다 펌프를 당기고, 장전은 한 발씩 밀어 넣는다.', hold: '두 손 · 펌프 액션',
-    dmg: 7, rate: 1.35, mag: 6, reload: 0.32, range: 120, spread: 0.42, pellets: 7, pierce: 0, crit: 0.06, knock: 140, stop: 0.04, shake: 4, tracer: 0xffc070,
+    dmg: 11.5, rate: 1.35, mag: 6, reload: 0.32, range: 120, spread: 0.36, pellets: 7, pierce: 1, crit: 0.06, knock: 140, stop: 0.04, shake: 4, tracer: 0xffc070,
   },
   {
     id: 'g_sniper', kind: 'sniper', name: '볼트액션 롱보어', rarity: 'epic', price: 7800,
@@ -103,12 +103,12 @@ export const GUNS: GunDef[] = [
   {
     id: 'g_minigun', kind: 'minigun', name: '회전포 MG-6', rarity: 'legendary', price: 17500,
     desc: '총열이 회전할수록 연사가 빨라진다. 사격 중 이동 속도 감소.', hold: '허리 견착 · 두 손잡이',
-    dmg: 6.5, rate: 24, mag: 180, reload: 2.8, range: 175, spread: 0.18, pellets: 1, pierce: 0, crit: 0.06, knock: 26, stop: 0.006, shake: 0.9, tracer: 0xffe18a,
+    dmg: 8.5, rate: 24, mag: 180, reload: 2.8, range: 175, spread: 0.18, pellets: 1, pierce: 0, crit: 0.06, knock: 26, stop: 0.006, shake: 0.9, tracer: 0xffe18a,
   },
   {
     id: 'g_railgun', kind: 'railgun', name: '아크 레일건', rarity: 'legendary', price: 26000,
     desc: '충전 후 모든 것을 관통하는 전자기 빔. 장전 시 배터리를 뽑아 열을 배출한다.', hold: '두 손 · 충전 사격',
-    dmg: 130, rate: 0.75, mag: 4, reload: 2.3, range: 420, spread: 0, pellets: 1, pierce: 999, crit: 0.2, knock: 220, stop: 0.08, shake: 7, tracer: 0x8ff3ff,
+    dmg: 150, rate: 0.75, mag: 4, reload: 2.3, range: 420, spread: 0, pellets: 1, pierce: 999, crit: 0.2, knock: 220, stop: 0.08, shake: 7, tracer: 0x8ff3ff,
   },
   {
     id: 'g_derringer', kind: 'derringer', name: '포켓 데린저', rarity: 'common', price: 260,
@@ -128,7 +128,7 @@ export const GUNS: GunDef[] = [
   {
     id: 'g_dbarrel', kind: 'dbarrel', name: '소드오프 쌍발', rarity: 'rare', price: 3100,
     desc: '짧게 자른 쌍발 산탄총. 총신을 꺾어 탄피를 튕겨내고 손목으로 닫는다.', hold: '한 손 · 중절식',
-    dmg: 8, rate: 2.2, mag: 2, reload: 0.95, range: 95, spread: 0.6, pellets: 8, pierce: 0, crit: 0.05, knock: 200, stop: 0.045, shake: 4.5, tracer: 0xffb860,
+    dmg: 13, rate: 2.2, mag: 2, reload: 0.95, range: 95, spread: 0.42, pellets: 8, pierce: 1, crit: 0.05, knock: 200, stop: 0.045, shake: 4.5, tracer: 0xffb860,
   },
   {
     id: 'g_laser', kind: 'laser', name: '광자 블래스터', rarity: 'rare', price: 3700,
@@ -148,7 +148,7 @@ export const GUNS: GunDef[] = [
   {
     id: 'g_launcher', kind: 'launcher', name: '회전식 유탄발사기', rarity: 'legendary', price: 21500,
     desc: '착탄 지점에서 폭발한다. 사격마다 드럼 탄창이 한 칸씩 회전한다.', hold: '두 손 · 허리 견착',
-    dmg: 70, rate: 1.15, mag: 6, reload: 0.34, range: 210, spread: 0.02, pellets: 1, pierce: 0, crit: 0.05, knock: 120, stop: 0.07, shake: 6, tracer: 0xffa040, splash: 38,
+    dmg: 105, rate: 1.15, mag: 6, reload: 0.34, range: 210, spread: 0.02, pellets: 1, pierce: 0, crit: 0.05, knock: 120, stop: 0.07, shake: 6, tracer: 0xffa040, splash: 38,
   },
   // ---- second armoury ----
   {
@@ -179,7 +179,7 @@ export const GUNS: GunDef[] = [
   {
     id: 'g_blunder', kind: 'musket', look: 'blunder', name: '나팔총', rarity: 'epic', price: 6800,
     desc: '나팔처럼 벌어진 총구로 쇳조각을 한 움큼 뿌린다. 가까울수록 무섭다.', hold: '두 손 · 꽂을대 장전',
-    dmg: 10, rate: 0.85, mag: 1, reload: 1.7, range: 105, spread: 0.85, pellets: 11, pierce: 0, crit: 0.05, knock: 220, stop: 0.06, shake: 6, tracer: 0xffc070,
+    dmg: 17, rate: 0.85, mag: 1, reload: 1.4, range: 105, spread: 0.7, pellets: 11, pierce: 1, crit: 0.05, knock: 220, stop: 0.06, shake: 6, tracer: 0xffc070,
   },
   {
     id: 'g_tesla', kind: 'laser', look: 'tesla', name: '테슬라 코일건', rarity: 'legendary', price: 18500,
@@ -189,12 +189,12 @@ export const GUNS: GunDef[] = [
   {
     id: 'g_drum', kind: 'rifle', look: 'drum', name: '드럼 산탄총', rarity: 'legendary', price: 16000,
     desc: '둥근 드럼 탄창을 단 자동 산탄총. 산탄 6발을 쉬지 않고 퍼붓는다.', hold: '두 손 · 드럼 교체',
-    dmg: 6.5, rate: 3.4, mag: 20, reload: 1.9, range: 125, spread: 0.4, pellets: 6, pierce: 0, crit: 0.05, knock: 110, stop: 0.03, shake: 2.6, tracer: 0xffc888,
+    dmg: 9, rate: 3.4, mag: 20, reload: 1.9, range: 125, spread: 0.27, pellets: 6, pierce: 1, crit: 0.05, knock: 110, stop: 0.03, shake: 2.6, tracer: 0xffc888,
   },
   {
     id: 'g_dragon', kind: 'minigun', look: 'dragon', name: '용의 숨결', rarity: 'mythic', price: 46000,
     desc: '불을 머금은 회전포. 달군 탄이 적 둘을 꿰뚫는다. 연료통을 갈아 끼운다.', hold: '허리 견착 · 두 손잡이',
-    dmg: 9, rate: 24, mag: 200, reload: 2.6, range: 185, spread: 0.16, pellets: 1, pierce: 2, crit: 0.08, knock: 30, stop: 0.006, shake: 1, tracer: 0xff7a2a,
+    dmg: 10.5, rate: 24, mag: 200, reload: 2.6, range: 185, spread: 0.16, pellets: 1, pierce: 2, crit: 0.08, knock: 30, stop: 0.006, shake: 1, tracer: 0xff7a2a,
   },
   {
     id: 'g_nova', kind: 'railgun', look: 'nova', name: '성운포', rarity: 'mythic', price: 42000,
@@ -226,22 +226,22 @@ export const GUNS: GunDef[] = [
   {
     id: 'g_lord', kind: 'cannon', look: 'lord', name: '붉은 군주의 포문', rarity: 'relic', price: 120000, king: 0, boss: 1.5,
     desc: '군주의 갑주를 깎은 대구경 권총. 붉은 블록이 박히면 사방으로 갈라지며 터진다.', hold: '한 손 · 십자 폭발',
-    dmg: 130, rate: 1.7, mag: 8, reload: 1.3, range: 300, spread: 0.01, pellets: 1, pierce: 0, crit: 0.2, knock: 220, stop: 0.07, shake: 6, tracer: 0xff4a3a,
+    dmg: 92, rate: 1.7, mag: 8, reload: 1.3, range: 300, spread: 0.01, pellets: 1, pierce: 0, crit: 0.2, knock: 220, stop: 0.07, shake: 6, tracer: 0xff4a3a,
   },
   {
     id: 'g_dusk', kind: 'revolver', look: 'dusk', name: '황혼의 쌍월', rarity: 'relic', price: 120000, king: 1, boss: 1.5,
     desc: '초승달 탄환이 적과 적 사이를 튕긴다. 혼자 남은 적에게는 되돌아와 다시 벤다.', hold: '한 손 · 총 돌리기 장전 · 도탄 5회',
-    dmg: 76, rate: 2.7, mag: 8, reload: 1.1, range: 300, spread: 0.02, pellets: 1, pierce: 0, crit: 0.25, knock: 60, stop: 0.03, shake: 2.4, tracer: 0xffa05a, bounce: 4,
+    dmg: 54, rate: 2.7, mag: 8, reload: 1.1, range: 300, spread: 0.02, pellets: 1, pierce: 0, crit: 0.25, knock: 60, stop: 0.03, shake: 2.4, tracer: 0xffa05a, bounce: 4,
   },
   {
     id: 'g_rime', kind: 'laser', look: 'rime', name: '빙결 광선포', rarity: 'relic', price: 120000, king: 2, boss: 1.5,
     desc: '끊기지 않는 냉기 광선. 닿은 적의 몸에서 세 갈래로 꺾여 뒤쪽까지 꿰뚫는다.', hold: '한 손 · 과열 냉각 · 굴절 광선',
-    dmg: 17, rate: 13, mag: 60, reload: 1.3, range: 320, spread: 0, pellets: 1, pierce: 1, crit: 0.12, knock: 14, stop: 0.01, shake: 0.5, tracer: 0xa8f0ff, heat: true,
+    dmg: 11.5, rate: 13, mag: 60, reload: 1.3, range: 320, spread: 0, pellets: 1, pierce: 1, crit: 0.12, knock: 14, stop: 0.01, shake: 0.5, tracer: 0xa8f0ff, heat: true,
   },
   {
     id: 'g_origin', kind: 'rifle', look: 'origin', name: '태초의 조각포', rarity: 'relic', price: 150000, king: 3, boss: 1.6,
     desc: '황금 조각을 쏜다. 적의 몸에 네 조각이 맞물리면 한꺼번에 무너져 내린다.', hold: '두 손 · 조각 맞물림',
-    dmg: 60, rate: 4.6, mag: 28, reload: 1.45, range: 360, spread: 0.03, pellets: 1, pierce: 0, crit: 0.18, knock: 60, stop: 0.03, shake: 2.4, tracer: 0xffd86a,
+    dmg: 38, rate: 4.6, mag: 28, reload: 1.45, range: 360, spread: 0.03, pellets: 1, pierce: 0, crit: 0.18, knock: 60, stop: 0.03, shake: 2.4, tracer: 0xffd86a,
   },
 ];
 
@@ -431,7 +431,7 @@ export const SWORDS: SwordDef[] = [
   {
     id: 's_lord', kind: 'greatsword', look: 'lordblade', name: '붉은 군주의 대검', rarity: 'relic', price: 120000, king: 0, boss: 1.5, poise: 1, mend: 3, wave: 0.8, waveKind: 'blocks',
     desc: '벨 때마다 붉은 블록 다섯이 앞으로 줄지어 솟구친다. 패리가 왕의 자세를 한 칸 더 깎는다.', hold: '두 손 · 땅을 여는 일격 · 자세 파괴',
-    dmg: 78, reach: 42, arc: 3.4, windup: 0.12, swing: 0.095, hold_: 0.05, recover: 0.28, cooldown: 0.72, parry: 0.26, knock: 320, stop: 0.09, color: 0xff5a48,
+    dmg: 94, reach: 42, arc: 3.4, windup: 0.12, swing: 0.095, hold_: 0.05, recover: 0.28, cooldown: 0.72, parry: 0.26, knock: 320, stop: 0.09, color: 0xff5a48,
   },
   {
     id: 's_dusk', kind: 'katana', look: 'duskblade', name: '황혼 검객의 태도', rarity: 'relic', price: 120000, king: 1, boss: 1.5, mend: 3, wave: 0.8, waveKind: 'moons',

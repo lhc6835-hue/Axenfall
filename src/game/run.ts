@@ -112,6 +112,9 @@ export interface Hooks {
   banner(text: string, sub?: string, color?: string): void;
 }
 
+/** turning a boss's own blow back on it is worth more than another cut */
+const PARRY_BOSS = 2.5;
+
 export class Run {
   fx = new FX();
   enemies: Enemy[] = [];
@@ -225,10 +228,11 @@ export class Run {
 
   // ---------------- queries ----------------
   nearestEnemy(x: number, y: number, range: number, skip?: Enemy): Enemy | null {
-    let best: Enemy | null = null, bd = range * range;
+    // measured to its edge: a boss at arm's length is nearer than the small fry beside it
+    let best: Enemy | null = null, bd = range;
     for (const e of this.enemies) {
       if (e.dead || e === skip || e.spawnT > 0.2 || e.z > 20 || e.untouchable()) continue;
-      const dx = e.x - x, dy = e.y - y, d = dx * dx + dy * dy;
+      const d = Math.hypot(e.x - x, e.y - y) - e.r;
       if (d < bd) {
         bd = d;
         best = e;
@@ -482,7 +486,7 @@ export class Run {
     const d = Math.min(s.reach() * 0.55, Math.hypot(e.x - p.x, e.y - p.y));
     const cx = p.x + Math.cos(a) * d, cy = p.y + Math.sin(a) * d;
     void hx; void hy;
-    const dmg = s.dmg() * (perfect ? 3 : 1.6);
+    const dmg = s.dmg() * (perfect ? 3 : 1.6) * (e.boss ? PARRY_BOSS : 1);
     // a risen king keeps its feet until its stance is broken; a perfect parry counts twice
     const king = e.risen && e.boss, holds = king && (e.poise -= (perfect ? 2 : 1) + (s.def.poise ?? 0)) > 0;
     if (this.coop) {

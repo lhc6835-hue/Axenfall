@@ -61,6 +61,8 @@ export const SPECS: Record<EType, Spec> = {
 };
 
 const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin'];
+/** blows grow with the foes' toughness but level off, so that late ones hurt without felling a fresh cube at once */
+const blowScale = (s: number) => 1 + ((s - 1) * 0.35) / (1 + (s - 1) * 0.035);
 /** how much more the risen can take */
 const RISEN_HP = 2;
 /** blows that follow the first one, for the risen */
@@ -142,7 +144,7 @@ export class Enemy {
     this.boss = BOSSES.includes(type);
     this.r = this.spec.r * (elite ? 1.35 : 1) * (!this.risen ? 1 : this.boss ? 1.28 : 1.12);
     this.max = this.hp = this.spec.hp * scale * (elite ? 4 : 1) * (this.risen ? RISEN_HP : 1);
-    this.dmg = this.spec.dmg * (1 + (scale - 1) * 0.35) * (elite ? 1.3 : 1);
+    this.dmg = this.spec.dmg * blowScale(scale) * (elite ? 1.3 : 1);
     this.cd = rand(0.5, 1.5);
     if (this.boss) this.cd = 1.5;
     if (this.risen) {

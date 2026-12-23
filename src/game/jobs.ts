@@ -216,6 +216,9 @@ function blackHoleBody(g: Gfx, x: number, y: number, r: number, t: number, inc: 
     }
 }
 
+/** jobs whose skills land on fewer foes, or for a shorter time, hit harder for it */
+const HEFT: Record<string, number> = { j_dragoon: 1.4, j_storm: 1.25, j_alchemist: 1.2, j_chrono: 1.15 };
+
 export class JobCtl {
   ents: Ent[] = [];
   /** seconds until each skill is ready */
@@ -351,7 +354,7 @@ export class JobCtl {
   // ---------------- toolbox ----------------
   private get power() {
     const m = this.run.mods;
-    return 14 * (1 + 0.16 * (this.run.level - 1)) * ((m.gunDmg + m.swordDmg) / 2) * m.skillDmg;
+    return 14 * (1 + 0.16 * (this.run.level - 1)) * ((m.gunDmg + m.swordDmg) / 2) * m.skillDmg * (HEFT[this.def.id] ?? 1);
   }
 
   private add(dur: number, e: Omit<Ent, 't' | 'dur'>) {

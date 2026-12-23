@@ -47,8 +47,8 @@ export const WORLDS: WorldDef[] = [
     hp: 1,
     gold: 1,
     bosses: [
-      { at: 240, type: 'warden', name: '감시자 큐브', color: '#8adfff', bar: '#6aa8ff', hp: 4400, music: 'boss1' },
-      { at: 480, type: 'overlord', name: '붉은 군주', color: '#ff8aa0', bar: '#ff4a6a', hp: 11200, music: 'boss2' },
+      { at: 240, type: 'warden', name: '감시자 큐브', color: '#8adfff', bar: '#6aa8ff', hp: 4400, music: 'boss1', dmg: 44 },
+      { at: 480, type: 'overlord', name: '붉은 군주', color: '#ff8aa0', bar: '#ff4a6a', hp: 11200, music: 'boss2', dmg: 60 },
     ],
     battle: 'battle',
     swarms: [180, 400],
@@ -70,8 +70,8 @@ export const WORLDS: WorldDef[] = [
     hp: 1.45,
     gold: 1.7,
     bosses: [
-      { at: 240, type: 'golem', name: '용광로 골렘', color: '#ffb070', bar: '#ff7a2a', hp: 7000, music: 'boss3' },
-      { at: 480, type: 'duelist', name: '황혼 검객', color: '#d8c8ff', bar: '#a88aff', hp: 16000, music: 'boss4' },
+      { at: 240, type: 'golem', name: '용광로 골렘', color: '#ffb070', bar: '#ff7a2a', hp: 7000, music: 'boss3', dmg: 52 },
+      { at: 480, type: 'duelist', name: '황혼 검객', color: '#d8c8ff', bar: '#a88aff', hp: 16000, music: 'boss4', dmg: 68 },
     ],
     battle: 'battle2',
     swarms: [180, 400],
@@ -95,8 +95,8 @@ export const WORLDS: WorldDef[] = [
     hp: 2.0,
     gold: 2.4,
     bosses: [
-      { at: 240, type: 'crystal', name: '서리 수정', color: '#bff8ff', bar: '#5ad8ff', hp: 11000, music: 'boss5' },
-      { at: 480, type: 'crown', name: '빙결의 왕관', color: '#e8ecff', bar: '#9aa8ff', hp: 25000, music: 'boss6' },
+      { at: 240, type: 'crystal', name: '서리 수정', color: '#bff8ff', bar: '#5ad8ff', hp: 14000, music: 'boss5', dmg: 60 },
+      { at: 480, type: 'crown', name: '빙결의 왕관', color: '#e8ecff', bar: '#9aa8ff', hp: 28000, music: 'boss6', dmg: 78 },
     ],
     battle: 'battle3',
     swarms: [180, 400],
@@ -121,10 +121,10 @@ export const WORLDS: WorldDef[] = [
     gold: 3.2,
     // the final boss of each world stands guard once more; what they leave behind wakes the last one
     bosses: [
-      { at: 120, type: 'overlord', name: '붉은 군주 · 재림', color: '#ff8aa0', bar: '#ff4a6a', hp: 36000, music: 'boss2', dmg: 70 },
-      { at: 240, type: 'duelist', name: '황혼 검객 · 재림', color: '#d8c8ff', bar: '#a88aff', hp: 52000, music: 'boss4', dmg: 80 },
-      { at: 360, type: 'crown', name: '빙결의 왕관 · 재림', color: '#e8ecff', bar: '#9aa8ff', hp: 78000, music: 'boss6', dmg: 90 },
-      { at: 480, type: 'origin', name: '태초의 큐브', color: '#ffe09a', bar: '#f0b848', hp: 105000, music: 'boss7', dmg: 62 },
+      { at: 120, type: 'overlord', name: '붉은 군주 · 재림', color: '#ff8aa0', bar: '#ff4a6a', hp: 42000, music: 'boss2', dmg: 70 },
+      { at: 240, type: 'duelist', name: '황혼 검객 · 재림', color: '#d8c8ff', bar: '#a88aff', hp: 60000, music: 'boss4', dmg: 80 },
+      { at: 360, type: 'crown', name: '빙결의 왕관 · 재림', color: '#e8ecff', bar: '#9aa8ff', hp: 88000, music: 'boss6', dmg: 90 },
+      { at: 480, type: 'origin', name: '태초의 큐브', color: '#ffe09a', bar: '#f0b848', hp: 125000, music: 'boss7', dmg: 62 },
     ],
     battle: 'battle4',
     toTheEnd: true,
