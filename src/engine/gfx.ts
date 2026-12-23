@@ -324,6 +324,16 @@ export class Gfx {
       }
   }
 
+  /** dim the light already gathered on a single pixel */
+  shade(x: number, y: number, k: number) {
+    const ix = Math.floor(x + this.ox), iy = Math.floor(y + this.oy);
+    if (ix < 0 || iy < 0 || ix >= this.w || iy >= this.h) return;
+    const i = (iy * this.w + ix) * 3;
+    this.L[i] *= k;
+    this.L[i + 1] *= k;
+    this.L[i + 2] *= k;
+  }
+
   /** additive light on a single pixel */
   lit(x: number, y: number, c: number, k: number) {
     const ix = Math.floor(x + this.ox), iy = Math.floor(y + this.oy);

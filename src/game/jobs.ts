@@ -2,7 +2,7 @@
 // small self-contained entities (update + floor / over drawing). Everything it does to enemies goes
 // through Run.damageEnemy, so it works the same alone and in co-op; on a teammate's cube the same code
 // plays the show with `puppet` set and deals nothing.
-import { type Pose, drawWorn } from './aura';
+import { type Pose, bloodMoon, drawWorn } from './aura';
 import type { Gfx } from '../engine/gfx';
 import { TAU, angDiff, clamp, ease, hash2, mix, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
@@ -1802,27 +1802,11 @@ export class JobCtl {
       floor: (g, e) => {
         const k = Math.min(1, e.t * 2, (e.dur - e.t) * 2);
         g.rectBlend(-g.ox, -g.oy, g.w, g.h, 0x5a0010, 0.32 * k);
+        // the moon comes up over the field, under everyone fighting on it
+        const up = ease.outCubic(Math.min(1, e.t * 1.2));
+        bloodMoon(g, -g.ox + g.w * 0.3, -g.oy + g.h * 0.33 + (1 - up) * 60, e.t + 3, k, clamp((e.t - 0.4) / 1.6, 0, 1));
         g.ring(p.x, p.y + 3, 16 + sin(e.t * 5) * 2, 1, 0xff4a5a, 0.8 * k, 0.7);
         starLines(g, p.x, p.y + 3, 16, 5, 2, e.t, 0xff2a4a, 0.5 * k);
-      },
-      over: (g, e) => {
-        const k = Math.min(1, e.t * 1.6, (e.dur - e.t) * 2), ek = ease.outCubic(k);
-        const mx = -g.ox + g.w * 0.31, my = -g.oy + 46 - (1 - ek) * 80;
-        g.glow(mx, my, 90, 0xff1a2a, 0.55 * k);
-        g.disc(mx, my, 25, 0x3a0008, k);
-        g.disc(mx, my, 23.5, 0xd81a30, k);
-        g.disc(mx - 4, my - 4, 18, 0xf03a48, 0.8 * k);
-        g.disc(mx + 8, my + 5, 4.5, 0xa80e22, k);
-        g.disc(mx - 7, my + 8, 3, 0xa80e22, k);
-        g.disc(mx - 3, my - 9, 3.6, 0xb81428, k);
-        // it drips
-        for (let i = 0; i < 4; i++) {
-          const ph = (e.t * 0.7 + i * 0.27) % 1, dx = mx - 15 + i * 10;
-          g.rect(dx, my + 20 + ph * ph * 70, 1.4, 4, 0xff2a3a, (1 - ph) * k);
-        }
-        // crimson crown over the head
-        const hy = p.y - 15 + sin(e.t * 4);
-        for (let i = -1; i <= 1; i++) g.tri(p.x + i * 4 - 2, hy, p.x + i * 4 + 2, hy, p.x + i * 4.5, hy - (i ? 5 : 7), 0xff3a50, k);
       },
     });
   }

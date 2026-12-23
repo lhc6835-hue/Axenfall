@@ -1,7 +1,7 @@
 // What a job looks like: an aura round the cube, each with a motion of its own. Hardly anything is worn on the body,
 // so the skin underneath stays in plain sight; only the ninja's scarf and the paladin's halo remain.
 import type { Gfx } from '../engine/gfx';
-import { TAU, clamp, hash2, mix } from '../engine/math';
+import { TAU, clamp, ease, hash2, mix } from '../engine/math';
 import type { JobDef } from './data';
 import { Fuel, flameTongue, tileNoise } from './fire';
 
@@ -103,6 +103,68 @@ const spark4 = (g: Gfx, x: number, y: number, r: number, c: number, k: number) =
   if (k > 0.3) g.blend(x, y, 0xffffff, 1);
   g.glow(x, y, r * 2.6, c, 0.4 * k);
 };
+
+/** the face of the moon the blood lord calls up, worked out once: seas as overlapping pools, craters with a lit lip. 0 is off the disc */
+const MOON_R = 40;
+let face: Uint32Array | null = null;
+function moonFace() {
+  if (face) return face;
+  const R = MOON_R, N = R * 2, px = new Uint32Array(N * N);
+  const seas = [[-16, -15, 12], [-3, -21, 8.5], [-23, 1, 9], [9, -12, 8], [20, -3, 7], [19, 11, 6], [-8, 11, 8], [3, 3, 4]];
+  const pits = [[24, -20, 3.4], [-28, -13, 2.6], [8, 21, 4.2], [-22, 20, 3], [6, -31, 2.4], [31, 4, 2.6], [-2, -5, 2.2], [-12, 29, 2], [22, 24, 2.2]];
+  for (let iy = 0; iy < N; iy++)
+    for (let ix = 0; ix < N; ix++) {
+      const dx = ix + 0.5 - R, dy = iy + 0.5 - R, r = Math.hypot(dx, dy);
+      if (r > R) continue;
+      let d = 30;
+      for (const [a, b, q] of seas) d = Math.min(d, Math.hypot(dx - a, dy - b) - q);
+      d += (tileNoise(dx * 0.75 + 9, dy * 0.75 + 33) - 0.5) * 11 + (tileNoise(dx * 1.9 + 70, dy * 1.9 + 5) - 0.5) * 4;
+      let c = d < -5 ? 0x4c0716 : d < -1 ? 0x680c1e : d < 1.5 ? 0x8a1424 : d < 5 ? 0xac1c2c : 0xc4262e;
+      for (const [a, b, q] of pits) {
+        const w = Math.hypot(dx - a, dy - b);
+        // sunk floor, one bright lip facing the light
+        if (w < q) c = mix(c, 0x3a0612, 0.55);
+        else if (w < q + 1.1) c = dx - a + (dy - b) > 0 ? 0xf0584a : mix(c, 0x3a0612, 0.3);
+      }
+      // moonlight along the upper edge, dusk in two steps along the lower
+      const e = dy + dx * 0.4;
+      if (r > R - 1.3) c = e < -8 ? 0xffc4a8 : e < 12 ? 0xec4c3c : 0x8a1424;
+      else if (e > 27) c = mix(c, 0x2a040e, 0.5);
+      else if (e > 17) c = mix(c, 0x2a040e, 0.25);
+      px[iy * N + ix] = c;
+    }
+  return (face = px);
+}
+
+/** a flat full moon, its lower edge melting into blood; `a` fades it, `melt` 0..1 is how far it has begun to run */
+export function bloodMoon(g: Gfx, x: number, y: number, t: number, a: number, melt: number) {
+  const R = MOON_R, px = moonFace(), mx = Math.round(x), my = Math.round(y), pulse = 0.5 + 0.5 * sin(t * 1.8);
+  for (let ix = -R; ix < R; ix++) {
+    const h = Math.floor(Math.sqrt(R * R - (ix + 0.5) ** 2));
+    for (let iy = -h; iy < h; iy++) {
+      const c = px[(iy + R) * R * 2 + ix + R];
+      if (!c) continue;
+      g.blend(mx + ix, my + iy, c, a);
+      // light lying on the floor doesn't shine through it
+      g.shade(mx + ix, my + iy, 1 - a);
+    }
+    // columns three wide run down on their own clocks: each swells, stretches and lets a drop go
+    const col = Math.floor((ix + R) / 3), k3 = (ix + R) % 3, seed = hash2(col, 5);
+    if (seed < 0.42 || h < 8) continue;
+    const q = (t * (0.2 + seed * 0.2) + seed * 7) % 1, most = (6 + hash2(col, 9) * 22) * Math.min(1, h / 24) * melt;
+    const run = Math.round((q < 0.78 ? ease.outQuad(q / 0.78) : 1 - 0.7 * ((q - 0.78) / 0.22)) * most) - (k3 === 1 ? 0 : 2);
+    for (let k = -1; k < run; k++) g.blend(mx + ix, my + h + k, k > run - 3 ? 0xff5a4c : k3 === 0 ? 0xd02434 : 0x9a1424, a);
+    if (q > 0.78 && k3 === 1 && most > 4) {
+      const f = (q - 0.78) / 0.22, py = my + h + most + f * f * 34;
+      g.rect(mx + ix - 1, py, 2, 4, 0xe83038, (1 - f * f) * a);
+    }
+  }
+  for (let i = 0; i < 9; i++) {
+    // the light is shed from the rim, so the face keeps its darks
+    const b = PI * 0.9 + (i / 8) * PI * 1.2;
+    g.glow(mx + cos(b) * (R + 3), my + sin(b) * (R + 3), 30, 0xff1c30, (0.15 + 0.06 * pulse) * a);
+  }
+}
 
 /** drawn behind the cube (`back`) and in front of it, in the lobby, the shop and the run alike */
 export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, back: boolean, w: Pose, souls = 3) {
