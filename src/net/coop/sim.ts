@@ -7,10 +7,10 @@ import { BROKEN_T } from '../../game/kings';
 import { TAU, rand } from '../../engine/math';
 import { Enemy, SPECS, type EType } from '../../game/enemies';
 import type { Zone } from '../../game/zones';
+import { bossHp, power } from '../../game/toughness';
 import { crowdCap, fallen, pickFoe, swarmOf, thin, worldById, type WorldDef } from '../../game/worlds';
 import { ESTATES, ETYPES, MAX_PLAYERS, r1, type CMsg, type ESnap, type Ev, type Loadout, type PSnap, type Snap } from './protocol';
 
-export const WIN_TIME = 600;
 
 /** two cubes: a little more of everything */
 const HP_MUL = 1.35;
@@ -364,7 +364,8 @@ export class CoopSim {
         this.host.clearSky();
         this.boss = this.spawn(B.type, false, mx, my - 58);
       } else this.boss = this.spawn(B.type);
-      this.boss.hp = this.boss.max = B.hp * (1 + this.level * 0.03) * BOSS_HP_MUL;
+      const armed = this.seats.filter((q): q is Seat => !!q);
+      this.boss.hp = this.boss.max = B.hp * (1 + this.level * 0.03) * BOSS_HP_MUL * bossHp(W.grow, armed.reduce((a, q) => a + power(q.load), 0) / armed.length);
       if (B.dmg) this.boss.dmg = B.dmg;
       this.emit({ k: 'banner', t: 0, text: last ? '최종 보스' : '보스 출현', sub: B.name, color: B.color, boss: B.type });
     }
@@ -426,7 +427,6 @@ export class CoopSim {
     if (this.boss && this.boss.dead) this.boss = null;
     this.updateShots(dt);
     this.updateRevives(dt);
-    if (this.time >= WIN_TIME && !this.world.toTheEnd) this.finish(true);
     const present = this.seats.filter((p): p is Seat => !!p && p.online);
     if (present.length && present.every((p) => p.down)) this.finish(false);
   }

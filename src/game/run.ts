@@ -8,6 +8,7 @@ import type { Input } from '../engine/input';
 import { FX, PK } from './fx';
 import { Fuel, fuelOf } from './fire';
 import { Enemy, drawSaw, type EType } from './enemies';
+import { bossHp, power } from './toughness';
 import { crowdCap, bossInfo, fallen, pickFoe, swarmOf, thin, worldById, type WorldDef } from './worlds';
 import { Finale } from './finale';
 import { BROKEN_T, OPENED } from './kings';
@@ -855,7 +856,7 @@ export class Run {
       const last = n === W.bosses.length - 1;
       // the last one is born a little ahead of the player, out of the seal
       this.boss = B.type === 'origin' ? this.spawn(B.type, false, this.player.x, this.player.y - 58) : this.spawn(B.type);
-      this.boss.hp = this.boss.max = B.hp * (1 + this.level * 0.03);
+      this.boss.hp = this.boss.max = B.hp * (1 + this.level * 0.03) * bossHp(W.grow, power({ gun: this.load.gun.id, gunLvl: this.load.gunLvl, sword: this.load.sword.id, swordLvl: this.load.swordLvl }));
       if (B.dmg) this.boss.dmg = B.dmg;
       if (B.type === 'origin') this.finale?.open(this.boss);
       else {

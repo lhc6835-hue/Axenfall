@@ -1,6 +1,6 @@
 import { Gfx } from './engine/gfx';
 import { Input, isTyping } from './engine/input';
-import { cloud, initCloud, submitScore } from './net/cloud';
+import { askAgain, cloud, initCloud, submitScore } from './net/cloud';
 import { sfx } from './engine/audio';
 import { clamp, hex } from './engine/math';
 import { GUNS, SWORDS, gunById, jobById, skinById, swordById, type GunDef, type JobDef, type SkinDef, type SwordDef } from './game/data';
@@ -265,10 +265,34 @@ function coopConnect(l: CoopLink) {
   coopWaitView(l, l instanceof Local ? '' : '연결 중');
 }
 
-function startRun() {
-  if (wiping() || mode === 'play') return;
+/** whether the account has been looked up since launch, and whether a start is waiting for that */
+let settled = false, starting = false;
+let boot: Promise<unknown> = Promise.resolve();
+
+async function startRun() {
+  if (wiping() || mode === 'play' || starting) return;
+  if (!settled) {
+    // just reconnected: let the account answer first, so its questions come before the run, not into it
+    starting = true;
+    const say = setTimeout(() => ui.toast('저장 데이터 확인 중'), 200);
+    await Promise.race([boot, new Promise((r) => setTimeout(r, 2500))]);
+    clearTimeout(say);
+    starting = false;
+    if (wiping() || (mode as Mode) === 'play' || ui.current !== 'lobby' || document.querySelector('.modal')) return;
+  }
   // the lobby is cut away and the arena slides in
   slash(beginRun);
+}
+
+function toLobby() {
+  mode = 'lobby';
+  paused = false;
+  tutEnding = false;
+  touchLayer.classList.remove('on');
+  sfx.music('lobby');
+  newDemo();
+  ui.lobby();
+  askAgain();
 }
 
 function beginRun(tutorial = false, coop: CoopLink | null = null) {
@@ -302,7 +326,7 @@ function beginRun(tutorial = false, coop: CoopLink | null = null) {
   if (coop) {
     run.coop = new CoopDriver(run, coop);
     const wd = run.world;
-    banner = { text: `협동 · 월드 ${wd.id}`, sub: wd.toTheEnd ? '세 왕을 넘어 최종 보스까지 · 쓰러진 동료는 곁에서 일으킨다' : '둘이서 10분 버티기 · 쓰러진 동료는 곁에서 일으킨다', color: '#8ff3ff', t: 2.4 };
+    banner = { text: `협동 · 월드 ${wd.id}`, sub: wd.toTheEnd ? '세 왕을 넘어 최종 보스까지 · 쓰러진 동료는 곁에서 일으킨다' : '8분에 나오는 최종 보스까지 · 쓰러진 동료는 곁에서 일으킨다', color: '#8ff3ff', t: 2.4 };
     sfx.music(wd.battle);
     sfx.runStart(wd.id);
     return;
@@ -338,14 +362,7 @@ function finishTutorial(done: boolean) {
   persist();
   sfx.music(null);
   const back = () =>
-    slash(() => {
-      mode = 'lobby';
-      paused = false;
-      tutEnding = false;
-      sfx.music('lobby');
-      newDemo();
-      ui.lobby();
-    });
+    slash(toLobby);
   if (done) {
     sfx.victory();
     ui.tutorialDone(reward, back);
@@ -379,21 +396,16 @@ function finishRun(r: RunResult) {
   if (r.won) sfx.victory();
   else sfx.defeat();
   const coop = run.coop ? link : null;
-  const toLobby = () => {
+  const leave = () => {
     if (coop) coopReset();
-    slash(() => {
-      mode = 'lobby';
-      sfx.music('lobby');
-      newDemo();
-      ui.lobby();
-    });
+    slash(toLobby);
   };
   ui.result(
     r,
     bonus,
     note,
     spoils,
-    toLobby,
+    leave,
     coop && link === coop
       ? {
           again: () => coop.send({ k: 'again' }),
@@ -422,6 +434,7 @@ function finishRun(r: RunResult) {
 
 // ---------------- loop ----------------
 let last = performance.now();
+let broken = 0;
 function frame(now: number) {
   // a thrown error must not stop the loop: schedule the next frame first
   requestAnimationFrame(frame);
@@ -429,8 +442,15 @@ function frame(now: number) {
   if (import.meta.env.DEV && (window as any).__manual) return;
   try {
     step(now);
+    broken = 0;
   } catch (e) {
     console.error(e);
+    // a run that can no longer be drawn would be a dead black screen: get the player out of it
+    if (++broken === 45 && mode === 'play') {
+      if (run.coop) coopReset();
+      toLobby();
+      ui.toast('오류가 나서 로비로 돌아왔다');
+    }
   }
 }
 
@@ -545,7 +565,12 @@ ui.lobby();
 openFromBlack();
 
 // accounts: progress pulled from the cloud redraws the lobby; disagreements are put to the player
-cloud.setConflictHandler((c) => ui.conflict(c));
+cloud.setConflictHandler((c) => {
+  // never over a run: it waits for the lobby
+  if (mode !== 'lobby') return false;
+  ui.conflict(c);
+  return true;
+});
 addEventListener('parrycube:progress', () => {
   if (mode !== 'lobby') return;
   previewOv = null;
@@ -555,7 +580,8 @@ addEventListener('parrycube:progress', () => {
   else if (ui.current === 'loadout') ui.loadout();
 });
 const GUEST_KEY = 'parrycube_guest';
-initCloud().then(() => {
+boot = initCloud().finally(() => (settled = true));
+boot.then(() => {
   // first thing on launch for someone who isn't signed in: the welcome with login / sign-up
   let guest = false;
   try {
@@ -563,7 +589,7 @@ initCloud().then(() => {
   } catch {
     /* ignore */
   }
-  if (cloud.status !== 'out' || guest || mode !== 'lobby' || ui.current !== 'lobby') return;
+  if (cloud.status !== 'out' || guest || starting || wiping() || mode !== 'lobby' || ui.current !== 'lobby') return;
   if (document.querySelector('.modal')) return;
   ui.loginPanel('login', true);
 });

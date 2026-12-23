@@ -41,7 +41,10 @@ let meta: SyncMeta | null = null;
 let dirty = false;
 let timer = 0;
 let applying = false;
-let onConflict: ((c: ConflictChoice) => void) | null = null;
+/** puts the choice to the player; false when this is no moment for it (a run is on) */
+let onConflict: ((c: ConflictChoice) => boolean) | null = null;
+/** the two copies differ and nobody has chosen yet: nothing may be saved over the cloud until then */
+let undecided = false;
 
 const base = () => {
   // local development talks to `wrangler pages dev` through the Vite proxy
@@ -86,7 +89,7 @@ export const cloud = {
     listeners.add(f);
     return () => listeners.delete(f);
   },
-  setConflictHandler(f: (c: ConflictChoice) => void) {
+  setConflictHandler(f: (c: ConflictChoice) => boolean) {
     onConflict = f;
   },
 };
@@ -135,7 +138,7 @@ export function isFresh(s: Save) {
 }
 
 async function push(force = false) {
-  if (!token() || !meta) return;
+  if (!token() || !meta || (undecided && !force)) return;
   window.clearTimeout(timer);
   dirty = false;
   set('syncing');
@@ -147,7 +150,7 @@ async function push(force = false) {
   } catch (e) {
     const err = e as ApiError;
     if (err.code === 'conflict' && !force) {
-      await reconcile();
+      await reconcile().catch(() => set('error'));
       return;
     }
     if (err.status === 401) return logoutLocal();
@@ -163,31 +166,55 @@ function markDirty() {
   timer = window.setTimeout(() => push(), 1500);
 }
 
+/** what a player would miss: the shelves restock by themselves, and what is worn can be put on again */
+function substance(s: Partial<Save>) {
+  const { shop: _shop, eq: _eq, world: _world, ...rest } = progressOf(s as Save);
+  const sorted = (v: unknown): unknown =>
+    Array.isArray(v) ? [...v].sort() : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sorted(x)])) : v;
+  return JSON.stringify(sorted(rest));
+}
+
 /** compare the cloud copy with this device and settle on one */
 async function reconcile() {
   set('syncing');
   const r = await api('save');
   const cloudData = r.data as Partial<Save> | null;
-  const rev = Number(r.rev) || 0;
-  meta = { user, rev, at: Date.now() };
-  store(SYNC_KEY, meta);
-  if (!cloudData) return push();
-  if (isFresh(save)) return adopt(cloudData);
-  // identical progress: nothing to ask
-  if (JSON.stringify(progressOf(save)) === JSON.stringify(progressOf({ ...save, ...cloudData } as Save))) {
-    set('idle');
-    return;
+  // the cloud's revision counts as known only once it is settled which copy stays: until then this
+  // device must not be able to save over a copy the player hasn't seen, not even after a reload
+  const settled = () => {
+    undecided = false;
+    meta = { user, rev: Number(r.rev) || 0, at: Date.now() };
+    store(SYNC_KEY, meta);
+  };
+  if (!cloudData) {
+    settled();
+    return push();
   }
-  if (!onConflict) return adopt(cloudData);
+  if (isFresh(save) || !onConflict) {
+    settled();
+    return adopt(cloudData);
+  }
+  // the same progress on both sides: nothing to ask
+  if (substance(save) === substance({ ...save, ...cloudData })) {
+    settled();
+    return push();
+  }
+  undecided = true;
   set('idle');
   onConflict({
     local: summarize(save),
     cloud: summarize(cloudData, Number(r.updated) || 0),
     choose: async (keep) => {
+      settled();
       if (keep === 'cloud') adopt(cloudData);
       else await push(true);
     },
   });
+}
+
+/** back in the lobby: ask what could not be asked during a run */
+export function askAgain() {
+  if (undecided) reconcile().catch(() => set('error'));
 }
 
 function adopt(data: Partial<Save>) {
@@ -203,6 +230,7 @@ function adopt(data: Partial<Save>) {
 function logoutLocal() {
   store(TOKEN_KEY, null);
   store(SYNC_KEY, null);
+  undecided = false;
   user = '';
   meta = null;
   set('out');
@@ -277,6 +305,7 @@ export async function signIn(mode: 'login' | 'signup', id: string, pw: string, c
     throw e;
   }
   user = String(r.id);
+  undecided = false;
   meta = { user, rev, at: Date.now() };
   store(SYNC_KEY, meta);
   if (cloudData) {
