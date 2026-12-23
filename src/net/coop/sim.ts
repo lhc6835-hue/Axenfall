@@ -7,7 +7,6 @@ import { BROKEN_T } from '../../game/kings';
 import { TAU, rand } from '../../engine/math';
 import { Enemy, SPECS, type EType } from '../../game/enemies';
 import type { Zone } from '../../game/zones';
-import { bossHp, power } from '../../game/toughness';
 import { crowdCap, fallen, pickFoe, swarmOf, thin, worldById, type WorldDef } from '../../game/worlds';
 import { ESTATES, ETYPES, MAX_PLAYERS, r1, type CMsg, type ESnap, type Ev, type Loadout, type PSnap, type Snap } from './protocol';
 
@@ -364,8 +363,7 @@ export class CoopSim {
         this.host.clearSky();
         this.boss = this.spawn(B.type, false, mx, my - 58);
       } else this.boss = this.spawn(B.type);
-      const armed = this.seats.filter((q): q is Seat => !!q);
-      this.boss.hp = this.boss.max = B.hp * (1 + this.level * 0.03) * BOSS_HP_MUL * bossHp(W.grow, armed.reduce((a, q) => a + power(q.load), 0) / armed.length);
+      this.boss.hp = this.boss.max = B.hp * (1 + this.level * 0.03) * BOSS_HP_MUL;
       if (B.dmg) this.boss.dmg = B.dmg;
       this.emit({ k: 'banner', t: 0, text: last ? '최종 보스' : '보스 출현', sub: B.name, color: B.color, boss: B.type });
     }

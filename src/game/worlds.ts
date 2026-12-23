@@ -26,8 +26,6 @@ export interface WorldDef {
   /** gold multiplier for drops and the clear bonus */
   gold: number;
   bosses: BossDef[];
-  /** boss health multiplier for the weakest and the strongest weapons (see toughness.ts) */
-  grow: [number, number];
   battle: Track;
   /** surviving the clock is not enough here: the final boss has to fall */
   toTheEnd?: boolean;
@@ -48,10 +46,9 @@ export const WORLDS: WorldDef[] = [
     sub: '보라빛 석판 위의 첫 출격',
     hp: 1,
     gold: 1,
-    grow: [1.25, 3.4],
     bosses: [
-      { at: 240, type: 'warden', name: '감시자 큐브', color: '#8adfff', bar: '#6aa8ff', hp: 2200, music: 'boss1' },
-      { at: 480, type: 'overlord', name: '붉은 군주', color: '#ff8aa0', bar: '#ff4a6a', hp: 5600, music: 'boss2' },
+      { at: 240, type: 'warden', name: '감시자 큐브', color: '#8adfff', bar: '#6aa8ff', hp: 4400, music: 'boss1' },
+      { at: 480, type: 'overlord', name: '붉은 군주', color: '#ff8aa0', bar: '#ff4a6a', hp: 11200, music: 'boss2' },
     ],
     battle: 'battle',
     swarms: [180, 400],
@@ -72,10 +69,9 @@ export const WORLDS: WorldDef[] = [
     sub: '쇳물이 흐르는 주조소 밑바닥',
     hp: 1.45,
     gold: 1.7,
-    grow: [1.5, 3.2],
     bosses: [
-      { at: 240, type: 'golem', name: '용광로 골렘', color: '#ffb070', bar: '#ff7a2a', hp: 3400, music: 'boss3' },
-      { at: 480, type: 'duelist', name: '황혼 검객', color: '#d8c8ff', bar: '#a88aff', hp: 7200, music: 'boss4' },
+      { at: 240, type: 'golem', name: '용광로 골렘', color: '#ffb070', bar: '#ff7a2a', hp: 7000, music: 'boss3' },
+      { at: 480, type: 'duelist', name: '황혼 검객', color: '#d8c8ff', bar: '#a88aff', hp: 16000, music: 'boss4' },
     ],
     battle: 'battle2',
     swarms: [180, 400],
@@ -98,10 +94,9 @@ export const WORLDS: WorldDef[] = [
     sub: '빛이 얼어붙은 수정 탑 꼭대기',
     hp: 2.0,
     gold: 2.4,
-    grow: [1.7, 3],
     bosses: [
-      { at: 240, type: 'crystal', name: '서리 수정', color: '#bff8ff', bar: '#5ad8ff', hp: 4600, music: 'boss5' },
-      { at: 480, type: 'crown', name: '빙결의 왕관', color: '#e8ecff', bar: '#9aa8ff', hp: 9600, music: 'boss6' },
+      { at: 240, type: 'crystal', name: '서리 수정', color: '#bff8ff', bar: '#5ad8ff', hp: 11000, music: 'boss5' },
+      { at: 480, type: 'crown', name: '빙결의 왕관', color: '#e8ecff', bar: '#9aa8ff', hp: 25000, music: 'boss6' },
     ],
     battle: 'battle3',
     swarms: [180, 400],
@@ -125,12 +120,11 @@ export const WORLDS: WorldDef[] = [
     hp: 2.3,
     gold: 3.2,
     // the final boss of each world stands guard once more; what they leave behind wakes the last one
-    grow: [1.7, 2.8],
     bosses: [
-      { at: 120, type: 'overlord', name: '붉은 군주 · 재림', color: '#ff8aa0', bar: '#ff4a6a', hp: 14000, music: 'boss2', dmg: 70 },
-      { at: 240, type: 'duelist', name: '황혼 검객 · 재림', color: '#d8c8ff', bar: '#a88aff', hp: 20000, music: 'boss4', dmg: 80 },
-      { at: 360, type: 'crown', name: '빙결의 왕관 · 재림', color: '#e8ecff', bar: '#9aa8ff', hp: 30000, music: 'boss6', dmg: 90 },
-      { at: 480, type: 'origin', name: '태초의 큐브', color: '#ffe09a', bar: '#f0b848', hp: 38000, music: 'boss7', dmg: 62 },
+      { at: 120, type: 'overlord', name: '붉은 군주 · 재림', color: '#ff8aa0', bar: '#ff4a6a', hp: 36000, music: 'boss2', dmg: 70 },
+      { at: 240, type: 'duelist', name: '황혼 검객 · 재림', color: '#d8c8ff', bar: '#a88aff', hp: 52000, music: 'boss4', dmg: 80 },
+      { at: 360, type: 'crown', name: '빙결의 왕관 · 재림', color: '#e8ecff', bar: '#9aa8ff', hp: 78000, music: 'boss6', dmg: 90 },
+      { at: 480, type: 'origin', name: '태초의 큐브', color: '#ffe09a', bar: '#f0b848', hp: 105000, music: 'boss7', dmg: 62 },
     ],
     battle: 'battle4',
     toTheEnd: true,
