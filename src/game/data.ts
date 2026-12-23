@@ -451,7 +451,9 @@ export const SWORDS: SwordDef[] = [
 ];
 
 // ---------------- skins ----------------
-export type SkinKind = 'flat' | 'checker' | 'stripe' | 'neon' | 'jelly' | 'gold' | 'lava' | 'galaxy' | 'prism';
+export type SkinKind = 'flat' | 'checker' | 'stripe' | 'neon' | 'jelly' | 'gold' | 'lava' | 'galaxy' | 'prism'
+  /** pictures, drawn in skinArt.ts */
+  | 'grass' | 'brick' | 'tetro' | 'circuit' | 'frost' | 'rain' | 'glass' | 'abyss' | 'storm' | 'blocks';
 export interface SkinDef {
   id: string;
   name: string;
@@ -471,14 +473,24 @@ export const SKINS: SkinDef[] = [
   { id: 'k_slate', name: '슬레이트', rarity: 'common', price: 220, kind: 'flat', a: 0x7d8aa8, b: 0x48526d, desc: '차분한 돌 색.' },
   { id: 'k_checker', name: '체커보드', rarity: 'uncommon', price: 650, kind: 'checker', a: 0xf3f3f3, b: 0x2c2c38, desc: '흑백 바둑판 무늬.' },
   { id: 'k_stripe', name: '경고 줄무늬', rarity: 'uncommon', price: 720, kind: 'stripe', a: 0xffd23a, b: 0x262230, desc: '노랑과 검정의 사선 경고 무늬.' },
+  { id: 'k_grass', name: '잔디 블록', rarity: 'uncommon', price: 680, kind: 'grass', a: 0x6fd45a, b: 0x8a5a3a, desc: '흙덩이 위에 잔디가 자랐다.' },
+  { id: 'k_brick', name: '붉은 벽돌', rarity: 'uncommon', price: 700, kind: 'brick', a: 0xd8604a, b: 0x5a3a3a, desc: '벽돌이 한 장씩 불빛에 비친다.' },
   { id: 'k_neon', name: '네온 프레임', rarity: 'rare', price: 1900, kind: 'neon', a: 0x3df2ff, b: 0x0d1424, desc: '빛나는 네온 테두리.' },
   { id: 'k_jelly', name: '젤리 큐브', rarity: 'rare', price: 2300, kind: 'jelly', a: 0xff6fb5, b: 0xa8327a, desc: '반투명하게 출렁이는 젤리 질감.' },
+  { id: 'k_tetro', name: '맞물린 조각', rarity: 'rare', price: 2100, kind: 'tetro', a: 0x4ae0ff, b: 0xff5a9a, desc: '세 조각이 맞물린 채 박자마다 한 번씩 돌아간다.' },
+  { id: 'k_circuit', name: '회로 기판', rarity: 'rare', price: 2400, kind: 'circuit', a: 0x5affa0, b: 0x0e4a38, desc: '신호가 배선을 타고 가운데 칩으로 달린다.' },
   { id: 'k_gold', name: '황금 큐브', rarity: 'epic', price: 5600, kind: 'gold', a: 0xffd25a, b: 0xb07a1c, desc: '표면에 빛이 흐르는 순금.' },
   { id: 'k_lava', name: '용암 코어', rarity: 'epic', price: 6200, kind: 'lava', a: 0xff7a1a, b: 0x2a1410, desc: '갈라진 틈으로 용암이 흐른다.' },
+  { id: 'k_frost', name: '눈꽃 결정', rarity: 'epic', price: 5800, kind: 'frost', a: 0xa8ecff, b: 0x2a6aa8, desc: '얼음 속 눈꽃이 안쪽부터 빛난다.' },
+  { id: 'k_rain', name: '초록 비', rarity: 'epic', price: 6400, kind: 'rain', a: 0x3aff7a, b: 0x04140c, desc: '초록빛 부호가 화면 속에 비처럼 쏟아진다.' },
   { id: 'k_galaxy', name: '은하 큐브', rarity: 'legendary', price: 14500, kind: 'galaxy', a: 0x8a6bff, b: 0x120a2e, desc: '내부에서 별이 반짝인다.' },
   { id: 'k_prism', name: '프리즘', rarity: 'legendary', price: 16500, kind: 'prism', a: 0xffffff, b: 0x888888, desc: '무지갯빛으로 변하며 잔상을 남긴다.' },
+  { id: 'k_glass', name: '스테인드글라스', rarity: 'legendary', price: 15500, kind: 'glass', a: 0xffb0d8, b: 0x3a2a5a, desc: '색유리에 차례로 볕이 든다. 움직이면 빛이 남는다.' },
+  { id: 'k_abyss', name: '심해 수조', rarity: 'legendary', price: 17000, kind: 'abyss', a: 0x3ac8f0, b: 0x0a2a6a, desc: '기울여도 수평을 지키는 물이 가득하다. 공기방울이 오른다.' },
   { id: 'k_crimson', name: '진홍 왕관', rarity: 'mythic', price: 38000, kind: 'gold', a: 0xff4a5e, b: 0x7a1020, desc: '피처럼 붉은 금속에 빛이 흐른다.' },
+  { id: 'k_storm', name: '뇌운', rarity: 'mythic', price: 40000, kind: 'storm', a: 0xb48aff, b: 0x3a2a68, desc: '먹구름을 가둔 큐브. 번개가 칠 때마다 주위가 밝아진다.' },
   { id: 'k_aurora', name: '오로라', rarity: 'transcendent', price: 75000, kind: 'galaxy', a: 0x7af6ff, b: 0x0a2a3a, desc: '극지의 하늘을 담은 큐브. 빛의 띠가 흐른다.' },
+  { id: 'k_blocks', name: '네 줄 지우기', rarity: 'transcendent', price: 80000, kind: 'blocks', a: 0xffe08a, b: 0x120e24, desc: '큐브 안에서 블록이 쌓이고, 네 줄이 차는 순간 한꺼번에 지워진다.' },
 ];
 
 // ---------------- jobs ----------------

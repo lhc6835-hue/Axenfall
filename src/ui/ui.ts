@@ -1,3 +1,5 @@
+import { mountLogo } from './logo';
+import { isPicture } from '../game/skinArt';
 import { Gfx, Xf } from '../engine/gfx';
 import { sfx } from '../engine/audio';
 import { BLADE_LEN, MUZZLE, blankPose, drawCube } from '../game/art';
@@ -117,7 +119,7 @@ function paintPreview(ctx: CanvasRenderingContext2D, item: Item, time: number) {
     drawWorn(g, def, x, y, time, false, pose);
   } else {
     const def = skinById(item.id);
-    drawCube(g, def, PV_W / 2, PV_H / 2, 12, Math.sin(time * 1.5) * 0.12, time);
+    drawCube(g, def, PV_W / 2, PV_H / 2, isPicture(def.kind) ? 11 : 12, Math.sin(time * 1.5) * 0.12, time);
   }
   g.present(ctx);
   if (item.bare) {
@@ -282,36 +284,6 @@ function bindVolume(m: HTMLElement) {
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-// ---------------- title decoration ----------------
-function decorateLogo(w: HTMLElement) {
-  // sparks thrown off the cut when PARRY is sliced
-  const burst = w.querySelector<HTMLElement>('.logo-burst');
-  if (burst)
-    for (let i = 0; i < 14; i++) {
-      const sp = document.createElement('i');
-      const a = -0.35 + (Math.random() - 0.5) * 2.6 + (i % 2 ? Math.PI : 0);
-      const r = 40 + Math.random() * 90;
-      sp.style.setProperty('--dx', `${Math.cos(a) * r}px`);
-      sp.style.setProperty('--dy', `${Math.sin(a) * r * 0.7}px`);
-      sp.style.animationDelay = `${0.38 + Math.random() * 0.06}s`;
-      sp.style.animationDuration = `${0.45 + Math.random() * 0.35}s`;
-      if (i % 3 === 0) sp.className = 'w';
-      burst.appendChild(sp);
-    }
-  // embers drifting up around the title
-  const embers = w.querySelector<HTMLElement>('.logo-embers');
-  if (embers)
-    for (let i = 0; i < 16; i++) {
-      const e = document.createElement('i');
-      e.style.left = `${4 + Math.random() * 92}%`;
-      e.style.animationDelay = `${-Math.random() * 7}s`;
-      e.style.animationDuration = `${5 + Math.random() * 4}s`;
-      e.style.setProperty('--sway', `${(Math.random() - 0.5) * 40}px`);
-      if (i % 3 === 0) e.className = 'v';
-      embers.appendChild(e);
-    }
-}
-
 // =====================================================================
 export class UI {
   shopTab: ShopCat = 'gun';
@@ -365,13 +337,7 @@ export class UI {
       </button>
       <div class="topbar"><span class="acct-slot"></span>${this.goldChip()}</div>
       <div class="title logo">
-        <div class="logo-embers" aria-hidden="true"></div>
-        <h1 class="logo-parry" aria-label="PARRY CUBE">
-          <span class="half top">PARRY</span><span class="half bot">PARRY</span>
-          <svg class="cut" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="-6" y1="76" x2="106" y2="34" stroke="#fff" vector-effect="non-scaling-stroke" /></svg>
-          <span class="logo-burst" aria-hidden="true"></span>
-        </h1>
-        <div class="logo-cube" aria-hidden="true"><b>C</b><b>U</b><b>B</b><b>E</b><span class="cc"></span><span class="cc"></span><span class="cc"></span></div>
+        <h1 aria-label="PARRY CUBE"></h1>
       </div>
       <div class="deck">
         ${newbie ? '<p class="tut-nudge">처음이라면 <b>튜토리얼</b>부터. 3분이면 패리까지 익힌다 · 완료 보상 <b class="coin"></b> 300</p>' : ''}
@@ -415,7 +381,7 @@ export class UI {
     w.querySelector<HTMLElement>('[data-a=loadout]')!.onclick = () => { sfx.cue('ui_open'); this.loadout(); };
     w.querySelector<HTMLElement>('[data-a=opt]')!.onclick = () => { sfx.cue('ui_open'); this.options(); };
     root().appendChild(w);
-    decorateLogo(w);
+    mountLogo(w.querySelector<HTMLElement>('.logo h1')!);
     this.mountAccount(w);
   }
 

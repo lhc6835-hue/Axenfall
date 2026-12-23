@@ -1,5 +1,6 @@
+import { trailOf } from './skinArt';
 import { Gfx } from '../engine/gfx';
-import { TAU, angDiff, clamp, hsv, lerp, rand, spring } from '../engine/math';
+import { TAU, angDiff, clamp, lerp, rand, spring } from '../engine/math';
 import { sfx } from '../engine/audio';
 import type { Input } from '../engine/input';
 import { drawCube, handColor } from './art';
@@ -126,8 +127,8 @@ export class Player {
     this.hurtFlash = Math.max(0, this.hurtFlash - dt);
     for (const gh of this.ghosts) gh.life -= dt;
     this.ghosts = this.ghosts.filter((g) => g.life > 0);
-    if (this.skin.kind === 'prism' && spd > 20 && Math.random() < dt * 30)
-      this.ghosts.push({ x: this.x, y: this.y, ang: this.tilt, life: 0.25, c: hsv(time * 0.25, 0.6, 1) });
+    const trail = spd > 20 && Math.random() < dt * 30 ? trailOf(this.skin, time) : null;
+    if (trail !== null) this.ghosts.push({ x: this.x, y: this.y, ang: this.tilt, life: 0.25, c: trail });
 
     // regen
     if (!this.dead) this.hp = Math.min(run.mods.maxHp, this.hp + run.mods.regen * dt);

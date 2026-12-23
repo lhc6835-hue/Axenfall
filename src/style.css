@@ -194,46 +194,11 @@ kbd { font: var(--t0); padding: 0 5px; color: var(--ink); background: var(--bg3)
 .tut-nudge b { color: #fff; }
 @media (pointer: coarse) { .help { display: none; } .deck-foot { justify-content: center; } }
 
-/* ---------- logo ---------- */
-.logo { position: relative; display: flex; flex-direction: column; align-items: center; margin-top: 1vh; pointer-events: none !important; }
-.logo-parry { position: relative; margin: 0; font: 84px/84px 'Galmuri11B', monospace; letter-spacing: 7px; padding-left: 7px; color: #f2f0ff; }
-.logo-parry .half { position: relative; display: block; color: transparent; -webkit-background-clip: text !important; background-clip: text !important;
-  background: linear-gradient(180deg, #fff 0 34%, #d8d0ff 0 50%, #9a8cdc 0 66%, #c8beff 0 82%, #fff 0); }
-.logo-parry .half.top { clip-path: polygon(0 0, 100% 0, 100% 39%, 0 74%); filter: drop-shadow(7px 7px 0 #3a2d78); }
-/* the lower half has been cut off and slid along the blade */
-.logo-parry .half.bot { position: absolute; inset: 0; clip-path: polygon(0 74%, 100% 39%, 100% 110%, 0 110%); filter: drop-shadow(7px 7px 0 #2a2060) brightness(.9); transform: translate(9px, 2px); animation: slice-off .5s .35s steps(6) both; }
-@keyframes slice-off { from { transform: translate(0, 0); } }
-.logo-parry .cut { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.logo-parry .cut line { stroke-width: 3px; stroke-dasharray: 1600; stroke-dashoffset: 1600; animation: cut-draw .3s .15s cubic-bezier(.6, 0, .2, 1) forwards, cut-fade 1.2s .45s steps(6) forwards; }
-@keyframes cut-draw { to { stroke-dashoffset: 0; } }
-@keyframes cut-fade { to { opacity: 0; } }
-.logo-burst { position: absolute; left: 50%; top: 56%; width: 0; height: 0; }
-.logo-burst i { position: absolute; width: 6px; height: 6px; background: var(--gold); opacity: 0; animation: burst steps(8) both; }
-.logo-burst i.w { background: #fff; }
-@keyframes burst { 0% { transform: translate(0, 0); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
-.logo-embers { position: absolute; inset: -20% -15% -10%; overflow: hidden; z-index: -1; }
-.logo-embers i { position: absolute; bottom: 0; width: 4px; height: 4px; background: var(--gold); opacity: 0; animation: ember linear infinite; }
-.logo-embers i.v { background: #b8a6ff; }
-@keyframes ember { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: .8; } 100% { transform: translate(var(--sway), -260px); opacity: 0; } }
-/* CUBE: one gold bar, cut three times; the plates drop off and the letters show */
-.logo-cube { position: relative; display: flex; gap: 8px; margin-top: 16px; font: 36px/36px 'Galmuri11B', monospace; }
-.logo-cube b { position: relative; width: 48px; height: 48px; display: grid; place-items: center; color: var(--gold); background: #17122a; border: 4px solid var(--gold); box-shadow: 0 6px 0 #6a4a10; animation: cube-split .45s .9s steps(7) both; }
-.logo-cube b:nth-child(1) { --sx: 12px; --px: -10px; --pd: 0s; }
-.logo-cube b:nth-child(2) { --sx: 4px; --px: 6px; --pd: .05s; }
-.logo-cube b:nth-child(3) { --sx: -4px; --px: -8px; --pd: .02s; }
-.logo-cube b:nth-child(4) { --sx: -12px; --px: 12px; --pd: .07s; }
-@keyframes cube-split { 0% { transform: translateX(var(--sx)); } 45% { transform: translateX(calc(var(--sx) * -.4)); } 100% { transform: none; } }
-.logo-cube b::before { content: ''; position: absolute; inset: -4px; background: var(--gold); box-shadow: inset 0 4px 0 #fff2a8, inset 0 -4px 0 #b37a14; animation: plate-off .5s calc(1.25s + var(--pd)) steps(8) forwards; }
-@keyframes plate-off { 0% { transform: none; opacity: 1; } 100% { transform: translate(var(--px), 52px); opacity: 0; } }
-.logo-cube .cc { position: absolute; top: -12px; width: 4px; height: 72px; background: #fff; opacity: 0; animation: cube-cut .3s steps(5) forwards; }
-.logo-cube .cc:nth-of-type(1) { left: 50px; animation-delay: .6s; }
-.logo-cube .cc:nth-of-type(2) { left: 106px; animation-delay: .7s; }
-.logo-cube .cc:nth-of-type(3) { left: 162px; animation-delay: .8s; }
-@keyframes cube-cut { 0% { transform: scaleY(0); opacity: 1; } 30% { transform: scaleY(1); opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .logo-embers, .logo-burst, .logo-parry .cut, .logo-cube .cc, .logo-cube b::before { display: none; }
-  .logo-cube b, .logo-parry .half.bot, .box, .panel { animation: none; }
-}
+/* ---------- logo (drawn in ui/logo.ts) ---------- */
+.logo { position: relative; margin-top: 4px; pointer-events: none !important; }
+.logo h1 { margin: 0; }
+.logo canvas { display: block; image-rendering: pixelated; }
+@media (prefers-reduced-motion: reduce) { .box, .panel { animation: none; } }
 
 /* ---------- side panel: shop, loadout, awakening ---------- */
 .panel-wrap { position: absolute; inset: 0; display: flex; justify-content: flex-end; pointer-events: none !important; }
@@ -581,7 +546,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 24px; border: 0; bord
 #wipe svg polyline { fill: none; stroke: #d8d2ff; stroke-width: 4px; }
 
 /* ---------- big monitors ---------- */
-@media (min-width: 1700px) and (min-height: 900px) { .logo-parry { font-size: 120px; line-height: 120px; letter-spacing: 10px; padding-left: 10px; } .deck { width: 1180px; padding: 16px; } .dock .ic { height: 27px; } .box { width: 560px; } .box.small { width: 480px; } .box.wide { width: 940px; } .box.result { width: 660px; } .rank-box { width: 780px; height: min(860px, 100dvh - 24px); } .modal.coop .box { width: 740px; } .go-btn, .coop-btn { min-height: 76px; } }
+@media (min-width: 1700px) and (min-height: 900px) { .deck { width: 1180px; padding: 16px; } .dock .ic { height: 27px; } .box { width: 560px; } .box.small { width: 480px; } .box.wide { width: 940px; } .box.result { width: 660px; } .rank-box { width: 780px; height: min(860px, 100dvh - 24px); } .modal.coop .box { width: 740px; } .go-btn, .coop-btn { min-height: 76px; } }
 
 /* ---------- phones held sideways ---------- */
 @media (max-height: 500px) {
@@ -590,12 +555,6 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 24px; border: 0; bord
   .topbar { top: 8px; right: 12px; }
   .eqline { left: 12px; top: 8px; padding: 6px 12px 8px 8px; gap: 1px; }
   .tag { --ip: 1.5px; }
-  .logo { margin-top: 4px; }
-  .logo-parry { font-size: 60px; line-height: 60px; letter-spacing: 5px; padding-left: 5px; }
-  .logo-cube { margin-top: 8px; font: 24px/24px 'Galmuri11B', monospace; }
-  .logo-cube b { width: 34px; height: 34px; border-width: 3px; box-shadow: 0 4px 0 #6a4a10; }
-  .logo-cube .cc { height: 50px; top: -8px; }
-  .logo-cube .cc:nth-of-type(1) { left: 36px; } .logo-cube .cc:nth-of-type(2) { left: 78px; } .logo-cube .cc:nth-of-type(3) { left: 120px; }
   .deck { padding: 8px; gap: 6px; width: min(820px, 100%); }
   .deck-foot { display: none; }
   .worlds, .menu { gap: 6px; }

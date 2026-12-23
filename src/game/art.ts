@@ -2,6 +2,7 @@
 // Local frame: origin at the gripping hand, +x along the barrel / blade, +y "below".
 import { Gfx, Xf } from '../engine/gfx';
 import { TAU, hash2, hsv, mix } from '../engine/math';
+import { faceColor, faceGlow, isPicture } from './skinArt';
 import type { GunLook, SkinDef, SwordLook } from './data';
 import { drawRelicGun, drawRelicSword } from './relicArt';
 
@@ -1089,7 +1090,7 @@ export function drawSword(x: Xf, kind: SwordLook, color: number, time: number, s
 // ---------------- the cube ----------------
 export function drawCube(g: Gfx, skin: SkinDef, cx: number, cy: number, s: number, ang: number, time: number, sx = 1, sy = 1, whiteFlash = 0) {
   const hw = (s * sx) / 2, hh = (s * sy) / 2;
-  const kind = skin.kind;
+  const kind = skin.kind, picture = isPicture(kind);
   const A = skin.a, B = skin.b;
   const edge = mix(B, 0x000000, 0.55);
   const cs = Math.cos(ang), sn = Math.sin(ang);
@@ -1107,6 +1108,11 @@ export function drawCube(g: Gfx, skin: SkinDef, cx: number, cy: number, s: numbe
       if (u < -hw || u >= hw || v < -hh || v >= hh) continue;
       // normalised -1..1 and pixel position inside the cube
       const nu = u / hw, nv = v / hh;
+      if (picture) {
+        const c = faceColor(skin, Math.floor((nu + 1) * 5.5), Math.floor((nv + 1) * 5.5), wy / hh, wx / hw, time);
+        g.col[iy * g.w + ix] = whiteFlash > 0 ? mix(c, 0xffffff, whiteFlash) : c;
+        continue;
+      }
       const pu = Math.floor(u + hw), pv = Math.floor(v + hh);
       const isEdge = u < -hw + 1 || u >= hw - 1 || v < -hh + 1 || v >= hh - 1;
       // flat like a falling block: one frame all round, one small square in the middle
@@ -1161,6 +1167,10 @@ export function drawCube(g: Gfx, skin: SkinDef, cx: number, cy: number, s: numbe
       g.col[iy * g.w + ix] = c;
     }
   }
+  if (picture) {
+    const [c, k] = faceGlow(skin, time);
+    if (k > 0) g.glow(cx, cy, s * 1.3, c, k);
+  }
   if (kind === 'neon') g.glow(cx, cy, s * 1.4, A, 0.35);
   if (kind === 'lava') g.glow(cx, cy, s * 1.2, A, 0.22 + 0.08 * Math.sin(time * 5));
   if (kind === 'galaxy') g.glow(cx, cy, s * 1.1, A, 0.15);
@@ -1169,6 +1179,6 @@ export function drawCube(g: Gfx, skin: SkinDef, cx: number, cy: number, s: numbe
 }
 
 /** hand colour that matches a skin */
-export const handColor = (skin: SkinDef) => (skin.kind === 'neon' || skin.kind === 'galaxy' || skin.kind === 'lava' ? skin.a : mix(mix(skin.a, skin.b, 0.6), 0x000000, 0.12));
+export const handColor = (skin: SkinDef) => (['neon', 'galaxy', 'lava', 'circuit', 'rain', 'storm', 'blocks', 'glass', 'abyss', 'tetro'].includes(skin.kind) ? skin.a : mix(mix(skin.a, skin.b, 0.6), 0x000000, 0.12));
 
 export { K as PAL, TAU };
