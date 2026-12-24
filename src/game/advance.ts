@@ -37,8 +37,8 @@ export const ADVANCES: Record<string, [AdvDef, AdvDef]> = {
       name: '가시숲의 왕', role: '속박과 장악', a: 0x3ecf6a, b: 0xffc8e4, desc: '숲이 그를 따라 자란다.',
       trait: { name: '뿌리의 손아귀', desc: '정예와 보스에게 주는 피해 +25%. 묶이거나 기절한 적에게 주는 피해 +35%' },
       skills: [
-        { name: '가시 덩굴', icon: '덩', desc: '적 5곳에서 덩굴이 솟아 묶고 조이다가 꽃을 터뜨린다', cd: 10 },
-        { name: '숲의 진노', icon: '숲', desc: '발밑에서 거대한 뿌리가 사방으로 뻗어 나가며 적을 꿰뚫고 밀어낸다', cd: 15 },
+        { name: '가시 덩굴', icon: '덩', desc: '덩굴이 적 5곳으로 뻗어 가 휘감고 조이다가 꽃을 터뜨린다', cd: 10 },
+        { name: '숲의 진노', icon: '숲', desc: '발밑에서 가시덩굴이 사방으로 뻗어 나가며 적을 꿰뚫고 밀어낸다', cd: 15 },
       ],
     },
   ],
@@ -48,7 +48,7 @@ export const ADVANCES: Record<string, [AdvDef, AdvDef]> = {
       trait: { name: '허물', desc: '대시 쿨타임 -30%, 대시 후 1초간 피해 +50%. 떠난 자리에 분신이 남아 주변을 벤다' },
       skills: [
         { name: '분신 난무', icon: '분', desc: '분신 5체가 적에게 달려들어 각자 다섯 번씩 벤다', cd: 9 },
-        { name: '천영일섬', icon: '섬', desc: '적 14명을 가르며 지나가고, 거대한 십자 참격이 모두를 덮친다 (무적)', cd: 13 },
+        { name: '천영일섬', icon: '섬', desc: '어둠 속에서 열네 번 베고, 칼을 꽂는 순간 모든 참격이 한꺼번에 터진다 (무적)', cd: 13 },
       ],
     },
     {
