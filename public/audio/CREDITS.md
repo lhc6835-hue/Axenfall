@@ -30,6 +30,10 @@ All clips were trimmed, normalised and re-encoded to MP3 for this game.
 - `battle_carol` — "Deck the Halls", "We Wish You a Merry Christmas", "God Rest Ye Merry, Gentlemen" and "Joy to the World"
   (traditional, public domain), arranged for this game by `tools/music/yule.py` and played with the **Fluid R3 GM** soundfont
   by Frank Wen and contributors (MIT licence).
+- `carol_nave` — "Ding Dong Merrily on High", "O Come, O Come, Emmanuel", "Angels We Have Heard on High".
+  `carol_oven` — "Good King Wenceslas", "We Three Kings", "Jolly Old Saint Nicholas".
+  `carol_rink` — "Carol of the Bells" (Mykola Leontovych, 1914), "What Child Is This".
+  `carol_throne` — "O Come, All Ye Faithful", "Hark! The Herald Angels Sing". All public domain, arranged and played the same way.
 - `boss_bell` — "Silent Night" and the Westminster chimes (traditional, public domain), arranged and played the same way.
 
 The others are CC0 1.0 / public domain, trimmed, joined and levelled for this game:

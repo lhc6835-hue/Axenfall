@@ -386,7 +386,7 @@ function beginRun(tutorial = false, coop: CoopLink | null = null) {
     run.coop = new CoopDriver(run, coop);
     const wd = run.world;
     banner = { text: wd.id === EVENT_WORLD ? `협동 · ${wd.name}` : `협동 · 월드 ${wd.id}`, sub: wd.id === EVENT_WORLD ? '세 보스를 모두 쓰러뜨려라 · 쓰러진 동료는 곁에서 일으킨다' : wd.toTheEnd ? '세 왕을 넘어 최종 보스까지 · 쓰러진 동료는 곁에서 일으킨다' : '8분에 나오는 최종 보스까지 · 쓰러진 동료는 곁에서 일으킨다', color: '#8ff3ff', t: 2.4 };
-    sfx.music(wd.battle);
+    sfx.music(fightTune(wd));
     sfx.runStart(wd.id);
     return;
   }
@@ -400,7 +400,7 @@ function beginRun(tutorial = false, coop: CoopLink | null = null) {
   const wd = run.world;
   banner = { text: wd.id === EVENT_WORLD ? wd.name : `월드 ${wd.id} · ${wd.name}`, sub: wd.id === EVENT_WORLD ? '선물, 종, 거목 · 세 보스를 모두 쓰러뜨려라' : wd.toTheEnd ? '세 왕이 다시 일어선다 · 모두 쓰러뜨려라' : '8분에 나오는 최종 보스를 쓰러뜨려라', color: wd.id === EVENT_WORLD ? '#ffb0a4' : wd.id === 4 ? '#ffd98a' : wd.id === 3 ? '#bff4ff' : wd.id === 2 ? '#ffb070' : '#ffe46a', t: 2.4 };
   touchLayer.classList.toggle('on', isTouch);
-  sfx.music(wd.battle);
+  sfx.music(fightTune(wd));
   sfx.runStart(wd.id);
 }
 
@@ -589,7 +589,7 @@ function step(now: number) {
   }
   if (mode === 'play' && !run.over && !run.tutorial) {
     const wd = run.world;
-    sfx.music(run.finale?.silent() ? null : run.boss ? bossInfo(wd, run.boss.type).music : wd.battle);
+    sfx.music(run.finale?.silent() ? null : run.boss ? bossInfo(wd, run.boss.type).music : fightTune(wd));
   }
   sfx.update(dt);
 
@@ -614,6 +614,10 @@ function step(now: number) {
 // ---------------- the event's opening ----------------
 let eventOpen = isOpen(), asked = 0;
 /** it opens on the second, on whatever screen the player happens to be */
+/** worlds 1-4 have carols of their own while the event is on */
+const CAROLS: Record<number, 'carol_nave' | 'carol_oven' | 'carol_rink' | 'carol_throne'> = { 1: 'carol_nave', 2: 'carol_oven', 3: 'carol_rink', 4: 'carol_throne' };
+const fightTune = (w: Run['world']) => (isOpen() && CAROLS[w.id]) || w.battle;
+
 function eventClock() {
   // (the tester's account has signed out: back to waiting for the hour)
   if (eventOpen && !isOpen()) eventOpen = false;
