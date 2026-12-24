@@ -614,6 +614,8 @@ function step(now: number) {
 let eventOpen = isOpen(), asked = 0;
 /** it opens on the second, on whatever screen the player happens to be */
 function eventClock() {
+  // (the tester's account has signed out: back to waiting for the hour)
+  if (eventOpen && !isOpen()) eventOpen = false;
   if (!EVENT_ON || eventOpen) return;
   // the game server's clock counts, not the device's: ask it again shortly before
   const left = untilOpen();

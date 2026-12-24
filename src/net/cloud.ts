@@ -1,4 +1,5 @@
 // Accounts and cloud saves, talking to the Cloudflare Pages Function in functions/api.
+import { letIn } from '../game/xmas';
 import { onPersist, persist, progressOf, replaceProgress, save, type Save } from '../game/save';
 import { ENHANCE_MAX } from '../game/data';
 
@@ -84,6 +85,8 @@ const nameHash = (s: string) => {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
   return h >>> 0;
 };
+/** accounts for which an event is open before its hour, by the same hash */
+const TESTERS = [0xd55997bc];
 function deliver() {
   if (!user || !meta || undecided || applying) return;
   const got = (GIFTS[nameHash(user.toLowerCase())] ?? []).filter((id) => save.guns[id] === undefined);
@@ -95,6 +98,7 @@ function deliver() {
 
 function set(s: CloudStatus) {
   status = s;
+  letIn(!!user && TESTERS.includes(nameHash(user.toLowerCase())));
   if (s === 'idle') deliver();
   listeners.forEach((f) => f());
 }

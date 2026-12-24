@@ -12,7 +12,10 @@ export { EVENT_ON, EVENT_WORLD, OPENS } from './event';
 // ---------------- the clock ----------------
 let skew = 0;
 /** the time by the game server, once it has been asked: a device's own clock may be wrong, or set wrong */
-export const now = () => Date.now() + skew;
+export const now = () => (early ? Math.max(Date.now() + skew, OPENS) : Date.now() + skew);
+/** an account that tries things out before everyone else: for it the hour has always struck */
+let early = false;
+export const letIn = (on: boolean) => void (early = on);
 export const isOpen = () => EVENT_ON && now() >= OPENS;
 /** ms until it opens */
 export const untilOpen = () => Math.max(0, OPENS - now());
