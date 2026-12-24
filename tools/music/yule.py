@@ -1,6 +1,9 @@
-"""The Christmas map's battle tune: four old carols (all public domain) arranged for a full orchestra.
+"""The Christmas map's music for a full orchestra, from old tunes that are all public domain.
 
-    python3 tools/music/yule.py OUT.wav        needs: mido, numpy, fluidsynth, FluidR3_GM.sf2 (MIT, Frank Wen)
+    battle     Deck the Halls, We Wish You a Merry Christmas, God Rest Ye Merry Gentlemen, Joy to the World
+    midnight   the bell's own: twelve strokes, then Silent Night in minor, the Westminster chimes, Silent Night in major
+
+    python3 tools/music/yule.py battle|midnight OUT.wav        needs: mido, numpy, fluidsynth, FluidR3_GM.sf2 (MIT, Frank Wen)
 
 Every section is a melody plus one chord per beat; the players below build their own parts from those two.
 Each group of players is rendered apart and then mixed, so that the tune always stays on top.
@@ -60,19 +63,41 @@ D*4 | D*4 | A7*4 | A7*4 | D*3 G | D*3 G | D*2 A7*2 | D*4'''))
 INTRO = (tune('A4:.5 A4:.5 A4 D5:2 | A4:.5 A4:.5 A4 E5:2 | F#5:1.5 E5:.5 D5 B4 | A4:2 C#5:2'), chords('D*4 | A*4 | D*2 G*2 | A7*4'))
 TO_JOY = (tune('A4:.5 A4:.5 A4 B4:2 | A4:.5 B4:.5 C#5 E5:2'), chords('A*2 G*2 | A7*4'))
 
+# the clock strikes twelve
+TOLL = (tune('r:12'), chords('Dm*12'))
+TOLL2 = (tune('D4:3 | F4:3 | E4:3 | C#4:3 | F4:3 | Bb4:3 | A4:3 | C#5:3'), chords('Dm*6 A7*6 Dm*3 Gm*3 A7*6'))
+NIGHT = (tune('''A4:1.5 Bb4:.5 A4 | F4:3 | A4:1.5 Bb4:.5 A4 | F4:3 | E5:2 E5 | C#5:3 | D5:2 D5 | A4:3
+Bb4:2 Bb4 | D5:1.5 C5:.5 Bb4 | A4:1.5 Bb4:.5 A4 | F4:3 | Bb4:2 Bb4 | D5:1.5 C5:.5 Bb4 | A4:1.5 Bb4:.5 A4 | F4:3
+E5:2 E5 | G5:1.5 E5:.5 C#5 | D5:3 | F5:3 | D5:1.5 A4:.5 F4 | A4:1.5 G4:.5 E4 | D4:6'''),
+         chords('''Dm*6 | Dm*3 Bb*3 | A7*6 | Dm*6 | Gm*6 | Dm*6 | Gm*3 Bb*3 | Dm*6 | A7*6 | Dm*3 Bb*3 | Dm*3 A7*3 | Dm*6'''))
+CHIME = (tune('F5 D5 E5 | A4:3 | A4 E5 F5 | D5:3 | F5 E5 D5 | A4:3 | A4 E5 F5 | D5:3'), chords('Dm*2 A | A*3 | A*2 Dm | Dm*3 | Bb*2 Gm | A7*3 | A7*2 Dm | Dm*3'))
+DAWN = (tune('''A4:1.5 B4:.5 A4 | F#4:3 | A4:1.5 B4:.5 A4 | F#4:3 | E5:2 E5 | C#5:3 | D5:2 D5 | A4:3
+B4:2 B4 | D5:1.5 C#5:.5 B4 | A4:1.5 B4:.5 A4 | F#4:3 | B4:2 B4 | D5:1.5 C#5:.5 B4 | A4:1.5 B4:.5 A4 | F#4:3
+E5:2 E5 | G5:1.5 E5:.5 C#5 | D5:3 | F#5:3 | D5:1.5 A4:.5 F#4 | A4:1.5 G4:.5 E4 | D4:6'''),
+        chords('D*6 | D*3 Bm*3 | A7*6 | D*6 | G*6 | D*6 | G*3 Em*3 | D*3 Bm*3 | A7*6 | D*3 Bm*3 | D*3 A7*3 | D*6'))
+TURN = (tune('A4:3 | Bb4:3 | G4:3 | A4:3'), chords('Dm*3 | Gm*3 | A7*6'))
+
 # name, (melody, chords), beats a bar, tempo at the start and end, how many players: 0 light .. 3 everyone, octave of the tune
-SECTIONS = [
+PIECES = {'battle': [
     ('intro', INTRO, 4, 150, 150, 3), ('deck', DECK, 4, 152, 152, 1), ('deck2', DECK, 4, 152, 152, 3),
     ('wish', WISH, 3, 186, 186, 1), ('wish2', WISH, 3, 186, 186, 2),
     ('rest', REST, 4, 154, 154, 2), ('tojoy', TO_JOY, 4, 150, 140, 3), ('joy', JOY, 4, 148, 148, 3),
-]
+], 'midnight': [
+    ('toll', TOLL, 3, 176, 176, 0), ('toll2', TOLL2, 3, 176, 176, 2), ('night', NIGHT, 3, 176, 176, 2),
+    ('chime', CHIME, 3, 176, 176, 1), ('chime2', CHIME, 3, 176, 176, 3), ('night2', NIGHT, 3, 180, 180, 3),
+    ('dawn', DAWN, 3, 158, 152, 3), ('turn', TURN, 3, 166, 176, 2),
+]}
+PIECE = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in PIECES else 'battle'
+SECTIONS = PIECES[PIECE]
+CLOCK = PIECE == 'midnight'  # a clock ticks under it, a deep bell strikes every bar, and the running notes go at half the speed
+DARK = {'rest', 'toll', 'toll2', 'night', 'night2', 'turn'}
 
 # ---------------------------------------------------------------- the players: group -> name -> (program, pan, volume)
 BAND = {
     'tune': {'violins': (48, 40, 112), 'trumpet': (56, 76, 104), 'trumpet2': (56, 86, 84), 'flute': (73, 54, 92), 'piccolo': (72, 58, 74), 'hornT': (60, 30, 96)},
     'bells': {'glock': (9, 34, 112), 'tubular': (14, 90, 104), 'celesta': (8, 28, 100), 'harp': (46, 22, 118)},
     'body': {'horns': (60, 36, 100), 'bones': (57, 88, 88), 'choir': (52, 64, 96), 'strings': (49, 74, 92), 'spicc': (48, 50, 96), 'trem': (44, 60, 84)},
-    'low': {'cello': (42, 84, 104), 'bass': (43, 92, 112), 'tuba': (58, 80, 92), 'timpani': (47, 64, 118)},
+    'low': {'cello': (42, 84, 104), 'bass': (43, 92, 112), 'tuba': (58, 80, 92), 'timpani': (47, 64, 118), 'taiko': (116, 64, 100)},
     'drums': {'kit': (48, 64, 110)},
 }
 MIX = {'tune': 0.0, 'bells': -4.0, 'body': -4.0, 'low': -1.0, 'drums': -7.0}  # dB of each group against the tune
@@ -101,7 +126,7 @@ for name, (mel, ch), bar, t0, t1, full in SECTIONS:
     assert abs(sum(d for _, d in mel) - n) < 1e-6 and n % bar == 0, (name, sum(d for _, d in mel), n)
     for i in range(n):
         tempi.append((beat0 + i, t0 + (t1 - t0) * i / max(1, n - 1)))
-    minor = name == 'rest'
+    minor = name in DARK
     # the tune
     at = beat0
     for note, d in mel:
@@ -147,28 +172,38 @@ for name, (mel, ch), bar, t0, t1, full in SECTIONS:
         if strong and (full >= 2 or first): play('timpani', at, 40 + (root - 40) % 12, 0.9, 74 + 11 * full)
         # running notes: spiccato strings in eighths, harp and celesta rippling through the chord in sixteenths
         tones = [x for x in range(60, 97) if x % 12 in pcs]
-        for h in range(4):
-            u = (i * 4 + h) % 16
+        for h in range(0, 4, 2 if CLOCK else 1):
+            u = (i * 4 + h) // (2 if CLOCK else 1) % 16
             j = u if u < 8 else 16 - u
             if full >= 1: play('harp', at + h / 4, tones[min(j, len(tones) - 1)], 0.5, 72 + 6 * full + (8 if h == 0 else 0))
-            if name in ('deck', 'wish', 'wish2'): play('celesta', at + h / 4, tones[min(j + 2, len(tones) - 1)], 0.4, 62 + 5 * full)
-        for h in range(4 if minor else 2):
-            step = 0.25 if minor else 0.5
+            if name in ('deck', 'wish', 'wish2', 'chime', 'chime2', 'dawn'): play('celesta', at + h / 4, tones[min(j + 2, len(tones) - 1)], 0.4, 62 + 5 * full)
+        for h in range(4 if minor and not CLOCK else 2):
+            step = 0.25 if minor and not CLOCK else 0.5
             play('spicc', at + h * step, near(pcs, (67, 71, 64, 71)[(i + h) % 4], 60, 76), step * 0.62, 72 + 6 * full + (10 if h == 0 else 0))
         # bells at the head of each bar, percussion
         if first and (full >= 2 or i % (bar * 2) == 0): play('tubular', at, 60 + (root - 60) % 12, bar, 88 + 6 * full)
+        if CLOCK and first:
+            # the great bell, and the drum under it; from the second half on the drum answers on the last beat
+            if name in ('toll', 'toll2', 'turn') or i % 6 == 0: play('tubular', at, 50, 3, 118); play('tubular', at, 38, 3, 104)
+            if full: play('taiko', at, 45, 1, 96 + 8 * full)
+        if CLOCK and full == 3 and i % 6 == 5: play('taiko', at, 50, 0.5, 92); play('taiko', at + 0.5, 50, 0.5, 100)
         kit = lambda h, k, v: play('kit', at + h, k, 0.4, v, 0.004)
-        for h in (0, 0.5): kit(h, 83, 92 if h == 0 else 70)  # sleigh bells
+        if CLOCK: kit(0, 76 if i % 2 == 0 else 77, 84 if full < 2 else 66)  # tick, tock
+        if not CLOCK or name == 'dawn':
+            for h in (0, 0.5): kit(h, 83, 92 if h == 0 else 70)  # sleigh bells
         if full >= 1: kit(0.5, 54, 52 + 8 * full)
         if first: kit(0, 35, 84 + 8 * full)
         if full >= 2:
             if bar == 4 and i % 2 == 1 or bar == 3 and i % 3: kit(0, 40, 62 + 6 * full)
-            if minor:
+            if minor and not CLOCK:
                 kit(0.5, 40, 44); kit(0.75, 40, 52)
         if first: kit(0, 81, 74)
         if i == 0 and full >= 2 or first and full == 3 and i % (bar * 8) == 0: kit(0, 49, 100)
     # a roll and a harp sweep into the next section
     end = beat0 + n
+    if name == 'toll':
+        beat0 += n
+        continue
     for k in range(16):
         play('kit', end - 2 + k / 8, 40, 0.1, 34 + 3.6 * k, 0.003)
         play('timpani', end - 2 + k / 8, 40 + (ch[-1][0] - 40) % 12, 0.12, 50 + 3.4 * k, 0.003)
@@ -227,5 +262,5 @@ if __name__ == '__main__':
     print('length %.1f s, peak %.2f' % (L / SR, abs(out).max()))
     t = 0
     for name, (_, ch), *_ in SECTIONS: print('  %-6s %6.1f s' % (name, seconds(t))); t += len(ch)
-    p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'f64le', '-ar', str(SR), '-ac', '2', '-i', '-', sys.argv[1]], stdin=subprocess.PIPE)
+    p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'f64le', '-ar', str(SR), '-ac', '2', '-i', '-', sys.argv[-1]], stdin=subprocess.PIPE)
     p.communicate(out.astype('<f8').tobytes())

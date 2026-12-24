@@ -30,11 +30,12 @@ All clips were trimmed, normalised and re-encoded to MP3 for this game.
 - `battle_carol` — "Deck the Halls", "We Wish You a Merry Christmas", "God Rest Ye Merry, Gentlemen" and "Joy to the World"
   (traditional, public domain), arranged for this game by `tools/music/yule.py` and played with the **Fluid R3 GM** soundfont
   by Frank Wen and contributors (MIT licence).
+- `boss_bell` — "Silent Night" and the Westminster chimes (traditional, public domain), arranged and played the same way.
 
 The others are CC0 1.0 / public domain, trimmed, joined and levelled for this game:
 - `lobby_town` — TRG Banks, "Christmas Town".
 - `boss8` — Loyalty Freak Music, "Destroy capitalism for christmas".
-- `boss9` — FreePD, "Silent Night (Unholy Night)". `boss10` — Loyalty Freak Music, "Carol of the Internet".
+- `boss10` — Loyalty Freak Music, "Carol of the Internet".
 
 ### Mixed for this game
 Everything else is layered from the recordings below plus synthesised tones by `tools/sfx` (`recipes.py` names the
