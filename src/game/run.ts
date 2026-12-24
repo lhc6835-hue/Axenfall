@@ -913,7 +913,7 @@ export class Run {
     }
     this.eliteT -= dt;
     if (this.eliteT <= 0 && this.boss?.type !== 'origin') {
-      this.eliteT = W.toTheEnd ? rand(26, 36) : rand(50, 70);
+      this.eliteT = W.toTheEnd || W.busy ? rand(26, 36) : rand(50, 70);
       const types: EType[] = W.elites(t, n);
       this.spawn(types[Math.floor(Math.random() * types.length)], true);
     }

@@ -57,7 +57,7 @@ export class YuleAwakening extends RelicAwakening {
     if (gun.def.id !== 'g_xmas') return super.burst(gun, x, y);
     const n = (this.loads.get(gun) ?? 0) + 1;
     this.loads.set(gun, n);
-    if (n % 5 === 0) this.sleigh(x, y, gun.dmg() * 1.35, gun.puppet);
+    if (n % 5 === 0) this.sleigh(x, y, gun.dmg() * 1.7, gun.puppet);
   }
 
   /** across the screen over the spot, letting presents fall on whoever is under it */
@@ -134,7 +134,7 @@ export class YuleAwakening extends RelicAwakening {
     if (d.n === 12) {
       d.toll = 0.001;
       const D = d;
-      this.after(0.16, () => this.midnight(D.x, D.y, dmg * 3.1, sw.puppet));
+      this.after(0.16, () => this.midnight(D.x, D.y, dmg * 5.4, sw.puppet));
     }
   }
   /** the clock face on the ground round the wielder */

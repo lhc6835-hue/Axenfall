@@ -253,7 +253,7 @@ export const GUNS: GunDef[] = [
   {
     id: 'g_xmas', kind: 'cannon', look: 'gift', name: '성야의 선물포', rarity: 'limited', price: 0, boss: 1.5,
     desc: '포장한 선물을 쏜다. 적에게 닿으면 상자가 열리며 오색 별이 튀어나와 가까운 적을 찾아간다.', hold: '한 손 · 선물 폭발 · 별 다섯 개 추적',
-    dmg: 60, rate: 2.1, mag: 10, reload: 1.3, range: 300, spread: 0.02, pellets: 1, pierce: 0, crit: 0.18, knock: 170, stop: 0.05, shake: 4.5, tracer: 0xff6a5a,
+    dmg: 88, rate: 2.1, mag: 10, reload: 1.3, range: 300, spread: 0.02, pellets: 1, pierce: 0, crit: 0.18, knock: 170, stop: 0.05, shake: 4.5, tracer: 0xff6a5a,
   },
   // ---- given by hand, one name at a time
   {
@@ -469,7 +469,7 @@ export const SWORDS: SwordDef[] = [
   {
     id: 's_xmas', kind: 'longsword', look: 'carolblade', name: '캐럴 블레이드', rarity: 'limited', price: 0, boss: 1.5, poise: 1, mend: 4, wave: 0.7, waveKind: 'notes',
     desc: '벨 때마다 캐럴 한 음이 울려 소리의 물결이 앞으로 퍼진다. 네 번째 음은 종소리가 되어 사방을 때린다.', hold: '한 손 · 소리의 물결 · 네 번째는 종소리 · 자세 파괴',
-    dmg: 60, reach: 37, arc: 2.6, windup: 0.04, swing: 0.08, hold_: 0.03, recover: 0.16, cooldown: 0.41, parry: 0.3, knock: 130, stop: 0.05, color: 0xffd8b0,
+    dmg: 68, reach: 37, arc: 2.6, windup: 0.04, swing: 0.08, hold_: 0.03, recover: 0.16, cooldown: 0.41, parry: 0.3, knock: 130, stop: 0.05, color: 0xffd8b0,
   },
 ];
 

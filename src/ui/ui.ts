@@ -1726,7 +1726,7 @@ export class UI {
   }
   /** the event window */
   event() {
-    const m = el('div', 'modal xmas'), x = save.xmas, open = isOpen();
+    const x = save.xmas, open = isOpen(), m = el('div', `modal xmas${open && x.open ? ' in' : ''}`);
     this.eventCard();
     m.innerHTML = `<div class="box wide">
       ${head('크리스마스 이벤트', 'close')}
@@ -1737,7 +1737,7 @@ export class UI {
         <li><b>세 보스 잡기</b><span>클리어할 때마다 한정 총, 검, 직업 중 하나. 같은 것이 또 나오면 각성하거나 전직한다</span></li>
       </ol>
       <div class="xprizes"></div>
-      <div class="xgo">
+      <div class="xgo${open && x.open ? ' full' : ''}"${open ? '' : ' hidden'}>
         <div class="xhave">${ic('candy')}<b>${fmt(x.candy)}</b>${x.open ? `<span>클리어 ${x.wins}회</span>` : `<span>/ ${TICKET}</span><span class="xbar"><u style="width:${Math.min(100, (x.candy / TICKET) * 100)}%"></u></span>`}</div>
         ${!open ? '' : x.open
           ? `<button class="btn" data-a="swap"${x.candy < SWAP.candy ? ' disabled' : ''}>사탕 ${SWAP.candy} ${ic('right')} <b class="coin"></b>${fmt(SWAP.gold)}</button><button class="btn cyan" data-a="coop">${ic('coop')}협동</button><button class="btn primary" data-a="go">출격</button>`

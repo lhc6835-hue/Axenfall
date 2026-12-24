@@ -766,3 +766,14 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 24px; border: 0; bord
   .xsteps { gap: 6px; } .xsteps li { padding: 5px 8px 6px; } .xp { padding: 5px 6px 6px; gap: 0; } .xp .pvbox { max-width: 128px; } .xcount { grid-auto-flow: column; justify-content: center; align-items: baseline; gap: 12px; padding: 3px; }
   .xgo .btn { padding: 4px 10px 8px; }
 }
+
+/* the event window's foot: once the map is open, what is held and the exchange on one line, the way in on the next */
+.xgo.full { display: grid; grid-template-columns: 1fr 1fr; } .xgo.full .btn { justify-content: center; }
+.xgo.full .xhave { flex-direction: row; align-items: center; display: flex; gap: 10px; }
+.xp { align-content: start; }
+@media (max-height: 500px) {
+  .xp .pvbox { max-width: 104px; } .modal.xmas .box { gap: 6px; }
+  .modal.xmas.in .xsteps { display: none; } .modal.xmas.in .xp .pvbox { max-width: 128px; }
+  .xgo.full .btn, .xgo.full .xhave { min-height: 0; padding: 4px 10px 6px; }
+}
+.xgo[hidden] { display: none; }

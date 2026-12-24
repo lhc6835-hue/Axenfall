@@ -153,9 +153,9 @@ export const YULE: WorldDef = {
   hp: 4.2,
   gold: 3,
   bosses: [
-    { at: 150, type: 'bigbox', name: '열리지 않은 선물', color: '#ffb0a4', bar: '#ff6a5a', hp: 55000, music: 'boss8', dmg: 70 },
-    { at: 300, type: 'bigbell', name: '자정의 종', color: '#ffe0a0', bar: '#ffc83c', hp: 80000, music: 'boss9', dmg: 80 },
-    { at: 450, type: 'xtree', name: '성탄의 거목', color: '#b0ffc0', bar: '#4ad870', hp: 130000, music: 'boss10', dmg: 78 },
+    { at: 150, type: 'bigbox', name: '열리지 않은 선물', color: '#ffb0a4', bar: '#ff6a5a', hp: 66000, music: 'boss8', dmg: 70 },
+    { at: 300, type: 'bigbell', name: '자정의 종', color: '#ffe0a0', bar: '#ffc83c', hp: 100000, music: 'boss9', dmg: 80 },
+    { at: 450, type: 'xtree', name: '성탄의 거목', color: '#b0ffc0', bar: '#4ad870', hp: 165000, music: 'boss10', dmg: 78 },
   ],
   battle: 'battle5',
   busy: 2,
