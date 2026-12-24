@@ -404,7 +404,7 @@ export class CoopDriver {
       case 'skill': {
         if (ev.s === this.seat) break;
         const m = this.mates[ev.s];
-        if (m && !m.dead) m.job.cast(ev.i ? 1 : 0, ev.a);
+        if (m && !m.dead) m.job.cast(ev.i ? 1 : 0, ev.a, ev.x !== undefined && ev.y !== undefined ? [ev.x, ev.y] : undefined);
         break;
       }
       case 'lvl':
@@ -481,8 +481,8 @@ export class CoopDriver {
   down() {
     this.link.send({ k: 'down' });
   }
-  skill(i: number, a: number) {
-    this.link.send({ k: 'skill', i, a: r3(a) });
+  skill(i: number, a: number, at: [number, number]) {
+    this.link.send({ k: 'skill', i, a: r3(a), x: r1(at[0]), y: r1(at[1]) });
   }
   atk(a: number) {
     this.link.send({ k: 'atk', a: r3(a) });

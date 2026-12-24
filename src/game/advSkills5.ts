@@ -30,7 +30,7 @@ export function bat(g: Gfx, x: number, y: number, s: number, f: number, face: nu
 }
 /** he comes apart into bats; they pour through the crowd and bring back what they took */
 const swarm: Cast = (c) => {
-  const p = c.p, fx = c.run.fx, [x, y] = c.crowd(175, 50), N = 26, OUT = 0.42, FEAST = 1.35, BACK = 0.45, T = OUT + FEAST + BACK, R = 46;
+  const p = c.p, fx = c.run.fx, [x, y] = c.mark, N = 26, OUT = 0.42, FEAST = 1.35, BACK = 0.45, T = OUT + FEAST + BACK, R = 46;
   const flock = Array.from({ length: N }, (_, i) => ({ a: (i / N) * TAU * 3 + rand(-0.3, 0.3), r: 10 + 40 * Math.sqrt(hash2(i, 3)), s: rand(0.8, 1.2), ph: rand(0, 9), late: hash2(i, 8) * 0.2, w: (hash2(i, 5) > 0.24 ? 1 : -1) * rand(4, 6.4), x: p.x, y: p.y, face: 1 }));
   let tk = OUT * 0.8, fed = 0, bite = 0;
   sfx.cue('j_bat_out');
@@ -278,10 +278,10 @@ function moonBlade(g: Gfx, x: number, y: number, a: number, r: number, k: number
 }
 /** five blades, each larger than the last */
 const phases: Cast = (c) => {
-  const p = c.p, fx = c.run.fx, N = 5, GAP = 0.17;
+  const p = c.p, fx = c.run.fx, N = 5, GAP = 0.17, face = c.facing;
   for (let i = 0; i < N; i++)
     c.later(0.03 + i * GAP + (i === N - 1 ? 0.12 : 0), () => {
-      const last = i === N - 1, a = p.swordAim, r = 15 + i * 5.5 + (last ? 11 : 0), v = last ? 270 : 320, d = i % 2 ? -1 : 1, s = { x: p.x + cos(a) * 14, y: p.y + sin(a) * 14 }, seen = new Set<Enemy>(), LIFE = last ? 0.72 : 0.5;
+      const last = i === N - 1, a = face.a, r = 15 + i * 5.5 + (last ? 11 : 0), v = last ? 270 : 320, d = i % 2 ? -1 : 1, s = { x: p.x + cos(a) * 14, y: p.y + sin(a) * 14 }, seen = new Set<Enemy>(), LIFE = last ? 0.72 : 0.5;
       sfx.cue('j_ecl_slash', last ? 1.2 : 0.9, last ? 0.76 : 1.1 - i * 0.05);
       c.run.camKick(a, last ? 6 : 2);
       c.shake(last ? 5 : 1.8);
@@ -313,7 +313,7 @@ const phases: Cast = (c) => {
 
 /** the light goes out; the moon that put it out comes down */
 const moonfall: Cast = (c) => {
-  const [x, y] = c.crowd(155, 65), fx = c.run.fx, HANG = 1.9, DROP = 0.3, T = HANG + DROP, R = 80, r = 36;
+  const [x, y] = c.mark, fx = c.run.fx, HANG = 1.9, DROP = 0.3, T = HANG + DROP, R = 80, r = 36;
   let tk = 0.4;
   sfx.cue('j_ecl_rise');
   c.shake(3);
@@ -405,20 +405,40 @@ function pin(g: Gfx, x: number, y: number, r: number, c: number, k: number, rot 
 }
 /** he names the ones who will fall; the lines between them do the rest */
 const zodiac: Cast = (c, aim) => {
-  const p = c.p, fx = c.run.fx, foes = c.foes(p.x, p.y, 185), MAX = 8, STEP = 0.075;
-  // spread over the crowd: a star is never set right beside another
-  const st: { x: number; y: number; e: Enemy | null }[] = [];
-  for (const q of foes.sort((u, v) => (v.boss ? 2 : v.elite ? 1 : 0) - (u.boss ? 2 : u.elite ? 1 : 0))) if (st.length < MAX && st.every((s) => hypot(s.x - q.x, s.y - q.y) > 36)) st.push({ x: q.x, y: q.y, e: q });
-  for (let i = 0; st.length < 6 && i < 12; i++) {
-    const a = aim + (hash2(i, 3) - 0.5) * 2, d = 45 + 70 * hash2(5, i), x = p.x + cos(a) * d, y = p.y + sin(a) * d;
-    if (st.every((s) => hypot(s.x - x, s.y - y) > 26)) st.push({ x, y, e: null });
-  }
+  const p = c.p, fx = c.run.fx, MAX = 8, STEP = 0.075;
+  type Star = { x: number; y: number; e: Enemy | null };
+  const all = c.foresee(p.x, p.y, 185);
   // drawn like a constellation: always on to the nearest one left
-  const path = [st.shift()!];
-  while (st.length) {
-    const l = path[path.length - 1];
-    st.sort((u, v) => hypot(u.x - l.x, u.y - l.y) - hypot(v.x - l.x, v.y - l.y));
-    path.push(st.shift()!);
+  const string = (st: Star[]) => {
+    const way = [st.shift()!];
+    while (st.length) {
+      const l = way[way.length - 1];
+      st.sort((u, v) => hypot(u.x - l.x, u.y - l.y) - hypot(v.x - l.x, v.y - l.y));
+      way.push(st.shift()!);
+    }
+    return way;
+  };
+  let path: Star[] = [], most = -1;
+  // of a few ways to spread the stars over them, the one whose lines run through the most
+  for (const [r, gap] of [[14, 28], [20, 34], [26, 40], [32, 48], [10, 58]]) {
+    const st: Star[] = c.spread(MAX, p.x, p.y, 185, r, gap).map((q) => ({ x: q.x, y: q.y, e: q.e }));
+    for (let i = 0; st.length < 6 && i < 12; i++) {
+      const a = aim + (hash2(i, 3) - 0.5) * 2, d = 45 + 70 * hash2(5, i), x = p.x + cos(a) * d, y = p.y + sin(a) * d;
+      if (st.every((s) => hypot(s.x - x, s.y - y) > 26)) st.push({ x, y, e: null });
+    }
+    const w = string(st);
+    let v = 0;
+    for (const m of all)
+      for (let i = 1; i < w.length; i++) {
+        const A = w[i - 1], B = w[i], L = hypot(B.x - A.x, B.y - A.y) || 1, u = clamp(((m.x - A.x) * (B.x - A.x) + (m.y - A.y) * (B.y - A.y)) / (L * L), 0, 1);
+        if (hypot(m.x - A.x - (B.x - A.x) * u, m.y - A.y - (B.y - A.y) * u) > 8 + m.r) continue;
+        v += m.w;
+        break;
+      }
+    if (v > most) {
+      most = v;
+      path = w;
+    }
   }
   const n = path.length, SET = 0.08 + n * STEP, HOLD = 1.15, T = SET + HOLD;
   sfx.cue('j_cons_call');
@@ -522,10 +542,9 @@ export function planet(g: Gfx, x: number, y: number, i: number, z: number, t: nu
   g.glow(x, y, r * 2.6, W.c[1], 0.34 * k);
 }
 /** the planets fall into line, one after another, and the light behind them comes through all at once */
-const syzygy: Cast = (c, aim0) => {
+const syzygy: Cast = (c, aim) => {
   const p = c.p, fx = c.run.fx, N = 6, STEP = 0.13, SET = 0.2 + N * STEP, HOLD = 0.32, BEAM = 1.05, T = SET + HOLD + BEAM, L = 235;
-  // toward the thickest of them
-  const [tx, ty] = c.crowd(190, 60), aim = c.foes(p.x, p.y, 190).length ? Math.atan2(ty - p.y, tx - p.x) : aim0, ox = p.x, oy = p.y - 2;
+  const ox = p.x, oy = p.y - 2;
   const at = [30, 58, 88, 124, 166, 202].map((d): Pt => [ox + cos(aim) * d, oy + sin(aim) * d]);
   let tk = 0, on = false;
   sfx.cue('j_star_call');
@@ -686,7 +705,7 @@ export function tear(g: Gfx, x: number, y: number, a: number, L: number, w: numb
 }
 /** space is cut open across them, takes a breath in, and shuts */
 const rend: Cast = (c, aim) => {
-  const [x, y] = c.crowd(165, 55), p = c.p, fx = c.run.fx, a = (hypot(x - p.x, y - p.y) > 20 ? Math.atan2(y - p.y, x - p.x) : aim) + PI / 2 - 0.35, L = 168, CUT = 0.12, PULL = 1.35, SHUT = 0.13, T = CUT + PULL + SHUT, seed = Math.floor(rand(0, 99)), ca = cos(a), sa = sin(a);
+  const [x, y] = c.mark, p = c.p, fx = c.run.fx, a = aim, L = 168, CUT = 0.12, PULL = 1.35, SHUT = 0.13, T = CUT + PULL + SHUT, seed = Math.floor(rand(0, 99)), ca = cos(a), sa = sin(a);
   let tk = 0.05;
   sfx.cue('j_rift_open');
   c.shake(6);
@@ -765,7 +784,7 @@ const rend: Cast = (c, aim) => {
 
 /** the floor itself is taken up block by block and pressed into one, and then there is light */
 const bang: Cast = (c) => {
-  const [x0, y0] = c.crowd(150, 70), S = 12, x = Math.round(x0 / S) * S, y = Math.round(y0 / S) * S, fx = c.run.fx, R = 118, PULL = 1.7, HUSH = 0.34, T = PULL + HUSH;
+  const [x0, y0] = c.mark, S = 12, x = Math.round(x0 / S) * S, y = Math.round(y0 / S) * S, fx = c.run.fx, R = 118, PULL = 1.7, HUSH = 0.34, T = PULL + HUSH;
   let tk = 0.2;
   // every block knows when it leaves: from the edge inward
   const blocks: { bx: number; by: number; at: number; s: number; c: number }[] = [];

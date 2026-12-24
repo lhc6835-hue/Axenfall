@@ -215,7 +215,7 @@ export class CoopSim {
         this.emit({ k: 'atk', t: 0, s, a: m.a });
         break;
       case 'skill':
-        this.emit({ k: 'skill', t: 0, s, i: m.i ? 1 : 0, a: Number(m.a) || 0 });
+        this.emit({ k: 'skill', t: 0, s, i: m.i ? 1 : 0, a: Number(m.a) || 0, ...(Number.isFinite(m.x) && Number.isFinite(m.y) ? { x: m.x, y: m.y } : {}) });
         break;
       case 'hit': {
         const e = this.find(m.id);

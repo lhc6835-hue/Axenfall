@@ -154,8 +154,8 @@ export class Player {
     for (let i = 0; i < 2; i++)
       if (input && input.take(i ? 'skill2' : 'skill1') && !this.dead && !run.over) {
         if (this.job.ready(i)) {
-          this.job.cast(i, aim);
-          run.coop?.skill(i, aim);
+          this.job.cast(i, aim, undefined, input.mouseAiming());
+          run.coop?.skill(i, this.job.facing.a, this.job.mark);
         } else sfx.deny();
       }
     this.job.update(dt);

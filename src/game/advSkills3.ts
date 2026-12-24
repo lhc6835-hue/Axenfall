@@ -91,7 +91,7 @@ function thunderSpear(g: Gfx, x: number, y: number, a: number, L: number, w: num
 }
 /** he hurls it into the crowd, and the sky answers the metal */
 const spear: Cast = (c) => {
-  const p = c.p, fx = c.run.fx, HOLD = 0.34, FLY = 0.13, [x, y] = c.crowd(175, 44), sx = p.x, sy = p.y - 34, a = Math.atan2(y - sy, x - sx), L = 78, stand = cos(a) >= 0 ? PI / 2 - 0.32 : PI / 2 + 0.32;
+  const p = c.p, fx = c.run.fx, HOLD = 0.34, FLY = 0.13, [x, y] = c.mark, sx = p.x, sy = p.y - 34, a = Math.atan2(y - sy, x - sx), L = 78, stand = cos(a) >= 0 ? PI / 2 - 0.32 : PI / 2 + 0.32;
   sfx.cue('j_thunder_hold');
   c.add(HOLD, {
     over: (g, e) => {
@@ -189,7 +189,8 @@ function thunderhead(g: Gfx, x: number, y: number, W: number, t: number, k: numb
 }
 /** a thunderhead gathers over the crowd and does not stop */
 const tempest: Cast = (c) => {
-  const [x, y] = c.crowd(140, 60), fx = c.run.fx, R = 76, DUR = 4.4, UP = 84, W = 80, seed = rand(0, 99);
+  const [x, y] = c.mark, fx = c.run.fx, R = 76, DUR = 4.4, UP = 84, W = 80, seed = rand(0, 99);
+  const used = new Map<Enemy, number>();
   let next = 0.5, lit = 0;
   sfx.cue('j_thunder_cloud');
   c.add(DUR, {
@@ -198,7 +199,7 @@ const tempest: Cast = (c) => {
       next -= dt;
       if (next > 0 || e.t > DUR - 0.35) return;
       next = 0.24;
-      const list = c.foes(x, y, R), q = list.length ? list[Math.floor(rand(0, list.length))] : null, a = rand(0, TAU), d = Math.sqrt(Math.random()) * R * 0.9, tx = q ? q.x : x + cos(a) * d, ty = q ? q.y : y + sin(a) * d * 0.8;
+      const q = c.pick(x, y, R, 20, used), a = rand(0, TAU), d = Math.sqrt(Math.random()) * R * 0.9, tx = q ? q.x : x + cos(a) * d, ty = q ? q.y : y + sin(a) * d * 0.8;
       lit = 1;
       smite(c, tx, ty, 20, 1.7, 4.2, [clamp(tx, x - W * 0.6, x + W * 0.6) + rand(-8, 8), y - UP + 2]);
       c.shake(2.4);
@@ -273,15 +274,15 @@ function plasma(g: Gfx, x: number, y: number, r: number, t: number, k: number) {
 }
 /** a ball of lightning drifts through them, tied to everyone it passes */
 const orb: Cast = (c, aim) => {
-  const p = c.p, fx = c.run.fx, s = { x: p.x + cos(aim) * 16, y: p.y + sin(aim) * 16 }, DUR = 3.4;
+  const p = c.p, fx = c.run.fx, s = { x: p.x + cos(aim) * 16, y: p.y + sin(aim) * 16 }, DUR = 3.4, seek = c.seeker(150, 58);
   let tk = 0.2, ties: Enemy[] = [], a = aim, r = 6;
   sfx.cue('j_orb_cast');
   c.add(DUR, {
     upd: (dt, e) => {
-      const near = c.foes(s.x, s.y, 120), q = near[0];
-      // it leans toward the nearest, and slows down among them
-      if (q) a += clamp(angDiff(a, Math.atan2(q.y - s.y, q.x - s.x)), -1.4 * dt, 1.4 * dt);
-      const v = e.t < 0.25 ? 120 : near.length > 3 ? 34 : 62;
+      const q = seek(dt, s.x, s.y), far = q ? hypot(q[0] - s.x, q[1] - s.y) : 99;
+      // it bends toward the thickest of them, and slows down in their middle
+      if (q && far > 8) a += clamp(angDiff(a, Math.atan2(q[1] - s.y, q[0] - s.x)), -2.6 * dt, 2.6 * dt);
+      const v = e.t < 0.25 ? 120 : far < 34 ? 22 : 74;
       s.x += cos(a) * v * dt;
       s.y += sin(a) * v * dt;
       r = (6 + 13 * ease.outCubic(clamp(e.t / 0.5, 0, 1))) * (e.t > DUR - 0.3 ? 1 - 0.65 * ease.inQuad((e.t - DUR + 0.3) / 0.3) : 1 + 0.05 * sin(e.t * 26));
@@ -360,7 +361,7 @@ function press(g: Gfx, x: number, y: number, rot: number, out: number, hot: numb
 }
 /** four pieces of iron are torn up round the crowd, spun, and slammed into one solid block with everyone in it */
 const crush: Cast = (c) => {
-  const [x, y] = c.crowd(145, 55), fx = c.run.fx, R = 70, UP = 0.3, SPIN = 1.35, SLAM = 0.11, HOLD = 0.42, seed = rand(0, 9);
+  const [x, y] = c.mark, fx = c.run.fx, R = 70, UP = 0.3, SPIN = 1.35, SLAM = 0.11, HOLD = 0.42, seed = rand(0, 9);
   let tk = 0.3;
   sfx.cue('j_mag_pull');
   c.shake(3);
@@ -554,7 +555,7 @@ const host: Cast = (c, aim) => {
 
 /** ribs close over the crowd like a trap, grind, and snap shut */
 const ribs: Cast = (c) => {
-  const [x, y] = c.crowd(145, 48), fx = c.run.fx, R = 56, N = 12, RISE = 0.22, GRIND = 1.25, SNAP = 0.1, seed = rand(0, 9), T1 = RISE + GRIND, T2 = T1 + SNAP;
+  const [x, y] = c.mark, fx = c.run.fx, R = 56, N = 12, RISE = 0.22, GRIND = 1.25, SNAP = 0.1, seed = rand(0, 9), T1 = RISE + GRIND, T2 = T1 + SNAP;
   let tk = 0.32;
   sfx.cue('j_ribs_rise');
   c.shake(5);

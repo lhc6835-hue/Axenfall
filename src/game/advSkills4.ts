@@ -68,7 +68,7 @@ export function dragonBody(g: Gfx, tr: Pt[], from: number, len: number, k: numbe
 }
 /** a dragon leaves his hands, winds round the crowd and goes down its middle */
 const drake: Cast = (c, aim) => {
-  const p = c.p, fx = c.run.fx, [x, y] = c.crowd(170, 50), sx = p.x, sy = p.y, a0 = Math.atan2(y - sy, x - sx), D = hypot(x - sx, y - sy), IN = 0.34, WIND = 1.15, DIVE = 0.24, T = IN + WIND + DIVE, side = Math.abs(angDiff(aim, a0)) > 0.02 && angDiff(aim, a0) < 0 ? -1 : 1, R = 42;
+  const p = c.p, fx = c.run.fx, [x, y] = c.mark, sx = p.x, sy = p.y, a0 = Math.atan2(y - sy, x - sx), D = hypot(x - sx, y - sy), IN = 0.34, WIND = 1.15, DIVE = 0.24, T = IN + WIND + DIVE, side = Math.abs(angDiff(aim, a0)) > 0.02 && angDiff(aim, a0) < 0 ? -1 : 1, R = 42;
   const b0 = a0 + PI, tr: Pt[] = [[sx - cos(a0) * 4, sy - sin(a0) * 4], [sx, sy]];
   let tk = 0, acc = 0;
   sfx.cue('j_drake_call');
@@ -150,12 +150,11 @@ const drake: Cast = (c, aim) => {
 /** he plants his feet and breathes a river of fire from one side to the other; the ground it crossed blows up after it */
 const hellbreath: Cast = (c) => {
   const p = c.p, fx = c.run.fx, HOLD = 0.42, POUR = 1.75, L = 215, ARC = 1.5, side = rand(0, 1) < 0.5 ? -1 : 1;
-  let base = p.swordAim, tk = 0, next = 0, n = 0;
+  let base = c.facing.a, tk = 0, next = 0, n = 0;
   sfx.cue('j_hell_charge');
   const dir = (t: number) => base + side * ARC * (ease.inOutSine(clamp((t - HOLD) / POUR, 0, 1)) - 0.5);
   c.add(HOLD + POUR + 0.2, {
     upd: (dt, e) => {
-      base += clamp(angDiff(base, p.swordAim), -0.3 * dt, 0.3 * dt);
       const a = dir(e.t), mx = p.x + cos(a) * 14, my = p.y + sin(a) * 14;
       if (e.t < HOLD) {
         // everything warm is drawn into the breath
@@ -276,12 +275,12 @@ function lunge(c: JobCtl, a: number, L: number, w: number, o: number, dur: numbe
 }
 /** a dozen thrusts quicker than the eye, then one that goes through everything */
 const flurry: Cast = (c) => {
-  const p = c.p, fx = c.run.fx, N = 12, GAP = 0.078;
+  const p = c.p, fx = c.run.fx, N = 12, GAP = 0.078, face = c.facing;
   sfx.cue('j_lance_ready');
   for (let i = 0; i < N; i++)
     c.later(0.06 + i * GAP, () => {
       // high, low, high, low, and never twice in one place
-      const s = i % 2 ? 1 : -1, a = p.swordAim + s * (0.06 + 0.32 * hash2(i, 5)), L = 74 + 26 * hash2(7, i), o = s * (3 + 7 * hash2(i, 9));
+      const s = i % 2 ? 1 : -1, a = face.a + s * (0.06 + 0.32 * hash2(i, 5)), L = 74 + 26 * hash2(7, i), o = s * (3 + 7 * hash2(i, 9));
       lunge(c, a, L, 8.5, o, 0.2);
       for (const q of pierced(c, p.x, p.y, a, L + 6, 9)) c.hit(q, 0.95, cos(a) * 34, sin(a) * 34, { stun: 0.12 });
       fx.sparks(p.x + cos(a) * L, p.y + sin(a) * L, a, 0.4, 3, 170, AZURE[2], 0xffffff, 0.2);
@@ -291,12 +290,12 @@ const flurry: Cast = (c) => {
   const T = 0.06 + N * GAP;
   c.add(T + 0.16, {
     floor: (g, e) => {
-      const k = inOut(e, 0.15, 0.1), a = p.swordAim;
+      const k = inOut(e, 0.15, 0.1), a = face.a;
       g.glow(p.x + cos(a) * 42, p.y + sin(a) * 42, 74, AZURE[1], 0.4 * k);
     },
     over: (g, e) => {
       // the last one is drawn back behind him first
-      const u = clamp((e.t - T + 0.12) / 0.28, 0, 1), a = p.swordAim;
+      const u = clamp((e.t - T + 0.12) / 0.28, 0, 1), a = face.a;
       if (u > 0) {
         lance(g, p.x + cos(a) * (28 - 24 * ease.outCubic(u)), p.y - 1 + sin(a) * (28 - 24 * ease.outCubic(u)), a, 92, 13, u);
         for (let i = 0; i < 5; i++) {
@@ -307,7 +306,7 @@ const flurry: Cast = (c) => {
     },
   });
   c.later(T + 0.16, () => {
-    const a = p.swordAim, L = 158;
+    const a = face.a, L = 158;
     lunge(c, a, L, 19, 0, 0.5, true);
     for (const q of pierced(c, p.x, p.y, a, L, 22)) c.hit(q, 5.4, cos(a) * 300, sin(a) * 300, { stun: 0.8 });
     fx.light(p.x + cos(a) * 80, p.y + sin(a) * 80, 150, AZURE[1], 1, 0.3);
@@ -324,7 +323,7 @@ const flurry: Cast = (c) => {
 const skydive: Cast = (c) => {
   const p = c.p, fx = c.run.fx, HOP = [0.42, 0.4, 0.62], RISE = [54, 58, 132], RAD = [42, 44, 74], MUL = [2.5, 2.5, 5.6];
   const jump = (i: number) => {
-    const sx = p.x, sy = p.y, [tx, ty] = c.crowd(i ? 190 : 170, 48), T = HOP[i], R = RAD[i], last = i === 2, H = RISE[i];
+    const sx = p.x, sy = p.y, [tx, ty] = (i ? c.thick(p.x, p.y, 185, RAD[i], HOP[i])?.at : c.mark) ?? [p.x, p.y], T = HOP[i], R = RAD[i], last = i === 2, H = RISE[i];
     let hx = sx, hy = sy;
     fx.dust(sx, sy + 4, 10);
     front1(sx, sy, 34);
@@ -474,7 +473,7 @@ function hand(g: Gfx, x: number, y: number, a: number, L: number, w: number, c: 
 }
 /** a clock opens under the crowd; its hand is a blade, and at midnight every hour is owed at once */
 const midnight: Cast = (c) => {
-  const [x, y] = c.crowd(150, 60), fx = c.run.fx, R = 76, OPEN = 0.26, SWEEP = 1.6, T = OPEN + SWEEP, END = 0.34;
+  const [x, y] = c.mark, fx = c.run.fx, R = 76, OPEN = 0.26, SWEEP = 1.6, T = OPEN + SWEEP, END = 0.34;
   let was = -PI / 2, hours = 0;
   const at = (t: number) => -PI / 2 + TAU * clamp((t - OPEN) / SWEEP, 0, 1);
   sfx.cue('j_clock_open');
@@ -694,15 +693,15 @@ export function cog(g: Gfx, x: number, y: number, r: number, teeth: number, rot:
 }
 /** three cogs locked together roll over everything in front of him */
 const gears: Cast = (c, aim) => {
-  const p = c.p, fx = c.run.fx, R = 31, r2 = 18, DUR = 1.8, s = { x: p.x + cos(aim) * 26, y: p.y + sin(aim) * 26, a: aim }, D = R + r2 - 5;
+  const p = c.p, fx = c.run.fx, R = 31, r2 = 18, DUR = 1.8, seek = c.seeker(130, 42), s = { x: p.x + cos(aim) * 26, y: p.y + sin(aim) * 26, a: aim }, D = R + r2 - 5;
   let tk = 0, rot = 0, snd = 0;
   sfx.cue('j_gear_start');
   c.shake(3);
   const small = (d: number): Pt => [s.x + cos(s.a + d * 1.35) * D, s.y + sin(s.a + d * 1.35) * D];
   c.add(DUR, {
     upd: (dt, e) => {
-      const q = c.foes(s.x, s.y, 130)[0];
-      if (q) s.a += clamp(angDiff(s.a, Math.atan2(q.y - s.y, q.x - s.x)), -0.8 * dt, 0.8 * dt);
+      const q = seek(dt, s.x, s.y);
+      if (q && hypot(q[0] - s.x, q[1] - s.y) > 14) s.a += clamp(angDiff(s.a, Math.atan2(q[1] - s.y, q[0] - s.x)), -1.3 * dt, 1.3 * dt);
       const v = 92 * ease.outCubic(clamp(e.t / 0.3, 0, 1));
       s.x += cos(s.a) * v * dt;
       s.y += sin(s.a) * v * dt;
@@ -799,7 +798,7 @@ function tower(g: Gfx, x: number, y: number, t: number, hours: number, ring: num
 }
 /** a clock tower comes down on them and strikes six */
 const belfry: Cast = (c) => {
-  const [x, y0] = c.crowd(150, 60), y = y0 + 6, p = c.p, fx = c.run.fx, FALL = 0.46, GAP = 0.52, N = 6, D = FALL + 0.35 + GAP * N, R = 88;
+  const [x, y0] = c.mark, y = y0 + 6, p = c.p, fx = c.run.fx, FALL = 0.46, GAP = 0.52, N = 6, D = FALL + 0.35 + GAP * N, R = 88;
   let ring = 0, hours = 0;
   sfx.cue('j_tower_fall');
   c.add(D, {

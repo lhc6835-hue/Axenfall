@@ -90,7 +90,7 @@ export type Ev =
   | { k: 'kill'; t: number; id: number; by: number; x: number; y: number; g: number }
   | { k: 'parry'; t: number; id: number; by: number; pf: boolean }
   | { k: 'atk'; t: number; s: number; a: number }
-  | { k: 'skill'; t: number; s: number; i: number; a: number }
+  | { k: 'skill'; t: number; s: number; i: number; a: number; x?: number; y?: number }
   | { k: 'lvl'; t: number; lv: number }
   | { k: 'banner'; t: number; text: string; sub: string; color: string; boss?: EType }
   | { k: 'down'; t: number; s: number }
@@ -101,7 +101,7 @@ export type Ev =
 export type CMsg =
   | { k: 'st'; x: number; y: number; vx: number; vy: number; a: number; w: number; hp: number; mx: number }
   | { k: 'atk'; a: number }
-  | { k: 'skill'; i: number; a: number }
+  | { k: 'skill'; i: number; a: number; x?: number; y?: number }
   /** n numbers a player's blows, upwards */
   | { k: 'hit'; n: number; id: number; d: number; kx: number; ky: number; st?: number }
   | { k: 'parry'; n: number; id: number; pf: boolean; d: number; a: number; /** extra stance this blade breaks off a king */ x?: number }

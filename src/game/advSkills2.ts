@@ -162,7 +162,7 @@ function geyser(g: Gfx, x: number, y: number, w: number, h: number, t: number, s
 
 /** the ground turns to swamp, swells in blisters and goes up in columns */
 const swamp: Cast = (c) => {
-  const [x, y] = c.crowd(130, 55), R = 68, DUR = 4.6, seed = rand(0, 99);
+  const [x, y] = c.mark, R = 68, DUR = 4.6, seed = rand(0, 99);
   const lobes = Array.from({ length: 7 }, (_, i) => {
     const a = seed + (i / 6) * TAU;
     return { x: i ? x + cos(a) * R * 0.6 : x, y: i ? y + sin(a) * R * 0.48 : y, r: 0, max: i ? R * (0.36 + 0.12 * hash2(i, 3)) : R * 0.56, at: i ? 0.12 + i * 0.05 : 0 };
@@ -288,7 +288,7 @@ export function midas(c: JobCtl, e: Enemy) {
 
 /** a circle is drawn, and bars of gold stamp up through it one after another */
 const transmute: Cast = (c) => {
-  const [x, y] = c.crowd(135, 50), fx = c.run.fx, R = 64, N = 10, bars: { x: number; y: number; w: number; h: number; at: number }[] = [];
+  const [x, y] = c.mark, fx = c.run.fx, R = 64, N = 10, bars: { x: number; y: number; w: number; h: number; at: number }[] = [];
   for (let i = 0; i < N; i++) {
     // a spiral from the rim to the heart
     const a = -PI / 2 + i * 2.4, d = R * 0.82 * Math.sqrt(1 - i / N);
@@ -472,7 +472,7 @@ function ascend(c: JobCtl, x: number, y: number, w: number, h: number, n: number
 
 /** one great sword out of the sky, and a cross of light where it stands */
 const skySword: Cast = (c) => {
-  const [x, y] = c.crowd(150, 44), run = c.run, fx = run.fx, FALL = 0.42, L = 128, ARM = 92, seed = rand(0, 99);
+  const [x, y] = c.mark, run = c.run, fx = run.fx, FALL = 0.42, L = 128, ARM = 92, seed = rand(0, 99);
   sfx.cue('j_judge_call');
   c.add(FALL, {
     floor: (g, e) => {
@@ -548,16 +548,16 @@ function shaft(g: Gfx, x: number, y: number, w: number, t: number, k: number) {
 }
 /** a shaft of light that walks from foe to foe and burns the ground it crosses */
 const gaze: Cast = (c) => {
-  const [x0, y0] = c.crowd(140, 40), fx = c.run.fx, s = { x: x0, y: y0, vx: 0, vy: 0 }, path: { x: number; y: number; t: number }[] = [], DUR = 3.6;
+  const [x0, y0] = c.mark, fx = c.run.fx, s = { x: x0, y: y0, vx: 0, vy: 0 }, path: { x: number; y: number; t: number }[] = [], DUR = 3.6, seek = c.seeker(130, 28);
   let tk = 0, step = 0;
   sfx.cue('j_judge_gaze');
   c.add(DUR, {
     upd: (dt, e) => {
-      const near = c.foes(s.x, s.y, 130), q = near.find((v) => hypot(v.x - s.x, v.y - s.y) > 12) ?? near[0];
+      const q = seek(dt, s.x, s.y);
       if (q && e.t > 0.25) {
-        const d = hypot(q.x - s.x, q.y - s.y) || 1;
-        s.vx += ((q.x - s.x) / d) * 520 * dt;
-        s.vy += ((q.y - s.y) / d) * 520 * dt;
+        const d = hypot(q[0] - s.x, q[1] - s.y) || 1;
+        s.vx += ((q[0] - s.x) / d) * 520 * dt;
+        s.vy += ((q[1] - s.y) / d) * 520 * dt;
       }
       const v = hypot(s.vx, s.vy), lim = v > 105 ? 105 / v : 1;
       s.vx *= lim;

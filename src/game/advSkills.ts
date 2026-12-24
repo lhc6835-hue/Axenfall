@@ -71,7 +71,7 @@ function fervour(c: JobCtl, dur: number, a: number, b: number) {
 }
 
 const cluster: Cast = (c) => {
-  const p = c.p, sx = p.x, sy = p.y, [tx, ty] = c.crowd(155, 46), R = 48, T = 0.5;
+  const p = c.p, sx = p.x, sy = p.y, [tx, ty] = c.mark, R = 48, T = 0.5;
   sfx.cue('j_merc_pin');
   c.add(T, {
     floor: (g, e) => {
@@ -211,7 +211,7 @@ function banner(g: Gfx, x: number, y: number, t: number, H: number, a: number) {
 }
 
 const standard: Cast = (c) => {
-  const p = c.p, run = c.run, fx = run.fx, m = run.mods, [x, y] = c.crowd(95, 50), R = 64, H = 62, seed = rand(0, 99);
+  const p = c.p, run = c.run, fx = run.fx, m = run.mods, [x, y] = c.mark, R = 64, H = 62, seed = rand(0, 99);
   sfx.cue('j_lord_call');
   let on = false, tk = 0.9, beat = 9;
   const lift = (to: boolean) => {
@@ -345,21 +345,22 @@ const charge: Cast = (c, aim) => {
 const lightShot: Cast = (c) => {
   const p = c.p, run = c.run, fx = run.fx, T = 0.55;
   sfx.cue('j_bow_draw');
+  const face = c.facing;
   c.add(T, {
     upd: (_dt, e) => {
       // his own bow swings round to the mark and is drawn
-      const a = p.swordAim, q = e.t / T, b = rand(0, TAU), d = rand(26, 50), x = p.x + cos(a) * 24, y = p.y + sin(a) * 24;
+      const a = face.a, q = e.t / T, b = rand(0, TAU), d = rand(26, 50), x = p.x + cos(a) * 24, y = p.y + sin(a) * 24;
       c.bow = { a, draw: ease.outCubic(q), s: 1 + 0.5 * ease.outBack(Math.min(1, q * 2.4)) };
       fx.spawn(PK.Mote, x + cos(b) * d, y + sin(b) * d, -cos(b) * d * 3, -sin(b) * d * 3, 0.3, 0xb8f04a, { c2: 0xffffff, drag: 0 });
     },
     floor: (g, e) => {
       // the line of the shot, widening out of nothing
-      const a = p.swordAim, k = e.t / T, ca = cos(a), sa = sin(a), L = 420 * ease.outCubic(k), w = 7 * k;
+      const a = face.a, k = e.t / T, ca = cos(a), sa = sin(a), L = 420 * ease.outCubic(k), w = 7 * k;
       g.poly([p.x, p.y, p.x + ca * L - sa * w, p.y + sa * L + ca * w, p.x + ca * L + sa * w, p.y + sa * L - ca * w], 0xb8f04a, 0.1 + 0.2 * k, true);
       g.glow(p.x + ca * 30, p.y + sa * 30, 30 + 20 * k, 0xb8f04a, 0.5 * k);
     },
     end: () => {
-      const a = p.swordAim, ca = cos(a), sa = sin(a), x = p.x + ca * 16, y = p.y + sa * 16, L = 440, seed = rand(0, 99);
+      const a = face.a, ca = cos(a), sa = sin(a), x = p.x + ca * 16, y = p.y + sa * 16, L = 440, seed = rand(0, 99);
       c.bow = { a, draw: 0, s: 1.5 };
       c.later(0.3, () => (c.bow = null));
       sfx.cue('j_bow_loose');
@@ -408,7 +409,7 @@ const lightShot: Cast = (c) => {
 };
 
 const skyArrows: Cast = (c) => {
-  const p = c.p, run = c.run, fx = run.fx, [cx, cy] = c.crowd(170, 60), R = 66, T = 2.5, LEAN = -0.24;
+  const p = c.p, run = c.run, fx = run.fx, [cx, cy] = c.mark, R = 66, T = 2.5, LEAN = -0.24;
   let acc = 0, tk = 0;
   sfx.cue('j_hunt_volley');
   // a sheaf goes up from the bow
@@ -532,9 +533,10 @@ const leaves = (c: JobCtl, x: number, y: number, n: number, v = 1) => {
 
 // One briar per victim. It runs out along the floor, winds twice round whatever stands there, and pulls tight.
 const thorns: Cast = (c, aim) => {
-  const p = c.p, fx = c.run.fx, list = c.foes(p.x, p.y, 165), picks: [number, number, Enemy | null][] = [], SPACE = 42, ox = p.x, oy = p.y + 3;
+  const p = c.p, fx = c.run.fx, picks: [number, number, Enemy | null][] = [], SPACE = 38, ox = p.x, oy = p.y + 3;
   const free = (x: number, y: number) => picks.every(([a, b]) => Math.hypot(x - a, y - b) > SPACE);
-  for (const v of list) if (picks.length < 5 && free(v.x, v.y)) picks.push([v.x, v.y, v]);
+  // laid out together, so that the five of them hold as many as they can
+  for (const v of c.spread(5, p.x, p.y, 165, 25, SPACE, 0.2)) picks.push([v.x, v.y, v.e]);
   for (let i = 0; i < 9 && picks.length < 5; i++) {
     const a = aim + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.55, d = 54 + (i % 3) * 24, x = p.x + cos(a) * d, y = p.y + sin(a) * d;
     if (free(x, y)) picks.push([x, y, null]);
@@ -803,14 +805,7 @@ function stroke(g: Gfx, x: number, y: number, a: number, L: number, w: number, c
 // turned, nothing moves; then the blade clicks home and every one of them opens at once.
 const thousandCuts: Cast = (c, aim) => {
   const p = c.p, run = c.run, fx = run.fx, sx = p.x, sy = p.y, N = 14;
-  const prey: Enemy[] = [];
-  for (let i = 0, x = sx, y = sy; i < N; i++) {
-    const v = c.foes(x, y, i ? 90 : 130).find((q) => !prey.includes(q));
-    if (!v) break;
-    prey.push(v);
-    x = v.x;
-    y = v.y;
-  }
+  const prey = c.chain(N, 130, 90);
   let mx = sx + cos(aim) * 62, my = sy + sin(aim) * 62;
   if (prey.length) {
     mx = prey.reduce((q, v) => q + v.x, 0) / prey.length;
@@ -929,8 +924,9 @@ function greatStar(g: Gfx, x: number, y: number, R: number, rot: number, k: numb
 }
 
 const demonStar: Cast = (c, aim) => {
-  const p = c.p, run = c.run, fx = run.fx, [tx, ty] = c.crowd(170, 50), sx = p.x, sy = p.y, R = 27, OUT = 0.26, GRIND = 1.7;
+  const p = c.p, run = c.run, fx = run.fx, [tx, ty] = c.mark, sx = p.x, sy = p.y, R = 27, OUT = 0.26, GRIND = 1.7;
   const s = { x: sx, y: sy };
+  const seek = c.seeker(110, R + 6);
   let tk = 0, snd = 0, home = false;
   const a0 = Math.atan2(ty - sy, tx - sx);
   sfx.cue('j_wind_throw');
@@ -945,11 +941,11 @@ const demonStar: Cast = (c, aim) => {
         s.y = sy + (ty - sy) * k;
       } else if (spinning) {
         // it leans into whoever is thickest around it
-        const v = c.foes(s.x, s.y, 80)[0];
+        const v = seek(dt, s.x, s.y);
         if (v) {
-          const d = Math.hypot(v.x - s.x, v.y - s.y) || 1, q = Math.min(d, 78 * dt);
-          s.x += ((v.x - s.x) / d) * q;
-          s.y += ((v.y - s.y) / d) * q;
+          const d = Math.hypot(v[0] - s.x, v[1] - s.y) || 1, q = Math.min(d, 78 * dt);
+          s.x += ((v[0] - s.x) / d) * q;
+          s.y += ((v[1] - s.y) / d) * q;
         }
       } else {
         if (!home) {
@@ -1014,7 +1010,7 @@ const demonStar: Cast = (c, aim) => {
 };
 
 const twister: Cast = (c) => {
-  const run = c.run, fx = run.fx, [x0, y0] = c.crowd(155, 60), D = 3, R = 88, H = 122, solo = !run.coop;
+  const run = c.run, fx = run.fx, [x0, y0] = c.mark, D = 3, R = 88, H = 122, solo = !run.coop;
   let tk = 0, snd = 0;
   sfx.cue('j_wind_rise');
   const at = (e: Ent): [number, number] => [x0 + sin(e.t * 1.7) * 12, y0 + sin(e.t * 2.3) * 7];
@@ -1269,7 +1265,7 @@ const titanAxe: Cast = (c, aim) => {
   const p = c.p, run = c.run, fx = run.fx, R = 80;
   // left, right, then all the way round
   const blows = [{ at: 0.1, d: 0.26, from: -2, to: 2, mul: 2.7 }, { at: 0.46, d: 0.26, from: 2, to: -2, mul: 2.7 }, { at: 0.86, d: 0.42, from: -1.4, to: TAU - 1, mul: 4.3 }];
-  const T = 1.5, done = blows.map(() => new Set<Enemy>()), begun = blows.map(() => false);
+  const face = c.facing, T = 1.5, done = blows.map(() => new Set<Enemy>()), begun = blows.map(() => false);
   const pose = (t: number) => {
     let i = 0;
     while (i < 2 && t > blows[i].at + blows[i].d + 0.05) i++;
@@ -1285,7 +1281,7 @@ const titanAxe: Cast = (c, aim) => {
       if (!begun[s.i]) {
         begun[s.i] = true;
         sfx.cue('j_titan_swing', 1, s.i === 2 ? 0.85 : 1);
-        aim = s.i < 2 ? aim : p.swordAim;
+        aim = face.a;
         if (s.i === 2) c.later(b.d * 0.6, () => strike(c, p.x, p.y, R + 14, 0xffd090, 0.4, 0));
       }
       c.sweepShots(p.x, p.y, R);
@@ -1326,7 +1322,7 @@ const titanAxe: Cast = (c, aim) => {
 };
 
 const crustfall: Cast = (c) => {
-  const p = c.p, run = c.run, fx = run.fx, sx = p.x, sy = p.y, [tx, ty] = c.crowd(130, 60), T = 0.7;
+  const p = c.p, run = c.run, fx = run.fx, sx = p.x, sy = p.y, [tx, ty] = c.mark, T = 0.7;
   sfx.cue('j_titan_leap');
   fx.dust(sx, sy + 4, 20);
   c.shake(5);

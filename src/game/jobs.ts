@@ -21,6 +21,7 @@ import { ADV_SKILLS, husk } from './advSkills';
 import { midas, verdict } from './advSkills2';
 import { fang, undone } from './advSkills4';
 import { collapse, wisps } from './advSkills5';
+import { AIMS, type AimSpec, type Mark, along, bestSpot, bestWay, marks, watch } from './aim';
 
 export interface Ent {
   t: number;
@@ -522,20 +523,156 @@ export class JobCtl {
     return list.length;
   }
 
-  /** the middle of the thickest crowd in reach, or a spot ahead when nobody is there */
-  crowd(range: number, r: number): [number, number] {
-    const list = this.foes(this.p.x, this.p.y, range);
-    let best: Enemy | null = null, bn = -1;
-    for (const e of list) {
-      let n = e.boss ? 4 : e.elite ? 2 : 0;
-      for (const o of list) if (Math.hypot(o.x - e.x, o.y - e.y) < r) n++;
+  // ---------------- aiming ----------------
+  /** where this cast goes: skills that are dropped somewhere read it */
+  mark: [number, number] = [0, 0];
+  /** the direction of this cast; skills that go on for a while read it again as it follows the crowd */
+  facing = { a: 0 };
+  private turning: { f: { a: number }; s: AimSpec & { k: 'way' }; t: number; next: number; want: number }[] = [];
+
+  /** foes near (x, y) as they will stand in `lead` seconds, with what each is worth */
+  foresee(x: number, y: number, range: number, lead = 0) {
+    return marks(this.run, x, y, range, lead, !this.puppet);
+  }
+
+  /** the thickest place for a circle of radius r within reach, or null when nobody is there */
+  thick(x: number, y: number, reach: number, r: number, lead = 0) {
+    return bestSpot(this.run, this.foresee(x, y, reach + r, lead), x, y, reach, r, !this.puppet);
+  }
+
+  /** settles mark and facing for skill i. The mouse, when it is in use, is only helped, not overruled */
+  private take(i: number, aim: number, mouse: boolean) {
+    const p = this.p, s = AIMS[this.def.adv ? `${this.def.id}.${this.def.adv}` : this.def.id]?.[i] ?? { k: 'self' };
+    this.mark = [p.x + cos(aim) * 70, p.y + sin(aim) * 70];
+    if (s.k === 'spot') {
+      const b = this.thick(p.x, p.y, s.reach, s.r, s.lead);
+      if (b) {
+        this.mark = b.at;
+        if (Math.hypot(b.at[0] - p.x, b.at[1] - p.y) > 6) aim = Math.atan2(b.at[1] - p.y, b.at[0] - p.x);
+      }
+      if (s.bar) {
+        const [L, w] = s.bar, [x, y] = this.mark, across = aim + PI / 2 - 0.35;
+        aim = bestWay(this.foresee(x, y, L + 20, s.lead), x, y, (u, v, er) => (Math.abs(u) > L + er ? 0 : Math.max(0, 1 - Math.max(0, Math.abs(v) - er) / w)), across)?.a ?? across;
+      }
+    } else if (s.k === 'way') aim = this.lineUp(s, aim, mouse ? 0.65 : PI) ?? (mouse ? this.lineUp(s, aim, PI) : null) ?? aim;
+    return aim;
+  }
+  private lineUp(s: AimSpec & { k: 'way' }, prefer: number, free: number) {
+    return bestWay(this.foresee(this.p.x, this.p.y, 270, s.lead), this.p.x, this.p.y, s.shape, prefer, free)?.a ?? null;
+  }
+
+  /** long skills keep turning toward the thickest of them, without snapping between two like groups */
+  private steer(dt: number) {
+    const p = this.p;
+    for (const q of this.turning) {
+      q.t -= dt;
+      q.next -= dt;
+      if (q.next <= 0) {
+        q.next = 0.1;
+        const ms = this.foresee(p.x, p.y, 270, q.s.lead), b = bestWay(ms, p.x, p.y, q.s.shape, q.want, PI);
+        if (b && (Math.abs(angDiff(q.want, b.a)) < 0.35 || b.n > along(ms, p.x, p.y, q.want, q.s.shape) * 1.3)) q.want = b.a;
+      }
+      q.f.a += clamp(angDiff(q.f.a, q.want), -8 * dt, 8 * dt);
+    }
+    this.turning = this.turning.filter((q) => q.t > 0);
+  }
+
+  /** for things that wander: where the thickest crowd round (x, y) is, asked every frame, thought over five times a second */
+  seeker(reach: number, r: number, lead = 0.2) {
+    let wait = 0, to: [number, number] | null = null;
+    return (dt: number, x: number, y: number) => {
+      wait -= dt;
+      if (wait > 0) return to;
+      wait = 0.2;
+      const b = this.thick(x, y, reach, r, lead), old = to && this.thick(to[0], to[1], 24, r, lead);
+      // it stays with the group it has until another is clearly better
+      to = old && b && b.n < old.n * 1.35 && Math.hypot(old.at[0] - x, old.at[1] - y) < reach ? old.at : b && b.at;
+      return to;
+    };
+  }
+
+  /** for skills that strike many times: the foe whose surroundings (r) hold the most not yet struck. `used` remembers */
+  pick(x: number, y: number, range: number, r: number, used: Map<Enemy, number>, lead = 0): Mark | null {
+    const ms = this.foresee(x, y, range, lead);
+    let best: Mark | null = null, bn = 0;
+    for (const m of ms) {
+      let n = 0;
+      for (const o of ms) if (Math.hypot(o.x - m.x, o.y - m.y) < r + o.r) n += o.w / (1 + (o.e.boss ? 0.6 : 1.6) * (used.get(o.e) ?? 0));
       if (n > bn) {
         bn = n;
-        best = e;
+        best = m;
       }
     }
-    if (best) return [best.x, best.y];
-    return [this.p.x + cos(this.p.swordAim) * 70, this.p.y + sin(this.p.swordAim) * 70];
+    if (best) for (const o of ms) if (Math.hypot(o.x - best.x, o.y - best.y) < r + o.r) used.set(o.e, (used.get(o.e) ?? 0) + 1);
+    return best;
+  }
+
+  /** up to n foes no closer to each other than `space`, chosen together so that circles of r on them hold the most */
+  spread(n: number, x: number, y: number, range: number, r: number, space: number, lead = 0): Mark[] {
+    const ms = this.foresee(x, y, range, lead).sort((a, b) => b.w - a.w).slice(0, 52);
+    const near = ms.map((m) => ms.flatMap((o, j) => (Math.hypot(o.x - m.x, o.y - m.y) < r + o.r ? [j] : [])));
+    let best: Mark[] = [], bn = 0;
+    // starting from each of the best placed
+    const from = ms.map((_, i) => i).sort((a, b) => near[b].length - near[a].length);
+    for (const s of from.slice(0, 7).concat(from.filter((_, i) => i > 6 && i % 5 === 0))) {
+      const got: number[] = [], hits = new Float32Array(ms.length);
+      let sum = 0;
+      for (let next = s; next >= 0 && got.length < n; ) {
+        got.push(next);
+        for (const j of near[next]) {
+          sum += ms[j].w / (1 + hits[j] * 0.8);
+          hits[j]++;
+        }
+        next = -1;
+        let top = 0;
+        for (let i = 0; i < ms.length; i++) {
+          if (got.some((q) => Math.hypot(ms[q].x - ms[i].x, ms[q].y - ms[i].y) < space)) continue;
+          let v = 0;
+          for (const j of near[i]) v += ms[j].w / (1 + hits[j] * 0.8);
+          if (v > top) {
+            top = v;
+            next = i;
+          }
+        }
+      }
+      if (sum > bn) {
+        bn = sum;
+        best = got.map((i) => ms[i]);
+      }
+    }
+    return best;
+  }
+
+  /** for skills that go from foe to foe: the run of up to n, no hop longer than `hop`, that passes the most */
+  chain(n: number, first: number, hop: number): Enemy[] {
+    const ms = this.foresee(this.p.x, this.p.y, first + hop * 3);
+    let best: Mark[] = [], bn = -1;
+    const starts = ms.filter((m) => Math.hypot(m.x - this.p.x, m.y - this.p.y) < first + m.r).slice(0, 40);
+    for (const s of starts) {
+      const path = [s], left = new Set(ms);
+      left.delete(s);
+      let v = s.w - Math.hypot(s.x - this.p.x, s.y - this.p.y) / 400;
+      while (path.length < n) {
+        const l = path[path.length - 1];
+        let q: Mark | null = null, qd = hop;
+        for (const m of left) {
+          const d = Math.hypot(m.x - l.x, m.y - l.y) - m.r;
+          if (d < qd) {
+            qd = d;
+            q = m;
+          }
+        }
+        if (!q) break;
+        left.delete(q);
+        path.push(q);
+        v += q.w - qd / 400;
+      }
+      if (v > bn) {
+        bn = v;
+        best = path;
+      }
+    }
+    return best.map((m) => m.e);
   }
 
   /** hostile bullets inside r are swept away */
@@ -607,8 +744,14 @@ export class JobCtl {
     return this.cds[i] <= 0;
   }
 
-  cast(i: number, aim: number) {
+  /** at: a teammate's cast, already aimed on their side; otherwise `aim` is only where to look first */
+  cast(i: number, aim: number, at?: [number, number], mouse = false) {
     const p = this.p, run = this.run, d = this.def;
+    if (at) this.mark = at;
+    else aim = this.take(i, aim, mouse);
+    this.facing = { a: aim };
+    const spec = AIMS[d.adv ? `${d.id}.${d.adv}` : d.id]?.[i];
+    if (spec?.k === 'way' && spec.hold) this.turning.push({ f: this.facing, s: spec, t: spec.hold, next: 0.1, want: aim });
     this.cds[i] = this.cdOf(i);
     this.castT = 0.35;
     p.swordAim = aim;
@@ -665,7 +808,7 @@ export class JobCtl {
 
   // ---------------- mercenary ----------------
   private grenade() {
-    const p = this.p, sx = p.x, sy = p.y, [tx, ty] = this.crowd(150, 40);
+    const p = this.p, sx = p.x, sy = p.y, [tx, ty] = this.mark;
     sfx.cue('j_merc_pin');
     this.add(0.55, {
       floor: (g, e) => {
@@ -791,7 +934,7 @@ export class JobCtl {
   }
 
   private arrowRain() {
-    const [cx, cy] = this.crowd(160, 46), R = 48, run = this.run;
+    const [cx, cy] = this.mark, R = 48, run = this.run;
     let acc = 0, tk = 0;
     sfx.cue('j_hunt_volley');
     // the volley leaves the bow first
@@ -916,16 +1059,8 @@ export class JobCtl {
   private iai(aim: number) {
     const N = 8;
     const p = this.p, run = this.run;
-    // the path: always on to the nearest one not yet passed
-    const path: Enemy[] = [];
-    let x = p.x, y = p.y;
-    for (let i = 0; i < N; i++) {
-      const n = this.foes(x, y, i ? 90 : 130).find((e) => !path.includes(e));
-      if (!n) break;
-      path.push(n);
-      x = n.x;
-      y = n.y;
-    }
+    // the path that passes the most of them, always on to the nearest one left
+    const path = this.chain(N, 130, 90);
     const pts: [number, number][] = [[p.x, p.y]];
     if (path.length)
       for (const e of path) {
@@ -1093,7 +1228,7 @@ export class JobCtl {
 
   // ---------------- alchemist ----------------
   private flasks() {
-    const p = this.p, run = this.run, [cx, cy] = this.crowd(150, 40);
+    const p = this.p, run = this.run, [cx, cy] = this.mark;
     sfx.cue('j_alch_cork');
     for (let i = 0; i < 3; i++) {
       const a = rand(0, TAU) + (i / 3) * TAU, R = i ? 26 : 0, sx = p.x, sy = p.y;
@@ -1206,11 +1341,11 @@ export class JobCtl {
 
   // ---------------- paladin ----------------
   private judgement() {
-    const p = this.p, run = this.run, list = this.foes(p.x, p.y, 170);
+    const p = this.p, run = this.run, used = new Map<Enemy, number>();
     sfx.cue('j_holy_call');
     for (let i = 0; i < 6; i++) {
-      const e = list.length ? list[Math.floor((i * list.length) / 6)] : null;
-      const a = rand(0, TAU), o = e && list.length >= 6 ? 0 : e ? rand(0, 12) : rand(30, 80);
+      const e = this.pick(p.x, p.y, 170, 18, used, 0.35 + i * 0.08);
+      const a = rand(0, TAU), o = e ? 0 : rand(30, 80);
       const x = (e ? e.x : p.x) + cos(a) * o, y = (e ? e.y : p.y) + sin(a) * o;
       this.later(i * 0.08 + 0.001, () => {
         this.add(0.95, {
@@ -1318,11 +1453,10 @@ export class JobCtl {
 
   // ---------------- storm ----------------
   private thunder() {
-    const p = this.p, run = this.run;
+    const p = this.p, run = this.run, used = new Map<Enemy, number>();
     for (let i = 0; i < 7; i++)
       this.later(0.12 + i * 0.13, () => {
-        const list = this.foes(p.x, p.y, 175);
-        const e = list.length ? list[Math.floor(Math.random() * Math.min(list.length, 14))] : null;
+        const e = this.pick(p.x, p.y, 175, 22, used);
         const a = rand(0, TAU), x = e ? e.x : p.x + cos(a) * rand(30, 90), y = e ? e.y : p.y + sin(a) * rand(30, 90);
         const top = x + rand(-40, 40);
         this.add(0.26, {
@@ -1559,11 +1693,11 @@ export class JobCtl {
   // ---------------- dragoon ----------------
   private breath() {
     const p = this.p, run = this.run, L = 98, W = 0.46, T0 = 0.14;
-    let tk = 0, acc = 0, snd = 0, rest = 0, dir = p.swordAim;
+    let tk = 0, acc = 0, snd = 0, rest = 0, face = this.facing, dir = face.a;
     this.add(1.64, {
       upd: (dt, e) => {
         // the head swings round to the aim, it does not jump there
-        const turn = angDiff(dir, p.swordAim);
+        const turn = angDiff(dir, face.a);
         dir += clamp(turn, -4.5 * dt, 4.5 * dt);
         const a = dir, c = cos(a), n = sin(a);
         if (e.t < T0) {
@@ -1636,7 +1770,7 @@ export class JobCtl {
   }
 
   private dive() {
-    const p = this.p, run = this.run, sx = p.x, sy = p.y, [tx, ty] = this.crowd(165, 50), T = 0.75;
+    const p = this.p, run = this.run, sx = p.x, sy = p.y, [tx, ty] = this.mark, T = 0.75;
     run.fx.dust(sx, sy + 4, 16);
     run.fx.ring(sx, sy, 4, 26, 0.3, 0xffe080, 2);
     sfx.cue('j_drag_leap');
@@ -1959,7 +2093,7 @@ export class JobCtl {
 
   // ---------------- star ----------------
   private blackHole() {
-    const run = this.run, p = this.p, [x, y] = this.crowd(150, 60), F = 0.32;
+    const run = this.run, p = this.p, [x, y] = this.mark, F = 0.32;
     // a seed of dark matter is thrown there first
     const sx = p.x, sy = p.y - 4;
     sfx.cue('j_star_seed');
@@ -2195,7 +2329,7 @@ export class JobCtl {
   }
 
   private meteors() {
-    const p = this.p, run = this.run;
+    const p = this.p, run = this.run, used = new Map<Enemy, number>();
     const cs = [0xffd86a, 0x9af6ff, 0xd8a8ff, 0xff9ac0];
     sfx.cue('j_star_call');
     this.add(3, {
@@ -2213,8 +2347,8 @@ export class JobCtl {
     });
     for (let i = 0; i < 16; i++)
       this.later(0.25 + i * 0.15, () => {
-        const l = this.foes(p.x, p.y, 175), t = l.length ? l[Math.floor(Math.random() * l.length)] : null;
-        const a = rand(0, TAU), o = t ? rand(0, 10) : rand(20, 100), x = (t ? t.x : p.x) + cos(a) * o, y = (t ? t.y : p.y) + sin(a) * o, c = cs[i % 4], F = 0.42;
+        const t = this.pick(p.x, p.y, 175, 22, used, 0.42);
+        const a = rand(0, TAU), o = t ? rand(0, 5) : rand(20, 100), x = (t ? t.x : p.x) + cos(a) * o, y = (t ? t.y : p.y) + sin(a) * o, c = cs[i % 4], F = 0.42;
         const fuel = i % 4 ? Fuel.Star : Fuel.Holy;
         let ox = x + 95, oy = y - 190;
         this.add(F, {
@@ -2273,6 +2407,8 @@ export class JobCtl {
   }
 
   update(dt: number) {
+    if (!this.puppet) watch(this.run.enemies, dt);
+    this.steer(dt);
     this.updateWear(dt);
     this.stepTraits(dt);
     for (const i of [0, 1]) {
