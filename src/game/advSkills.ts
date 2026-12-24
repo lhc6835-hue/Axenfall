@@ -3,34 +3,18 @@
 import type { Gfx } from '../engine/gfx';
 import { sfx } from '../engine/audio';
 import { TAU, clamp, ease, hash2, mix, rand } from '../engine/math';
-import { INK, arrow, brackets, crag, cracks, crescent, front, horn, lava, rays, zone } from './advArt';
+import { INK, arrow, brackets, crag, cracks, crescent, front, horn, inOut, lava, rays, strike, zone } from './advArt';
+import { ALCHEMIST, PALADIN } from './advSkills2';
+import { NECRO, STORM } from './advSkills3';
 import { HALF, type Stem, briar, even, runner, tendril } from './briar';
 import type { Enemy } from './enemies';
 import { Fuel, flameTongue, tileNoise } from './fire';
 import { PK } from './fx';
-import type { Ent, JobCtl } from './jobs';
+import type { JobCtl } from './jobs';
 import { scorched } from './skillArt';
 
-type Cast = (c: JobCtl, aim: number) => void;
+export type Cast = (c: JobCtl, aim: number) => void;
 const { cos, sin, PI } = Math;
-
-/** how strongly a thing that lives dur seconds shows: in over `a`, out over `b` */
-const inOut = (e: Ent, a: number, b: number) => clamp(Math.min(e.t / a, (e.dur - e.t) / b), 0, 1);
-
-/** the moment of a blow: torn light over it and one wave under it */
-function strike(c: JobCtl, x: number, y: number, r: number, col: number, dur = 0.38, spikes = 14) {
-  const seed = rand(0, 99);
-  c.add(dur, {
-    floor: (g, e) => {
-      const q = e.t / dur;
-      front(g, x, y, r * (0.25 + 0.75 * ease.outCubic(q)), r * 0.24 * (1 - q * 0.6), col, (1 - q) * 0.95);
-    },
-    over: (g, e) => {
-      const q = e.t / (dur * 0.6);
-      if (q < 1 && spikes) rays(g, x, y, r * (0.7 + 0.5 * ease.outCubic(q)), spikes, seed, col, (1 - q) * 0.95, 0.09 * (1 - q * 0.6));
-    },
-  });
-}
 
 // ---------------- mercenary → bombardier ----------------
 /** an explosion: a white heart, a rolling ball, smoke and a burnt mark; only the big ones push a wave out */
@@ -1456,4 +1440,8 @@ export const ADV_SKILLS: Record<string, [[Cast, Cast], [Cast, Cast]]> = {
   j_hunter: [[lightShot, skyArrows], [thorns, wrath]],
   j_ninja: [[clones, thousandCuts], [demonStar, twister]],
   j_berserker: [[hellWhirl, eruption], [titanAxe, crustfall]],
+  j_alchemist: ALCHEMIST,
+  j_paladin: PALADIN,
+  j_storm: STORM,
+  j_necro: NECRO,
 };

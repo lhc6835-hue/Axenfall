@@ -1,8 +1,9 @@
 // Shapes the advanced skills are drawn with. Few, large and solid: a gradient to a crisp edge instead of thin
 // circles, curved blades instead of straight strokes, one body instead of many blobs.
 import type { Gfx } from '../engine/gfx';
-import { TAU, clamp, hash2, mix } from '../engine/math';
+import { TAU, clamp, ease, hash2, mix, rand } from '../engine/math';
 import { tileNoise } from './fire';
+import type { Ent, JobCtl } from './jobs';
 
 const { cos, sin, PI } = Math;
 export const INK = 0x0c0a14;
@@ -209,4 +210,22 @@ export function crag(g: Gfx, x: number, y: number, w: number, h: number, lean: n
   g.line(...N, ...M, 0x2a1c1a);
   // it is still hot where it left the ground
   g.glow(x, y + 2, w * 1.7, 0xff8a2a, 0.28);
+}
+
+/** how strongly a thing that lives dur seconds shows: in over `a`, out over `b` */
+export const inOut = (e: Ent, a: number, b: number) => clamp(Math.min(e.t / a, (e.dur - e.t) / b), 0, 1);
+
+/** the moment of a blow: torn light over it and one wave under it */
+export function strike(c: JobCtl, x: number, y: number, r: number, col: number, dur = 0.38, spikes = 14) {
+  const seed = rand(0, 99);
+  c.add(dur, {
+    floor: (g, e) => {
+      const q = e.t / dur;
+      front(g, x, y, r * (0.25 + 0.75 * ease.outCubic(q)), r * 0.24 * (1 - q * 0.6), col, (1 - q) * 0.95);
+    },
+    over: (g, e) => {
+      const q = e.t / (dur * 0.6);
+      if (q < 1 && spikes) rays(g, x, y, r * (0.7 + 0.5 * ease.outCubic(q)), spikes, seed, col, (1 - q) * 0.95, 0.09 * (1 - q * 0.6));
+    },
+  });
 }
