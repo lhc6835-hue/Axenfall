@@ -5,7 +5,7 @@ import { DEEP, eCell, eD, eId, eLit, eSide, ln, noise, pack, plate, rnd, S, step
 
 // ---------------- the spire's seal, frozen in ----------------
 const SEAL = 74;
-function sealAt(i: number, j: number): [number, number, number] | null {
+export function sealAt(i: number, j: number): [number, number, number] | null {
   if (i === 0 && j === 0) return [0, 6, 0];
   if (rnd(i, j, 90) > 0.6) return null;
   return [(i + (rnd(i, j, 91) - 0.5) * 0.5) * 560, (j + (rnd(i, j, 92) - 0.5) * 0.5) * 420, rnd(i, j, 93) * 1.05];

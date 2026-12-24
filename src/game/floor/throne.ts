@@ -14,8 +14,8 @@ export function piece(i: number, j: number) {
 }
 
 // ---------------- the seal ----------------
-const SEAL = 92;
-function sealAt(i: number, j: number): [number, number, number] | null {
+export const SEAL = 92;
+export function sealAt(i: number, j: number): [number, number, number] | null {
   if (i === 0 && j === 0) return [0, 0, 0];
   if (rnd(i, j, 410) > 0.45) return null;
   return [(i + (rnd(i, j, 411) - 0.5) * 0.4) * 760, (j + (rnd(i, j, 412) - 0.5) * 0.4) * 600, rnd(i, j, 413) * 6.283];
@@ -29,7 +29,7 @@ const CORNER = [0, 1, 2].map((i) => {
   return [Math.cos(a) * 56, Math.sin(a) * 56];
 });
 /** gold 0..1 at a spot of the seal */
-function seal(x: number, y: number) {
+export function seal(x: number, y: number) {
   const r = Math.hypot(x, y);
   if (r > SEAL) return 0;
   let k = Math.max(ln(r - 88, 1), ln(r - 81, 0.3), ln(r - 72, 0.55));

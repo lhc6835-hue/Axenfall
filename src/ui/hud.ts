@@ -39,6 +39,8 @@ function face(ctx: CanvasRenderingContext2D, size: number): Face {
 const snap = (v: number) => Math.round(v * PX) / PX;
 
 export interface Banner {
+  /** seconds it was given, noted when first drawn */
+  full?: number;
   text: string;
   sub: string;
   color: string;
@@ -455,7 +457,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
 
   // banner: a ribbon that snaps open across the screen, the words on it
   if (banner && banner.t > 0) {
-    const life = 2.4 - banner.t;
+    const life = (banner.full ??= banner.t) - banner.t;
     const open = Math.min(1, life / 0.14) * Math.min(1, banner.t / 0.18);
     const y = Math.round(H * 0.32), h = Math.round((banner.sub ? 21 : 14) * open), cy = y + (banner.sub ? 6 : 0);
     if (h > 0) {

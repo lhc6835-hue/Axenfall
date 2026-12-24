@@ -4,7 +4,7 @@ import { eD, eId, ln, noise, pack, plate, rnd, S, sD, sH, sKey, slab, sLit, step
 
 // ---------------- windows ----------------
 /** moonlight 0..1 from the window laid at (0,0): three pointed lights, leaded, slanting across the floor */
-function moon(dx: number, dy: number) {
+export function moon(dx: number, dy: number) {
   if (dy < -58 || dy > 56) return 0;
   const u = dx - dy * 0.52;
   if (u < -48 || u > 48) return 0;
@@ -20,7 +20,7 @@ function moon(dx: number, dy: number) {
   k *= 1 - 0.8 * ln(a, 0.35 * soft);
   return k;
 }
-function windowAt(i: number, j: number): [number, number, number, number] | null {
+export function windowAt(i: number, j: number): [number, number, number, number] | null {
   if (rnd(i, j, 120) > 0.62) return null;
   const x = (i + 0.5 + (rnd(i, j, 121) - 0.5) * 0.5) * 270, y = (j + 0.5 + (rnd(i, j, 122) - 0.5) * 0.5) * 210;
   return [x, y, 0.55 + rnd(i, j, 123) * 0.45, 0.85 + rnd(i, j, 124) * 0.35];
@@ -33,7 +33,7 @@ export function clockAt(i: number, j: number): [number, number, number] | null {
   if (rnd(i, j, 130) > 0.5) return null;
   return [(i + (rnd(i, j, 131) - 0.5) * 0.5) * 620, (j + (rnd(i, j, 132) - 0.5) * 0.5) * 470, Math.floor(rnd(i, j, 133) * 12) * (Math.PI / 6)];
 }
-function clock(dx: number, dy: number, turn: number) {
+export function clock(dx: number, dy: number, turn: number) {
   const r = Math.hypot(dx, dy);
   if (r > CLOCK) return 0;
   let k = Math.max(ln(r - 77, 0.9), ln(r - 69, 0.35), ln(r - 49, 0.5), ln(r - 15, 0.4));

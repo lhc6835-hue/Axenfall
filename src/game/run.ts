@@ -1519,10 +1519,10 @@ export class Run {
 
   private drawFloor() {
     const g = this.g;
-    // the lobby stands in the event's square for as long as the event is on
-    const id = this.demo && EVENT_ON ? EVENT_WORLD : this.world.id, hot = id === 2;
+    // at the event's hour the ground itself turns; the lobby stands in the world that is picked, and in the event's square until then
+    const open = isOpen(), id = this.demo && EVENT_ON && !open ? EVENT_WORLD : this.world.id, hot = id === 2;
     const ice = id === 3 || id === EVENT_WORLD, gold = id === 4;
-    drawGround(g, id, this.clock, this.finale?.mood);
+    drawGround(g, id, this.clock, open, this.finale?.mood);
     if (this.demo) {
       // a soft spotlight under the showcase cube
       g.glow(0, 4, 90, hot ? 0xff7a2a : gold ? 0xe0a840 : ice ? 0x5ad0ff : 0x6a5aff, 0.12);

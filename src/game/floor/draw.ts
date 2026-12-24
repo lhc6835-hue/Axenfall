@@ -1,21 +1,23 @@
 // Draws the ground of each world from squares baked by bakers.ts, and lights them every frame.
 import type { Gfx } from '../../engine/gfx';
 import type { Mood } from '../finale';
-import { EVENT_ON } from '../event';
-import { bakers } from './bakers';
+import { bakers, YULE } from './bakers';
 import { DEEP, rnd, S, type Chunk } from './common';
 import { bakeMelt, MOLTEN } from './forge';
 import { bakeDeep } from './ice';
 
 const KEEP = 320;
 
+/** the worlds wear their Christmas floors: from the event's opening on */
+let yule = 0;
+
 // ---------------- squares ----------------
 const chunks = new Map<number, Chunk>();
 const asked = new Set<number>();
-const keyOf = (world: number, cx: number, cy: number) => ((cx + 32768) * 65536 + (cy + 32768)) * 8 + world;
+const keyOf = (world: number, cx: number, cy: number) => ((cx + 32768) * 65536 + (cy + 32768)) * 16 + world;
 /** bare ground, shown for the moment before a square is ready */
 const bare = (c: number): Chunk => ({ px: new Uint32Array(S * S).fill(c >>> 0), vein: new Uint16Array(0), phase: new Float32Array(0), grain: [] });
-const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x2c3650) };
+const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x2c3650), 9: bare(0x2a1c2a), 10: bare(0x4a2c1c), 11: bare((150 << 24) | 0x0c3034), 12: bare(0x2a1826) };
 
 function keep(k: number, c: Chunk) {
   asked.delete(k);
@@ -55,12 +57,12 @@ function want(world: number, cx: number, cy: number) {
 
 /** every square in sight, with where it starts on screen */
 function squares(g: Gfx, world: number, draw: (c: Chunk, bx: number, by: number, ax: number, ay: number, ex: number, ey: number) => void) {
-  const { w, h, ox, oy } = g;
+  const { w, h, ox, oy } = g, id = yule && world < 5 ? world + YULE : world;
   const x0 = Math.floor(-ox / S), x1 = Math.floor((w - 1 - ox) / S), y0 = Math.floor(-oy / S), y1 = Math.floor((h - 1 - oy) / S);
   for (let cy = y0; cy <= y1; cy++)
     for (let cx = x0; cx <= x1; cx++) {
       const bx = cx * S + ox, by = cy * S + oy;
-      draw(chunks.get(keyOf(world, cx, cy)) ?? blank[world], bx, by, Math.max(0, bx), Math.max(0, by), Math.min(w, bx + S), Math.min(h, by + S));
+      draw(chunks.get(keyOf(id, cx, cy)) ?? chunks.get(keyOf(world, cx, cy)) ?? blank[id], bx, by, Math.max(0, bx), Math.max(0, by), Math.min(w, bx + S), Math.min(h, by + S));
     }
   // what is in sight first, then the ring around it, so walking never outruns the floor
   let done = false;
@@ -68,7 +70,7 @@ function squares(g: Gfx, world: number, draw: (c: Chunk, bx: number, by: number,
     for (let cy = y0 - ring; cy <= y1 + ring && !done; cy++)
       for (let cx = x0 - ring; cx <= x1 + ring && !done; cx++) {
         if (ring && cy > y0 - ring && cy < y1 + ring && cx > x0 - ring && cx < x1 + ring) continue;
-        done = want(world, cx, cy);
+        done = want(id, cx, cy);
       }
 }
 
@@ -139,7 +141,10 @@ function drawFlurry(g: Gfx, clock: number, n: number, a: number, b: number, melt
 }
 
 // ---------------- world 1: moonlight on stone ----------------
+/** moonlight; through stained glass the floor under each pane carries the colour */
+const BEAMS = [[0.72, 1, 0.98], [1.15, 1.05, 1]];
 function drawStone(g: Gfx, clock: number) {
+  const BEAM = BEAMS[yule];
   const { w, ox, oy, col, L } = g;
   squares(g, 1, (c, bx, by, ax, ay, ex, ey) => {
     // clouds pass in front of the moon
@@ -151,9 +156,9 @@ function drawStone(g: Gfx, clock: number) {
         col[i] = p & 0xffffff;
         if (gl) {
           const k = gl * (m0 + dm * (x - ax)) * 0.0000315, i3 = i * 3;
-          L[i3] += (((p >> 16) & 255) + 4) * k * 0.72;
-          L[i3 + 1] += (((p >> 8) & 255) + 6) * k * 1.0;
-          L[i3 + 2] += ((p & 255) + 8) * k * 0.98;
+          L[i3] += (((p >> 16) & 255) + 4) * k * BEAM[0];
+          L[i3 + 1] += (((p >> 8) & 255) + 6) * k * BEAM[1];
+          L[i3 + 2] += ((p & 255) + 8) * k * BEAM[2];
         }
       }
     }
@@ -176,18 +181,20 @@ function drawDust(g: Gfx, clock: number) {
 
 // ---------------- world 2: metal under iron ----------------
 let melt: Uint8Array | null = null;
-/** the colour of metal by temperature */
-const HOT = new Uint32Array(256);
-{
-  const stops = [[0, 34, 12, 12], [60, 84, 20, 12], [120, 158, 42, 12], [180, 222, 92, 22], [225, 250, 158, 52], [255, 255, 208, 112]];
-  for (let i = 0; i < 256; i++) {
+/** the colour of metal, and of caramel, by temperature */
+const HOTS = [
+  [[0, 34, 12, 12], [60, 84, 20, 12], [120, 158, 42, 12], [180, 222, 92, 22], [225, 250, 158, 52], [255, 255, 208, 112]],
+  [[0, 40, 18, 6], [60, 92, 46, 8], [120, 164, 92, 14], [180, 226, 148, 34], [225, 252, 204, 92], [255, 255, 238, 176]],
+].map((stops) =>
+  Uint32Array.from({ length: 256 }, (_, i) => {
     let q = 1;
     while (i > stops[q][0]) q++;
     const a = stops[q - 1], b = stops[q], f = (i - a[0]) / (b[0] - a[0]), m = (n: number) => (a[n] + (b[n] - a[n]) * f) | 0;
-    HOT[i] = (m(1) << 16) | (m(2) << 8) | m(3);
-  }
-}
+    return (m(1) << 16) | (m(2) << 8) | m(3);
+  }),
+);
 function drawForge(g: Gfx, clock: number) {
+  const HOT = HOTS[yule];
   const tex = (melt ??= bakeMelt());
   const { w, ox, oy, col, L } = g, M = DEEP - 1;
   // two currents sliding over each other
@@ -204,8 +211,8 @@ function drawForge(g: Gfx, clock: number) {
           if (t > 90) {
             const k = (t - 90) * 0.0011;
             L[i * 3] += k;
-            L[i * 3 + 1] += k * 0.4;
-            L[i * 3 + 2] += k * 0.1;
+            L[i * 3 + 1] += k * (yule ? 0.62 : 0.4);
+            L[i * 3 + 2] += k * (yule ? 0.2 : 0.1);
           }
         } else {
           col[i] = p & 0xffffff;
@@ -248,10 +255,13 @@ function drawEmbers(g: Gfx, clock: number) {
 // ---------------- world 3: sky on ice ----------------
 let deep: Uint8Array | null = null;
 let sky = new Float32Array(0);
+/** the colour of the clouds under the ice */
+const CLEARS = [[40, 88, 118], [30, 100, 88]];
 /** its two bands: green and violet, or green and red for the event */
-const AURORA = EVENT_ON ? [0.14, 1, 0.42, 1.15, 0.24, 0.36] : [0.12, 1, 0.72, 0.62, 0.32, 1];
+const AURORAS = [[0.12, 1, 0.72, 0.62, 0.32, 1], [0.14, 1, 0.42, 1.15, 0.24, 0.36]];
 
 function drawIce(g: Gfx, clock: number) {
+  const CLEAR = CLEARS[yule], AURORA = AURORAS[yule];
   const under = (deep ??= bakeDeep());
   const { w, h, ox, oy, col, L } = g;
   // sky glow: worked out on a coarse grid, smoothed in between
@@ -286,7 +296,7 @@ function drawIce(g: Gfx, clock: number) {
         left--;
         const p = c.px[src + x], gl = p >>> 24, k = (under[dr + ((x - dx) & M)] * gl) >> 8, i = row + x;
         // gloss never lets the sum pass 255 per channel: the ice is dark where it is clear
-        col[i] = (p & 0xffffff) + (((k * 40) >> 8) << 16) + (((k * 88) >> 8) << 8) + ((k * 118) >> 8);
+        col[i] = (p & 0xffffff) + (((k * CLEAR[0]) >> 8) << 16) + (((k * CLEAR[1]) >> 8) << 8) + ((k * CLEAR[2]) >> 8);
         if (gn + vi > 0.02) {
           const m = gl * 0.0004, i3 = i * 3;
           L[i3] += (gn * AURORA[0] + vi * AURORA[3]) * m;
@@ -420,19 +430,19 @@ function drawRise(g: Gfx, clock: number, mood: Mood = CALM) {
   }
 }
 
-export function drawGround(g: Gfx, world: number, clock: number, mood?: Mood) {
+export function drawGround(g: Gfx, world: number, clock: number, festive: boolean, mood?: Mood) {
+  yule = +festive;
   if (world === 4) {
     drawThrone(g, clock, mood);
-    if (EVENT_ON) drawLamps(g, 4, clock, false, 0xffc860);
     return;
   }
   if (world === 5) return drawSquare(g, clock);
   (world === 2 ? drawForge : world === 3 ? drawIce : drawStone)(g, clock);
-  if (EVENT_ON) drawLamps(g, world, clock, world === 3);
+  if (yule && world !== 2) drawLamps(g, world, clock, world === 3);
 }
 /** what floats in the air just above it */
 export function drawAir(g: Gfx, world: number, clock: number, mood?: Mood) {
-  if (EVENT_ON) {
+  if (yule) {
     if (world === 1) drawFlurry(g, clock, 44, 0xd8dcff, 0x8c92d0);
     else if (world === 2) drawFlurry(g, clock, 40, 0xf0e8e4, 0xa09aa4, true);
     else if (world === 4) drawFlurry(g, clock, 34, 0xfff0d0, 0xb8a4a8);
