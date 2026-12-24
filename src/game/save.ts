@@ -4,6 +4,7 @@ import { ADVANCE_LV, advanceCost, masteryOf } from './mastery';
 import { GUNS, JOBS, jobById, type JobDef, SKINS, SWORDS, RARITY, RARITY_ORDER, UNSOLD, ENHANCE_MAX, type Rarity } from './data';
 import { LAST_WORLD } from './worlds';
 import type { AutoUp } from './auto';
+import type { Build } from './builds';
 
 export type ShopCat = 'sword' | 'gun' | 'skin' | 'job';
 export interface Slot {
@@ -33,6 +34,8 @@ export interface Save {
   world: number;
   /** automatic upgrades (auto.ts) */
   auto: AutoUp;
+  /** saved characters (builds.ts) */
+  builds: Build[];
   /** the tutorial has been finished or skipped */
   tutorial: boolean;
   sound: boolean;
@@ -66,6 +69,7 @@ function fresh(): Save {
     cleared: 0,
     world: 1,
     auto: { on: false, list: [], rest: 'ask' },
+    builds: [],
     tutorial: false,
     sound: true,
     music: true,

@@ -20,7 +20,8 @@ import { hex } from '../engine/math';
 import { GUEST_NAME, SEAT_COLORS } from '../net/coop/protocol';
 import { LAST_WORLD, WORLDS, worldById } from '../game/worlds';
 import type { TutView } from '../game/tutorial';
-import { AUTO_PRESETS, autoPick } from '../game/auto';
+import { AUTO_PRESETS, autoPick, type AutoUp } from '../game/auto';
+import { BUILD_MAX, NAME_MAX, type Build, activeBuild, copyBuild, freeName, missing, pathOf, sameBuild, suggest, wear, wornBuild } from '../game/builds';
 import { canFullscreen, enterFullscreen, exitFullscreen } from './fullscreen';
 import { cloud, errorText, fetchRanking, isFresh, rankingUsable, signIn, signOut, syncNow, type Board, type ConflictChoice, type RankRow, type ScoreResult, type Summary, type SwitchInfo } from '../net/cloud';
 
@@ -75,7 +76,7 @@ const advG = new Gfx(ADV_W, ADV_H);
 advG.vignette = 0;
 advG.buildVignette();
 
-type Item = { cat: ShopCat; id: string; awake?: boolean; /** the class a job is shown as */ path?: 0 | Path; /** no card behind it */ bare?: boolean };
+type Item = { cat: ShopCat; id: string; awake?: boolean; /** the class a job is shown as */ path?: 0 | Path; /** no card behind it */ bare?: boolean; /** the skin a job is shown in, if not the one worn */ skin?: string };
 /** the level this player's copy of a weapon has */
 const lvOf = (cat: ShopCat, id: string) => (cat === 'gun' ? save.guns[id] : cat === 'sword' ? save.swords[id] : undefined) ?? 0;
 const animated: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; item: Item }[] = [];
@@ -130,7 +131,7 @@ function paintPreview(ctx: CanvasRenderingContext2D, item: Item, time: number) {
     const ang = Math.sin(time * 1.5) * 0.06;
     const pose = { ang, sx: 1, sy: 1, face: 1, vx: 30, vy: 0, ph: time * 4, wing: 0.9, rage: 0.4 };
     drawWorn(g, def, x, y, time, true, pose, 3);
-    drawCube(g, skinById(save.eq.skin), x, y, 11, ang, time);
+    drawCube(g, skinById(item.skin ?? save.eq.skin), x, y, 11, ang, time);
     drawWorn(g, def, x, y, time, false, pose);
   } else {
     const def = skinById(item.id);
@@ -327,7 +328,7 @@ export class UI {
   shopTab: ShopCat = 'gun';
   levelKeys: ((e: KeyboardEvent) => void) | null = null;
   private restockTimer = 0;
-  current: 'lobby' | 'shop' | 'loadout' | 'none' | 'result' | 'coop' | 'coop-wait' | 'coop-result' = 'none';
+  current: 'lobby' | 'shop' | 'loadout' | 'chars' | 'none' | 'result' | 'coop' | 'coop-wait' | 'coop-result' = 'none';
 
   constructor(private app: AppApi) {
     // Esc steps back: the window on top first, then the side panel. (In a run Esc is the pause key.)
@@ -363,16 +364,19 @@ export class UI {
     this.app.setPanelSide('none');
     const eq = save.eq;
     const w = el('div', 'lobby');
-    const newbie = !save.tutorial && save.runs === 0;
+    const newbie = !save.tutorial && save.runs === 0, worn = activeBuild();
     const tag = (icon: string, c: string, name: string) => `<span class="tag" style="--tc:${c}">${ic(icon)}<span>${name}</span></span>`;
     const dock = (a: string, icon: string, name: string, cls = '') => `<button data-a="${a}"${cls ? ` class="${cls}"` : ''}>${ic(icon)}<span>${name}</span></button>`;
     w.innerHTML = `
+      <div class="who">
       <button class="eqline" data-a="loadout2" aria-label="장비 바꾸기">
         ${tag('job', hex(myJob(eq.job).a), myJob(eq.job).name)}
         ${tag('gun', 'var(--gun)', gunAt(gunById(eq.gun), lvOf('gun', eq.gun)).name)}
         ${tag('sword', 'var(--sword)', swordAt(swordById(eq.sword), lvOf('sword', eq.sword)).name)}
         ${tag('skin', 'var(--body)', skinById(eq.skin).name)}
       </button>
+      <button class="chline" data-a="chars">${ic('chars')}<span>${worn ? escapeHtml(worn.name) : '내 캐릭터'}</span><em>${save.builds.length ? '바꾸기' : '저장'}</em></button>
+      </div>
       <div class="topbar"><span class="acct-slot"></span>${this.goldChip()}</div>
       <div class="title logo">
         <h1 aria-label="PARRY CUBE"></h1>
@@ -403,6 +407,7 @@ export class UI {
         </div>
       </div>`;
     w.querySelector<HTMLElement>('[data-a=loadout2]')!.onclick = () => { sfx.cue('ui_open'); this.loadout(); };
+    w.querySelector<HTMLElement>('[data-a=chars]')!.onclick = () => { sfx.cue('ui_open'); this.characters(); };
     w.querySelector<HTMLElement>('[data-a=go]')!.onclick = () => { sfx.cue('ui_go'); this.app.startRun(); };
     w.querySelector<HTMLElement>('[data-a=tut]')!.onclick = () => { sfx.cue('ui_go'); this.app.startTutorial(); };
     w.querySelector<HTMLElement>('[data-a=coop]')!.onclick = () => { sfx.cue('ui_open'); this.coopMenu(); };
@@ -419,7 +424,12 @@ export class UI {
     w.querySelector<HTMLElement>('[data-a=loadout]')!.onclick = () => { sfx.cue('ui_open'); this.loadout(); };
     w.querySelector<HTMLElement>('[data-a=auto]')!.onclick = () => {
       sfx.cue('ui_open');
-      this.autoUp(() => w.querySelector('[data-a=auto]')?.classList.toggle('on', save.auto.on));
+      this.autoUp(() => {
+        w.querySelector('[data-a=auto]')?.classList.toggle('on', save.auto.on);
+        // a new list may make this another character, or none
+        const b = activeBuild();
+        w.querySelector('.chline span')!.textContent = b ? b.name : '내 캐릭터';
+      });
     };
     w.querySelector<HTMLElement>('[data-a=opt]')!.onclick = () => { sfx.cue('ui_open'); this.options(); };
     root().appendChild(w);
@@ -439,7 +449,7 @@ export class UI {
     bindSound(m);
     m.querySelector<HTMLElement>('[data-a=reset]')!.onclick = () => {
       sfx.cue('ui_open');
-      this.ask('초기화', '골드, 무기, 스킨, 직업, 기록이 모두 사라진다. 되돌릴 수 없다.', '모두 지우기', () => {
+      this.ask('초기화', '골드, 무기, 스킨, 직업, 캐릭터, 기록이 모두 사라진다. 되돌릴 수 없다.', '모두 지우기', () => {
         resetSave();
         this.app.refreshDemo();
         this.lobby();
@@ -600,7 +610,7 @@ export class UI {
       </div>
       ${tab === 'gun' || tab === 'sword' ? `<div class="aw-hint"><b>무기 각성</b><span>+5까지 강화하면 새 모습과 힘을 얻는다. ${AWAKEN_COUNT}종 모두 다르다</span></div>` : ''}
       ${tab === 'job' ? `<div class="aw-hint"><b>직업 숙련도</b><span>전투에 데려간 직업이 자란다. 숙련도 ${ADVANCE_LV}에 두 갈래 중 하나로 전직한다</span></div>` : ''}
-      <div class="count"><span>보유 <b data-n="${tab}"></b></span><span>누르면 바로 장착</span></div>
+      <div class="count"><span>보유 <b data-n="${tab}"></b></span><button class="tochar" data-a="tochar">${ic('chars')}캐릭터로 저장</button></div>
       <div class="list" data-c="${tab}"></div><div class="locked-strip" data-l="${tab}"></div>
       <div class="hint">아직 없는 장비는 상점에 입고될 때 살 수 있다</div>`;
     p.querySelectorAll<HTMLElement>('[data-t]').forEach((b) => (b.onclick = () => {
@@ -678,10 +688,200 @@ export class UI {
     };
     fill(tab);
     p.querySelector<HTMLElement>('[data-a=back]')!.onclick = () => { sfx.cue('ui_close'); this.lobby(); };
+    p.querySelector<HTMLElement>('[data-a=tochar]')!.onclick = () => {
+      if (save.builds.length >= BUILD_MAX) {
+        sfx.deny();
+        return this.toast(`${BUILD_MAX}칸이 모두 찼다`);
+      }
+      sfx.cue('ui_open');
+      this.charEdit(wornBuild(freeName()), -1);
+    };
     w.appendChild(p);
     root().appendChild(w);
     if (again) p.style.animation = 'none';
     p.scrollTop = scroll;
+  }
+
+  // ---------------- saved characters ----------------
+  private levelTag(cat: 'gun' | 'sword', id: string) {
+    const lv = lvOf(cat, id);
+    return lv >= AWAKEN_LV ? ' <em>각성</em>' : lv ? ` <em>+${lv}</em>` : '';
+  }
+  private autoText(a: AutoUp) {
+    if (!a.on || !a.list.length) return '자동업글 꺼짐';
+    const names = a.list.map((id) => UPGRADES.find((u) => u.id === id)?.name).filter(Boolean);
+    return `${names.slice(0, 3).join(' → ')}${names.length > 3 ? ` 외 ${names.length - 3}` : ''}`;
+  }
+
+  /** every saved character: put one on, or go in to change it */
+  characters(scroll = 0) {
+    const again = this.current === 'chars' && !!document.querySelector('.panel');
+    this.clear();
+    this.current = 'chars';
+    this.app.preview(null);
+    this.app.setPanelSide('right');
+    const w = el('div', 'panel-wrap'), p = el('div', 'panel chars'), now = wornBuild(), full = save.builds.length >= BUILD_MAX;
+    p.innerHTML = `
+      <div class="ptop"><div class="phead"><button class="btn back" data-a="back">${ic('left')}로비</button><h2>내 캐릭터</h2><span class="ch-n"><b>${save.builds.length}</b> / ${BUILD_MAX}</span></div></div>
+      <button class="btn primary ch-new" data-a="new"${full ? ' disabled' : ''}>${full ? `${BUILD_MAX}칸이 모두 찼다` : '지금 장비로 새 캐릭터 만들기'}</button>
+      <div class="list"></div>
+      ${save.builds.length ? '' : '<div class="ch-empty"><b>아직 저장한 캐릭터가 없다</b><p>총, 검, 직업, 스킨, 자동 업그레이드를 한 묶음으로 저장해 두고 한 번에 갈아입을 수 있다</p></div>'}`;
+    const list = p.querySelector('.list')!;
+    let marked = false;
+    save.builds.forEach((b, i) => {
+      const on = !marked && sameBuild(b, now), no = missing(b), jd = jobAt(jobById(b.job), pathOf(b));
+      marked ||= on;
+      const c = el('div', `ch${on ? ' on' : ''}`);
+      c.style.setProperty('--ac', hex(jd.a));
+      const line = (k: 'gun' | 'sword' | 'skin', text: string) => `<span class="tag${no.includes(k) ? ' no' : ''}" style="--tc:var(--${k === 'skin' ? 'body' : k})">${ic(k)}<span>${text}${no.includes(k) ? ' <em>없음</em>' : ''}</span></span>`;
+      c.innerHTML = `<div class="pvbox"></div>
+        <div class="ch-info"><h3>${escapeHtml(b.name)}</h3><small>${jd.name}${no.includes('job') ? ' · 없음' : ''}</small>
+          ${line('gun', gunAt(gunById(b.gun), lvOf('gun', b.gun)).name + this.levelTag('gun', b.gun))}
+          ${line('sword', swordAt(swordById(b.sword), lvOf('sword', b.sword)).name + this.levelTag('sword', b.sword))}
+          ${line('skin', skinById(b.skin).name)}
+          <span class="tag" style="--tc:${b.auto.on ? '#6affa8' : 'var(--faint)'}">${ic('up')}<span>${this.autoText(b.auto)}</span></span></div>
+        <div class="ch-act"><button class="btn ${on ? '' : 'primary'}" data-a="wear"${on ? ' disabled' : ''}>${on ? '사용 중' : '꺼내기'}</button><button class="btn small ghost" data-a="edit">고치기</button></div>`;
+      c.querySelector('.pvbox')!.appendChild(previewCanvas({ cat: 'job', id: b.job, path: pathOf(b), skin: b.skin }));
+      c.querySelector<HTMLElement>('[data-a=wear]')!.onclick = () => this.wearBuild(b, () => this.characters(p.scrollTop));
+      c.querySelector<HTMLElement>('[data-a=edit]')!.onclick = () => { sfx.cue('ui_open'); this.charEdit(copyBuild(b), i); };
+      list.appendChild(c);
+    });
+    p.querySelector<HTMLElement>('[data-a=new]')!.onclick = () => { sfx.cue('ui_open'); this.charEdit(wornBuild(freeName()), -1); };
+    p.querySelector<HTMLElement>('[data-a=back]')!.onclick = () => { sfx.cue('ui_close'); this.lobby(); };
+    w.appendChild(p);
+    root().appendChild(w);
+    if (again) p.style.animation = 'none';
+    p.scrollTop = scroll;
+  }
+
+  private wearBuild(b: Build, then: () => void) {
+    const no = wear(b);
+    sfx.cue('eq_job');
+    this.app.refreshDemo();
+    then();
+    this.toast(no.length ? '없는 장비는 빼고 갈아입었다' : `${escapeHtml(b.name)} 준비 완료`);
+  }
+
+  /** make a character or change one (at: its place, -1 for a new one). Nothing is kept until it is saved */
+  private charEdit(b: Build, at: number) {
+    const was = JSON.stringify(b);
+    this.clear();
+    this.current = 'chars';
+    this.app.setPanelSide('right');
+    const w = el('div', 'panel-wrap'), p = el('div', 'panel chars edit');
+    p.innerHTML = `
+      <div class="ptop"><div class="phead"><button class="btn back" data-a="back">${ic('left')}목록</button><h2>${at < 0 ? '새 캐릭터' : '캐릭터 고치기'}</h2>${at < 0 ? '' : '<button class="btn small danger" data-a="del">삭제</button>'}</div></div>
+      <label class="ch-name"><span>이름</span><input maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" value="${escapeHtml(b.name)}"></label>
+      <div class="ch-kinds"><span>추천으로 채우기</span><button class="btn small" data-k="attack">공격형</button><button class="btn small" data-k="guard">방어형</button><button class="btn small ghost" data-k="worn">지금 장비</button></div>
+      <div class="list slots"></div>
+      <div class="aw-foot btnrow"><button class="btn" data-a="save">저장</button><button class="btn primary" data-a="use">저장하고 꺼내기</button></div>`;
+    const name = p.querySelector('input')!, slots = p.querySelector('.slots')!;
+    // a name the player typed is theirs; one we gave may follow the kind of character
+    let typed = at >= 0;
+    name.oninput = () => {
+      typed = true;
+      b.name = name.value;
+    };
+    name.onkeydown = (e) => { if (e.key === 'Enter') name.blur(); };
+    const show = () => {
+      this.app.preview({ gun: gunAt(gunById(b.gun), lvOf('gun', b.gun)), sword: swordAt(swordById(b.sword), lvOf('sword', b.sword)), skin: skinById(b.skin), job: jobAt(jobById(b.job), pathOf(b)) });
+      slots.innerHTML = '';
+      const jd = jobAt(jobById(b.job), pathOf(b)), no = missing(b);
+      const row = (cat: ShopCat, label: string, id: string, title: string, sub: string) => {
+        const r = el('button', 'row slot', `<div class="pvbox"></div><div class="rinfo"><i>${label}</i><div class="nm">${title}</div><div class="hold">${no.includes(cat) ? '지금은 갖고 있지 않다' : sub}</div></div><div class="eqmark">바꾸기</div>`);
+        r.querySelector('.pvbox')!.appendChild(previewCanvas({ cat, id, awake: lvOf(cat, id) >= AWAKEN_LV, path: cat === 'job' ? pathOf(b) : 0, skin: b.skin }));
+        r.onclick = () => { sfx.cue('ui_open'); this.pickPart(cat, b, show); };
+        slots.appendChild(r);
+      };
+      const g = gunAt(gunById(b.gun), lvOf('gun', b.gun)), s = swordAt(swordById(b.sword), lvOf('sword', b.sword)), few = (rows: string[][]) => rows.slice(0, 4).map(([k, v]) => `${k} ${v}`).join(' · ');
+      row('gun', '총', b.gun, g.name + this.levelTag('gun', b.gun), few(gunStats(g, lvOf('gun', b.gun))));
+      row('sword', '검', b.sword, s.name + this.levelTag('sword', b.sword), few(swordStats(s, lvOf('sword', b.sword))));
+      row('job', '직업', b.job, jd.name, jd.skills.map((k) => k.name).join(' · '));
+      row('skin', '스킨', b.skin, skinById(b.skin).name, skinById(b.skin).desc);
+      const a = el('button', `row slot au-row${b.auto.on ? ' on' : ''}`, `<div class="pvbox">${ic('up')}</div><div class="rinfo"><i>자동 업그레이드</i><div class="nm">${b.auto.on ? '켜짐' : '꺼짐'}</div><div class="hold">${b.auto.on ? this.autoText(b.auto) : '레벨이 오르면 직접 고른다'}</div></div><div class="eqmark">바꾸기</div>`);
+      a.onclick = () => { sfx.cue('ui_open'); this.autoUp(show, b); };
+      slots.appendChild(a);
+    };
+    p.querySelectorAll<HTMLElement>('[data-k]').forEach((k) => (k.onclick = () => {
+      const kind = k.dataset.k as 'attack' | 'guard' | 'worn';
+      sfx.cue('ui_toggle');
+      Object.assign(b, kind === 'worn' ? wornBuild(b.name) : suggest(kind, b));
+      if (!typed) name.value = b.name = freeName(kind === 'attack' ? '공격형' : kind === 'guard' ? '방어형' : '캐릭터');
+      show();
+    }));
+    const keep = () => {
+      b.name = b.name.trim().slice(0, NAME_MAX) || freeName();
+      if (at < 0) save.builds.push(b);
+      else save.builds[at] = b;
+      persist();
+    };
+    const back = () => {
+      this.app.refreshDemo();
+      this.characters();
+    };
+    p.querySelector<HTMLElement>('[data-a=save]')!.onclick = () => {
+      keep();
+      sfx.cue('ui_toggle');
+      back();
+      this.toast(`${escapeHtml(b.name)} 저장 완료`);
+    };
+    p.querySelector<HTMLElement>('[data-a=use]')!.onclick = () => {
+      keep();
+      this.wearBuild(b, back);
+    };
+    p.querySelector<HTMLElement>('[data-a=del]')?.addEventListener('click', () => {
+      sfx.cue('ui_open');
+      this.ask('캐릭터 삭제', `'${escapeHtml(save.builds[at].name)}'을(를) 지운다. 무기와 스킨, 직업은 그대로 남는다.`, '삭제', () => {
+        save.builds.splice(at, 1);
+        persist();
+        back();
+      });
+    });
+    p.querySelector<HTMLElement>('[data-a=back]')!.onclick = () => {
+      sfx.cue('ui_close');
+      if (JSON.stringify(b) === was) return back();
+      this.ask('저장하지 않음', '바꾼 내용을 저장하지 않고 나간다.', '나가기', back);
+    };
+    show();
+    w.appendChild(p);
+    root().appendChild(w);
+  }
+
+  /** choose one part of a character from what is owned */
+  private pickPart(cat: ShopCat, b: Build, done: () => void) {
+    const m = el('div', 'modal parts');
+    m.innerHTML = `<div class="box wide">${head({ gun: '총 고르기', sword: '검 고르기', job: '직업 고르기', skin: '스킨 고르기' }[cat], 'close')}<div class="pk-list"></div></div>`;
+    const list = m.querySelector('.pk-list')!, shut = () => { sfx.cue('ui_close'); m.remove(); };
+    const tile = (id: string, name: string, rarity: GunDef['rarity'], on: boolean, item: Item, set: () => void) => {
+      const t = el('button', `pk${on ? ' on' : ''}`, `<div class="pvbox"></div><b>${name}</b>`);
+      t.style.setProperty('--rc', RARITY[rarity].color);
+      t.dataset.id = id;
+      t.querySelector('.pvbox')!.appendChild(previewCanvas(item));
+      t.onclick = () => {
+        set();
+        sfx.cue(`eq_${cat}`);
+        m.remove();
+        done();
+      };
+      list.appendChild(t);
+    };
+    // the best first
+    const sorted = <T extends { rarity: GunDef['rarity'] }>(l: T[]) => [...l].sort((x, y) => RARITY_ORDER.indexOf(y.rarity) - RARITY_ORDER.indexOf(x.rarity));
+    if (cat === 'gun' || cat === 'sword') {
+      const own = cat === 'gun' ? save.guns : save.swords, all: (GunDef | SwordDef)[] = cat === 'gun' ? GUNS : SWORDS;
+      for (const d of sorted(all.filter((q) => own[q.id] !== undefined))) {
+        const lv = own[d.id], aw = lv >= AWAKEN_LV;
+        tile(d.id, (aw ? awakenOf(d.id)!.name : d.name) + this.levelTag(cat, d.id), d.rarity, b[cat] === d.id, { cat, id: d.id, awake: aw }, () => (b[cat] = d.id));
+      }
+    } else if (cat === 'skin') for (const d of sorted(SKINS.filter((q) => save.skins.includes(q.id)))) tile(d.id, d.name, d.rarity, b.skin === d.id, { cat, id: d.id }, () => (b.skin = d.id));
+    else
+      for (const d of sorted(JOBS.filter((q) => save.jobs.includes(q.id)))) {
+        const own = ([1, 2] as Path[]).filter((q) => hasPath(d.id, q));
+        for (const q of own.length ? own : ([0] as const)) tile(d.id, jobAt(d, q).name, d.rarity, b.job === d.id && pathOf(b) === q, { cat, id: d.id, path: q, skin: b.skin }, () => { b.job = d.id; b.path = q; });
+      }
+    m.querySelector<HTMLElement>('[data-a=close]')!.onclick = shut;
+    root().appendChild(m);
+    list.querySelector('.on')?.scrollIntoView({ block: 'center' });
   }
 
   // ---------------- awakening ----------------
@@ -896,10 +1096,11 @@ export class UI {
     root().appendChild(m);
   }
 
-  /** rank the upgrades to be taken automatically; opens over whatever is there and leaves it as it was */
-  autoUp(done: () => void) {
+  /** rank the upgrades to be taken automatically; opens over whatever is there and leaves it as it was. `own`: for a saved character rather than for now */
+  autoUp(done: () => void, own?: { auto: AutoUp }) {
     document.querySelector('.modal.auto')?.remove();
-    let list = save.auto.list.filter((id) => UPGRADES.some((u) => u.id === id)), rest = save.auto.rest;
+    const from = own?.auto ?? save.auto;
+    let list = from.list.filter((id) => UPGRADES.some((u) => u.id === id)), rest = from.rest;
     const m = el('div', 'modal auto');
     const tags = [['총', 'gun'], ['검', 'sword'], ['몸', 'body'], ['술', 'job']] as const;
     m.innerHTML = `<div class="box wide auto-box">
@@ -943,9 +1144,12 @@ export class UI {
     };
     const end = (on: boolean | null) => {
       if (on !== null) {
-        save.auto = { on, list, rest };
-        persist();
-        this.toast(on ? '자동 업그레이드 켜짐' : '자동 업그레이드 꺼짐');
+        if (own) own.auto = { on, list, rest };
+        else {
+          save.auto = { on, list, rest };
+          persist();
+          this.toast(on ? '자동 업그레이드 켜짐' : '자동 업그레이드 꺼짐');
+        }
       }
       sfx.cue('ui_close');
       m.remove();
@@ -953,7 +1157,7 @@ export class UI {
     };
     q('ok').onclick = () => end(true);
     q('off').onclick = () => end(false);
-    q('off').hidden = !save.auto.on;
+    q('off').hidden = !from.on;
     q('close').onclick = () => end(null);
     paint();
     root().appendChild(m);

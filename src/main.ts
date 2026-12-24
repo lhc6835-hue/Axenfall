@@ -635,6 +635,7 @@ addEventListener('parrycube:progress', () => {
   if (ui.current === 'lobby') ui.lobby();
   else if (ui.current === 'shop') ui.shop();
   else if (ui.current === 'loadout') ui.loadout();
+  else if (ui.current === 'chars') ui.characters();
 });
 // something was handed to this account by name: it is unwrapped at the first quiet moment in the lobby
 const gifts: string[] = [];
