@@ -1,3 +1,4 @@
+import { gripHand } from './hyeonGun';
 import { Gfx, Xf } from '../engine/gfx';
 import { TAU, angDiff, clamp, ease, lerp, rand, rayCircle, seg, segDist, spring, mix } from '../engine/math';
 import { sfx, type SfxName } from '../engine/audio';
@@ -1118,6 +1119,10 @@ export class GunCtl {
     if (part !== 'gun') {
       if (part === 'hands' && h2) hand(X, h2[0], h2[1], handC);
       hand(X, grip[0], grip[1], handC);
+      if (gunLook(this.def) === 'hyeon') {
+        if (h2) gripHand(X, h2[0], h2[1], handC);
+        gripHand(X, grip[0], grip[1], handC);
+      }
     }
   }
 }

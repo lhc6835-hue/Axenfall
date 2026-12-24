@@ -317,11 +317,13 @@ kbd { font: var(--t0); padding: 0 5px; color: var(--ink); background: var(--bg3)
 .row.r-admin .pvbox, .gift .pvbox { border-color: #ffd21e; background: #15121f; }
 .gift .box { border-color: #ffd21e; }
 .gift .pv { max-width: 322px; }
+.gift-foot { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+@media (max-height: 500px) { .gift .box { width: 640px; gap: 6px; } .gift .pv { max-width: 190px; } }
 .gift-name { display: flex; align-items: baseline; justify-content: center; gap: 10px; font: var(--t3); }
 .gift-name .rr { font: var(--t1b); }
 .gift-name em { color: #ffd21e; }
 .gift ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font: var(--t0); color: var(--dim); }
-.gift li { display: flex; gap: 10px; }
+.gift li { display: flex; gap: 10px; text-align: left; }
 .gift li b { flex: none; width: 84px; color: #ffd21e; }
 .gift .sub { text-align: center; }
 

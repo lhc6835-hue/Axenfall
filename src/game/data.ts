@@ -250,8 +250,8 @@ export const GUNS: GunDef[] = [
   // ---- given by hand, one name at a time
   {
     id: 'g_hyeon', kind: 'smg', look: 'hyeon', name: '현성현성건', rarity: 'admin', price: 0, boss: 1.5,
-    desc: '이름도 두 번, 총알도 두 번. 이 얼굴이 웃으면 아무도 못 버틴다.', hold: '두 번 부르기: 모든 탄이 한 번 더 나간다 · 살인미소: 같은 적을 6번 맞히면 웃어 준다. 일반 적은 한 방, 정예와 보스는 큰 피해 · 현성 둘: PERFECT 패리를 하면 4초간 둘이 나와 함께 쏜다. 탄 무한, 연사 +25%',
-    dmg: 50, rate: 3, mag: 24, reload: 1.2, range: 340, spread: 0.03, pellets: 1, pierce: 1, crit: 0.15, knock: 60, stop: 0.03, shake: 1.8, tracer: 0xffd21e,
+    desc: '총도 얼굴, 총알도 얼굴. 한 번 쏘면 두 번 나간다.', hold: '두 번 부르기: 얼굴 탄이 한 번 더 나간다 · 살인미소: 같은 적을 6번 맞히면 웃어 준다. 일반 적은 한 방, 정예와 보스는 큰 피해 · 현성 둘: PERFECT 패리를 하면 4초간 둘이 나와 함께 쏜다. 탄 무한, 연사 +25%',
+    dmg: 66, rate: 3, mag: 24, reload: 1.2, range: 340, spread: 0.03, pellets: 1, pierce: 1, crit: 0.15, knock: 60, stop: 0.03, shake: 1.8, tracer: 0xffd21e,
   },
 ];
 

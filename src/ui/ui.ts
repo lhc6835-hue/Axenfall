@@ -103,7 +103,7 @@ function paintPreview(ctx: CanvasRenderingContext2D, item: Item, time: number) {
     const def = gunAt(gunById(item.id), item.awake ? AWAKEN_LV : 0);
     const look = gunLook(def);
     const L = MUZZLE[look][0] + (item.awake ? 2 : 0);
-    const x = new Xf(g, PV_W / 2 - L / 2 + 3, PV_H / 2 + 3, 0, 1);
+    const x = new Xf(g, PV_W / 2 - L / 2 + (look === 'hyeon' ? 4 : 3), PV_H / 2 + (look === 'hyeon' ? 7 : 3), 0, 1);
     drawGunOf(x, def, blankPose(), time);
   } else if (item.cat === 'sword') {
     const def = swordAt(swordById(item.id), item.awake ? AWAKEN_LV : 0);
@@ -1447,8 +1447,7 @@ export class UI {
       <div class="gift-name"><span class="rr">${RARITY[d.rarity].name}</span><b>${d.name}</b><em>+${save.guns[id]}</em></div>
       <p class="sub">${d.desc}</p>
       <ul>${d.hold.split(' · ').map((t) => t.split(': ')).map(([a, b]) => `<li><b>${a}</b>${b ?? ''}</li>`).join('')}</ul>
-      <button class="btn primary" data-a="on">바로 장착</button>
-      <button class="btn" data-a="ok">닫기</button>
+      <div class="gift-foot"><button class="btn" data-a="ok">닫기</button><button class="btn primary" data-a="on">바로 장착</button></div>
     </div>`;
     m.querySelector('.pvbox')!.appendChild(previewCanvas({ cat: 'gun', id }));
     const done = () => (m.remove(), then());

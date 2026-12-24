@@ -390,7 +390,7 @@ def ui():
     r('boom_lord', lambda: [S('bfh/rock_breaking_01', .7, .9, d=.6), S('bang/bang_04', .8, 1.1, d=.6), T(110, 32, .4, 1, dec=.12), S('k/impactPlank_medium_000', .5, .6, at=.05, d=.3)], .2)
     r('boom_origin', lambda: [B([784, 988, 1175, 1568], 1.0, .7, dec=.28, seed=604), S('kit/cinematic-drum-massive', .7, 1.4, d=.5), S('k/impactGlass_heavy_002', .35, 1.2, d=.4), S('sk/crisp-block-click', .6, .6, d=.12)], .19, room=(.2, .6))
     r('moon_skip', lambda: [S('wf/ric1', .5, 1.3, d=.2), B([1865, 2489], .3, .5, dec=.09, seed=605)], .1)
-    # shot_hyeon1 and shot_hyeon_b1 are not built here: the two syllables of a voice the owner recorded for this gun
+    # shot_hyeon and shot_hyeon_b are not built here: the two syllables of a voice the owner recorded for this gun
     r('hyeon_smile', lambda: [B([1047, 1319, 1568, 2093], 1.1, .9, dec=.32, seed=740), S('kit/shimmer-short-bright', .5, 1.1, d=.7), S('kit/impact-deep-hard', .8, 1.1, d=.45), T(140, 48, .22, .9, dec=.07)], .2)
     r('hyeon_duo', lambda: [S('sk/pop-lip-cork', .8, 1.0, d=.1), S('sk/pop-lip-cork', .8, 1.25, at=.11, d=.1), B([784, 1175], .6, .7, at=.0, dec=.18, seed=741), B([988, 1480], .8, .7, at=.11, dec=.25, seed=742), S('kit/shimmer-short-sparkle', .4, 1.0, at=.12, d=.6)], .17)
     r('rl_hyeon_out', lambda: [S('kit/mechanical-latch-heavy', .8, 1.2, d=.2), S('k/impactMetal_medium_003', .3, 1.0, d=.12)], .1)

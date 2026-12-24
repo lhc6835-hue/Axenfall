@@ -65,7 +65,7 @@ export const MUZZLE: Record<GunLook, [number, number]> = {
   dusk: [15, -4.2],
   rime: [14.5, -3.1],
   origin: [18.5, -2.9],
-  hyeon: [27.6, -9.2],
+  hyeon: [28.8, -10.3],
   mpistol: [12, -3],
   flare: [10.5, -3.2],
   nailgun: [13.5, -2.8],

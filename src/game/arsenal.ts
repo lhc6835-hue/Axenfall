@@ -9,7 +9,7 @@ import type { Enemy } from './enemies';
 import { Fuel } from './fire';
 import { PK } from './fx';
 import type { GunCtl } from './weapons';
-import { CHARM, DUO_T, HY, burst, photo, pop } from './hyeonGun';
+import { CHARM, DUO_T, HY, burst, face, pop } from './hyeonGun';
 import { Stage } from './stage';
 
 /** a round you can see fly */
@@ -77,16 +77,17 @@ export class Arsenal extends Stage {
       // ...and once more, from the lower barrel
       this.after(0.5 / gun.rate(), () => {
         if (this.run.over) return;
-        const s = 4.6 * gun.fy;
+        const s = 4.2 * gun.fy;
         let [mx, my] = gun.muzzle(), b = a;
         if (gun.duo > 0 && !puppet) {
           // while the two are out, they take turns saying it
           [mx, my] = this.duoAt((this.shotN++ % 2) * 2 - 1);
-          if (gun.hasTarget) b = Math.atan2(gun.targetY - my, gun.targetX - mx);
         } else {
           mx -= Math.sin(a) * s;
           my += Math.cos(a) * s;
         }
+        // the gun may have turned to someone else in the meantime
+        if (gun.hasTarget && !puppet) b = Math.atan2(gun.targetY - my, gun.targetX - mx);
         this.rounds.push({ ...word, x: mx, y: my, a: b, dark: true, hit: new Set() });
         this.run.fx.flare(mx, my, 3.4, HY.white, 0.05);
         gun.kick = Math.max(gun.kick, gun.hold.kick * 0.7);
@@ -286,11 +287,11 @@ export class Arsenal extends Stage {
   }
 
   private smileAt = -9;
-  /** the photograph rises over a foe and beams at it: ordinary ones never recover, the great ones feel it */
+  /** the face rises over a foe and beams at it: ordinary ones never recover, the great ones feel it */
   private smile(e: Enemy, r: Round) {
     const run = this.run, fx = run.fx, UP = 0.16, END = 0.62;
     // in a crowd the smiles that follow close behind are small ones
-    const big = run.clock - this.smileAt > 0.45, H = !big ? 18 : e.boss ? 38 : 28;
+    const big = run.clock - this.smileAt > 0.45, H = !big ? 22 : e.boss ? 46 : 34;
     if (big) this.smileAt = run.clock;
     let x = e.x, foot = e.y - e.z;
     const off = e.r + H * 0.62 + 3;
@@ -300,7 +301,7 @@ export class Arsenal extends Stage {
         foot = e.y - e.z;
       }
       const y = foot - off, q = pop(t / UP), out = Math.max(0, (t - END + 0.14) / 0.14), h = H * q * (1 - out * out);
-      if (big) burst(g, x, y, H * 1.05 * q * (1 - out), t, 0.85);
+      if (big) burst(g, x, y, H * 0.88 * q * (1 - out), t, 0.85);
       if (t > UP) {
         // what the smile does: a shaft of light straight down
         const f = 1 - (t - UP) / (END - UP), w = (big ? 11 : 7) * (0.5 + f * 0.5);
@@ -308,7 +309,7 @@ export class Arsenal extends Stage {
         g.glowLine(x, y, x, foot, w * 1.8, HY.gold, 0.8 * f);
       }
       g.glow(x, y, H * 1.1, HY.gold, 0.4 * (1 - out));
-      photo(g, x, y, h, Math.sin(t * 16) * 0.07 * (1 - t / END), 1, t > UP && t < UP + 0.04 ? 0.4 : 0);
+      face(g, x, y, h, Math.sin(t * 16) * 0.07 * (1 - t / END), t > UP && t < UP + 0.04 ? 0.4 : 0);
     });
     this.after(UP, () => {
       const plain = !e.boss && !e.elite && e.type !== 'dummy';
@@ -620,7 +621,7 @@ export class Arsenal extends Stage {
         for (const s of [-1, 1]) {
           const [x, y] = this.duoAt(s);
           g.glow(x, y, 20, HY.gold, 0.45);
-          photo(g, x, y, 14 * q, s * 0.08);
+          face(g, x, y, 18 * q, s * 0.08);
         }
     }
     for (const r of this.rounds) this.drawRound(g, r);
@@ -649,12 +650,12 @@ export class Arsenal extends Stage {
       g.arc(r.x, r.y, 5.6, 1, r.spin - 1.1, r.spin + 1.1, r.dark ? 0xe8d8ff : 0xfff0d0);
       g.glow(r.x, r.y, 14, c, 0.5);
     } else if (r.k === 'word') {
-      const L = Math.min(18, 4 + r.t * 260), c = r.dark ? HY.ink : HY.gold;
-      g.glowLine(r.x - ca * L, r.y - sa * L, r.x, r.y, 7, HY.gold, r.dark ? 0.55 : 0.45);
-      g.beam(r.x - ca * L, r.y - sa * L, r.x, r.y, 2, HY.gold, 0.6);
-      g.quad(r.x, r.y, r.a, -7, -2.5, 10, 5, r.dark ? HY.gold : HY.ink);
-      g.quad(r.x, r.y, r.a, -6, -1.5, 8, 3, c);
-      g.quad(r.x, r.y, r.a, -1, -1.5, 3, 3, HY.white);
+      // the face itself goes: yellow behind the first, black behind the one that repeats it
+      const L = Math.min(30, 4 + r.t * 340), nx = -sa, ny = ca;
+      g.glowLine(r.x - ca * L, r.y - sa * L, r.x, r.y, 9, HY.gold, 0.5);
+      for (const [w, c] of [[4.2, r.dark ? HY.gold : HY.ink], [3, r.dark ? HY.ink : HY.gold]] as const)
+        g.tri(r.x + nx * w, r.y + ny * w, r.x - nx * w, r.y - ny * w, r.x - ca * L, r.y - sa * L, c);
+      face(g, r.x, r.y, 12.5, Math.sin(r.t * 22 + (r.dark ? 2 : 0)) * 0.22);
     } else if (r.k === 'piece') {
       // pieces do not tumble: they snap a quarter turn at a time
       const q = Math.floor(r.t * 14) % 4;

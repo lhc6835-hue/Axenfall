@@ -2,7 +2,8 @@
 // Two buffers: `col` holds opaque pixel colours, `L` holds additive light (glow).
 // Everything is drawn at 1px = 1 game unit and scaled up with nearest-neighbour.
 
-export interface Photo { x: number; y: number; size: number; ang: number; fy: number; lift: number }
+/** a cut-out hung at (x, y): it covers u, v, w, h of the local frame there */
+export interface Photo { id: 'gun' | 'mag' | 'face' | 'hand'; x: number; y: number; ang: number; fy: number; u: number; v: number; w: number; h: number; lift: number; c?: number }
 
 export class Gfx {
   w = 0;
