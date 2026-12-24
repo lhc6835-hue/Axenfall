@@ -1,5 +1,6 @@
 // The auras of the advanced classes: larger than the base ones and built round a figure of light behind the cube,
 // so the way a job went can be read at a glance. Flat, and always behind, like everything else about a job.
+import { lightTree, snowing } from './yuleJob';
 import type { Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, hash2, mix } from '../engine/math';
 import { horn } from './advArt';
@@ -640,6 +641,18 @@ export function drawAdvanced(g: Gfx, def: JobDef, x: number, y: number, t: numbe
       g.glow(lx, ly, 16, 0xffc0c0, 0.7 * b);
       g.disc(lx, ly, 2.2, 0xffffff);
       spark4(g, lx, ly, 8 * b, 0xffffff, 1);
+      return true;
+    }
+    case 'j_xmas.1': {
+      // the lord of the winter night: his tree of light stands behind him, a star on it, snow blowing round
+      const cx = x + wx * 0.6, cy = y + 9 + wy * 0.4, sway = sin(t * 1.3) * 0.6;
+      g.glow(cx, cy - 26, 48, 0x3ae08a, 0.24);
+      mantle(g, x, y, t, w, [0x0c4a34, 0x1f9a62, 0x7af0b0, 0xfff8d0], 8, 18, 30, 0.6, 0.85);
+      lightTree(g, cx + sway, cy, 0.6, 4, t, 0.5);
+      spark4(g, cx + sway, cy - 47, 9 + 1.6 * sin(t * 3), 0xffe08a, 1);
+      spark4(g, cx + sway, cy - 47, 4, 0xffffff, 1);
+      g.glow(cx + sway, cy - 47, 22, 0xffd86a, 0.6);
+      snowing(g, x, y - 8, t, 22, 34, 40, wx);
       return true;
     }
     case 'j_star.1': {

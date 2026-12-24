@@ -1,3 +1,4 @@
+import { EVENT_ON, EVENT_WORLD, PRIZE, SWAP, TICKET, clockText, isOpen, mayEnter, prizeStage, untilOpen, type Prize, type PrizeCat } from '../game/xmas';
 import { drawPhotos } from '../game/hyeonGun';
 import { mountLogo } from './logo';
 import { isPicture } from '../game/skinArt';
@@ -40,6 +41,9 @@ export interface AppApi {
   demoSkill(i: number): void;
   refreshDemo(): void;
   pickWorld(id: number): void;
+  /** pay the candy that opens the event's world */
+  eventOpen(): boolean;
+  eventSwap(): boolean;
   setPanelSide(side: 'none' | 'right'): void;
   resume(): void;
   quitRun(): void;
@@ -324,6 +328,16 @@ function bindVolume(m: HTMLElement) {
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 // =====================================================================
+const XC = ['#ff4a4a', '#ffd04a', '#5ae07a', '#5ab8ff', '#ff8ad8'];
+/** a string of lamps hung along the top edge, sagging between its nails */
+function garland() {
+  const N = 48;
+  return Array.from({ length: N }, (_, i) => {
+    const f = ((i + 0.5) % 8) / 8, sag = Math.round(4 * f * (1 - f) * 7) * 2;
+    return `<i style="left:${(((i + 0.5) / N) * 100).toFixed(2)}%;top:${sag}px;--c:${XC[i % 5]};--n:${i % 4}"></i>`;
+  }).join('');
+}
+
 export class UI {
   shopTab: ShopCat = 'gun';
   levelKeys: ((e: KeyboardEvent) => void) | null = null;
@@ -350,6 +364,7 @@ export class UI {
     if (this.levelKeys) removeEventListener('keydown', this.levelKeys);
     this.levelKeys = null;
     clearInterval(this.restockTimer);
+    clearInterval(this.eventTimer);
   }
 
   goldChip() {
@@ -377,7 +392,9 @@ export class UI {
       </button>
       <button class="chline" data-a="chars">${ic('chars')}<span>${worn ? escapeHtml(worn.name) : '내 캐릭터'}</span><em>${save.builds.length ? '바꾸기' : '저장'}</em></button>
       </div>
+      ${EVENT_ON ? `<div class="xlights" aria-hidden="true">${garland()}</div>` : ''}
       <div class="topbar"><span class="acct-slot"></span>${this.goldChip()}</div>
+      ${EVENT_ON ? '<button class="xcard" data-a="xmas"></button>' : ''}
       <div class="title logo">
         <h1 aria-label="PARRY CUBE"></h1>
       </div>
@@ -385,7 +402,7 @@ export class UI {
         ${newbie ? '<p class="tut-nudge">처음이라면 <b>튜토리얼</b>부터. 3분이면 패리까지 익힌다 · 완료 보상 <b class="coin"></b> 300</p>' : ''}
         <div class="worlds">${WORLDS.map((wd) => {
           const locked = wd.id > save.cleared + 1;
-          const sel = !locked && wd.id === (save.world <= save.cleared + 1 ? save.world : 1);
+          const sel = !locked && wd.id === (save.world === EVENT_WORLD && mayEnter() ? 0 : save.world <= save.cleared + 1 ? save.world : 1);
           const done = wd.id <= save.cleared;
           return `<button class="world w${wd.id}${sel ? ' sel' : ''}${locked ? ' locked' : ''}" data-w="${wd.id}"${locked ? ' disabled' : ''}>
             <i class="wn">WORLD ${wd.id}</i><b>${wd.name}</b><small>${locked ? `월드 ${wd.id - 1} 클리어 시 해금` : done ? '클리어' : wd.sub}</small>${locked ? ic('lock') : done ? ic('check') : ''}</button>`;
@@ -418,6 +435,7 @@ export class UI {
         sfx.cue('ui_world');
         this.app.pickWorld(Number(b.dataset.w));
         w.querySelectorAll('.world').forEach((o) => o.classList.toggle('sel', o === b));
+        this.eventCard();
       };
     });
     w.querySelector<HTMLElement>('[data-a=shop]')!.onclick = () => { sfx.cue('ui_open'); this.shop(); };
@@ -435,6 +453,12 @@ export class UI {
     root().appendChild(w);
     mountLogo(w.querySelector<HTMLElement>('.logo h1')!);
     this.mountAccount(w);
+    const xc = w.querySelector<HTMLElement>('.xcard');
+    if (xc) {
+      xc.onclick = () => { sfx.cue('ui_open'); this.event(); };
+      this.eventCard();
+      this.eventTimer = window.setInterval(() => this.eventCard(), 250);
+    }
   }
 
   options() {
@@ -443,7 +467,7 @@ export class UI {
       ${head('설정', 'close')}
       ${soundRows()}
       <button class="btn small danger" data-a="reset">저장 데이터 초기화</button>
-      <p class="credits">음악 Komiku (CC0) · 총기 녹음 Free Firearm Sound Library (CC0) · 효과음 Kenney, artisticdude, Ben Burnes, Wyzowl, Karoryfer 외 (CC0),
+      <p class="credits">음악 Komiku, Loyalty Freak Music, TRG Banks, Mystery Mammal, FreePD (CC0) · 총기 녹음 Free Firearm Sound Library (CC0) · 효과음 Kenney, artisticdude, Ben Burnes, Wyzowl, Karoryfer 외 (CC0),
       "Oculus Audio Pack 01" by Oculus VR, LLC (CC BY 4.0)</p>
     </div>`;
     bindSound(m);
@@ -622,7 +646,7 @@ export class UI {
       const list = p.querySelector(`[data-c=${cat}]`)!;
       const ownedIds = cat === 'skin' ? save.skins : cat === 'job' ? save.jobs : Object.keys(cat === 'gun' ? save.guns : save.swords);
       // an admin piece is no secret kept from its owner, and no blank in anyone else's collection
-      const all = (cat === 'gun' ? GUNS : cat === 'sword' ? SWORDS : cat === 'job' ? JOBS : SKINS).filter((d) => d.rarity !== 'admin' || ownedIds.includes(d.id));
+      const all = (cat === 'gun' ? GUNS : cat === 'sword' ? SWORDS : cat === 'job' ? JOBS : SKINS).filter((d) => (d.rarity !== 'admin' && d.rarity !== 'limited') || ownedIds.includes(d.id));
       const eqId = cat === 'gun' ? save.eq.gun : cat === 'sword' ? save.eq.sword : cat === 'job' ? save.eq.job : save.eq.skin;
       const missing = all.filter((d) => !ownedIds.includes(d.id) && !UNSOLD(d.rarity));
       const relics = all.filter((d) => d.rarity === 'relic' && !ownedIds.includes(d.id)) as (GunDef | SwordDef)[];
@@ -640,11 +664,16 @@ export class UI {
         const box = el('div', 'relic-strip', `<b>유물</b><small>상점에 없다. 월드 ${LAST_WORLD}의 왕을 쓰러뜨리면 하나씩 얻는다</small>${relics.map((d) => `<span>${d.name}<em>${kingName(d.king!)}</em></span>`).join('')}`);
         list.after(box);
       }
+      // the event's three: where they come from, until they are here
+      if (EVENT_ON && cat !== 'skin') {
+        const st = prizeStage(cat as PrizeCat);
+        if (!st) list.after(el('div', 'relic-strip xstrip', `<b>한정</b><small>크리스마스 맵 '성탄 전야'를 클리어하면 하나씩 얻는다</small><span>${(cat === 'gun' ? gunById : cat === 'sword' ? swordById : jobById)(PRIZE[cat as PrizeCat]).name}<em>크리스마스</em></span>`));
+      }
       for (const d of all) {
         const has = ownedIds.includes(d.id);
         if (!has) continue;
         const lv = cat === 'gun' ? save.guns[d.id] : cat === 'sword' ? save.swords[d.id] : undefined;
-        const aw = lv !== undefined && lv >= AWAKEN_LV ? awakenOf(d.id) : undefined, ready = lv === ENHANCE_MAX && !!awakenOf(d.id);
+        const aw = lv !== undefined && lv >= AWAKEN_LV ? awakenOf(d.id) : undefined, ready = lv === ENHANCE_MAX && !!awakenOf(d.id) && d.rarity !== 'limited';
         const row = el('div', `row r-${d.rarity} ${d.id === eqId ? 'eq' : ''} ${has ? '' : 'locked'}${aw ? ' aw' : ''}`);
         if (aw) row.style.setProperty('--ac', hex(aw.c));
         const jd = cat === 'job' ? myJob(d.id) : null, path = jd?.adv ?? 0;
@@ -652,7 +681,7 @@ export class UI {
           row.classList.add('aw');
           row.style.setProperty('--ac', hex(jd.a));
         }
-        const adv = jd && ADVANCES[d.id] ? `<button class="awbtn${canAdvance(d.id) && !path ? '' : ' calm'}" data-aw>${path ? '갈래' : '전직'}</button>` : '';
+        const adv = jd && ADVANCES[d.id]?.length === 2 ? `<button class="awbtn${canAdvance(d.id) && !path ? '' : ' calm'}" data-aw>${path ? '갈래' : '전직'}</button>` : '';
         row.innerHTML = `<div class="pvbox"></div><div class="rinfo"><div class="nm"><span class="rr" style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}</span>${aw ? aw.name : jd ? jd.name : d.name}${aw ? ' <em class="awk">각성</em>' : path ? ` <em class="awk">${d.name} 전직</em>` : lv ? ` <em>+${lv}</em>` : ''}</div>
           <div class="hold">${jd ? masteryHtml(d.id) + jobHtml(jd) : cat === 'skin' ? (d as SkinDef).desc : aw ? `<b class="awp">${aw.power}</b> ${aw.desc}` : (d as GunDef | SwordDef).hold}</div></div>
           ${adv || (ready ? '<button class="awbtn" data-aw>각성</button>' : '')}
@@ -1183,7 +1212,7 @@ export class UI {
     root().appendChild(m);
   }
 
-  result(r: RunResult, bonus: number, note: string, spoils: Spoil[], learned: Learned, restocked: boolean, onDone: () => void, coop?: { again: () => void; votes: () => boolean[]; seat: number; here: () => number; alone: () => boolean }) {
+  result(r: RunResult, bonus: number, note: string, spoils: Spoil[], prize: Prize | null, learned: Learned, restocked: boolean, onDone: () => void, coop?: { again: () => void; votes: () => boolean[]; seat: number; here: () => number; alone: () => boolean }) {
     this.clear();
     const m = el('div', 'modal');
     this.current = coop ? 'coop-result' : 'result';
@@ -1201,16 +1230,19 @@ export class UI {
       <div class="total"><b class="coin"></b>+${fmt(r.gold + bonus)}<span>보유 ${fmt(save.gold)}</span></div>
       ${note ? `<p class="unlock">${note}</p>` : ''}
       ${spoils.length ? `<div class="spoils"><h3>왕의 유물</h3><div class="sp-list"></div></div>` : ''}
+      ${prize ? `<div class="spoils xprize"><h3>크리스마스 한정 보상</h3></div>` : ''}
+      ${r.candy || r.world === EVENT_WORLD ? `<p class="got-candy">${ic('candy')}사탕 <b>+${r.candy}</b><span>보유 ${fmt(save.xmas.candy)}${save.xmas.open ? '' : ` / ${TICKET}`}</span></p>` : ''}
       <p class="rank-note"></p>
       <div class="learn" style="--jc:${hex(myJob(learned.id).a)}"><b>${myJob(learned.id).name}</b><span>숙련도 ${learned.before.lv}${learned.after.lv > learned.before.lv ? ` ${ic('right')} <em>${learned.after.lv}</em>` : ''}</span>
         <span class="mbar">${Array.from({ length: 20 }, (_, i) => {
           const at = (q: Learned['before']) => (q.need <= 1 ? 20 : Math.floor((q.into / q.need) * 20)), up = learned.after.lv > learned.before.lv, a = up ? 0 : at(learned.before), b = at(learned.after);
           return `<i class="${i < a ? 'on' : i < b ? 'on new' : ''}"></i>`;
-        }).join('')}</span><span>+${fmt(learned.xp)}</span>${learned.before.lv < ADVANCE_LV && learned.after.lv >= ADVANCE_LV && ADVANCES[learned.id] ? '<strong>전직할 수 있다 · 장비의 직업 탭으로</strong>' : ''}</div>
+        }).join('')}</span><span>+${fmt(learned.xp)}</span>${learned.before.lv < ADVANCE_LV && learned.after.lv >= ADVANCE_LV && ADVANCES[learned.id]?.length === 2 ? '<strong>전직할 수 있다 · 장비의 직업 탭으로</strong>' : ''}</div>
       ${restocked ? '<p class="sub">상점에 새 물품이 들어왔다</p>' : ''}
       ${coop ? '<p class="votes"></p>' : ''}
       <div class="btnrow">${coop ? '<button class="btn primary" data-a="again">한 판 더</button>' : ''}<button class="btn ${coop ? '' : 'primary'}" data-a="ok">로비로</button></div>
     </div>`;
+    if (prize) m.querySelector('.xprize')!.appendChild(this.prizeRow(prize));
     const sp = m.querySelector('.sp-list');
     for (const s of spoils) {
       const d = s.id && s.cat ? (defOf(s.cat, s.id) as GunDef | SwordDef) : null;
@@ -1643,6 +1675,105 @@ export class UI {
   }
 
   /** a gun given to this account by name */
+  // ---------------- the Christmas event ----------------
+  private eventTimer = 0;
+  /** the card in the lobby: a clock until it opens, then what has been gathered */
+  private eventCard() {
+    const c = document.querySelector<HTMLElement>('.xcard');
+    if (!c) return;
+    const x = save.xmas, on = save.world === EVENT_WORLD && mayEnter();
+    const html = !isOpen()
+      ? `<i>${ic('tree')}크리스마스 이벤트</i><b class="xclock">${clockText(untilOpen())}</b><small>12월 25일 0시에 열린다</small>`
+      : x.open
+        ? `<i>${ic('tree')}성탄 전야</i><b>${on ? '이 맵으로 출격' : '입장 가능'}</b><small>${ic('candy')}${fmt(x.candy)} · 클리어 ${x.wins}회</small>`
+        : `<i>${ic('tree')}크리스마스 이벤트</i><b>${ic('candy')}${fmt(x.candy)} / ${TICKET}</b><span class="xbar"><u style="width:${Math.min(100, (x.candy / TICKET) * 100)}%"></u></span>`;
+    if (c.dataset.h !== html) {
+      c.dataset.h = html;
+      c.innerHTML = html;
+    }
+    c.classList.toggle('sel', on);
+    c.classList.toggle('ready', isOpen() && !x.open && x.candy >= TICKET);
+    c.classList.toggle('soon', !isOpen() && untilOpen() < 60_000);
+  }
+  /** midnight: the lobby changes where it stands, other screens get a word */
+  eventOpened(inLobby: boolean) {
+    if (!inLobby) return;
+    const b = el('div', 'xopen', `<b>메리 크리스마스</b><span>크리스마스 이벤트가 열렸다</span><div class="xconf">${Array.from({ length: 44 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${((i * 53) % 90) / 100}s;--c:${XC[i % 5]};--r:${i % 3}"></i>`).join('')}</div>`);
+    document.body.appendChild(b);
+    setTimeout(() => b.remove(), 4600);
+    this.eventCard();
+    const open = document.querySelector('.modal.xmas');
+    if (open) {
+      open.remove();
+      this.event();
+    }
+  }
+  /** what one of the three limited things is, and how far along it is */
+  private prizeTile(cat: PrizeCat) {
+    const id = PRIZE[cat], st = prizeStage(cat), t = el('div', `xp s${st}`);
+    const d = cat === 'job' ? jobAt(jobById(id), st === 2 ? 1 : 0) : cat === 'gun' ? gunAt(gunById(id), st === 2 ? AWAKEN_LV : 0) : swordAt(swordById(id), st === 2 ? AWAKEN_LV : 0);
+    t.innerHTML = `<div class="pvbox"></div><i>${{ gun: '총', sword: '검', job: '직업' }[cat]}</i><b>${d.name}</b><small>${st === 2 ? (cat === 'job' ? '전직 완료' : '각성 완료') : st === 1 ? (cat === 'job' ? '보유 · 한 번 더 나오면 전직' : '보유 · 한 번 더 나오면 각성') : '아직 없음'}</small>`;
+    t.querySelector('.pvbox')!.appendChild(previewCanvas({ cat, id, awake: st === 2 && cat !== 'job', path: st === 2 ? 1 : 0 }));
+    return t;
+  }
+  private prizeRow(z: Prize) {
+    if (!z.cat) return el('div', 'spoil', `<div class="pvbox"><b class="coin"></b></div><div><b>골드 ${fmt(z.gold)}</b><small>한정 보상을 모두 모았다</small></div>`);
+    const cat = z.cat, id = z.id!;
+    const d = cat === 'job' ? jobAt(jobById(id), z.woke ? 1 : 0) : cat === 'gun' ? gunAt(gunById(id), z.woke ? AWAKEN_LV : 0) : swordAt(swordById(id), z.woke ? AWAKEN_LV : 0);
+    const row = el('div', 'spoil', `<div class="pvbox"></div><div><b>${d.name}</b><small>한정 ${{ gun: '총', sword: '검', job: '직업' }[cat]} · ${z.woke ? (cat === 'job' ? '전직했다' : '각성했다') : '새로 얻음 · 장비에서 장착'}</small></div>`);
+    row.querySelector('.pvbox')!.appendChild(previewCanvas({ cat, id, awake: z.woke && cat !== 'job', path: z.woke ? 1 : 0 }));
+    return row;
+  }
+  /** the event window */
+  event() {
+    const m = el('div', 'modal xmas'), x = save.xmas, open = isOpen();
+    this.eventCard();
+    m.innerHTML = `<div class="box wide">
+      ${head('크리스마스 이벤트', 'close')}
+      ${open ? '' : `<div class="xcount"><small>12월 25일 0시 0분에 열린다</small><b class="xclock">${clockText(untilOpen())}</b></div>`}
+      <ol class="xsteps">
+        <li><b>사탕 모으기</b><span>모든 월드의 적이 가끔 떨어뜨린다. 정예는 2개, 보스는 10개</span></li>
+        <li><b>맵 열기</b><span>사탕 ${TICKET}개로 '성탄 전야'를 연다. 한 번 열면 계속 들어갈 수 있다</span></li>
+        <li><b>세 보스 잡기</b><span>클리어할 때마다 한정 총, 검, 직업 중 하나. 같은 것이 또 나오면 각성하거나 전직한다</span></li>
+      </ol>
+      <div class="xprizes"></div>
+      <div class="xgo">
+        <div class="xhave">${ic('candy')}<b>${fmt(x.candy)}</b>${x.open ? `<span>클리어 ${x.wins}회</span>` : `<span>/ ${TICKET}</span><span class="xbar"><u style="width:${Math.min(100, (x.candy / TICKET) * 100)}%"></u></span>`}</div>
+        ${!open ? '' : x.open
+          ? `<button class="btn" data-a="swap"${x.candy < SWAP.candy ? ' disabled' : ''}>사탕 ${SWAP.candy} ${ic('right')} <b class="coin"></b>${fmt(SWAP.gold)}</button><button class="btn cyan" data-a="coop">${ic('coop')}협동</button><button class="btn primary" data-a="go">출격</button>`
+          : `<button class="btn primary" data-a="open"${x.candy < TICKET ? ' disabled' : ''}>${x.candy < TICKET ? `사탕 ${TICKET - x.candy}개 더` : `맵 열기 · 사탕 ${TICKET}`}</button>`}
+      </div>
+    </div>`;
+    const tiles = m.querySelector('.xprizes')!;
+    for (const c of ['gun', 'sword', 'job'] as const) tiles.appendChild(this.prizeTile(c));
+    const on = (a: string, f: () => void) => {
+      const b = m.querySelector<HTMLElement>(`[data-a=${a}]`);
+      if (b) b.onclick = f;
+    };
+    const again = () => (m.remove(), this.event());
+    on('close', () => { sfx.cue('ui_close'); m.remove(); });
+    on('open', () => {
+      if (!this.app.eventOpen()) return sfx.deny();
+      sfx.cue('xmas_open');
+      m.remove();
+      this.lobby();
+      this.event();
+    });
+    on('swap', () => {
+      if (!this.app.eventSwap()) return sfx.deny();
+      sfx.cue('candy');
+      document.querySelectorAll('.lobby .gold').forEach((q) => (q.outerHTML = this.goldChip()));
+      again();
+    });
+    on('go', () => { sfx.cue('ui_go'); m.remove(); this.app.pickWorld(EVENT_WORLD); this.lobby(); this.app.startRun(); });
+    on('coop', () => { sfx.cue('ui_open'); m.remove(); this.app.pickWorld(EVENT_WORLD); this.coopMenu(); });
+    root().appendChild(m);
+    const clock = m.querySelector('.xcount .xclock');
+    if (clock) {
+      const t = window.setInterval(() => (m.isConnected ? (clock.textContent = clockText(untilOpen())) : clearInterval(t)), 250);
+    }
+  }
+
   gift(id: string, then: () => void) {
     const d = gunById(id), m = el('div', 'modal gift r-admin');
     m.innerHTML = `<div class="box">

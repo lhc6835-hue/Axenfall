@@ -718,3 +718,51 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 24px; border: 0; bord
 }
 @media (max-height: 500px) { .ch { grid-template-columns: 96px minmax(0, 1fr) 92px; gap: 8px; } .chars.edit .aw-foot .btn { min-height: 40px; } }
 @media (max-width: 720px) { .panel { width: 100vw; border-left: 0; } .menu { grid-template-columns: 1fr 1fr; } .dock { grid-column: 1 / -1; } }
+
+/* ---------- the Christmas event ---------- */
+/* lamps on a cord along the top of the lobby */
+.xlights { position: absolute; left: 0; right: 0; top: 0; height: 26px; pointer-events: none !important; }
+.xlights i { position: absolute; width: 6px; height: 8px; margin-left: -3px; background: var(--c); border-top: 2px solid #1d3a28; box-shadow: 0 0 8px 1px color-mix(in srgb, var(--c) 60%, transparent); animation: xlamp 2s steps(1) infinite; animation-delay: calc(var(--n) * -.5s); }
+@keyframes xlamp { 0%, 74% { opacity: 1; } 75%, 100% { opacity: .35; box-shadow: none; } }
+.xcard { position: absolute; top: 60px; right: 16px; display: grid; gap: 2px; justify-items: end; min-width: 188px; padding: 6px 12px 9px; color: var(--ink); text-align: right; background: #240c14; border: 2px solid #a83444; clip-path: var(--cut); box-shadow: var(--bevel); }
+.xcard:hover { border-color: #ff8f8f; }
+.xcard > i { display: inline-flex; align-items: center; gap: 6px; font: var(--t0); font-style: normal; color: #ffb4a8; --ip: 1.5px; }
+.xcard > i .ic { color: #6ae08a; }
+.xcard > b { display: inline-flex; align-items: center; gap: 8px; font: var(--t2); color: #fff0e4; } .xcard > b .ic { color: #ff8f8f; }
+.xcard small { display: inline-flex; align-items: center; gap: 6px; font: var(--t0); color: #c89a98; --ip: 1.5px; }
+.xcard.sel { background: #4a1420; border-color: #ff8f8f; box-shadow: inset 0 -4px 0 #ff8f8f; }
+.xcard.ready { border-color: var(--gold); animation: xready 1s steps(2) infinite; }
+.xcard.soon .xclock { color: #ffd86a; }
+@keyframes xready { 50% { background: #4a1420; } }
+.xclock { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.xbar { display: block; width: 100%; height: 8px; padding: 2px; background: #12060a; box-shadow: inset 0 0 0 1px #6a2430; }
+.xbar u { display: block; height: 100%; background: repeating-linear-gradient(90deg, #ff5a5a 0 6px, #ffe8e4 6px 10px); }
+.modal.xmas .box { border-color: #a83444; }
+.xcount { display: grid; justify-items: center; gap: 2px; padding: 10px; background: #240c14; border: 2px solid #7a2836; }
+.xcount small { color: #ffb4a8; } .xcount b { font: var(--t3); color: #fff0e4; }
+.xsteps { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: left; }
+.xsteps li { padding: 8px 10px 10px; background: var(--bg0); border: 2px solid var(--line); box-shadow: inset 0 4px 0 #a83444; }
+.xsteps li:nth-child(2) { box-shadow: inset 0 4px 0 #2f9a50; } .xsteps li:nth-child(3) { box-shadow: inset 0 4px 0 #e0a83a; }
+.xsteps b { display: block; margin-top: 2px; color: var(--ink); font: var(--t1); } .xsteps span { font: var(--t0); color: var(--dim); }
+.xprizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.xp { display: grid; justify-items: center; gap: 2px; padding: 8px 8px 10px; text-align: center; background: var(--bg0); border: 2px solid var(--line); clip-path: var(--cut); }
+.xp .pvbox { width: 100%; max-width: 190px; } .xp i { font: var(--t0); font-style: normal; color: #ff8f8f; } .xp b { font: var(--t1b); color: var(--ink); } .xp small { font: var(--t0); color: var(--faint); }
+.xp.s0 .pvbox { filter: brightness(.45) saturate(.5); } .xp.s1 { border-color: #a83444; } .xp.s2 { border-color: var(--gold); } .xp.s2 small { color: #ffe08a; }
+.xgo { display: flex; align-items: stretch; gap: 8px; } .xgo .btn { white-space: nowrap; } .xgo .btn.primary { flex: 1; }
+.xhave { flex: 1.2; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 6px 12px 8px; background: #240c14; border: 2px solid #7a2836; color: #ffb4a8; }
+.xhave .ic { color: #ff8f8f; } .xhave b { font: var(--t2); color: #fff0e4; }
+.got-candy { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 4px 10px 6px; color: #ffb4a8; background: #240c14; border: 2px solid #7a2836; } .got-candy .ic { color: #ff8f8f; } .got-candy b { color: #fff0e4; font: var(--t2); } .got-candy span { font: var(--t0); color: #c89a98; }
+.spoils.xprize { background: #240c14; border-color: #a83444; } .spoils.xprize h3 { color: #ffc4b8; } .xprize .spoil small { color: #d8a49c; }
+.r-limited .rr { padding: 1px 8px 2px; background: #5a1020; color: #ffd8d0 !important; box-shadow: inset 0 0 0 1px #ff8f8f; }
+.row.r-limited { border-color: #7a2836; background: #1a0a10; } .row.r-limited.eq { border-color: #ff8f8f; }
+.xstrip { background: #1a0a10; border-color: #7a2836; } .xstrip > b { color: #ffc4b8; } .xstrip small, .xstrip em { color: #b88a88 !important; }
+.xopen { position: fixed; inset: 0; z-index: 25; pointer-events: none; display: grid; align-content: center; justify-items: center; gap: 6px; overflow: hidden; animation: xopen 4.6s steps(60) both; }
+.xopen b { font: var(--t3); font-size: 40px; line-height: 48px; color: #fff4e8; text-shadow: 0 4px 0 #a81c30, 0 0 24px #ff6a5a; } .xopen span { font: var(--t2); color: #ffd8a0; text-shadow: 0 2px 0 #000; }
+@keyframes xopen { 0% { opacity: 0; } 6%, 80% { opacity: 1; } 100% { opacity: 0; } }
+.xconf i { position: absolute; top: -20px; left: var(--x); width: calc(6px + var(--r) * 2px); height: calc(6px + var(--r) * 2px); background: var(--c); animation: xconf 2.8s steps(40) var(--d) both; }
+@keyframes xconf { to { transform: translate(24px, 105vh) rotate(720deg); } }
+@media (max-height: 500px) {
+  .xcard { top: 50px; right: 12px; min-width: 150px; padding: 3px 10px 6px; gap: 0; } .xcard small { display: none; }
+  .xsteps { gap: 6px; } .xsteps li { padding: 5px 8px 6px; } .xp { padding: 5px 6px 6px; gap: 0; } .xp .pvbox { max-width: 128px; } .xcount { grid-auto-flow: column; justify-content: center; align-items: baseline; gap: 12px; padding: 3px; }
+  .xgo .btn { padding: 4px 10px 8px; }
+}

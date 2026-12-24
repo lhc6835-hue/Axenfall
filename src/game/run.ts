@@ -8,7 +8,7 @@ import type { Input } from '../engine/input';
 import { FX, PK } from './fx';
 import { Fuel, fuelOf } from './fire';
 import { Enemy, drawSaw, type EType } from './enemies';
-import { EVENT_WORLD, candyOf, isOpen } from './xmas';
+import { EVENT_ON, EVENT_WORLD, candyOf, isOpen } from './xmas';
 import { yuleShow } from './yule';
 import { drawCane } from './yuleArt';
 import { crowdCap, bossInfo, fallen, pickFoe, swarmOf, thin, worldById, type WorldDef } from './worlds';
@@ -1517,15 +1517,16 @@ export class Run {
 
   private drawFloor() {
     const g = this.g;
-    const hot = this.world.id === 2;
-    const ice = this.world.id === 3 || this.world.id === EVENT_WORLD, gold = this.world.id === 4;
-    drawGround(g, this.world.id, this.clock, this.finale?.mood);
+    // the lobby stands in the event's square for as long as the event is on
+    const id = this.demo && EVENT_ON ? EVENT_WORLD : this.world.id, hot = id === 2;
+    const ice = id === 3 || id === EVENT_WORLD, gold = id === 4;
+    drawGround(g, id, this.clock, this.finale?.mood);
     if (this.demo) {
       // a soft spotlight under the showcase cube
       g.glow(0, 4, 90, hot ? 0xff7a2a : gold ? 0xe0a840 : ice ? 0x5ad0ff : 0x6a5aff, 0.12);
       g.ellipse(0, 9, 34, 9, hot ? 0x4a2a1a : gold ? 0x3a2e1c : ice ? 0x1a3a50 : 0x2a2650, 0.35, true);
     }
-    drawAir(g, this.world.id, this.clock, this.finale?.mood);
+    drawAir(g, id, this.clock, this.finale?.mood);
   }
 
   private drawDrops() {

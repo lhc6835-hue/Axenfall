@@ -1,6 +1,7 @@
 // Entry: routes WebSocket upgrades to the matchmaker or to a room, and hands out room codes.
 //   GET  /ws/match?world=1                  quick match: answers with a room code once two to four are gathered
 //   GET  /ws/room/CODE?v=..&token=..&load=..&n=..     sit in (or return to) a room
+//   GET  /time                               this clock, for what opens at a set hour
 //   POST /room                               a fresh room code
 export { Room } from './room';
 export { Matchmaker } from './matchmaker';
@@ -8,6 +9,8 @@ export { Matchmaker } from './matchmaker';
 export interface Env {
   ROOMS: DurableObjectNamespace;
   MATCH: DurableObjectNamespace;
+  /** rehearsal only (wrangler dev --var): ms added to this clock */
+  CLOCK_SKEW?: string;
 }
 
 import { newCode, validCode } from '../../src/net/coop/room';
@@ -21,6 +24,9 @@ export default {
     const colo = String((req as Request & { cf?: { colo?: string } }).cf?.colo ?? 'LOCAL');
     if (url.pathname === '/room' && req.method === 'POST') {
       return new Response(JSON.stringify({ code: newCode() }), { headers: { 'content-type': 'application/json', ...cors } });
+    }
+    if (url.pathname === '/time') {
+      return new Response(JSON.stringify({ t: Date.now() + (Number(env.CLOCK_SKEW) || 0) }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...cors } });
     }
     const upgrade = req.headers.get('Upgrade') === 'websocket';
     if (url.pathname === '/ws/match' && upgrade) {

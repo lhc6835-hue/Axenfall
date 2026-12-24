@@ -10,7 +10,7 @@ import { Fuel } from './fire';
 import { PK } from './fx';
 import type { GunCtl } from './weapons';
 import { CHARM, DUO_T, HY, burst, face, pop } from './hyeonGun';
-import { Stage } from './stage';
+import { YuleArms } from './yuleArms';
 
 /** a round you can see fly */
 interface Round {
@@ -48,7 +48,7 @@ const PIECES: [number, number][][] = [
 /** pieces a foe can carry before they give way */
 const LOCK = 4;
 
-export class Arsenal extends Stage {
+export class Arsenal extends YuleArms {
   private rounds: Round[] = [];
   /** pieces lodged in a foe: count, when the last one landed, where they sit */
   private lodged = new Map<Enemy, { n: number; t: number; at: { a: number; p: number; r: number }[] }>();
@@ -61,7 +61,8 @@ export class Arsenal extends Stage {
   fire(gun: GunCtl, x: number, y: number, a: number, crit: boolean, extra: number): boolean {
     const look = gunLook(gun.def), dmg = gun.dmg() * (crit ? 2 : 1), puppet = gun.puppet;
     const base = { x, y, a, t: 0, dmg, crit, knock: gun.def.knock, puppet, spin: 0, bend: 0, gun };
-    if (look === 'lord') this.rounds.push({ ...base, k: 'block', v: 470, n: 0 });
+    if (look === 'gift') this.post(gun, x, y, a, dmg, crit, extra);
+    else if (look === 'lord') this.rounds.push({ ...base, k: 'block', v: 470, n: 0 });
     else if (look === 'dusk') {
       const n = (gun.def.bounce ?? 0) + extra;
       if (gun.def.awake) {
@@ -375,8 +376,9 @@ export class Arsenal extends Stage {
   }
 
   // ---------------- blades ----------------
-  cut(kind: 'bolt' | 'blocks' | 'moons' | 'spikes' | 'line', px: number, py: number, a: number, dmg: number, c: number, puppet: boolean) {
-    if (kind === 'bolt') this.chain(px, py, dmg, c, puppet);
+  cut(kind: 'bolt' | 'blocks' | 'moons' | 'spikes' | 'line' | 'notes', px: number, py: number, a: number, dmg: number, c: number, puppet: boolean, who: object) {
+    if (kind === 'notes') this.carol(px, py, a, dmg, c, puppet, who);
+    else if (kind === 'bolt') this.chain(px, py, dmg, c, puppet);
     else if (kind === 'blocks') this.eruption(px, py, a, dmg, puppet);
     else if (kind === 'moons') this.moons(px, py, a, dmg, puppet);
     else if (kind === 'spikes') this.crown(px, py, a, dmg, puppet);

@@ -5,7 +5,7 @@ import { jobById, type JobDef } from './data';
 export type Path = 1 | 2;
 type AdvDef = Pick<JobDef, 'name' | 'a' | 'b' | 'desc' | 'trait' | 'skills'> & { /** what it is about, in a word or two */ role: string };
 
-export const ADVANCES: Record<string, [AdvDef, AdvDef]> = {
+export const ADVANCES: Record<string, AdvDef[]> = {
   j_merc: [
     {
       name: '폭격대장', role: '광역 폭발', a: 0xff5a2a, b: 0xffd27a, desc: '하늘에서 포탄이 쏟아지는 자리에 늘 그가 있다.',
@@ -219,6 +219,17 @@ export const ADVANCES: Record<string, [AdvDef, AdvDef]> = {
       skills: [
         { name: '공간 절개', icon: '절', desc: '공간을 길게 갈라 적을 틈으로 빨아들이고, 닫히는 순간 모두를 부순다', cd: 12 },
         { name: '대폭발', icon: '멸', desc: '바닥이 블록째 뜯겨 한 점으로 압축되고, 정적 뒤에 새로운 우주가 터져 나온다', cd: 25 },
+      ],
+    },
+  ],
+  // the Christmas event's job goes one way only, and not by mastery: a second gift takes it there
+  j_xmas: [
+    {
+      name: '겨울밤의 군주', role: '광역과 속박', a: 0x5af0a0, b: 0xfff4c8, desc: '눈이 그치지 않는 밤, 그가 등불을 켠다.',
+      trait: { name: '황금 선물', desc: '모든 피해 +18%. 처치한 적이 17% 확률로 선물을 남긴다. 열에 셋은 황금 선물로, 체력 10 회복에 쿨타임 -2초' },
+      skills: [
+        { name: '빛의 거목', icon: '목', desc: '적 한가운데서 거대한 빛의 나무가 층층이 자라고, 꼭대기의 별이 떨어져 모두를 부순다', cd: 13 },
+        { name: '고요한 밤', icon: '밤', desc: '세상이 멈추고 모든 적이 얼음에 갇힌다. 2.5초 뒤 종이 울리면 얼음이 한꺼번에 깨진다', cd: 20 },
       ],
     },
   ],

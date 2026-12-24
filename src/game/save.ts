@@ -267,7 +267,7 @@ export function claimRelics(done: boolean[]): Spoil[] {
 /** a weapon at full enhancement takes its awakened form */
 export function awaken(cat: 'gun' | 'sword', id: string): 'ok' | 'gold' | 'no' {
   const book = cat === 'sword' ? save.swords : save.guns, def = (cat === 'sword' ? SWORDS : GUNS).find((d) => d.id === id);
-  if (!def || !awakenOf(id) || book[id] !== ENHANCE_MAX) return 'no';
+  if (!def || def.rarity === 'limited' || !awakenOf(id) || book[id] !== ENHANCE_MAX) return 'no';
   const price = awakenCost(def.rarity);
   if (save.gold < price) return 'gold';
   save.gold -= price;
@@ -282,11 +282,11 @@ export const myJob = (id: string): JobDef => jobAt(jobById(id), save.adv[id]?.on
 export const masteryLv = (id: string) => masteryOf(save.mastery[id]).lv;
 export const hasPath = (id: string, path: Path) => !!((save.adv[id]?.own ?? 0) & path);
 /** can this job take a way it hasn't yet, gold aside? */
-export const canAdvance = (id: string) => !!ADVANCES[id] && masteryLv(id) >= ADVANCE_LV && (save.adv[id]?.own ?? 0) < 3;
+export const canAdvance = (id: string) => ADVANCES[id]?.length === 2 && masteryLv(id) >= ADVANCE_LV && (save.adv[id]?.own ?? 0) < 3;
 
 /** learn one of a job's two classes, or go over to it if it was learned before */
 export function advance(id: string, path: Path): 'ok' | 'gold' | 'no' {
-  if (!ADVANCES[id] || !save.jobs.includes(id)) return 'no';
+  if (ADVANCES[id]?.length !== 2 || !save.jobs.includes(id)) return 'no';
   const now = save.adv[id];
   if (!hasPath(id, path)) {
     if (masteryLv(id) < ADVANCE_LV) return 'no';

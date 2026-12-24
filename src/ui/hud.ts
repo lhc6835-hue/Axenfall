@@ -1,3 +1,4 @@
+import { EVENT_WORLD, isOpen } from '../game/xmas';
 import { poiseOf } from '../game/kings';
 import { clamp, ease, hex } from '../engine/math';
 import { mix } from '../engine/math';
@@ -299,12 +300,17 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
 
   // gold & kills, top-right
   const rx = W - 3 - MM;
-  panel(ctx, rx, 7, MM, 20);
+  const sweet = run.world.id === EVENT_WORLD || run.candy > 0 || isOpen(), hx = sweet && !run.tutorial ? 8 : 0;
+  panel(ctx, rx, 7, MM, 20 + hx);
+  if (hx) {
+    drawIcon(ctx, 'candy', rx + 5, 26, '#ff8f8f');
+    txt(ctx, `${run.candy}`, W - 8, 29.5, 5, '#ffc4c4', 'right', false);
+  }
   drawCoin(ctx, rx + 5, 11);
   txt(ctx, `${run.gold}`, W - 8, 13.5, 5, '#ffe08a', 'right', false);
   txt(ctx, '처치', rx + 5, 21.5, 4.6, '#aca2d2', 'left', false);
   txt(ctx, `${run.kills}`, W - 8, 21.5, 5, '#f0ecff', 'right', false);
-  if (!run.tutorial) drawMinimap(ctx, run, rx, co ? 39 : 29);
+  if (!run.tutorial) drawMinimap(ctx, run, rx, (co ? 39 : 29) + hx);
 
   // weapons card, bottom-left
   const g = p.gun, s = p.sword;

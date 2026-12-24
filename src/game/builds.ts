@@ -82,9 +82,9 @@ const power = (id: string, lv: number) => {
 // a gun that must be held against the foe's face is worth less than its best figure
 const gunPower = (id: string) => power(id, save.guns[id]) * Math.min(1, Math.max(0.6, gunAt(gunById(id), save.guns[id]).range / 170));
 const swordPower = (id: string) => power(id, save.swords[id]);
-const JOB_ATTACK: Record<string, [number, number]> = { j_merc: [0, 1], j_hunter: [1, 0], j_ninja: [1, 0], j_berserker: [1, 0], j_alchemist: [1, 0], j_paladin: [1, 0], j_storm: [1, 0], j_necro: [0, 1], j_dragoon: [1, 0], j_chrono: [0, 1], j_blood: [0, 1], j_star: [0, 1] };
+const JOB_ATTACK: Record<string, [number, number]> = { j_merc: [0, 1], j_hunter: [1, 0], j_ninja: [1, 0], j_berserker: [1, 0], j_alchemist: [1, 0], j_paladin: [1, 0], j_storm: [1, 0], j_necro: [0, 1], j_dragoon: [1, 0], j_chrono: [0, 1], j_blood: [0, 1], j_star: [0, 1], j_xmas: [1, 0] };
 /** how well a job keeps its owner alive: plain, first way, second way */
-const JOB_GUARD: Record<string, [number, number, number]> = { j_paladin: [7, 7.5, 10], j_blood: [8, 9, 8.5], j_necro: [4, 5, 6], j_berserker: [3, 3.5, 5], j_chrono: [5, 6, 5.5], j_hunter: [2, 2, 4], j_alchemist: [3, 3, 5], j_merc: [2.5, 2.5, 3], j_storm: [2.5, 2.5, 4] };
+const JOB_GUARD: Record<string, [number, number, number]> = { j_paladin: [7, 7.5, 10], j_blood: [8, 9, 8.5], j_necro: [4, 5, 6], j_berserker: [3, 3.5, 5], j_chrono: [5, 6, 5.5], j_hunter: [2, 2, 4], j_alchemist: [3, 3, 5], j_merc: [2.5, 2.5, 3], j_storm: [2.5, 2.5, 4], j_xmas: [4.5, 6.5, 0] };
 
 /** a character of one kind from what this player owns; the skin is left as it is */
 export function suggest(kind: 'attack' | 'guard', from: Build): Build {

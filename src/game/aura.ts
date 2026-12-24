@@ -1,5 +1,6 @@
 // What a job looks like: an aura round the cube, each with a motion of its own. Hardly anything is worn on the body,
 // so the skin underneath stays in plain sight; only the ninja's scarf and the paladin's halo remain.
+import { snowing } from './yuleJob';
 import type { Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, hash2, mix } from '../engine/math';
 import type { JobDef } from './data';
@@ -449,6 +450,20 @@ export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, b
         const [k, n] = life(i, 1.5), px = x + (hash2(i, n) - 0.5) * 32 * (1 - k * 0.5), py = y + 9 - k * k * 27, L = 1 + k * 4;
         g.beam(px, py, px, py + L, 1.4, k > 0.75 ? 0xff8a98 : 0xe0203c, Math.min(1, k * 5) * (1 - k * 0.6));
       }
+      break;
+    }
+    case 'j_xmas': {
+      // a warm glow, a sagging ring of coloured lamps, and snow of its own
+      const cx = x + wx, cy = y - 1 + wy;
+      mantle(g, x, y, t, w, [0x7a1a24, 0xc83a3a, 0xff9a5a, 0xfff0d0], 6, 14, 26, 0.6, 0.85);
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * TAU + t * 0.7, b = ((i + 1) / 10) * TAU + t * 0.7, r = 18 + sin(a * 5 - t * 3.5) * 1.2;
+        g.beam(cx + cos(a) * r, cy + sin(a) * r, cx + cos(b) * r, cy + sin(b) * r, 1, 0x2f8a50, 0.9);
+        const c = [0xff5a4a, 0xffd04a, 0x6ae88a, 0x6ac8ff, 0xff9ad8][i % 5], on = (i + Math.floor(t * 3)) % 3 > 0;
+        g.rect(Math.round(cx + cos(a) * r) - 1, Math.round(cy + sin(a) * r) - 1, 3, 3, on ? mix(c, 0xffffff, 0.35) : mix(c, 0x000000, 0.35));
+        if (on) g.glow(cx + cos(a) * r, cy + sin(a) * r, 8, c, 0.45);
+      }
+      snowing(g, x, y, t, 12, 22, 24, wx);
       break;
     }
     case 'j_star': {

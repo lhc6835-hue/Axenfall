@@ -1,6 +1,7 @@
 // The client's side of a co-op room. Online talks to the Durable Object over a WebSocket; Local runs
 // the very same room in this browser for practice with a bot. Both expose one interface to the game:
 // a server clock, buffered snapshots and a queue of events stamped with server time.
+import { now as eventNow } from '../../game/xmas';
 import { RoomCore } from './room';
 import { GUEST_NAME, MAX_PLAYERS, PROTO, SNAP_EVERY, TICK_HZ, type CMsg, type Ev, type Loadout, type Phase, type SMsg, type Snap } from './protocol';
 
@@ -362,7 +363,7 @@ export class Local extends CoopLink {
     this.core = new RoomCore('PRACTICE', () => Date.now(), (seat, msg) => {
       // only seat 0 is a screen; the bot reads the same events through this link
       if (seat === null || seat === 0) queueMicrotask(() => this.handle(msg));
-    }, '내 기기');
+    }, '내 기기', eventNow);
     const me = this.core.join(null, load, world);
     if ('seat' in me) this.core.announce(me.seat);
     const bot = this.core.join(null, botLoad, world);

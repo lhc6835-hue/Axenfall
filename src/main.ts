@@ -10,11 +10,12 @@ import { masteryGain, masteryOf } from './game/mastery';
 import { Run, type Loadout, type RunResult } from './game/run';
 import { drawHud, type Banner } from './ui/hud';
 import { installIcons } from './ui/icons';
+import { EVENT_ON, EVENT_WORLD, claimPrize, isOpen, mayEnter, openTicket, syncClock, swapCandy, untilOpen, type Prize } from './game/xmas';
 import { bossInfo, LAST_WORLD, WORLDS, worldById } from './game/worlds';
 import { Tutorial } from './game/tutorial';
 import { autoPick } from './game/auto';
 import { CoopDriver } from './game/coop';
-import { Local, Online, newRoomCode, quickMatch, readResume, type CoopLink } from './net/coop/link';
+import { Local, Online, mpHttp, newRoomCode, quickMatch, readResume, type CoopLink } from './net/coop/link';
 import { GUEST_NAME, MAX_PLAYERS, type Loadout as NetLoadout } from './net/coop/protocol';
 import { UI, tickPreviews } from './ui/ui';
 import { drawPhotos } from './game/hyeonGun';
@@ -70,6 +71,9 @@ function mouseWorld(): [number, number] {
   return [x - g.ox, y - g.oy];
 }
 
+/** carols for as long as the event is on, the days before it opens included */
+const lobbyTune = EVENT_ON ? 'lobby_xmas' : 'lobby';
+
 // ---------------- app state ----------------
 type Mode = 'lobby' | 'play';
 let mode: Mode = 'lobby';
@@ -94,6 +98,7 @@ function loadout(): Loadout {
 
 /** a world can be played once the one before it has been beaten */
 function unlockedWorld(id: number) {
+  if (id === EVENT_WORLD) return mayEnter() ? id : 1;
   return id <= save.cleared + 1 && WORLDS.some((w) => w.id === id) ? id : 1;
 }
 
@@ -123,7 +128,7 @@ const ui = new UI({
         share: false,
       });
     view([myLoad().name], 0, 0);
-    const q = quickMatch(1, myLoad().name, (w) => view(w.names, w.me, w.left));
+    const q = quickMatch(save.world === EVENT_WORLD && mayEnter() ? EVENT_WORLD : 1, myLoad().name, (w) => view(w.names, w.me, w.left));
     matching = q;
     q.promise.then(
       (r) => {
@@ -177,6 +182,13 @@ const ui = new UI({
     previewOv = null;
     newDemo();
   },
+  eventOpen() {
+    if (!openTicket()) return false;
+    save.world = EVENT_WORLD;
+    persist();
+    return true;
+  },
+  eventSwap: swapCandy,
   pickWorld(id) {
     save.world = unlockedWorld(id);
     persist();
@@ -311,7 +323,7 @@ function toLobby() {
   paused = false;
   tutEnding = false;
   touchLayer.classList.remove('on');
-  sfx.music('lobby');
+  sfx.music(lobbyTune);
   newDemo();
   ui.lobby();
   askAgain();
@@ -371,7 +383,7 @@ function beginRun(tutorial = false, coop: CoopLink | null = null) {
   if (coop) {
     run.coop = new CoopDriver(run, coop);
     const wd = run.world;
-    banner = { text: `협동 · 월드 ${wd.id}`, sub: wd.toTheEnd ? '세 왕을 넘어 최종 보스까지 · 쓰러진 동료는 곁에서 일으킨다' : '8분에 나오는 최종 보스까지 · 쓰러진 동료는 곁에서 일으킨다', color: '#8ff3ff', t: 2.4 };
+    banner = { text: wd.id === EVENT_WORLD ? `협동 · ${wd.name}` : `협동 · 월드 ${wd.id}`, sub: wd.id === EVENT_WORLD ? '세 보스를 모두 쓰러뜨려라 · 쓰러진 동료는 곁에서 일으킨다' : wd.toTheEnd ? '세 왕을 넘어 최종 보스까지 · 쓰러진 동료는 곁에서 일으킨다' : '8분에 나오는 최종 보스까지 · 쓰러진 동료는 곁에서 일으킨다', color: '#8ff3ff', t: 2.4 };
     sfx.music(wd.battle);
     sfx.runStart(wd.id);
     return;
@@ -384,7 +396,7 @@ function beginRun(tutorial = false, coop: CoopLink | null = null) {
     return;
   }
   const wd = run.world;
-  banner = { text: `월드 ${wd.id} · ${wd.name}`, sub: wd.toTheEnd ? '세 왕이 다시 일어선다 · 모두 쓰러뜨려라' : '8분에 나오는 최종 보스를 쓰러뜨려라', color: wd.id === 4 ? '#ffd98a' : wd.id === 3 ? '#bff4ff' : wd.id === 2 ? '#ffb070' : '#ffe46a', t: 2.4 };
+  banner = { text: wd.id === EVENT_WORLD ? wd.name : `월드 ${wd.id} · ${wd.name}`, sub: wd.id === EVENT_WORLD ? '선물, 종, 거목 · 세 보스를 모두 쓰러뜨려라' : wd.toTheEnd ? '세 왕이 다시 일어선다 · 모두 쓰러뜨려라' : '8분에 나오는 최종 보스를 쓰러뜨려라', color: wd.id === EVENT_WORLD ? '#ffb0a4' : wd.id === 4 ? '#ffd98a' : wd.id === 3 ? '#bff4ff' : wd.id === 2 ? '#ffb070' : '#ffe46a', t: 2.4 };
   touchLayer.classList.toggle('on', isTouch);
   sfx.music(wd.battle);
   sfx.runStart(wd.id);
@@ -418,7 +430,7 @@ function finishRun(r: RunResult) {
   const wd = worldById(r.world);
   const bonus = Math.round((Math.floor(r.time / 10) * 2 + (r.won ? 800 : 0) + r.perfects * 3) * wd.gold);
   let note = '';
-  if (r.won && r.world > save.cleared) {
+  if (r.won && r.world > save.cleared && r.world <= LAST_WORLD) {
     save.cleared = r.world;
     const next = WORLDS.find((w) => w.id === r.world + 1);
     if (next) {
@@ -429,7 +441,14 @@ function finishRun(r: RunResult) {
   save.gold += r.gold + bonus;
   // the kings of the last world leave their relics behind, even when the run is lost afterwards
   const spoils = r.world === LAST_WORLD ? claimRelics(run.bossDone.map((d, i) => d || (r.won && i === run.bossDone.length - 1))) : [];
-  if (spoils.length) sfx.cue('relic_get', 1, 1, 0.5);
+  // the event: candy is kept whatever the end; its world gives one of its three things to whoever opened the way
+  save.xmas.candy += r.candy;
+  let prize: Prize | null = null;
+  if (r.world === EVENT_WORLD && r.won) {
+    if (save.xmas.open) prize = claimPrize();
+    else note = '사탕을 모아 맵을 열면 클리어할 때마다 한정 보상을 받는다';
+  }
+  if (spoils.length || prize) sfx.cue('relic_get', 1, 1, 0.5);
   save.runs++;
   if (r.time > save.best.time) save.best.time = r.time;
   if (r.kills > save.best.kills) save.best.kills = r.kills;
@@ -455,6 +474,7 @@ function finishRun(r: RunResult) {
     bonus,
     note,
     spoils,
+    prize,
     learned,
     restocked,
     leave,
@@ -481,6 +501,8 @@ function finishRun(r: RunResult) {
     sword: save.eq.sword,
     skin: save.eq.skin,
   };
+  // (the event's world has no board of its own)
+  if (r.world === EVENT_WORLD) return;
   if (!cloud.user) ui.rankNote(null, cloud.status === 'out');
   else submitScore(report).then((res) => ui.rankNote(res, false));
 }
@@ -558,6 +580,7 @@ function step(now: number) {
     run.camY = panelSide === 'right' ? 2 : 7;
   }
   if (banner) banner.t -= dt;
+  eventClock();
   if (mode === 'play' && run.tutorial && !tutEnding) {
     const v = run.tutorial.view;
     ui.tutorial(paused ? null : v);
@@ -587,6 +610,24 @@ function step(now: number) {
   }
 }
 
+// ---------------- the event's opening ----------------
+let eventOpen = isOpen(), asked = 0;
+/** it opens on the second, on whatever screen the player happens to be */
+function eventClock() {
+  if (!EVENT_ON || eventOpen) return;
+  // the game server's clock counts, not the device's: ask it again shortly before
+  const left = untilOpen();
+  if (left < 90_000 && !asked) {
+    asked = 1;
+    void syncClock(mpHttp() + '/time');
+  }
+  if (left > 0) return;
+  eventOpen = true;
+  sfx.cue('xmas_open');
+  if (mode === 'play') banner = { text: '메리 크리스마스', sub: '이벤트가 열렸다 · 적들이 사탕을 떨어뜨린다', color: '#ffb0a4', t: 3.6 };
+  ui.eventOpened(mode === 'lobby');
+}
+
 // audio needs a user gesture
 const unlock = () => sfx.init();
 addEventListener('pointerdown', unlock);
@@ -614,7 +655,7 @@ sfx.setVolume(save.sfxVol);
 sfx.setMusicVolume(save.musicVol);
 sfx.setEnabled(save.sound);
 sfx.setMusic(save.music);
-sfx.music('lobby');
+sfx.music(lobbyTune);
 
 document.fonts?.ready.then(() => undefined);
 newDemo();
@@ -649,6 +690,7 @@ addEventListener('parrycube:gift', (e) => {
   setTimeout(unwrap, 600);
 });
 const GUEST_KEY = 'parrycube_guest';
+if (EVENT_ON) void syncClock(mpHttp() + '/time');
 boot = initCloud().finally(() => (settled = true));
 boot.then(() => {
   // first thing on launch for someone who isn't signed in: the welcome with login / sign-up

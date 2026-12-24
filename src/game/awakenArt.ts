@@ -31,7 +31,7 @@ function grader(r: Ramp) {
 }
 
 /** how much longer the barrel got */
-export const AW_BARREL: Record<string, number> = { g_pistol: 2.4, g_revolver: 4, g_lever: 3, g_rifle: 3.4, g_flare: 2, g_shotgun: 2, g_sniper: 4, g_dbarrel: 1, g_laser: 3, g_cannon: 3, g_musket: 3, g_nail: 2, g_harpoon: 1, g_blunder: 5, g_slayer: 4, g_minigun: 2, g_railgun: 4, g_launcher: 3, g_tesla: 2, g_drum: 2, g_dragon: 4, g_nova: 3, g_void: 4, g_leech: 3, g_meteor: 3, g_lord: 11, g_dusk: 4, g_rime: 7, g_origin: 5 };
+export const AW_BARREL: Record<string, number> = { g_pistol: 2.4, g_revolver: 4, g_lever: 3, g_rifle: 3.4, g_flare: 2, g_shotgun: 2, g_sniper: 4, g_dbarrel: 1, g_laser: 3, g_cannon: 3, g_musket: 3, g_nail: 2, g_harpoon: 1, g_blunder: 5, g_slayer: 4, g_minigun: 2, g_railgun: 4, g_launcher: 3, g_tesla: 2, g_drum: 2, g_dragon: 4, g_nova: 3, g_void: 4, g_leech: 3, g_meteor: 3, g_lord: 11, g_dusk: 4, g_rime: 7, g_origin: 5, g_xmas: 4 };
 
 export function drawGunOf(x: Xf, def: GunDef, p: GunPose, time: number) {
   const aw = def.awake;
@@ -498,6 +498,25 @@ export function drawGunOf(x: Xf, def: GunDef, p: GunPose, time: number) {
       x.glow(9, -3.1, 11, aw.c, 0.24 + p.heat * 0.2);
       break;
     }
+    case 'g_xmas': {
+      // longer mouth with a bell hung under it, sled runners beneath, a star on the lid
+      x.q(21, -6, 4.4, 4.8, d);
+      x.q(21, -5.6, 4, 4, m);
+      x.q(21, -5.6, 4, 1.2, l);
+      x.q(24.6, -7.6, 1.8, 8, l);
+      x.q(24.6, -7.6, 1.8, 1.6, s);
+      x.q(9, 1.4, 13, 1.2, l);
+      x.q(21.6, -0.4, 1.2, 2.6, l);
+      x.q(10.6, -1.2, 1, 2.8, m);
+      x.q(17, -1.2, 1, 2.8, m);
+      for (const a of [0, 1, 2, 3]) {
+        const b = (a * Math.PI) / 2 + time * 1.5;
+        x.tri(3.7 + Math.cos(b) * 5, -11 + Math.sin(b) * 5, 3.7 + Math.cos(b + 1.57) * 1.5, -11 + Math.sin(b + 1.57) * 1.5, 3.7 - Math.cos(b + 1.57) * 1.5, -11 - Math.sin(b + 1.57) * 1.5, s);
+      }
+      x.glow(3.7, -11, 9, aw.c, 0.25 + 0.15 * beat);
+      x.glow(25, -3.6, 8, aw.c, 0.16);
+      break;
+    }
     case 'g_origin': {
       // the row over the receiver fills cell by cell, flashes and is wiped
       const f = (time * 1.3) % 1.5, cell = (u: number, v: number, c: number) => {
@@ -888,6 +907,22 @@ export function drawSwordOf(x: Xf, def: SwordDef, time: number, sheathed = false
       x.tri(33, -1.4, 33, 1.4, 43, 0, 0xffffff);
       x.glow(24, 0, 13, aw.c, 0.3 + 0.12 * beat);
       break;
+    case 's_xmas': {
+      // a clock face for a guard, its hands turning; the blade grows a second edge of light
+      x.disc(0.6, 0, 5.2, d);
+      x.disc(0.6, 0, 4.4, l);
+      x.disc(0.6, 0, 3.6, s);
+      const h = time * 0.9, q = time * 5;
+      x.tri(0.6 + Math.cos(h) * 2.4, Math.sin(h) * 2.4, 0.6 - Math.sin(h) * 0.7, Math.cos(h) * 0.7, 0.6 + Math.sin(h) * 0.7, -Math.cos(h) * 0.7, m);
+      x.tri(0.6 + Math.cos(q) * 3.4, Math.sin(q) * 3.4, 0.6 - Math.sin(q) * 0.5, Math.cos(q) * 0.5, 0.6 + Math.sin(q) * 0.5, -Math.cos(q) * 0.5, d);
+      x.q(7, -3.6, 15, 1.2, l);
+      x.q(10, 2.4, 13, 1.2, l);
+      x.q(22.8, -2.6, 5, 5.2, m);
+      x.q(23.2, -2.2, 4.4, 4.4, s);
+      x.tri(27.8, -2.6, 27.8, 2.6, 34, 0, s);
+      x.glow(18, 0, 13, aw.c, 0.16 + 0.08 * beat);
+      break;
+    }
     case 's_origin': {
       // the three seals are set in the guard; the blade runs on past its last cell
       const on = Math.floor(time * 2) % 4;

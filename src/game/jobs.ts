@@ -21,6 +21,7 @@ import { ADV_SKILLS, husk } from './advSkills';
 import { midas, verdict } from './advSkills2';
 import { fang, undone } from './advSkills4';
 import { collapse, wisps } from './advSkills5';
+import { YULE_BASE, boon } from './yuleJob';
 import { AIMS, type AimSpec, type Mark, along, bestSpot, bestWay, marks, watch } from './aim';
 
 export interface Ent {
@@ -116,6 +117,8 @@ export class JobCtl {
   /** seconds until each skill is ready */
   cds: [number, number] = [0, 0];
   puppet = false;
+  /** courier: presents lying about */
+  boons = 0;
   /** necromancer: gathered souls */
   souls = 0;
   /** the reaper carries more of them */
@@ -198,6 +201,7 @@ export class JobCtl {
       case 'j_alchemist': return adv === 2 && (e.elite || e.boss) ? dmg * 1.25 : dmg;
       case 'j_necro': return dmg * (1 + this.souls * 0.015);
       case 'j_star': return dmg * (adv === 1 ? 1.2 : 1.15);
+      case 'j_xmas': return dmg * (adv ? 1.18 : 1.12);
       case 'j_chrono': return adv === 2 && this.rallyT > 0 ? dmg * (1 + 0.04 * this.rally) : dmg;
       case 'j_blood':
         if (adv === 1) return this.p.hp >= this.run.mods.maxHp * 0.9 ? dmg * 1.15 : dmg;
@@ -244,6 +248,7 @@ export class JobCtl {
     if (e.type === 'dummy') return;
     const adv = this.def.adv;
     if (id === 'j_berserker' && adv === 1 && Math.random() < 0.15) this.pillar(e.x, e.y);
+    if (id === 'j_xmas' && this.boons < 6 && Math.random() < (adv ? 0.17 : 0.12)) boon(this, e.x, e.y, !!adv);
     if (id === 'j_merc' && ++this.count >= (adv === 1 ? 8 : 10)) {
       this.count = 0;
       if (adv === 1) {
@@ -803,6 +808,7 @@ export class JobCtl {
       case 'j_chrono': return i ? this.rewind() : this.stopTime();
       case 'j_blood': return i ? this.bloodMoon() : this.spears(aim);
       case 'j_star': return i ? this.meteors() : this.blackHole();
+      case 'j_xmas': return YULE_BASE[i](this, aim);
     }
   }
 

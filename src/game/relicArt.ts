@@ -157,6 +157,44 @@ export function drawRelicGun(x: Xf, look: string, p: GunPose, time: number): boo
       x.glow(13.4, -3.1, 6, 0x8af0ff, 0.4);
       return true;
     }
+    case 'gift': {
+      // a present for a body, a striped barrel, a gold mouth
+      const RED = 0xd8283c, WHITE = 0xfff4f0, GREEN = 0x2f9a50;
+      x.q(-9, -4.4, 7, 2.6, 0x7a1420); // a short striped stock, bent down at the end
+      for (let i = 0; i < 4; i++) x.q(-8.7 + i * 1.7, -4.1, 0.9, 2, i % 2 ? RED : WHITE);
+      x.q(-10.4, -4.4, 2.6, 5.4, 0x7a1420);
+      x.q(-10.1, -4.1, 2, 1.6, WHITE);
+      x.q(-10.1, -2.5, 2, 1.6, RED);
+      x.q(-10.1, -0.9, 2, 1.6, WHITE);
+      x.q(-1.3, -0.4, 2.5, 4.4, 0x3a1c14); // grip
+      x.q(-1.3, -0.4, 1, 4.4, 0x6a3a28);
+      if (p.mag >= 0) {
+        // the next present waits under the body
+        x.q(3.2, 0 + p.mag, 5.6, 5.2, 0x5a0c18);
+        x.q(3.7, 0.4 + p.mag, 4.6, 4.3, RED);
+        x.q(5.4, 0.4 + p.mag, 1.2, 4.3, GOLD_L);
+        x.q(3.7, 2 + p.mag, 4.6, 1, GOLD_L);
+      }
+      x.q(10, -5.6, 9, 4, 0x7a1420); // barrel
+      for (let i = 0; i < 5; i++) x.q(10.4 + i * 1.7, -5.2, 1.7, 3.2, i % 2 ? RED : WHITE);
+      x.q(10.4, -5.2, 8.6, 0.8, 0xffffff);
+      x.q(18.4, -6.8, 2.8, 6.4, GOLD_D); // mouth
+      x.q(18.8, -6.4, 2, 5.6, GOLD);
+      x.q(18.8, -6.4, 2, 1.2, GOLD_L);
+      const sl = -p.slide * 1.6;
+      x.q(-3.2 + sl, -7.4, 13.6, 7.4, 0x123a20); // the box
+      x.q(-2.7 + sl, -6.9, 12.6, 6.4, GREEN);
+      x.q(-2.7 + sl, -6.9, 12.6, 1.6, 0x5ac87a);
+      x.q(-2.7 + sl, -5.3, 12.6, 0.6, 0x1c6a38);
+      x.q(2.6 + sl, -6.9, 2.2, 6.4, RED); // ribbon
+      x.q(2.6 + sl, -6.9, 0.7, 6.4, 0xff7a7a);
+      x.q(-2.7 + sl, -3.9, 12.6, 1.6, RED);
+      x.tri(3.7 + sl, -7.2, -0.6 + sl, -10.4, -0.8 + sl, -7, RED); // bow
+      x.tri(3.7 + sl, -7.2, 8 + sl, -10.4, 8.2 + sl, -7, 0xff5a5a);
+      x.q(2.7 + sl, -8.6, 2, 2, 0xa81c2c);
+      if (Math.sin(time * 5) > 0) x.glow(20, -3.6, 5, 0xffd86a, 0.25);
+      return true;
+    }
     case 'origin': {
       const cell = (u: number, v: number, c: number) => {
         x.q(u, v, 3.3, 3.3, GOLD_D);
@@ -306,6 +344,32 @@ export function drawRelicSword(x: Xf, look: string, color: number, time: number,
       x.tri(23.4, -1.9, 23.4, 1.9, 35, 0, lo);
       x.tri(23.4, -1.9, 23.4, 0, 35, 0, 0xffffff);
       x.glow(28, 0, 9, 0x8af0ff, 0.3);
+      return true;
+    }
+    case 'carolblade': {
+      const RED = 0xd8283c, WHITE = 0xfff8f4;
+      x.q(-5.8, -1.3, 5.8, 2.6, 0x123a20);
+      for (let i = 0; i < 3; i++) x.q(-5.2 + i * 1.8, -1.3, 0.8, 2.6, 0x2f9a50);
+      x.q(-7.4, -1.7, 2, 3.4, GOLD); // a bell at the end of the hilt
+      x.q(-8.4, -2.3, 1.2, 4.6, GOLD_L);
+      x.q(-9.3, -0.7, 1, 1.4, GOLD_D);
+      x.tri(-0.8, 0, 1.8, 0, 0.2, -6, 0x1c6a38); // two holly leaves for a guard
+      x.tri(-0.8, 0, 1.8, 0, 0.2, 6, 0x1c6a38);
+      x.tri(0, 0, 1.8, 0, 0.6, -4.8, 0x4ac06a);
+      x.tri(0, 0, 1.8, 0, 0.6, 4.8, 0x2f9a50);
+      x.disc(0.6, 0, 1.5, RED);
+      x.q(1.8, -2.1, 21.4, 4.2, 0x6a1220);
+      // the stripes slant, and creep toward the point
+      const W = 3.4, o = (time * 3) % (W * 2);
+      for (let i = -1; i < 7; i++) {
+        const u = 2.2 + i * W + (o % W), on = (i + (o >= W ? 1 : 0)) & 1, a = Math.max(2.2, u), b = Math.min(22.8, u + W);
+        if (b > a) x.q(a, -1.6, b - a, 1.6, on ? RED : WHITE);
+        const a2 = Math.max(2.2, u - 1), b2 = Math.min(22.8, u + W - 1);
+        if (b2 > a2) x.q(a2, 0, b2 - a2, 1.6, on ? 0xb01c30 : 0xe8d0cc);
+      }
+      x.q(2.2, -1.6, 20.6, 0.6, 0xffffff);
+      x.tri(22.8, -2.1, 22.8, 2.1, 27.4, 0, WHITE);
+      if (!sheathed) x.glow(14, 0, 9, 0xffb090, 0.12);
       return true;
     }
     case 'originblade': {

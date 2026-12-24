@@ -13,10 +13,10 @@ export class Room {
   private socks: (WebSocket | null)[] = Array.from({ length: MAX_PLAYERS }, () => null);
   private timer: ReturnType<typeof setInterval> | null = null;
 
-  constructor(_state: DurableObjectState, _env: unknown) {}
+  constructor(_state: DurableObjectState, private env: { CLOCK_SKEW?: string }) {}
 
   private ensure(code: string, colo: string) {
-    if (!this.core) this.core = new RoomCore(code, () => Date.now(), (seat, msg) => this.deliver(seat, msg), colo);
+    if (!this.core) this.core = new RoomCore(code, () => Date.now(), (seat, msg) => this.deliver(seat, msg), colo, () => Date.now() + (Number(this.env.CLOCK_SKEW) || 0));
     this.core.colo = colo;
     return this.core;
   }

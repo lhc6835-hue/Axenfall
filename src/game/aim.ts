@@ -80,6 +80,8 @@ export const AIMS: Record<string, [AimSpec, AimSpec]> = {
   j_blood: [way(fan(108, 0.72), 0.15), self],
   'j_blood.1': [spot(175, 48, 0.5), self],
   'j_blood.2': [way(lane(4, 185, 28), 0.25, 1), spot(155, 78, 0.7)],
+  j_xmas: [spot(150, 62, 0.6), way(lane(0, 215, 34), 0.3, 0.4)],
+  'j_xmas.1': [spot(150, 80, 0.6), self],
   j_star: [spot(150, 78, 0.35), self],
   'j_star.1': [self, way(lane(0, 235, 28), 1.1)],
   'j_star.2': [spot(165, 60, 0.35, [84, 40]), spot(150, 96, 0.4)],

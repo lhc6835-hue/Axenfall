@@ -1262,6 +1262,13 @@ const MOVES_LOOK: Partial<Record<SwordLook, Move[]>> = {
     { m: 'arc', dir: 'down', span: 4.4, bias: 0.5, cock: 0.5, rIn: 5, rOut: 13, bulge: 4, ts: 1.5, dmg: 1.75, lunge: 2.8, fin: true },
   ],
   // a line drawn down, a line drawn across, a line drawn up; then the whole page is turned
+  // one bar of a carol: down, up, a turn, and the bell
+  carolblade: [
+    { m: 'arc', dir: 'down', span: 3.1, bias: 0.4, cock: 0.35, rIn: 5, rOut: 12, bulge: 3, lunge: 0.8 },
+    { m: 'arc', dir: 'up', span: 3.3, bias: 0.3, rIn: 5, rOut: 12, bulge: 3, lunge: 0.6, tw: 0.7 },
+    { m: 'arc', dir: 'alt', span: S * 2 + 0.5, rIn: 5, rOut: 8, bulge: 3, body: true, lunge: 0.7, ts: 1.5 },
+    { m: 'arc', dir: 'down', ...WHIRL, cock: 0.3, rIn: 6, rOut: 13, ts: 3, dmg: 1.4, pre: 0.2, body: true, lunge: 1.6, slam: true, fin: true },
+  ],
   originblade: [
     { m: 'arc', dir: 'down', span: 3.0, bias: 0.4, cock: 0.35, rIn: 5, rOut: 12, bulge: 2, lunge: 0.7 },
     { m: 'arc', dir: 'alt', span: 3.2, bias: 0.1, rIn: 6, rOut: 12, bulge: 3, tw: 0.7 },
@@ -1357,7 +1364,7 @@ const LEAN: Record<SwordKind, number> = {
 };
 /** where the hand sits on the weapon (local x) */
 const GRIP: Record<SwordLook, number> = {
-  mace: -3.5, fang: -2.5, thunder: 0, lordblade: -3.5, duskblade: -3.5, rimespear: 0, originblade: -2.8,
+  mace: -3.5, fang: -2.5, thunder: 0, lordblade: -3.5, duskblade: -3.5, rimespear: 0, originblade: -2.8, carolblade: -2.8,
   tanto: -2.5, gladius: -2.5, axe: -3.5, halberd: 0, hammer: -3, flamberge: -3, chainsword: -2.5, glaive: -2, voidblade: -3, starblade: -2,
   dagger: -2.5, longsword: -2.5, rapier: -2.5, katana: -3, greatsword: -3, scythe: -2,
   saber: -2.5, cleaver: -2.5, katar: -1, spear: 0, nodachi: -4, twinblade: 0, whip: -2.5, plasma: -2,
@@ -1392,7 +1399,7 @@ const PULL_T = 0.14;
 const SHEATH_T = 0.34;
 
 /** looks that eject nothing when cycled or reloaded */
-const NO_BRASS: Partial<Record<GunLook, true>> = { crossbow: true, harpoon: true, tesla: true, nailgun: true, nova: true, flare: true, leech: true, meteor: true, lord: true, dusk: true, rime: true, origin: true, hyeon: true };
+const NO_BRASS: Partial<Record<GunLook, true>> = { crossbow: true, harpoon: true, tesla: true, nailgun: true, nova: true, flare: true, leech: true, meteor: true, lord: true, dusk: true, rime: true, origin: true, hyeon: true, gift: true };
 
 const HEAVY: Partial<Record<SwordKind, true>> = { greatsword: true, scythe: true, cleaver: true, nodachi: true };
 /** how much a weapon weighs, 0..1: a heavy one gathers speed late, leans the body more and leaves a longer smear */
@@ -1909,7 +1916,7 @@ export class SwordCtl {
           if (this.run.player && !this.puppet) this.run.player.swingFeel(this.aim, this.side, !!HEAVY[k], !!mv.fin);
           if (def.awake) this.run.awake.cut(this, px, py, this.aim, this.side, this.dmg() * (mv.dmg ?? 1), !!mv.fin);
           const wk = def.waveKind;
-          if (def.wave && wk && wk !== 'rift' && wk !== 'stars') this.run.arms.cut(wk, px, py, this.aim, this.dmg() * def.wave * (mv.dmg ?? 1), def.color, this.puppet);
+          if (def.wave && wk && wk !== 'rift' && wk !== 'stars') this.run.arms.cut(wk, px, py, this.aim, this.dmg() * def.wave * (mv.dmg ?? 1), def.color, this.puppet, this);
           else if (def.wave && !this.puppet) {
             const wd = this.dmg() * def.wave * (mv.dmg ?? 1);
             if (def.waveKind === 'rift') this.run.rift(px, py, this.aim, wd, def.color);

@@ -1,7 +1,7 @@
 // One matchmaker for everyone (idFromName("main")): gathers waiting sockets that asked for the same world.
 // Two are enough to play, so once a second one arrives the group waits a little longer for a third and a
 // fourth, then all of them get the same fresh room code and are let go.
-import { newCode } from '../../src/net/coop/room';
+import { newCode, worldOf } from '../../src/net/coop/room';
 import { MAX_PLAYERS } from '../../src/net/coop/protocol';
 
 /** how long two or three wait for more */
@@ -18,7 +18,7 @@ export class Matchmaker {
   /** by world: when its group leaves, and the timer that sends it off */
   private leaving = new Map<number, { at: number; timer: ReturnType<typeof setTimeout> }>();
 
-  constructor(_state: DurableObjectState, _env: unknown) {}
+  constructor(_state: DurableObjectState, private env: { CLOCK_SKEW?: string }) {}
 
   private group(world: number) {
     return this.queue.filter((w) => w.world === world && w.ws.readyState === 1);
@@ -68,7 +68,7 @@ export class Matchmaker {
 
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
-    const world = Math.max(1, Math.min(4, Number(url.searchParams.get('world')) || 1));
+    const world = worldOf(Number(url.searchParams.get('world')), Date.now() + (Number(this.env.CLOCK_SKEW) || 0));
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
     server.accept();

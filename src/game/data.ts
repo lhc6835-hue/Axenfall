@@ -43,7 +43,7 @@ export type GunKind =
 export type GunLook =
   | GunKind
   | 'mpistol' | 'flare' | 'nailgun' | 'crossbow' | 'harpoon' | 'blunder' | 'tesla' | 'drum' | 'dragon' | 'nova' | 'void'
-  | 'slayer' | 'leech' | 'meteor' | 'lord' | 'dusk' | 'rime' | 'origin' | 'hyeon';
+  | 'slayer' | 'leech' | 'meteor' | 'lord' | 'dusk' | 'rime' | 'origin' | 'hyeon' | 'gift';
 
 export interface GunDef extends Edge {
   id: string;
@@ -249,6 +249,12 @@ export const GUNS: GunDef[] = [
     desc: '황금 조각을 쏜다. 적의 몸에 네 조각이 맞물리면 한꺼번에 무너져 내린다.', hold: '두 손 · 조각 맞물림',
     dmg: 38, rate: 4.6, mag: 28, reload: 1.45, range: 360, spread: 0.03, pellets: 1, pierce: 0, crit: 0.18, knock: 60, stop: 0.03, shake: 2.4, tracer: 0xffd86a,
   },
+  // ---- the Christmas event's own, given for clearing its world
+  {
+    id: 'g_xmas', kind: 'cannon', look: 'gift', name: '성야의 선물포', rarity: 'limited', price: 0, boss: 1.5,
+    desc: '포장한 선물을 쏜다. 적에게 닿으면 상자가 열리며 오색 별이 튀어나와 가까운 적을 찾아간다.', hold: '한 손 · 선물 폭발 · 별 다섯 개 추적',
+    dmg: 60, rate: 2.1, mag: 10, reload: 1.3, range: 300, spread: 0.02, pellets: 1, pierce: 0, crit: 0.18, knock: 170, stop: 0.05, shake: 4.5, tracer: 0xff6a5a,
+  },
   // ---- given by hand, one name at a time
   {
     id: 'g_hyeon', kind: 'smg', look: 'hyeon', name: '현성현성건', rarity: 'admin', price: 0, boss: 1.5,
@@ -265,7 +271,7 @@ export type SwordKind =
 export type SwordLook =
   | SwordKind
   | 'tanto' | 'gladius' | 'axe' | 'halberd' | 'hammer' | 'flamberge' | 'chainsword' | 'glaive' | 'voidblade' | 'starblade'
-  | 'mace' | 'fang' | 'thunder' | 'lordblade' | 'duskblade' | 'rimespear' | 'originblade';
+  | 'mace' | 'fang' | 'thunder' | 'lordblade' | 'duskblade' | 'rimespear' | 'originblade' | 'carolblade';
 
 export interface SwordDef extends Edge {
   /** extra stance a parry with this blade breaks off a risen king */
@@ -278,7 +284,7 @@ export interface SwordDef extends Edge {
   /** each cut also lets loose something for this share of the blade's damage */
   wave?: number;
   /** what it lets loose: a delayed rift that splits the space ahead, or homing star shards */
-  waveKind?: 'rift' | 'stars' | 'bolt' | 'blocks' | 'moons' | 'spikes' | 'line';
+  waveKind?: 'rift' | 'stars' | 'bolt' | 'blocks' | 'moons' | 'spikes' | 'line' | 'notes';
   name: string;
   rarity: Rarity;
   price: number;
@@ -460,6 +466,11 @@ export const SWORDS: SwordDef[] = [
     desc: '벤 방향으로 빛의 칸이 열 개 채워지고, 줄이 완성되는 순간 그 줄의 모든 것이 지워진다.', hold: '한 손 · 줄 지우기 · 자세 파괴',
     dmg: 62, reach: 36, arc: 2.6, windup: 0.04, swing: 0.08, hold_: 0.03, recover: 0.16, cooldown: 0.42, parry: 0.3, knock: 130, stop: 0.055, color: 0xffe08a,
   },
+  {
+    id: 's_xmas', kind: 'longsword', look: 'carolblade', name: '캐럴 블레이드', rarity: 'limited', price: 0, boss: 1.5, poise: 1, mend: 4, wave: 0.7, waveKind: 'notes',
+    desc: '벨 때마다 캐럴 한 음이 울려 소리의 물결이 앞으로 퍼진다. 네 번째 음은 종소리가 되어 사방을 때린다.', hold: '한 손 · 소리의 물결 · 네 번째는 종소리 · 자세 파괴',
+    dmg: 60, reach: 37, arc: 2.6, windup: 0.04, swing: 0.08, hold_: 0.03, recover: 0.16, cooldown: 0.41, parry: 0.3, knock: 130, stop: 0.05, color: 0xffd8b0,
+  },
 ];
 
 // ---------------- skins ----------------
@@ -624,6 +635,14 @@ export const JOBS: JobDef[] = [
     skills: [
       { name: '블랙홀', icon: '흑', desc: '적을 빨아들인 뒤 초신성으로 폭발한다', cd: 15 },
       { name: '유성우', icon: '유', desc: '유성 16개가 적에게 쏟아진다', cd: 20 },
+    ],
+  },
+  {
+    id: 'j_xmas', name: '성야의 배달부', rarity: 'limited', price: 0, a: 0xff6a5a, b: 0xfff0d8, desc: '오늘 밤 안에 모두에게 하나씩.',
+    trait: { name: '깜짝 선물', desc: '모든 피해 +12%. 처치한 적이 12% 확률로 선물을 남긴다. 주우면 체력 4 회복, 주위에 폭죽이 터진다' },
+    skills: [
+      { name: '선물 보따리', icon: '선', desc: '적 무리 위로 선물 10개가 쏟아지고, 마지막에 거대한 선물이 떨어져 터진다', cd: 11 },
+      { name: '썰매 질주', icon: '썰', desc: '빛의 썰매를 타고 적을 뚫고 달려 양옆으로 날려 버린다 (무적)', cd: 9 },
     ],
   },
 ];
