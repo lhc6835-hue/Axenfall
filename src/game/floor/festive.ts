@@ -493,5 +493,30 @@ function bakePresents(cx: number, cy: number): Chunk {
   return toChunk(px, veins, grain);
 }
 
+// ---------------- all of them, held back ----------------
+/**
+ * A floor is what the fight is seen against. What is bright in it comes down much further than what is dark, so
+ * nothing on the ground is as light as a bullet; the patterns are told apart by hue instead, which is made fuller
+ * for it, and greys lean towards the colour of the place, or they would only look dirty.
+ */
+export function rest(bake: (cx: number, cy: number) => Chunk, level: number, full: number, lean: RGB) {
+  const curve = Float32Array.from({ length: 256 }, (_, y) => level * Math.pow(y / 60, 0.56));
+  return (cx: number, cy: number) => {
+    const c = bake(cx, cy), px = c.px;
+    for (let i = 0; i < px.length; i++) {
+      const p = px[i], a = (p >> 16) & 255, d = (p >> 8) & 255, e = p & 255, y = 0.3 * a + 0.59 * d + 0.11 * e;
+      if (y < 1) continue;
+      const k = curve[y | 0], m = Math.max(a, d, e), grey = 1 - Math.min(1, ((m - Math.min(a, d, e)) / m) * 2.2), q = (v: number, n: number) => Math.min(255, k * Math.max(0, 1 + (v / y - 1) * full) * (1 + (lean[n] - 1) * grey));
+      px[i] = pack(q(a, 0), q(d, 1), q(e, 2), p >>> 24);
+    }
+    return c;
+  };
+}
+
 /** by world id */
-export const festive: Record<number, (cx: number, cy: number) => Chunk> = { 1: bakeNave, 2: bakeOven, 3: bakeRink, 4: bakePresents };
+export const festive: Record<number, (cx: number, cy: number) => Chunk> = {
+  1: rest(bakeNave, 32, 1.22, [1.04, 0.94, 1.3]),
+  2: rest(bakeOven, 35, 1.18, [1.38, 0.88, 0.78]),
+  3: rest(bakeRink, 33, 1.12, [0.78, 1.06, 1.26]),
+  4: rest(bakePresents, 34, 1.2, [1.16, 0.93, 1.06]),
+};

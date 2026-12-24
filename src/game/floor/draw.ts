@@ -17,7 +17,7 @@ const asked = new Set<number>();
 const keyOf = (world: number, cx: number, cy: number) => ((cx + 32768) * 65536 + (cy + 32768)) * 16 + world;
 /** bare ground, shown for the moment before a square is ready */
 const bare = (c: number): Chunk => ({ px: new Uint32Array(S * S).fill(c >>> 0), vein: new Uint16Array(0), phase: new Float32Array(0), grain: [] });
-const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x2c3650), 9: bare(0x2a1c2a), 10: bare(0x4a2c1c), 11: bare((150 << 24) | 0x0c3034), 12: bare(0x2a1826) };
+const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f) };
 
 function keep(k: number, c: Chunk) {
   asked.delete(k);
@@ -102,27 +102,36 @@ const wrap = (v: number, m: number) => ((v % m) + m) % m;
 
 // ---------------- what the event adds to every floor ----------------
 const LAMPS = [0xff4a4a, 0xffd04a, 0x5ae07a, 0x5ab8ff, 0xff8ad8];
-/** the string of coloured lamps, blinking in turn; `sunk`: seen through ice; `one`: all of one colour */
-function drawLamps(g: Gfx, world: number, clock: number, sunk = false, one = 0) {
+/** the string of coloured lamps, blinking in turn; `sunk`: seen through ice */
+function drawLamps(g: Gfx, world: number, clock: number, sunk = false) {
   squares(g, world, (c) => {
     const l = c.lamps;
     if (!l) return;
     for (let q = 0; q < l.length; q += 3) {
       const x = l[q], y = l[q + 1], n = l[q + 2], sx = x + g.ox, sy = y + g.oy;
       if (sx < -6 || sy < -6 || sx > g.w + 6 || sy > g.h + 6) continue;
-      const on = (Math.floor(clock * 1.3) + n) % 4 !== 0, lamp = one || LAMPS[n % 5];
+      const on = (Math.floor(clock * 1.3) + n) % 4 !== 0, lamp = LAMPS[n % 5];
       if (sunk) {
-        if (on) g.glow(x + 0.5, y + 0.5, 9, lamp, 0.26);
-        g.rectBlend(x, y, 2, 2, on ? lamp : 0x1c3040, on ? 0.62 : 0.5);
+        if (on) g.glow(x + 0.5, y + 0.5, 16, lamp, 0.17);
+        g.rectBlend(x, y, 2, 2, on ? lamp : 0x1c3040, on ? 0.5 : 0.5);
         continue;
       }
-      g.px(x, y, on ? 0xffffff : 0x40404c);
-      g.px(x + 1, y, on ? lamp : 0x30303a);
-      g.px(x, y + 1, on ? lamp : 0x30303a);
-      g.px(x + 1, y + 1, on ? lamp : 0x24242c);
-      if (on) g.glow(x + 1, y + 1, 7, lamp, one ? 0.17 : 0.24);
+      // small points in wide pools of their colour: a sharp bright dot would pass for a bullet
+      g.rectBlend(x, y, 2, 2, on ? lamp : 0x24242c, on ? 0.6 : 0.7);
+      if (on) g.glow(x + 1, y + 1, 17, lamp, 0.15);
     }
   });
+}
+/** the light of a room at Christmas: wide, faint, slowly breathing pools, too soft to have an edge */
+const CANDLES: Record<number, number[]> = { 1: [0xffa050, 0xff7a60, 0xffb860], 2: [0xffa040, 0xff8a50, 0xffc070], 3: [0x50ffc0, 0x60b0ff, 0xff8a90], 4: [0xffb050, 0xff7080, 0xffc880], 5: [0xffb060, 0xff9a60, 0x80b8ff] };
+function drawCandles(g: Gfx, world: number, clock: number) {
+  const C = 170, R = 105, hue = CANDLES[world];
+  for (let j = Math.floor((-g.oy - R) / C); j <= Math.floor((g.h - g.oy + R) / C); j++)
+    for (let i = Math.floor((-g.ox - R) / C); i <= Math.floor((g.w - g.ox + R) / C); i++) {
+      const q = rnd(i, j, 700);
+      if (q > 0.72) continue;
+      g.glow((i + 0.2 + rnd(i, j, 701) * 0.6) * C, (j + 0.2 + rnd(i, j, 702) * 0.6) * C, R * (0.75 + q * 0.35), hue[Math.floor(q * 97) % 3], 0.17 + 0.025 * Math.sin(clock * (0.7 + q) + q * 40));
+    }
 }
 /** a light fall of snow over the worlds that have none of their own; `melt`: it does not last down to the ground */
 function drawFlurry(g: Gfx, clock: number, n: number, a: number, b: number, melt = false) {
@@ -133,10 +142,10 @@ function drawFlurry(g: Gfx, clock: number, n: number, a: number, b: number, melt
     const fall = clock * 0.22 + rnd(i, 8, 60), k = melt ? Math.min(1, (1 - (fall % 1)) * 1.8) : 1;
     const y = wrap(rnd(i, 7, 60) * H + t + g.oy * par, H) - 20 - g.oy;
     if (near) {
-      g.blend(x, y, a, 0.72 * k);
-      g.blend(x + 1, y, b, 0.4 * k);
-      g.blend(x, y + 1, b, 0.4 * k);
-    } else g.blend(x, y, i % 2 ? a : b, 0.5 * k);
+      g.blend(x, y, a, 0.42 * k);
+      g.blend(x + 1, y, b, 0.24 * k);
+      g.blend(x, y + 1, b, 0.24 * k);
+    } else g.blend(x, y, i % 2 ? a : b, 0.32 * k);
   }
 }
 
@@ -184,7 +193,7 @@ let melt: Uint8Array | null = null;
 /** the colour of metal, and of caramel, by temperature */
 const HOTS = [
   [[0, 34, 12, 12], [60, 84, 20, 12], [120, 158, 42, 12], [180, 222, 92, 22], [225, 250, 158, 52], [255, 255, 208, 112]],
-  [[0, 40, 18, 6], [60, 92, 46, 8], [120, 164, 92, 14], [180, 226, 148, 34], [225, 252, 204, 92], [255, 255, 238, 176]],
+  [[0, 34, 13, 8], [60, 62, 25, 9], [120, 98, 42, 11], [180, 138, 68, 16], [225, 172, 98, 30], [255, 196, 128, 56]],
 ].map((stops) =>
   Uint32Array.from({ length: 256 }, (_, i) => {
     let q = 1;
@@ -209,7 +218,7 @@ function drawForge(g: Gfx, clock: number) {
           const f = tex[r1 + ((x + ax1) & M)] + tex[r2 + ((x + ax2) & M)], t = ((gl - MOLTEN) * (108 + f * 0.36)) >> 8;
           col[i] = HOT[t > 255 ? 255 : t];
           if (t > 90) {
-            const k = (t - 90) * 0.0011;
+            const k = (t - 90) * (yule ? 0.0005 : 0.0011);
             L[i * 3] += k;
             L[i * 3 + 1] += k * (yule ? 0.62 : 0.4);
             L[i * 3 + 2] += k * (yule ? 0.2 : 0.1);
@@ -434,10 +443,16 @@ export function drawGround(g: Gfx, world: number, clock: number, festive: boolea
   yule = +festive;
   if (world === 4) {
     drawThrone(g, clock, mood);
+    if (yule) drawCandles(g, 4, clock);
     return;
   }
-  if (world === 5) return drawSquare(g, clock);
+  if (world === 5) {
+    drawSquare(g, clock);
+    drawCandles(g, 5, clock);
+    return;
+  }
   (world === 2 ? drawForge : world === 3 ? drawIce : drawStone)(g, clock);
+  if (yule) drawCandles(g, world, clock);
   if (yule && world !== 2) drawLamps(g, world, clock, world === 3);
 }
 /** what floats in the air just above it */
