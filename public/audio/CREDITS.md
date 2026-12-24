@@ -27,9 +27,13 @@ All clips were trimmed, normalised and re-encoded to MP3 for this game.
   also one layer inside `cut_long*`, `cut_heavy*`, `cut_void*`, `cut_star*`, `j_ninja_iai` and `buy_rare`.
 
 ### Christmas event music
-All CC0 1.0 / public domain, trimmed, joined and levelled for this game:
+- `battle_carol` — "Deck the Halls", "We Wish You a Merry Christmas", "God Rest Ye Merry, Gentlemen" and "Joy to the World"
+  (traditional, public domain), arranged for this game by `tools/music/yule.py` and played with the **Fluid R3 GM** soundfont
+  by Frank Wen and contributors (MIT licence).
+
+The others are CC0 1.0 / public domain, trimmed, joined and levelled for this game:
 - `lobby_town` — TRG Banks, "Christmas Town".
-- `battle_yule` — FreePD, "We Wish You a Merry Christmas", into FreePD, "Deck the Halls". `boss8` — Loyalty Freak Music, "Destroy capitalism for christmas".
+- `boss8` — Loyalty Freak Music, "Destroy capitalism for christmas".
 - `boss9` — FreePD, "Silent Night (Unholy Night)". `boss10` — Loyalty Freak Music, "Carol of the Internet".
 
 ### Mixed for this game

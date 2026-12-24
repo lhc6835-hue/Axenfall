@@ -15,7 +15,7 @@ const FILES = [
 /** more than this at once is noise, not sound */
 const VOICES = 22;
 
-export type Track = 'lobby' | 'lobby_town' | 'battle_yule' | 'boss8' | 'boss9' | 'boss10' | 'battle' | 'boss1' | 'boss2' | 'battle2' | 'boss3' | 'boss4' | 'battle3' | 'boss5' | 'boss6' | 'battle4' | 'boss7';
+export type Track = 'lobby' | 'lobby_town' | 'battle_carol' | 'boss8' | 'boss9' | 'boss10' | 'battle' | 'boss1' | 'boss2' | 'battle2' | 'boss3' | 'boss4' | 'battle3' | 'boss5' | 'boss6' | 'battle4' | 'boss7';
 
 interface PlayOpts {
   vol?: number;
