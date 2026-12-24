@@ -33,7 +33,11 @@ All clips were trimmed, normalised and re-encoded to MP3 for this game.
 - `carol_nave` — "Ding Dong Merrily on High", "O Come, O Come, Emmanuel", "Angels We Have Heard on High".
   `carol_oven` — "Good King Wenceslas", "We Three Kings", "Jolly Old Saint Nicholas".
   `carol_rink` — "Carol of the Bells" (Mykola Leontovych, 1914), "What Child Is This".
-  `carol_throne` — "O Come, All Ye Faithful", "Hark! The Herald Angels Sing". All public domain, arranged and played the same way.
+  `carol_throne` — "O Come, All Ye Faithful", "Hark! The Herald Angels Sing".
+  Their bosses play carols turned to minor: `carol_warden` ("Deck the Halls", Westminster chimes), `carol_overlord` ("Joy to the World",
+  "God Rest Ye Merry, Gentlemen"), `carol_golem` ("We Wish You a Merry Christmas"), `carol_duelist` ("God Rest Ye", "What Child Is This"),
+  `carol_crystal` ("Ding Dong Merrily", "O Come Emmanuel"), `carol_crown` ("We Three Kings", "What Child Is This", "Carol of the Bells"),
+  `carol_origin` ("O Come Emmanuel", "Carol of the Bells", "God Rest Ye", "Joy to the World"). All public domain, arranged and played the same way.
 - `boss_bell` — "Silent Night" and the Westminster chimes (traditional, public domain), arranged and played the same way.
 
 The others are CC0 1.0 / public domain, trimmed, joined and levelled for this game:

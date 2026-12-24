@@ -1,7 +1,7 @@
 import { Gfx } from './engine/gfx';
 import { Input, isTyping } from './engine/input';
 import { askAgain, cloud, initCloud, submitScore } from './net/cloud';
-import { sfx } from './engine/audio';
+import { sfx, type Track } from './engine/audio';
 import { clamp, hex } from './engine/math';
 import { GUNS, SWORDS, gunById, skinById, swordById, type GunDef, type JobDef, type SkinDef, type Upgrade, type SwordDef } from './game/data';
 import { claimRelics, masteryLv, myJob, persist, restockAfter, save } from './game/save';
@@ -386,7 +386,7 @@ function beginRun(tutorial = false, coop: CoopLink | null = null) {
     run.coop = new CoopDriver(run, coop);
     const wd = run.world;
     banner = { text: wd.id === EVENT_WORLD ? `협동 · ${wd.name}` : `협동 · 월드 ${wd.id}`, sub: wd.id === EVENT_WORLD ? '세 보스를 모두 쓰러뜨려라 · 쓰러진 동료는 곁에서 일으킨다' : wd.toTheEnd ? '세 왕을 넘어 최종 보스까지 · 쓰러진 동료는 곁에서 일으킨다' : '8분에 나오는 최종 보스까지 · 쓰러진 동료는 곁에서 일으킨다', color: '#8ff3ff', t: 2.4 };
-    sfx.music(fightTune(wd));
+    sfx.music(tuneNow(wd.battle));
     sfx.runStart(wd.id);
     return;
   }
@@ -400,7 +400,7 @@ function beginRun(tutorial = false, coop: CoopLink | null = null) {
   const wd = run.world;
   banner = { text: wd.id === EVENT_WORLD ? wd.name : `월드 ${wd.id} · ${wd.name}`, sub: wd.id === EVENT_WORLD ? '선물, 종, 거목 · 세 보스를 모두 쓰러뜨려라' : wd.toTheEnd ? '세 왕이 다시 일어선다 · 모두 쓰러뜨려라' : '8분에 나오는 최종 보스를 쓰러뜨려라', color: wd.id === EVENT_WORLD ? '#ffb0a4' : wd.id === 4 ? '#ffd98a' : wd.id === 3 ? '#bff4ff' : wd.id === 2 ? '#ffb070' : '#ffe46a', t: 2.4 };
   touchLayer.classList.toggle('on', isTouch);
-  sfx.music(fightTune(wd));
+  sfx.music(tuneNow(wd.battle));
   sfx.runStart(wd.id);
 }
 
@@ -589,7 +589,7 @@ function step(now: number) {
   }
   if (mode === 'play' && !run.over && !run.tutorial) {
     const wd = run.world;
-    sfx.music(run.finale?.silent() ? null : run.boss ? bossInfo(wd, run.boss.type).music : fightTune(wd));
+    sfx.music(run.finale?.silent() ? null : tuneNow(run.boss ? bossInfo(wd, run.boss.type).music : wd.battle));
   }
   sfx.update(dt);
 
@@ -614,9 +614,12 @@ function step(now: number) {
 // ---------------- the event's opening ----------------
 let eventOpen = isOpen(), asked = 0;
 /** it opens on the second, on whatever screen the player happens to be */
-/** worlds 1-4 have carols of their own while the event is on */
-const CAROLS: Record<number, 'carol_nave' | 'carol_oven' | 'carol_rink' | 'carol_throne'> = { 1: 'carol_nave', 2: 'carol_oven', 3: 'carol_rink', 4: 'carol_throne' };
-const fightTune = (w: Run['world']) => (isOpen() && CAROLS[w.id]) || w.battle;
+/** worlds 1-4 and their bosses have carols of their own while the event is on */
+const CAROLS: Partial<Record<Track, Track>> = {
+  battle: 'carol_nave', battle2: 'carol_oven', battle3: 'carol_rink', battle4: 'carol_throne',
+  boss1: 'carol_warden', boss2: 'carol_overlord', boss3: 'carol_golem', boss4: 'carol_duelist', boss5: 'carol_crystal', boss6: 'carol_crown', boss7: 'carol_origin',
+};
+const tuneNow = (t: Track) => (isOpen() && CAROLS[t]) || t;
 
 function eventClock() {
   // (the tester's account has signed out: back to waiting for the hour)

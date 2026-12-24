@@ -7,8 +7,13 @@
     oven       world 2, a march with hammers: Good King Wenceslas, We Three Kings, Jolly Old Saint Nicholas
     rink       world 3, bells like ice: Carol of the Bells (Leontovych, 1914), What Child Is This
     throne     world 4: O Come All Ye Faithful and Hark! The Herald Angels Sing, first in minor, then in all their light
+    the bosses of worlds 1-4: carols turned to minor
+      warden (Deck the Halls, Westminster chimes)      overlord (Joy to the World, God Rest Ye)
+      golem (We Wish You a Merry Christmas)            duelist (God Rest Ye, What Child Is This)
+      crystal (Ding Dong Merrily, O Come Emmanuel)     crown (We Three Kings, What Child Is This, Carol of the Bells)
+      origin (O Come Emmanuel, Carol of the Bells, God Rest Ye, and Joy to the World in major)
 
-    python3 tools/music/yule.py battle|midnight|nave|oven|rink|throne OUT.wav        needs: mido, numpy, fluidsynth, FluidR3_GM.sf2 (MIT, Frank Wen)
+    python3 tools/music/yule.py battle|midnight|nave|oven|rink|throne|<boss> OUT.wav        needs: mido, numpy, fluidsynth, FluidR3_GM.sf2 (MIT, Frank Wen)
 
 Every section is a melody plus one chord per beat; the players below build their own parts from those two.
 Each group of players is rendered apart and then mixed, so that the tune always stays on top.
@@ -145,7 +150,32 @@ E5:1.5 E5:.5 E5 D5 | C5 B4 C5:2 | A4 B4:.5 C5:.5 D5:1.5 G4:.5 | G4 A4 G4:2'''),
 G*4 | C G G D | G*4 | C G G D | C*3 G | Am Em Am*2 | D G*3 | C D G*2 | C*3 G | Am Em Am*2 | D G*3 | C D G*2'''))
 DUSK = (tune('G4:2 F4:2 | Eb4:2 D4:2'), chords('Eb*2 F*2 | Cm*2 D*2'))
 _L = 'G4:3 | F4:3 | Eb4:3 | D4:3 |'
+def shift(piece, k):
+    mel, ch = piece
+    return [(n if n is None else n + k, d) for n, d in mel], [((q + k) % 12, [(x + k) % 12 for x in pcs]) for q, pcs in ch]
+
+
+# the bosses: everyone's favourites with the light gone out of them
+DECK_M = (tune('''A4:1.5 G4:.5 F4 E4 | D4 E4 F4 D4 | E4:.5 F4:.5 G4:.5 E4:.5 F4:1.5 E4:.5 | D4 C#4 D4:2
+A4:1.5 G4:.5 F4 E4 | D4 E4 F4 D4 | E4:.5 F4:.5 G4:.5 E4:.5 F4:1.5 E4:.5 | D4 C#4 D4:2
+E4:1.5 F4:.5 G4 E4 | F4:1.5 G4:.5 A4 E4 | F4:.5 G4:.5 A4 Bb4:.5 C5:.5 D5 | C5 Bb4 A4:2
+A4:1.5 G4:.5 F4 E4 | D4 E4 F4 D4 | Bb4:.5 Bb4:.5 Bb4:.5 Bb4:.5 A4:1.5 G4:.5 | F4 E4 D4:2'''),
+          chords('''Dm*3 A | Dm*2 Bb Dm | A7*2 Dm*2 | Dm A7 Dm*2 | Dm*3 A | Dm*2 Bb Dm | A7*2 Dm*2 | Dm A7 Dm*2
+A7*4 | Dm*3 A | Dm*2 Gm Dm | F Gm A*2 | Dm*3 A | Dm*2 Bb Dm | Gm*2 Dm*2 | Dm A7 Dm*2'''))
+JOY_M = (tune('''D5:2 C5:1.5 Bb4:.5 | A4:3 G4 | F4:2 E4:2 | D4:3 A4 | Bb4:3 Bb4 | C5:3 C5 | D5:3 D5 | D5 C5 Bb4 A4 | A4:1.5 G4:.5 F4 D5 | D5 C5 Bb4 A4 | A4:1.5 G4:.5 F4 F4
+F4 F4 F4 F4:.5 G4:.5 | A4:3 G4:.5 F4:.5 | E4 E4 E4 E4:.5 F4:.5 | G4:3 F4:.5 E4:.5 | D4 D5:2 Bb4 | A4:1.5 G4:.5 F4 G4 | F4:2 E4:2 | D4:4'''),
+         chords('''Dm*2 F*2 | Dm*3 Gm | Dm*2 A7*2 | Dm*4 | Gm*4 | F*4 | Dm*4 | Dm F Gm Dm | Dm*4 | Dm F Gm Dm | Dm*4
+Dm*4 | Dm*4 | A7*4 | A7*4 | Dm*3 Gm | Dm*3 Gm | Dm*2 A7*2 | Dm*4'''))
+WISH_M = (tune('''G4 G4:.5 A4:.5 G4:.5 F4:.5 | Eb4 Eb4 Eb4 | A4 A4:.5 Bb4:.5 A4:.5 G4:.5 | F#4 D4 D4 | Bb4 Bb4:.5 C5:.5 Bb4:.5 A4:.5 | G4 Eb4 D4:.5 D4:.5 | Eb4 A4 F#4 | G4:2 D4
+G4 G4 G4 | F#4:2 F#4 | G4 F4 Eb4 | D4:2 A4 | Bb4 A4 G4 | D5 D4 D4:.5 D4:.5 | Eb4 A4 F#4 | G4:2 D4'''),
+          chords('''Gm*3 | Cm*3 | D7*3 | D*3 | Bb*3 | Eb*2 Gm | Cm D D7 | Gm*3 | Gm*3 | D*3 | Eb Bb Cm | D*3 | Gm D Gm | Gm*3 | Cm D D7 | Gm*3'''))
+HAMMER = (tune('r:12'), chords('Gm*12'))
+_DM = 'G4 G4 A4:.5 G4:.5 F4:.5 Eb4:.5 | D4:3 D4 | Eb4 G4 G4 F#4 | G4:2 G4:2 |'
+_DMC = 'Gm*2 D Cm | Gm*4 | Cm*2 Gm D | Gm*4 |'
+DING_M = (tune(_DM * 2 + 'D5:1.5 C5:.5 Bb4:.5 C5:.5 D5:.5 Bb4:.5 | C5:1.5 Bb4:.5 A4:.5 Bb4:.5 C5:.5 A4:.5 | Bb4:1.5 A4:.5 G4:.5 A4:.5 Bb4:.5 G4:.5 | A4:1.5 G4:.5 F#4:.5 G4:.5 A4:.5 F#4:.5 | G4:1.5 F4:.5 Eb4:.5 F4:.5 G4:.5 Eb4:.5 | F#4:1.5 E4:.5 D4 D4 | Eb4 G4 G4 F#4 | G4:2 G4:2'),
+          chords(_DMC * 2 + 'Gm*4 | F*4 | Gm*2 Eb*2 | D*4 | Cm*2 Eb*2 | D*4 | Cm*2 Gm D | Gm*4'))
 COUNTER = {'bells': _L * 2 + 'r:24 | r:12 |' + _L, 'bells2': _L * 2 + 'Bb4:3 | G4:3 | Eb4:3 | D4:3 |' * 2 + 'F#4:3 | A4:3 | D4:3 | F#4:3 |' + _L, 'bells3': _L * 2 + 'Bb4:3 | G4:3 | Eb4:3 | D4:3 |' * 2 + 'F#4:3 | A4:3 | D4:3 | F#4:3 |' + _L}
+COUNTER['_bells'] = COUNTER['_bells3'] = COUNTER['bells3']
 
 # name, (melody, chords), beats a bar, tempo at the start and end, how many players: 0 light .. 3 everyone, octave of the tune
 PIECES = {'battle': [
@@ -168,13 +198,33 @@ PIECES = {'battle': [
 ], 'throne': [
     ('dread', DREAD, 4, 150, 150, 2), ('faithm', FAITH_M, 4, 152, 152, 2), ('harkm', HARK_M, 4, 156, 156, 3),
     ('faith', FAITH, 4, 150, 150, 1), ('hark', HARK, 4, 150, 150, 3), ('dusk', DUSK, 4, 146, 150, 2),
+], 'warden': [
+    ('toll', TOLL, 3, 176, 176, 0), ('_deck', DECK_M, 4, 168, 168, 2), ('_deck3', DECK_M, 4, 168, 168, 3), ('_chime', CHIME, 3, 180, 180, 1),
+    ('_chime2', CHIME, 3, 180, 180, 2), ('_deck4', DECK_M, 4, 170, 170, 3),
+], 'overlord': [
+    ('_call', shift(DREAD, -5), 4, 160, 160, 3), ('_joy', JOY_M, 4, 162, 162, 2), ('_rest', shift(REST, -2), 4, 166, 166, 2), ('_joy3', JOY_M, 4, 162, 162, 3),
+], 'golem': [
+    ('_hammer', HAMMER, 3, 174, 174, 1), ('_wish', WISH_M, 3, 174, 174, 2), ('_wish3', WISH_M, 3, 174, 174, 3), ('_wishc', shift(WISH_M, 5), 3, 176, 176, 2),
+    ('_wishc3', shift(WISH_M, 5), 3, 178, 178, 3), ('_wish4', WISH_M, 3, 178, 178, 3),
+], 'duelist': [
+    ('_rest1', REST, 4, 172, 172, 2), ('_green', shift(GREEN, -3), 3, 194, 194, 2), ('_rest3', REST, 4, 174, 174, 3),
+], 'crystal': [
+    ('_ice', ICE, 3, 184, 184, 0), ('_ding', DING_M, 4, 170, 170, 1), ('_ding3', DING_M, 4, 170, 170, 3), ('_emman', EMMAN, 4, 162, 162, 1), ('_ding4', DING_M, 4, 172, 172, 3),
+], 'crown': [
+    ('_kings', shift(KINGS3, 3), 3, 180, 180, 2), ('_kings3', shift(KINGS3, 3), 3, 180, 180, 3), ('_greeng', GREEN, 3, 180, 180, 2),
+    ('_bells', BELLS, 3, 186, 186, 2), ('_kings4', shift(KINGS3, 3), 3, 180, 180, 3),
+], 'origin': [
+    ('_dread', DREAD, 4, 152, 152, 3), ('_emman3', EMMAN, 4, 154, 154, 3), ('_bells3', BELLS, 3, 186, 186, 3), ('_restg', shift(REST, 3), 4, 166, 166, 3),
+    ('joyg', shift(JOY, 5), 4, 150, 150, 3), ('_dusk', DUSK, 4, 148, 152, 2),
 ]}
+BOSSES = {'warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin'}
 PIECE = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in PIECES else 'battle'
 SECTIONS = PIECES[PIECE]
-CLOCK = PIECE == 'midnight'  # a clock ticks under it and a deep bell strikes
+BOSS = PIECE in BOSSES
+CLOCK = PIECE in ('midnight', 'warden')  # a clock ticks under it and a deep bell strikes
 DARK = {'rest', 'toll', 'toll2', 'night', 'night2', 'turn', 'emman', 'kings3', 'kings4', 'green', 'dread', 'faithm', 'harkm', 'dusk'}
 EASY = PIECE != 'battle'  # running notes at half the speed
-SPARK = {'deck', 'wish', 'wish2', 'chime', 'chime2', 'dawn', 'ding', 'king', 'nick', 'ice', 'bells', 'bells2', 'green', 'faith'}  # where the celesta runs along
+SPARK = {'deck', 'wish', 'wish2', 'chime', 'chime2', 'dawn', 'ding', 'king', 'nick', 'ice', 'bells', 'bells2', 'green', 'faith', '_chime', '_ice', '_ding', '_emman', '_greeng', '_bells'}  # where the celesta runs along
 
 # ---------------------------------------------------------------- the players: group -> name -> (program, pan, volume)
 BAND = {
@@ -185,6 +235,7 @@ BAND = {
     'drums': {'kit': (48, 64, 110)},
 }
 MIX = {'tune': 0.0, 'bells': -4.0, 'body': -4.0, 'low': -1.0, 'drums': -7.0}  # dB of each group against the tune
+if BOSS: MIX.update(low=2.5, drums=-5.0)  # weight
 WIDTH = 0.8  # of the stereo picture; kept in so that a phone's single speaker loses nothing
 parts = {g: {p: [] for p in ps} for g, ps in BAND.items()}
 HOME = {p: g for g, ps in BAND.items() for p in ps}
@@ -210,7 +261,7 @@ for name, (mel, ch), bar, t0, t1, full in SECTIONS:
     assert abs(sum(d for _, d in mel) - n) < 1e-6 and n % bar == 0, (name, sum(d for _, d in mel), n)
     for i in range(n):
         tempi.append((beat0 + i, t0 + (t1 - t0) * i / max(1, n - 1)))
-    minor = name in DARK
+    minor = name in DARK or name[0] == '_'
     # a second tune in long notes, low in the brass
     at = beat0
     for note, d in tune(COUNTER.get(name, '')):
@@ -218,7 +269,7 @@ for name, (mel, ch), bar, t0, t1, full in SECTIONS:
             play('hornT', at, note, d * 0.98, 98 + 5 * full)
             if full >= 2: play('trumpet2', at, note, d * 0.95, 84 + 6 * full)
         at += d
-    ring4 = PIECE == 'rink' and name != 'green'  # the four notes belong to strings and bells, not to the brass
+    ring4 = name.strip('_')[:5] in ('ice', 'bells')  # the four notes belong to strings and bells, not to the brass
     # the tune
     at = beat0
     for note, d in mel:
@@ -250,7 +301,7 @@ for name, (mel, ch), bar, t0, t1, full in SECTIONS:
             if full >= 2:
                 play('bones', at, bone, run * 0.9, 70 + 8 * full); play('bones', at, near(pcs, bone + 5, bone + 3, bone + 9), run * 0.9, 68 + 8 * full)
                 for k in (0, 1, 2, 3): play('choir', at, near(pcs, 58 + 5 * k, 55 + 5 * k, 64 + 5 * k), run * 0.98, 70 + 8 * full)
-            if PIECE == 'nave' or name in ('faith', 'hark', 'dread'):  # the organ: the whole chord, and its root an octave down
+            if PIECE == 'nave' or name in ('faith', 'hark', 'dread', '_call', '_joy3', '_dread', '_emman3', 'joyg'):  # the organ: the whole chord, and its root an octave down
                 for k in (0, 1, 2): play('organ', at, near(pcs, 58 + 6 * k, 55 + 6 * k, 66 + 6 * k), run * 0.97, 74 + 7 * full)
                 play('organ', at, 36 + root, run * 0.97, 72 + 7 * full)
             if minor or name == 'tojoy':
@@ -284,13 +335,20 @@ for name, (mel, ch), bar, t0, t1, full in SECTIONS:
         if CLOCK and full == 3 and i % 6 == 5: play('taiko', at, 50, 0.5, 92); play('taiko', at + 0.5, 50, 0.5, 100)
         kit = lambda h, k, v: play('kit', at + h, k, 0.4, v, 0.004)
         if PIECE == 'nave' and name in ('changes', 'ding2', 'angels') and i % 2 == 0: play('tubular', at, near(pcs, 74, 67, 79), 2, 92)
-        if PIECE == 'oven':  # two hammers on one anvil: long, short-short
+        if PIECE in ('oven', 'golem'):  # two hammers on one anvil: long, short-short
             if bar == 4:
                 if i % 2 == 0: kit(0, 68, 96)
                 else: kit(0, 67, 82); kit(0.5, 67, 90)
                 if first and full: play('taiko', at, 45, 1, 92 + 8 * full)
                 if i % 4 == 2: play('taiko', at, 48, 0.8, 84 + 6 * full)
-            elif first: kit(0, 68, 88); play('taiko', at, 45, 1, 90 + 8 * full)
+            elif first: kit(0, 68, 88); BOSS or play('taiko', at, 45, 1, 90 + 8 * full)
+        if BOSS:  # war drums that never let go; sleigh bells even here
+            if not (CLOCK and first) and full:
+                if first: play('taiko', at, 43, 1, 98 + 7 * full)
+                elif i % bar >= 2: play('taiko', at, 48, 0.6, 82 + 7 * full)
+                if i % bar == bar - 1: play('taiko', at + 0.5, 48, 0.5, 86 + 7 * full)
+            if minor: kit(0, 83, 80); kit(0.5, 83, 58)
+            if PIECE == 'origin' and first and i % (bar * 2) == 0: play('tubular', at, 43 if 'joy' not in name else 55, 4, 114)
         if PIECE == 'throne':  # a great bell every other bar, war drums where it is dark
             if first and i % 8 == 0: play('tubular', at, 43, 4, 116)
             if minor and i % 4 in (0, 2, 3): play('taiko', at, 43 if first else 48, 0.8, (98 if first else 84) + 6 * full)
@@ -310,7 +368,7 @@ for name, (mel, ch), bar, t0, t1, full in SECTIONS:
         if i == 0 and full >= 2 or first and full == 3 and i % (bar * 8) == 0: kit(0, 49, 100)
     # a roll and a harp sweep into the next section
     end = beat0 + n
-    if name in ('toll', 'ice'):
+    if name in ('toll', 'ice', '_ice', '_hammer'):
         beat0 += n
         continue
     for k in range(16):
