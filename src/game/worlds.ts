@@ -157,7 +157,7 @@ export const YULE: WorldDef = {
     { at: 300, type: 'bigbell', name: '자정의 종', color: '#ffe0a0', bar: '#ffc83c', hp: 100000, music: 'boss9', dmg: 80 },
     { at: 450, type: 'xtree', name: '성탄의 거목', color: '#b0ffc0', bar: '#4ad870', hp: 165000, music: 'boss10', dmg: 78 },
   ],
-  battle: 'battle5',
+  battle: 'battle_yule',
   busy: 2,
   rest: 12,
   swarms: [100, 250, 400],

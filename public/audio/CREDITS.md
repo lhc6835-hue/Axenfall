@@ -29,7 +29,7 @@ All clips were trimmed, normalised and re-encoded to MP3 for this game.
 ### Christmas event music
 All CC0 1.0 / public domain, trimmed, joined and levelled for this game:
 - `lobby_town` — TRG Banks, "Christmas Town".
-- `battle5` — Loyalty Freak Music, "Hyper Jingle Bells". `boss8` — Loyalty Freak Music, "Destroy capitalism for christmas".
+- `battle_yule` — FreePD, "We Wish You a Merry Christmas", into FreePD, "Deck the Halls". `boss8` — Loyalty Freak Music, "Destroy capitalism for christmas".
 - `boss9` — FreePD, "Silent Night (Unholy Night)". `boss10` — Loyalty Freak Music, "Carol of the Internet".
 
 ### Mixed for this game
