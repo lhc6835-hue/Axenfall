@@ -59,6 +59,7 @@ const PARTS: Partial<Record<GunLook, Partial<Record<SfxName, Cue | null>>>> = {
   leech: { smg_out: 'rl_vial_out', smg_in: 'rl_vial_in' },
   rime: { vent: 'rl_ice_out', cool: 'rl_ice_in' },
   origin: { ar_out: 'rl_cell_out', ar_in: 'rl_cell_in' },
+  hyeon: { smg_out: 'rl_hyeon_out', smg_in: 'rl_hyeon_in' },
   tesla: { vent: 'rl_coil_out', cool: 'rl_coil_in' },
   dragon: { box_out: 'rl_fuel_out', box_in: 'rl_fuel_in', belt: null },
   void: { bolt_up: null, bolt_back: 'rl_void_a', clip: null, shell_in: null, bolt_fwd: 'rl_void_b', bolt_down: null },
@@ -119,6 +120,9 @@ export class GunCtl {
   pan = 0;
   drum = 0;
   private drumTo = 0;
+
+  /** 현성현성건: seconds the two helpers stay (and the magazine stops counting) after a PERFECT */
+  duo = 0;
 
   /** > 0: neither fires nor reloads (an awakened shot is being lined up) */
   steady = 0;
@@ -194,6 +198,7 @@ export class GunCtl {
       this.barrel += this.barrelV * dt * 45;
     }
     this.firing = Math.max(0, this.firing - dt);
+    this.duo = Math.max(0, this.duo - dt);
     this.pan = Math.max(0, this.pan - dt * 6);
     this.drum += (this.drumTo - this.drum) * Math.min(1, dt * 18);
     // the blaster cools down whenever it isn't firing
@@ -279,7 +284,7 @@ export class GunCtl {
 
   rate() {
     // one hand on a long gun: slower, it has to be hauled back on target after every shot
-    const r = this.def.rate * this.run.mods.fireRate * (1 - 0.3 * this.ohK);
+    const r = this.def.rate * this.run.mods.fireRate * (1 - 0.3 * this.ohK) * (this.duo > 0 ? 1.25 : 1);
     return this.def.kind === 'minigun' ? r * (0.25 + 0.75 * this.barrelV) : r;
   }
 
@@ -323,7 +328,7 @@ export class GunCtl {
   fireRound() {
     const run = this.run;
     const def = this.def;
-    this.ammo = Math.max(0, this.ammo - 1);
+    if (this.duo <= 0) this.ammo = Math.max(0, this.ammo - 1);
     this.firing = 0.25;
     const [mx, my] = this.muzzle();
     const pellets = def.pellets + run.mods.extra * (def.pellets > 1 ? 2 : 1);
@@ -1382,7 +1387,7 @@ const PULL_T = 0.14;
 const SHEATH_T = 0.34;
 
 /** looks that eject nothing when cycled or reloaded */
-const NO_BRASS: Partial<Record<GunLook, true>> = { crossbow: true, harpoon: true, tesla: true, nailgun: true, nova: true, flare: true, leech: true, meteor: true, lord: true, dusk: true, rime: true, origin: true };
+const NO_BRASS: Partial<Record<GunLook, true>> = { crossbow: true, harpoon: true, tesla: true, nailgun: true, nova: true, flare: true, leech: true, meteor: true, lord: true, dusk: true, rime: true, origin: true, hyeon: true };
 
 const HEAVY: Partial<Record<SwordKind, true>> = { greatsword: true, scythe: true, cleaver: true, nodachi: true };
 /** how much a weapon weighs, 0..1: a heavy one gathers speed late, leans the body more and leaves a longer smear */

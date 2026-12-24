@@ -9,11 +9,12 @@ import type { Enemy } from './enemies';
 import { Fuel } from './fire';
 import { PK } from './fx';
 import type { GunCtl } from './weapons';
+import { CHARM, DUO_T, HY, burst, photo, pop } from './hyeonGun';
 import { Stage } from './stage';
 
 /** a round you can see fly */
 interface Round {
-  k: 'block' | 'moon' | 'piece' | 'cut';
+  k: 'block' | 'moon' | 'piece' | 'cut' | 'word';
   x: number; y: number; a: number; v: number;
   t: number;
   dmg: number; crit: boolean; knock: number;
@@ -31,7 +32,7 @@ interface Round {
   gun?: GunCtl;
   /** awakened moons fly in twos and meet where the last one ends */
   pair?: { left: number; x: number; y: number; met: boolean };
-  /** moon: the violet one of the two */
+  /** moon: the violet one of the two; word: the one that says it again */
   dark?: boolean;
 }
 /** the seven pieces as cells round their middle */
@@ -52,6 +53,8 @@ export class Arsenal extends Stage {
   /** pieces lodged in a foe: count, when the last one landed, where they sit */
   private lodged = new Map<Enemy, { n: number; t: number; at: { a: number; p: number; r: number }[] }>();
   private shotN = 0;
+  /** foes on their way to being smiled at: hits taken, and since when nothing was added */
+  private charmed = new Map<Enemy, { n: number; t: number }>();
 
   // ---------------- guns ----------------
   /** a round leaves the muzzle; false: this gun fires plain bullets */
@@ -68,6 +71,28 @@ export class Arsenal extends Stage {
     }
     else if (look === 'origin') this.rounds.push({ ...base, k: 'piece', v: 520, n: this.shotN++ % 7, spin: 0 });
     else if (look === 'rime') this.beam(gun, x, y, a, dmg, crit);
+    else if (look === 'hyeon') {
+      const word = { ...base, k: 'word' as const, v: 600, n: gun.def.pierce + this.run.mods.pierce };
+      this.rounds.push({ ...word, hit: new Set() });
+      // ...and once more, from the lower barrel
+      this.after(0.5 / gun.rate(), () => {
+        if (this.run.over) return;
+        const s = 4.6 * gun.fy;
+        let [mx, my] = gun.muzzle(), b = a;
+        if (gun.duo > 0 && !puppet) {
+          // while the two are out, they take turns saying it
+          [mx, my] = this.duoAt((this.shotN++ % 2) * 2 - 1);
+          if (gun.hasTarget) b = Math.atan2(gun.targetY - my, gun.targetX - mx);
+        } else {
+          mx -= Math.sin(a) * s;
+          my += Math.cos(a) * s;
+        }
+        this.rounds.push({ ...word, x: mx, y: my, a: b, dark: true, hit: new Set() });
+        this.run.fx.flare(mx, my, 3.4, HY.white, 0.05);
+        gun.kick = Math.max(gun.kick, gun.hold.kick * 0.7);
+        sfx.cue('shot_hyeon_b');
+      });
+    }
     else return false;
     return true;
   }
@@ -241,6 +266,84 @@ export class Arsenal extends Stage {
     }
     sfx.explode('origin');
     if (r.gun?.def.awake) run.awake.burst(r.gun, x, y);
+  }
+
+  // ---------------- 현성현성건 ----------------
+  private wordHit(r: Round, e: Enemy) {
+    const run = this.run, fx = run.fx, c = r.dark ? HY.white : HY.gold;
+    if (!r.puppet) run.damageEnemy(e, r.dmg, Math.cos(r.a) * r.knock, Math.sin(r.a) * r.knock, r.crit, 'gun');
+    fx.sparks(r.x, r.y, r.a + Math.PI, 0.8, 4, 150, c, 0xffffff, 0.18);
+    fx.light(r.x, r.y, 18, HY.gold, 0.5, 0.06);
+    r.hit!.add(e);
+    if (r.n-- <= 0) r.dead = true;
+    if (e.dead) return void this.charmed.delete(e);
+    const w = this.charmed.get(e) ?? { n: 0, t: 0 };
+    w.t = 0;
+    this.charmed.set(e, w);
+    if (++w.n < CHARM) return;
+    this.charmed.delete(e);
+    this.smile(e, r);
+  }
+
+  private smileAt = -9;
+  /** the photograph rises over a foe and beams at it: ordinary ones never recover, the great ones feel it */
+  private smile(e: Enemy, r: Round) {
+    const run = this.run, fx = run.fx, UP = 0.16, END = 0.62;
+    // in a crowd the smiles that follow close behind are small ones
+    const big = run.clock - this.smileAt > 0.45, H = !big ? 18 : e.boss ? 38 : 28;
+    if (big) this.smileAt = run.clock;
+    let x = e.x, foot = e.y - e.z;
+    const off = e.r + H * 0.62 + 3;
+    this.scene(END, false, (g, _k, t) => {
+      if (!e.dead) {
+        x = e.x;
+        foot = e.y - e.z;
+      }
+      const y = foot - off, q = pop(t / UP), out = Math.max(0, (t - END + 0.14) / 0.14), h = H * q * (1 - out * out);
+      if (big) burst(g, x, y, H * 1.05 * q * (1 - out), t, 0.85);
+      if (t > UP) {
+        // what the smile does: a shaft of light straight down
+        const f = 1 - (t - UP) / (END - UP), w = (big ? 11 : 7) * (0.5 + f * 0.5);
+        g.tri(x, y, x - w, foot + e.r * 0.5, x + w, foot + e.r * 0.5, HY.pale, 0.55 * f);
+        g.glowLine(x, y, x, foot, w * 1.8, HY.gold, 0.8 * f);
+      }
+      g.glow(x, y, H * 1.1, HY.gold, 0.4 * (1 - out));
+      photo(g, x, y, h, Math.sin(t * 16) * 0.07 * (1 - t / END), 1, t > UP && t < UP + 0.04 ? 0.4 : 0);
+    });
+    this.after(UP, () => {
+      const plain = !e.boss && !e.elite && e.type !== 'dummy';
+      if (!r.puppet && !e.dead) run.damageEnemy(e, plain ? Math.max(r.dmg * 4, e.hp * 8) : r.dmg * 5, 0, 60, true, 'gun');
+      this.area(x, foot, 30, r.dmg * 1.5, 'gun', 130, false, r.puppet, new Set([e]));
+      fx.ring(x, foot, 5, 34, 0.26, HY.gold, 3);
+      for (let i = 0; i < (big ? 10 : 5); i++) fx.spawn(PK.Star, x + rand(-14, 14), foot + rand(-12, 8), rand(-50, 50), rand(-70, -10), rand(0.35, 0.7), i % 3 ? HY.gold : HY.white, { s: rand(1.5, 3.2) });
+      fx.sparks(x, foot, 0, Math.PI, 8, 190, HY.gold, 0xffffff, 0.3);
+      fx.light(x, foot, 80, HY.gold, 1, 0.2);
+      if (!r.puppet && big) {
+        run.shake(e.boss ? 4 : 2.5);
+        run.hitstop(e.boss ? 0.05 : 0.03);
+      }
+      sfx.cue('hyeon_smile', big ? 1 : 0.6, big ? 1 : 1.2);
+    });
+  }
+
+  /** where the helper on side `s` floats */
+  private duoAt(s: number): [number, number] {
+    const p = this.run.player;
+    return [p.x + s * 25, p.y - 19 + Math.sin(this.run.clock * 5 + s) * 2.5];
+  }
+  /** a PERFECT brings out the two of them */
+  callDuo(gun: GunCtl) {
+    const p = this.run.player, fresh = gun.duo <= 0;
+    gun.duo = DUO_T;
+    gun.finishReloadNow();
+    if (!fresh) return;
+    for (const s of [-1, 1]) {
+      const [x, y] = this.duoAt(s);
+      this.run.fx.ring(x, y, 3, 18, 0.25, HY.gold, 2);
+      this.run.fx.sparks(x, y, 0, Math.PI, 6, 120, HY.gold, 0xffffff, 0.25);
+    }
+    this.run.fx.pop(p.x, p.y - 38, '현성 둘!', '#ffd21e', 1.4, true);
+    sfx.cue('hyeon_duo');
   }
 
   /** little meteors that follow a big one down */
@@ -444,6 +547,10 @@ export class Arsenal extends Stage {
       L.t += dt;
       if (e.dead || L.t > 3) this.lodged.delete(e);
     }
+    for (const [e, w] of this.charmed) {
+      w.t += dt;
+      if (e.dead || w.t > 4) this.charmed.delete(e);
+    }
     for (const r of this.rounds) this.fly(r, dt);
     if (this.rounds.length) {
       for (const r of this.rounds) if (r.dead && r.pair && --r.pair.left === 0 && r.pair.met) this.run.awake.burst(r.gun!, r.pair.x, r.pair.y);
@@ -477,12 +584,13 @@ export class Arsenal extends Stage {
     for (const e of this.run.enemies) {
       if (e.dead || e.z > 20 || e.untouchable()) continue;
       // a moon on its way back needs a moment clear of the foe it just cut
-      if (r.last === e && r.t < 0.16) continue;
+      if ((r.last === e && r.t < 0.16) || (r.k === 'word' && r.hit!.has(e))) continue;
       if (Math.hypot(e.x - r.x, e.y - r.y) > e.r + w) continue;
       if (r.k === 'block') {
         r.dead = true;
         this.crossBurst(r.x, r.y, r);
       } else if (r.k === 'moon') this.moonHit(r, e);
+      else if (r.k === 'word') this.wordHit(r, e);
       else this.pieceHit(r, e);
       break;
     }
@@ -498,6 +606,22 @@ export class Arsenal extends Stage {
         this.piece(g, x, y, q.p, (q.r * Math.PI) / 2, 4, mix(0xf4c860, 0xffffff, beat * 0.4 * (L.n / LOCK)));
         g.glow(x, y, 10, 0xffc850, 0.2 + 0.2 * beat);
       }
+    }
+    // how close a foe is to being smiled at
+    for (const [e, w] of this.charmed) {
+      const W = CHARM * 3 + 1, x = Math.round(e.x - W / 2), y = Math.round(e.y + e.r + 4);
+      g.rect(x, y, W, 4, HY.ink);
+      for (let i = 0; i < w.n; i++) g.rect(x + 1 + i * 3, y + 1, 2, 2, w.n >= CHARM - 2 ? HY.white : HY.gold);
+    }
+    const p = this.run.player, left = p.gun.duo;
+    if (left > 0 && !p.dead) {
+      const q = pop((DUO_T - left) / 0.18), blink = left < 0.7 && Math.floor(left * 12) % 2;
+      if (!blink)
+        for (const s of [-1, 1]) {
+          const [x, y] = this.duoAt(s);
+          g.glow(x, y, 20, HY.gold, 0.45);
+          photo(g, x, y, 14 * q, s * 0.08);
+        }
     }
     for (const r of this.rounds) this.drawRound(g, r);
     super.draw(g);
@@ -524,6 +648,13 @@ export class Arsenal extends Stage {
       g.arc(r.x, r.y, 5.6, 2.6, r.spin - 1.5, r.spin + 1.5, c);
       g.arc(r.x, r.y, 5.6, 1, r.spin - 1.1, r.spin + 1.1, r.dark ? 0xe8d8ff : 0xfff0d0);
       g.glow(r.x, r.y, 14, c, 0.5);
+    } else if (r.k === 'word') {
+      const L = Math.min(18, 4 + r.t * 260), c = r.dark ? HY.ink : HY.gold;
+      g.glowLine(r.x - ca * L, r.y - sa * L, r.x, r.y, 7, HY.gold, r.dark ? 0.55 : 0.45);
+      g.beam(r.x - ca * L, r.y - sa * L, r.x, r.y, 2, HY.gold, 0.6);
+      g.quad(r.x, r.y, r.a, -7, -2.5, 10, 5, r.dark ? HY.gold : HY.ink);
+      g.quad(r.x, r.y, r.a, -6, -1.5, 8, 3, c);
+      g.quad(r.x, r.y, r.a, -1, -1.5, 3, 3, HY.white);
     } else if (r.k === 'piece') {
       // pieces do not tumble: they snap a quarter turn at a time
       const q = Math.floor(r.t * 14) % 4;

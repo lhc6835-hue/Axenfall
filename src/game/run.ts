@@ -572,7 +572,10 @@ export class Run {
       p.gun.finishReloadNow();
       p.gun.critShots = 3;
     }
-    if (perfect) p.inv = Math.max(p.inv, 0.25);
+    if (perfect) {
+      p.inv = Math.max(p.inv, 0.25);
+      if (gunLook(p.gun.def) === 'hyeon') this.arms.callDuo(p.gun);
+    }
   }
 
   /** reflect hostile bullets the blade meets during the parry window */

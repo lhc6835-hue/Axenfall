@@ -1,3 +1,4 @@
+import { drawPhotos } from '../game/hyeonGun';
 import { mountLogo } from './logo';
 import { isPicture } from '../game/skinArt';
 import { Gfx, Xf } from '../engine/gfx';
@@ -5,7 +6,7 @@ import { sfx } from '../engine/audio';
 import { BLADE_LEN, MUZZLE, blankPose, drawCube } from '../game/art';
 import { ic } from './icons';
 import {
-  ENHANCE_MAX, GUNS, JOBS, RARITY, RARITY_ORDER, SKINS, SWORDS, UPGRADES,
+  ENHANCE_MAX, GUNS, JOBS, RARITY, RARITY_ORDER, SKINS, SWORDS, UNSOLD, UPGRADES,
   gunById, gunLook, jobById, skinById, swordById, swordLook, type GunDef, type JobDef, type SkinDef, type SwordDef, type Upgrade, type Edge,
 } from '../game/data';
 import { advance, awaken, buy, canAdvance, catalog, checkTimedRestock, hasPath, masteryLv, myJob, persist, priceOf, purchasable, rerollCost, reroll, resetSave, RESTOCK_FIGHT, save, type ShopCat, type Slot, type Spoil } from '../game/save';
@@ -90,6 +91,8 @@ function cardCtx(c: HTMLCanvasElement) {
   return c.getContext('2d', { willReadFrequently: true })!;
 }
 
+const photoCtx = Object.assign(document.createElement('canvas'), { width: PV_W, height: PV_H }).getContext('2d')!;
+
 function paintPreview(ctx: CanvasRenderingContext2D, item: Item, time: number) {
   const g = item.cat === 'job' ? (item.path ? advG : jobG) : pvG;
   g.ox = 0;
@@ -133,6 +136,15 @@ function paintPreview(ctx: CanvasRenderingContext2D, item: Item, time: number) {
     const def = skinById(item.id);
     drawCube(g, def, PV_W / 2, PV_H / 2, isPicture(def.kind) ? 11 : 12, Math.sin(time * 1.5) * 0.12, time);
   }
+  if (ctx.canvas.width > g.w) {
+    // a gun with a photograph on it: the pixels are enlarged first, the photograph stays sharp
+    const k = ctx.canvas.width / g.w;
+    g.present(photoCtx);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(photoCtx.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
+    drawPhotos(ctx, g, k);
+    return;
+  }
   g.present(ctx);
   if (item.bare) {
     // black is empty: what is lit stands alone on the page
@@ -149,9 +161,15 @@ function previewCanvas(item: Item) {
   const job = item.cat === 'job', c = el('canvas', job ? 'pv job' : 'pv');
   c.width = job ? (item.path ? ADV_W : JOB_W) : PV_W;
   c.height = job ? (item.path ? ADV_H : JOB_H) : PV_H;
+  const sharp = item.cat === 'gun' && gunLook(gunById(item.id)) === 'hyeon';
+  if (sharp) {
+    c.width *= 6;
+    c.height *= 6;
+    c.style.imageRendering = 'auto';
+  }
   const ctx = cardCtx(c);
   paintPreview(ctx, item, 0);
-  if (item.cat !== 'gun' || item.awake) {
+  if (item.cat !== 'gun' || item.awake || sharp) {
     animated.push({ canvas: c, ctx, item });
     if (watcher) watcher.observe(c);
     else onScreen.add(c);
@@ -592,10 +610,11 @@ export class UI {
     }));
     const fill = (cat: ShopCat) => {
       const list = p.querySelector(`[data-c=${cat}]`)!;
-      const all = cat === 'gun' ? GUNS : cat === 'sword' ? SWORDS : cat === 'job' ? JOBS : SKINS;
       const ownedIds = cat === 'skin' ? save.skins : cat === 'job' ? save.jobs : Object.keys(cat === 'gun' ? save.guns : save.swords);
+      // an admin piece is no secret kept from its owner, and no blank in anyone else's collection
+      const all = (cat === 'gun' ? GUNS : cat === 'sword' ? SWORDS : cat === 'job' ? JOBS : SKINS).filter((d) => d.rarity !== 'admin' || ownedIds.includes(d.id));
       const eqId = cat === 'gun' ? save.eq.gun : cat === 'sword' ? save.eq.sword : cat === 'job' ? save.eq.job : save.eq.skin;
-      const missing = all.filter((d) => !ownedIds.includes(d.id) && d.rarity !== 'relic');
+      const missing = all.filter((d) => !ownedIds.includes(d.id) && !UNSOLD(d.rarity));
       const relics = all.filter((d) => d.rarity === 'relic' && !ownedIds.includes(d.id)) as (GunDef | SwordDef)[];
       p.querySelector(`[data-n=${cat}]`)!.textContent = `${all.length - missing.length - relics.length} / ${all.length}`;
       // what isn't owned yet: one small tile each, coloured by rarity
@@ -1416,6 +1435,32 @@ export class UI {
           this.toast(b.dataset.k === 'cloud' ? '클라우드 저장 적용' : '이 기기 저장으로 덮어씀');
         }),
     );
+    root().appendChild(m);
+  }
+
+  /** a gun given to this account by name */
+  gift(id: string, then: () => void) {
+    const d = gunById(id), m = el('div', 'modal gift r-admin');
+    m.innerHTML = `<div class="box">
+      ${head('선물 도착')}
+      <div class="pvbox"></div>
+      <div class="gift-name"><span class="rr">${RARITY[d.rarity].name}</span><b>${d.name}</b><em>+${save.guns[id]}</em></div>
+      <p class="sub">${d.desc}</p>
+      <ul>${d.hold.split(' · ').map((t) => t.split(': ')).map(([a, b]) => `<li><b>${a}</b>${b ?? ''}</li>`).join('')}</ul>
+      <button class="btn primary" data-a="on">바로 장착</button>
+      <button class="btn" data-a="ok">닫기</button>
+    </div>`;
+    m.querySelector('.pvbox')!.appendChild(previewCanvas({ cat: 'gun', id }));
+    const done = () => (m.remove(), then());
+    m.querySelector<HTMLElement>('[data-a=on]')!.onclick = () => {
+      save.eq.gun = id;
+      persist();
+      sfx.cue('eq_gun');
+      this.app.refreshDemo();
+      done();
+    };
+    m.querySelector<HTMLElement>('[data-a=ok]')!.onclick = () => (sfx.cue('ui_close'), done());
+    sfx.cue('relic_get');
     root().appendChild(m);
   }
 

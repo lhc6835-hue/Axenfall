@@ -5,6 +5,7 @@ import { TAU, hash2, hsv, mix } from '../engine/math';
 import { faceColor, faceGlow, isPicture } from './skinArt';
 import type { GunLook, SkinDef, SwordLook } from './data';
 import { drawRelicGun, drawRelicSword } from './relicArt';
+import { drawHyeonGun } from './hyeonGun';
 
 // palette
 const K = {
@@ -64,6 +65,7 @@ export const MUZZLE: Record<GunLook, [number, number]> = {
   dusk: [15, -4.2],
   rime: [14.5, -3.1],
   origin: [18.5, -2.9],
+  hyeon: [27.6, -9.2],
   mpistol: [12, -3],
   flare: [10.5, -3.2],
   nailgun: [13.5, -2.8],
@@ -93,7 +95,7 @@ export const MUZZLE: Record<GunLook, [number, number]> = {
 };
 /** where casings leave the gun */
 export const PORT: Record<GunLook, [number, number]> = {
-  slayer: [-1, -5], leech: [5, -5], meteor: [2, -5], lord: [4, -7], dusk: [1, -3], rime: [2, -5], origin: [3, -5],
+  slayer: [-1, -5], leech: [5, -5], meteor: [2, -5], lord: [4, -7], dusk: [1, -3], rime: [2, -5], origin: [3, -5], hyeon: [2, -8],
   mpistol: [3, -4], flare: [1, -4], nailgun: [5, -4], crossbow: [3, -3], harpoon: [-1, -5], blunder: [-1, -5], tesla: [2, -5],
   drum: [3, -5], dragon: [-2, -2], nova: [-4, -4], void: [-1, -4],
   pistol: [3, -4], revolver: [1, -3], smg: [4, -4], shotgun: [1, -4], sniper: [-1, -4], minigun: [-2, -2], railgun: [-4, -4],
@@ -110,7 +112,7 @@ export function hand(x: Xf, u: number, v: number, c: number) {
 
 export function drawGun(x: Xf, kind: GunLook, p: GunPose, time: number) {
   const g = x.g;
-  if (drawRelicGun(x, kind, p, time)) {
+  if (kind === 'hyeon' ? (drawHyeonGun(x, p), true) : drawRelicGun(x, kind, p, time)) {
     if (p.hand2) hand(x, p.hand2[0], p.hand2[1], p.handC);
     return;
   }

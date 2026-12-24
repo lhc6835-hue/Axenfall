@@ -2,6 +2,8 @@
 // Two buffers: `col` holds opaque pixel colours, `L` holds additive light (glow).
 // Everything is drawn at 1px = 1 game unit and scaled up with nearest-neighbour.
 
+export interface Photo { x: number; y: number; size: number; ang: number; fy: number; lift: number }
+
 export class Gfx {
   w = 0;
   h = 0;
@@ -46,7 +48,11 @@ export class Gfx {
       }
   }
 
+  /** photographs asked for this frame, in screen units: they go on a sharp layer over the pixels (see hyeonGun.ts) */
+  photos: Photo[] = [];
+
   clear(c: number) {
+    this.photos.length = 0;
     this.col.fill(c);
     this.L.fill(0);
   }

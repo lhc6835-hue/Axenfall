@@ -1,5 +1,6 @@
 // Accounts and cloud saves, talking to the Cloudflare Pages Function in functions/api.
-import { onPersist, progressOf, replaceProgress, save, type Save } from '../game/save';
+import { onPersist, persist, progressOf, replaceProgress, save, type Save } from '../game/save';
+import { ENHANCE_MAX } from '../game/data';
 
 /**
  * Where the API lives. Served from Cloudflare Pages, the game and the API share an origin and this stays ''.
@@ -70,8 +71,31 @@ function read(k: string) {
 }
 const token = () => read(TOKEN_KEY);
 
+/**
+ * Guns given to one account by hand: hash of the lower-case id -> gun ids. The game hands them over itself as soon
+ * as that account is signed in and settled, so neither copy of a save has to be touched, and none can lose them.
+ */
+const GIFTS: Record<number, string[]> = {
+  0x5dbbc7af: ['g_hyeon'],
+  0xd55997bc: ['g_hyeon'],
+};
+const nameHash = (s: string) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+};
+function deliver() {
+  if (!user || !meta || undecided || applying) return;
+  const got = (GIFTS[nameHash(user.toLowerCase())] ?? []).filter((id) => save.guns[id] === undefined);
+  if (!got.length) return;
+  for (const id of got) save.guns[id] = ENHANCE_MAX;
+  persist();
+  window.dispatchEvent(new CustomEvent('parrycube:gift', { detail: got }));
+}
+
 function set(s: CloudStatus) {
   status = s;
+  if (s === 'idle') deliver();
   listeners.forEach((f) => f());
 }
 

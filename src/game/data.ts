@@ -1,6 +1,6 @@
 import type { Awaken } from './awaken';
 
-export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic' | 'transcendent' | 'relic';
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic' | 'transcendent' | 'relic' | 'admin';
 
 export const RARITY: Record<Rarity, { name: string; color: string; weight: number; stock: [number, number] }> = {
   common: { name: '일반', color: '#c9cbd6', weight: 51, stock: [2, 3] },
@@ -12,8 +12,12 @@ export const RARITY: Record<Rarity, { name: string; color: string; weight: numbe
   transcendent: { name: '초월', color: '#7af6ff', weight: 0.25, stock: [1, 1] },
   // never sold: only the kings of the last world leave these behind
   relic: { name: '유물', color: '#ffe9b0', weight: 0, stock: [1, 1] },
+  // handed out by name only (GIFTS in net/cloud.ts)
+  admin: { name: '어드민', color: '#ffffff', weight: 0, stock: [1, 1] },
 };
-export const RARITY_ORDER: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic', 'transcendent', 'relic'];
+export const RARITY_ORDER: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic', 'transcendent', 'relic', 'admin'];
+/** never on a shelf: relics are won, admin pieces are given */
+export const UNSOLD = (r: Rarity) => r === 'relic' || r === 'admin';
 
 /** what weapons made for the last world bring to it */
 export interface Edge {
@@ -37,7 +41,7 @@ export type GunKind =
 export type GunLook =
   | GunKind
   | 'mpistol' | 'flare' | 'nailgun' | 'crossbow' | 'harpoon' | 'blunder' | 'tesla' | 'drum' | 'dragon' | 'nova' | 'void'
-  | 'slayer' | 'leech' | 'meteor' | 'lord' | 'dusk' | 'rime' | 'origin';
+  | 'slayer' | 'leech' | 'meteor' | 'lord' | 'dusk' | 'rime' | 'origin' | 'hyeon';
 
 export interface GunDef extends Edge {
   id: string;
@@ -242,6 +246,12 @@ export const GUNS: GunDef[] = [
     id: 'g_origin', kind: 'rifle', look: 'origin', name: '태초의 조각포', rarity: 'relic', price: 150000, king: 3, boss: 1.6,
     desc: '황금 조각을 쏜다. 적의 몸에 네 조각이 맞물리면 한꺼번에 무너져 내린다.', hold: '두 손 · 조각 맞물림',
     dmg: 38, rate: 4.6, mag: 28, reload: 1.45, range: 360, spread: 0.03, pellets: 1, pierce: 0, crit: 0.18, knock: 60, stop: 0.03, shake: 2.4, tracer: 0xffd86a,
+  },
+  // ---- given by hand, one name at a time
+  {
+    id: 'g_hyeon', kind: 'smg', look: 'hyeon', name: '현성현성건', rarity: 'admin', price: 0, boss: 1.5,
+    desc: '이름도 두 번, 총알도 두 번. 이 얼굴이 웃으면 아무도 못 버틴다.', hold: '두 번 부르기: 모든 탄이 한 번 더 나간다 · 살인미소: 같은 적을 6번 맞히면 웃어 준다. 일반 적은 한 방, 정예와 보스는 큰 피해 · 현성 둘: PERFECT 패리를 하면 4초간 둘이 나와 함께 쏜다. 탄 무한, 연사 +25%',
+    dmg: 50, rate: 3, mag: 24, reload: 1.2, range: 340, spread: 0.03, pellets: 1, pierce: 1, crit: 0.15, knock: 60, stop: 0.03, shake: 1.8, tracer: 0xffd21e,
   },
 ];
 

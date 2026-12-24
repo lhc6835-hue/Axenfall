@@ -80,6 +80,13 @@ export const CUES = rows({
   shot_rime: ['shot_rime', 2, 'gun', 0.5, 45, 3, 0.02],
   shot_origin_gun: ['shot_origin_gun', 1, 'gun', 0.6, 45, 4, 0.04],
   boom_lord: ['boom_lord', 1, 'boom', 0.8, 60, 3, 0.06],
+  // a voice: no pitch wobble, and never more than two of the same syllable at once
+  shot_hyeon: ['shot_hyeon', 1, 'gun', 0.6, 90, 2, 0],
+  shot_hyeon_b: ['shot_hyeon_b', 1, 'gun', 0.6, 90, 2, 0],
+  hyeon_smile: ['hyeon_smile', 1, 'boom', 0.8, 70, 2, 0.03],
+  hyeon_duo: ['hyeon_duo', 1, 'big', 0.8, 400, 1, 0],
+  rl_hyeon_out: ['rl_hyeon_out', 1, 'foley', 0.8, 60, 2, 0.03],
+  rl_hyeon_in: ['rl_hyeon_in', 1, 'foley', 0.8, 60, 2, 0.03],
   boom_origin: ['boom_origin', 1, 'boom', 0.8, 60, 2, 0.03],
   moon_skip: ['moon_skip', 1, 'tick', 0.6, 50, 3, 0.12],
   piece_lock: ['piece_lock', 1, 'tick', 0.7, 40, 3, 0.02],
@@ -532,7 +539,7 @@ const GUN_LOOKS: Record<string, Cue> = {
   derringer: 'gun_derringer', lever: 'gun_lever', rifle: 'gun_rifle', laser: 'gun_laser', dbarrel: 'gun_dbarrel', cannon: 'gun_cannon', musket: 'gun_musket',
   launcher: 'shot_launcher', mpistol: 'shot_mpistol', flare: 'shot_flare', nailgun: 'shot_nail', crossbow: 'shot_crossbow', harpoon: 'shot_harpoon',
   blunder: 'shot_blunder', tesla: 'shot_tesla', drum: 'shot_drum', dragon: 'shot_dragon', nova: 'shot_nova', void: 'shot_void',
-  slayer: 'shot_slayer', leech: 'shot_leech', meteor: 'shot_meteor', lord: 'shot_lord', dusk: 'shot_dusk', rime: 'shot_rime', origin: 'shot_origin_gun',
+  slayer: 'shot_slayer', leech: 'shot_leech', meteor: 'shot_meteor', lord: 'shot_lord', dusk: 'shot_dusk', rime: 'shot_rime', origin: 'shot_origin_gun', hyeon: 'shot_hyeon',
 };
 export const gunCue = (look: string): Cue => GUN_LOOKS[look] ?? 'gun_pistol';
 

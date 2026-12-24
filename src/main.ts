@@ -17,6 +17,7 @@ import { CoopDriver } from './game/coop';
 import { Local, Online, newRoomCode, quickMatch, readResume, type CoopLink } from './net/coop/link';
 import { GUEST_NAME, MAX_PLAYERS, type Loadout as NetLoadout } from './net/coop/protocol';
 import { UI, tickPreviews } from './ui/ui';
+import { drawPhotos } from './game/hyeonGun';
 import { openFromBlack, slash, wiping } from './ui/transition';
 import { enterFullscreen, onFullscreenChange } from './ui/fullscreen';
 
@@ -573,6 +574,7 @@ function step(now: number) {
   hctx.clearRect(0, 0, hud.width, hud.height);
   // the HUD has pixels of its own: whole device pixels to each, so every block and letter is sharp
   const hp = Math.max(1, Math.round(hud.height / HUD_H)), hs = hp / dpr;
+  drawPhotos(hctx, g, hud.width / W);
   hctx.setTransform(hp, 0, 0, hp, 0, 0);
   drawHud(hctx, run, hud.width / hp, hud.height / hp, hp, scale / hs, mode === 'play' ? banner : null, mode === 'play', isTouch || input.touchMode);
   tickPreviews(dt);
@@ -633,6 +635,17 @@ addEventListener('parrycube:progress', () => {
   if (ui.current === 'lobby') ui.lobby();
   else if (ui.current === 'shop') ui.shop();
   else if (ui.current === 'loadout') ui.loadout();
+});
+// something was handed to this account by name: it is unwrapped at the first quiet moment in the lobby
+const gifts: string[] = [];
+function unwrap() {
+  if (!gifts.length) return;
+  if (mode !== 'lobby' || ui.current !== 'lobby' || starting || wiping() || document.querySelector('.modal')) return void setTimeout(unwrap, 600);
+  ui.gift(gifts.shift()!, unwrap);
+}
+addEventListener('parrycube:gift', (e) => {
+  gifts.push(...(e as CustomEvent<string[]>).detail);
+  setTimeout(unwrap, 600);
 });
 const GUEST_KEY = 'parrycube_guest';
 boot = initCloud().finally(() => (settled = true));

@@ -1,7 +1,7 @@
 import { AWAKEN_LV, awakenCost, awakenOf } from './awaken';
 import { ADVANCES, jobAt, type Path } from './advance';
 import { ADVANCE_LV, advanceCost, masteryOf } from './mastery';
-import { GUNS, JOBS, jobById, type JobDef, SKINS, SWORDS, RARITY, RARITY_ORDER, ENHANCE_MAX, type Rarity } from './data';
+import { GUNS, JOBS, jobById, type JobDef, SKINS, SWORDS, RARITY, RARITY_ORDER, UNSOLD, ENHANCE_MAX, type Rarity } from './data';
 import { LAST_WORLD } from './worlds';
 import type { AutoUp } from './auto';
 
@@ -143,7 +143,7 @@ interface Item { id: string; rarity: Rarity; starter?: boolean }
 
 export function catalog(cat: ShopCat): Item[] {
   const list: Item[] = cat === 'sword' ? SWORDS : cat === 'gun' ? GUNS : cat === 'job' ? JOBS : SKINS;
-  return list.filter((i) => !i.starter && i.rarity !== 'relic');
+  return list.filter((i) => !i.starter && !UNSOLD(i.rarity));
 }
 
 /** can this item still be bought at all (not maxed / not owned skin)? */
