@@ -192,7 +192,7 @@ export class YuleAwakening extends RelicAwakening {
   private midnight(x: number, y: number, dmg: number, puppet: boolean) {
     const run = this.run, R = 128;
     sfx.cue('aw_midnight');
-    run.fx.light(x, y, 210, 0xffe0a0, 1.2, 0.35);
+    run.fx.light(x, y, 120, 0xffc870, 0.55, 0.25);
     if (!puppet) {
       run.shake(9);
       run.hitstop(0.07);
@@ -202,7 +202,7 @@ export class YuleAwakening extends RelicAwakening {
       const f = 1 - k, w = 15 * f * f + 1;
       g.quad(x, y, 0, -w / 2 - 2, -150, w + 4, 150, 0xffa83a, 0.4 * f, 1, true);
       g.quad(x, y, 0, -w / 2, -150, w, 150, 0xffe49a, 0.7 * f, 1, true);
-      g.quad(x, y, 0, -w / 4, -150, w / 2, 150, 0xffffff, f, 1, true);
+      g.quad(x, y, 0, -w / 4, -150, w / 2, 150, 0xffffff, 0.7 * f, 1, true);
       star4(g, x, y, 34 * f + 2, 0xffffff, { ...PLAIN, outline: 0xffc04a }, 0);
     });
     for (let i = 0; i < 3; i++)

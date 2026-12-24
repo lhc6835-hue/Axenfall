@@ -18,6 +18,7 @@ export const isOpen = () => EVENT_ON && now() >= OPENS;
 export const untilOpen = () => Math.max(0, OPENS - now());
 
 export async function syncClock(url: string) {
+  if (rehearsing()) return;
   if (!EVENT_ON) return;
   try {
     const t0 = Date.now(), r = await fetch(url, { cache: 'no-store' }), t1 = Date.now();

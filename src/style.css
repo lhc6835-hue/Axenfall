@@ -777,3 +777,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 24px; border: 0; bord
   .xgo.full .btn, .xgo.full .xhave { min-height: 0; padding: 4px 10px 6px; }
 }
 .xgo[hidden] { display: none; }
+@media (max-height: 500px) {
+  .result .xprize { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; padding: 4px 10px 6px; } .result .xprize h3 { order: 2; margin: 0; font: var(--t0); }
+  .result .got-candy { padding: 1px 10px 3px; }
+}

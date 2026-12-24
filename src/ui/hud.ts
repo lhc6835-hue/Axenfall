@@ -300,7 +300,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
 
   // gold & kills, top-right
   const rx = W - 3 - MM;
-  const sweet = run.world.id === EVENT_WORLD || run.candy > 0 || isOpen(), hx = sweet && !run.tutorial ? 8 : 0;
+  const sweet = run.world.id === EVENT_WORLD || run.candy > 0 || isOpen(), hx = sweet && !run.tutorial ? 9 : 0;
   panel(ctx, rx, 7, MM, 20 + hx);
   if (hx) {
     drawIcon(ctx, 'candy', rx + 5, 26, '#ff8f8f');
@@ -402,7 +402,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
   if (co) {
     const ping = co.latency;
     const col = ping < 120 ? '#8affb8' : ping < 200 ? '#ffe08a' : '#ff8a9a';
-    txt(ctx, co.link.local ? '연습 · 내 기기' : `핑 ${ping}ms · 체감 ${co.feltDelay}ms · ${co.link.colo}`, W - 4, 33, 4.6, col, 'right');
+    txt(ctx, co.link.local ? '연습 · 내 기기' : `핑 ${ping}ms · 체감 ${co.feltDelay}ms · ${co.link.colo}`, W - 4, 33 + (run.world.id === EVENT_WORLD || run.candy > 0 || isOpen() ? 9 : 0), 4.6, col, 'right');
     // the teammates' lines under my HP
     let row = 0;
     for (let s = 0; s < co.mates.length; s++) {

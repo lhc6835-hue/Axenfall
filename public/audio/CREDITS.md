@@ -26,6 +26,12 @@ All clips were trimmed, normalised and re-encoded to MP3 for this game.
   `blade`, `parry`, `parry_perfect`, `sheathe`, `hurt`, `casing*`, `deny`, `buy`, `coin`, `levelup`, `heal`, `victory`, `defeat`;
   also one layer inside `cut_long*`, `cut_heavy*`, `cut_void*`, `cut_star*`, `j_ninja_iai` and `buy_rare`.
 
+### Christmas event music
+All CC0 1.0 / public domain, trimmed, joined and levelled for this game:
+- `lobby_xmas` — Mystery Mammal, "Jingle Bells", into TRG Banks, "Christmas Town".
+- `battle5` — Loyalty Freak Music, "Hyper Jingle Bells". `boss8` — Loyalty Freak Music, "Destroy capitalism for christmas".
+- `boss9` — FreePD, "Silent Night (Unholy Night)". `boss10` — Loyalty Freak Music, "Carol of the Internet".
+
 ### Mixed for this game
 Everything else is layered from the recordings below plus synthesised tones by `tools/sfx` (`recipes.py` names the
 exact source of every layer). All of these sources are **CC0 1.0 / public domain**:

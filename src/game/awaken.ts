@@ -290,7 +290,8 @@ export const AWAKEN_SWORDS: Record<string, S> = {
 };
 
 export const awakenOf = (id: string): (Awaken & { gun?: Partial<GunDef>; sword?: Partial<SwordDef> }) | undefined => AWAKEN_GUNS[id] ?? AWAKEN_SWORDS[id];
-export const AWAKEN_COUNT = Object.keys(AWAKEN_GUNS).length + Object.keys(AWAKEN_SWORDS).length;
+/** those awakened by hand: the event's own wake as gifts */
+export const AWAKEN_COUNT = [...Object.keys(AWAKEN_GUNS), ...Object.keys(AWAKEN_SWORDS)].filter((id) => !id.endsWith('_xmas')).length;
 
 /** the weapon as it is at this level: awakened ones are a different weapon in the same hand */
 export function gunAt(def: GunDef, lvl: number): GunDef {

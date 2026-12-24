@@ -261,15 +261,15 @@ const evergreen: Cast = (c) => {
       if (!lit && e.t >= TOP + 0.1) {
         lit = true;
         sfx.cue('j_eve_star');
-        run.fx.light(x, by - 86, 130, 0xfff0b0, 1, 0.35);
+        run.fx.light(x, by - 86, 70, 0xffd880, 0.6, 0.3);
       }
       if (!down && e.t >= FALL) {
         down = true;
         sfx.cue('boom_gift', 1.2, 0.6);
         c.shake(12);
-        if (!c.puppet) run.flash(0.14, 0xfff0c0);
-        run.fx.light(x, y, 190, 0xffe8a0, 1.2, 0.35);
-        strike(c, x, y, 104, 0xffd86a, 0.5, 18);
+        if (!c.puppet) run.flash(0.07, 0xffe0a0);
+        run.fx.light(x, y, 120, 0xffd070, 0.6, 0.22);
+        strike(c, x, y, 100, 0xffc040, 0.46, 12);
         c.area(x, y, 88, 6.6, 280, { stun: 1, crit: true });
         for (let i = 0; i < 9; i++) c.later(i * 0.035, () => firework(c, x + cos(i * 2.4) * (24 + i * 6), y - 20 + sin(i * 2.4) * (14 + i * 4), 17, LAMPS[i % 5]));
       }
@@ -286,8 +286,8 @@ const evergreen: Cast = (c) => {
     over: (g, e) => {
       const out = clamp((e.t - FALL) / 0.22, 0, 1), top = by - 86;
       if (out < 1) {
-        if (e.t < FALL) lightTree(g, x, by, S, (e.t - 0.02) / GROW, e.t, 1, clamp((e.t - FALL + 0.12) / 0.12, 0, 0.8));
-        else lightTree(g, x, by, S * (1 + out * 0.15), 4, e.t, 1 - out, 1);
+        if (e.t < FALL) lightTree(g, x, by, S, (e.t - 0.02) / GROW, e.t, 1, clamp((e.t - FALL + 0.12) / 0.12, 0, 0.4));
+        else lightTree(g, x, by, S * (1 + out * 0.15), 4, e.t, 1 - out, 0.5);
       }
       if (e.t > TOP + 0.05) {
         // the star: swells on the tip, then drops through the middle of the tree
@@ -295,7 +295,7 @@ const evergreen: Cast = (c) => {
         if (f > 0) {
           rays(g, x, sy, (34 + 10 * sin(e.t * 20)) * q * f, 8, 3, 0xffe08a, 0.8 * f);
           star4(g, x, sy, (19 + 4 * sin(e.t * 14)) * ease.outBack(q) * f + 0.5, 0xfffbe0, { ...PLAIN, outline: 0xffb83a }, d * 3);
-          g.glow(x, sy, 60 * f, 0xffd86a, 0.6 * f);
+          g.glow(x, sy, 38 * f, 0xffb83a, 0.4 * f);
         }
       }
     },
@@ -321,8 +321,8 @@ const hush: Cast = (c) => {
         rung = true;
         sfx.cue('j_eve_toll');
         c.shake(10);
-        if (!c.puppet) run.flash(0.2, 0xe8f4ff);
-        run.fx.light(p.x, p.y, 220, 0xffe8b0, 1.1, 0.4);
+        if (!c.puppet) run.flash(0.1, 0xc8e0ff);
+        run.fx.light(p.x, p.y, 130, 0xffd890, 0.5, 0.3);
         for (const q of held.keys()) {
           if (q.dead) continue;
           const a = Math.atan2(q.y - p.y, q.x - p.x);
