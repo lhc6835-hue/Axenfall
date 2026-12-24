@@ -1,7 +1,7 @@
 // Worlds: each one has its own floor (floor/), enemy mix, bosses and music. The last boss in the list is the final one.
 import type { EType } from './enemies';
 import type { Track } from '../engine/audio';
-import { EVENT_WORLD } from './event';
+import { EVENT_WORLD, TIERS, isEventCode, tierOfCode } from './event';
 
 export interface BossDef {
   /** match time (s) at which it may appear; it waits for the one before it to fall */
@@ -30,6 +30,8 @@ export interface WorldDef {
   battle: Track;
   /** surviving the clock is not enough here: the final boss has to fall */
   toTheEnd?: boolean;
+  /** the event's world only: which of its difficulties this is */
+  tier?: number;
   /** foes come at you this many more at a time than elsewhere, with elites close behind each other */
   busy?: number;
   /** quiet seconds between a boss falling and the next one */
@@ -170,7 +172,17 @@ export const YULE: WorldDef = {
   swarm: [['snow', 'box'], ['snow', 'bell'], ['box', 'sled']],
 };
 
-export const worldById = (id: number) => (id === EVENT_WORLD ? YULE : WORLDS.find((w) => w.id === id) ?? WORLDS[0]);
+/** the event's world at each of its difficulties; the numbers above are the hardest one's */
+const YULES = TIERS.map((t, i): WorldDef => ({
+  ...YULE,
+  name: `${YULE.name} · ${t.name}`,
+  tier: i,
+  hp: YULE.hp * t.foe,
+  gold: t.mul,
+  busy: i ? YULE.busy : 1,
+  bosses: YULE.bosses.map((b) => ({ ...b, hp: Math.round(b.hp * t.boss), dmg: Math.round(b.dmg! * t.blow) })),
+}));
+export const worldById = (id: number) => (isEventCode(id) ? YULES[tierOfCode(id)] : WORLDS.find((w) => w.id === id) ?? WORLDS[0]);
 export const LAST_WORLD = WORLDS[WORLDS.length - 1].id;
 
 // ---------------- shared by the solo run and the co-op room ----------------

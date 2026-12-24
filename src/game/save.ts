@@ -37,7 +37,7 @@ export interface Save {
   /** saved characters (builds.ts) */
   builds: Build[];
   /** the Christmas event (xmas.ts): candy gathered, whether the way to its world is open, clears of it */
-  xmas: { candy: number; open: boolean; wins: number };
+  xmas: { candy: number; open: boolean; wins: number; /** the difficulty last chosen (event.ts) */ tier: number };
   /** the tutorial has been finished or skipped */
   tutorial: boolean;
   sound: boolean;
@@ -72,7 +72,7 @@ function fresh(): Save {
     world: 1,
     auto: { on: false, list: [], rest: 'ask' },
     builds: [],
-    xmas: { candy: 0, open: false, wins: 0 },
+    xmas: { candy: 0, open: false, wins: 0, tier: 1 },
     tutorial: false,
     sound: true,
     music: true,

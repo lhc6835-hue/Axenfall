@@ -1,13 +1,13 @@
 // The Christmas event: when it opens, what the candy is worth, and what clearing its world gives.
 import { AWAKEN_LV } from './awaken';
 import { ENHANCE_MAX } from './data';
-import { EVENT_ON, OPENS } from './event';
+import { EVENT_ON, EVENT_WORLD, OPENS, TIERS, eventCode } from './event';
 import { persist, save } from './save';
 
 /** candy that opens the way to its world, once and for all */
 export const TICKET = 100;
 
-export { EVENT_ON, EVENT_WORLD, OPENS } from './event';
+export { EVENT_ON, EVENT_WORLD, OPENS, TIERS } from './event';
 
 // ---------------- the clock ----------------
 let skew = 0;
@@ -70,6 +70,13 @@ export function swapCandy() {
   return true;
 }
 export const mayEnter = () => isOpen() && save.xmas.open;
+/** the number a run or a room is started with: the event's world carries its difficulty along */
+export const playCode = (world: number) => (world === EVENT_WORLD ? eventCode(save.xmas.tier) : world);
+export function pickTier(i: number) {
+  if (!TIERS[i]) return;
+  save.xmas.tier = i;
+  persist();
+}
 
 // ---------------- the reward ----------------
 export const PRIZE = { gun: 'g_xmas', sword: 's_xmas', job: 'j_xmas' } as const;
@@ -80,16 +87,24 @@ export function prizeStage(cat: PrizeCat): 0 | 1 | 2 {
   const lv = (cat === 'gun' ? save.guns : save.swords)[PRIZE[cat]];
   return lv === undefined ? 0 : lv >= AWAKEN_LV ? 2 : 1;
 }
-export interface Prize { cat?: PrizeCat; id?: string; /** the second one of its kind wakes it */ woke: boolean; gold: number }
-export const PRIZE_GOLD = 5000;
+export interface Prize { cat?: PrizeCat; id?: string; /** the second one of its kind wakes it */ woke: boolean; gold: number; /** there was something to win, but not this time */ missed?: boolean }
+export const hasAll = () => (Object.keys(PRIZE) as PrizeCat[]).every((c) => prizeStage(c) === 2);
 
-/** a clear brings one of the three at random: first the thing itself, then its awakening; gold once all is had */
-export function claimPrize(): Prize {
+/**
+ * A clear may bring one of the three at random, by the chance of its difficulty: first the thing itself, then its
+ * awakening. Gold when it does not, and once all is had.
+ */
+export function claimPrize(tier: number): Prize {
+  const T = TIERS[tier] ?? TIERS[0];
   save.xmas.wins++;
   const left = (Object.keys(PRIZE) as PrizeCat[]).filter((c) => prizeStage(c) < 2);
   if (!left.length) {
-    save.gold += PRIZE_GOLD;
-    return { woke: false, gold: PRIZE_GOLD };
+    save.gold += T.gold;
+    return { woke: false, gold: T.gold };
+  }
+  if (Math.random() >= T.chance) {
+    save.gold += T.miss;
+    return { woke: false, gold: T.miss, missed: true };
   }
   const cat = left[Math.floor(Math.random() * left.length)], id = PRIZE[cat], woke = prizeStage(cat) === 1;
   if (cat === 'job') {

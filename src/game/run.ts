@@ -110,6 +110,8 @@ export interface RunResult {
   parries: number;
   perfects: number;
   world: number;
+  /** the event's world: at which difficulty */
+  tier?: number;
   /** Christmas candy picked up */
   candy: number;
 }
@@ -1012,7 +1014,7 @@ export class Run {
       this.overT -= realDt;
       if (this.overT <= 0 && !this.resultSent) {
         this.resultSent = true;
-        this.hooks?.over({ won: this.won, time: this.time, kills: this.kills, level: this.level, gold: this.gold, parries: this.parries, perfects: this.perfects, world: this.world.id, candy: this.candy });
+        this.hooks?.over({ won: this.won, time: this.time, kills: this.kills, level: this.level, gold: this.gold, parries: this.parries, perfects: this.perfects, world: this.world.id, tier: this.world.tier, candy: this.candy });
       }
     }
   }

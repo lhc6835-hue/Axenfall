@@ -2,7 +2,7 @@
 // and the fixed-rate tick. Two to four can play: the host says when, or it starts by itself once everyone
 // expected is in. The Durable Object drives it over WebSockets; practice mode drives it in the browser
 // with a bot in the second seat.
-import { EVENT_ON, EVENT_WORLD, OPENS } from '../../game/event';
+import { EVENT_ON, OPENS, isEventCode } from '../../game/event';
 import { LAST_WORLD } from '../../game/worlds';
 import { CoopSim } from './sim';
 import { MAX_PLAYERS, RECONNECT_MS, SNAP_EVERY, TICK_HZ, type CMsg, type Loadout, type Phase, type SMsg } from './protocol';
@@ -23,7 +23,7 @@ const token = () => Array.from({ length: 24 }, () => '0123456789abcdefghijklmnop
 
 /** the world a room may play: the event's only once it has opened (clocks differ by a few seconds) */
 export const worldOf = (id: number, at: number) =>
-  id === EVENT_WORLD && EVENT_ON && at >= OPENS - 20_000 ? EVENT_WORLD : Math.max(1, Math.min(LAST_WORLD, id || 1));
+  isEventCode(id) && EVENT_ON && at >= OPENS - 20_000 ? id : Math.max(1, Math.min(LAST_WORLD, id || 1));
 
 export class RoomCore {
   phase: Phase = 'waiting';

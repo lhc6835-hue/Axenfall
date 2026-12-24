@@ -10,7 +10,7 @@ import { masteryGain, masteryOf } from './game/mastery';
 import { Run, type Loadout, type RunResult } from './game/run';
 import { drawHud, type Banner } from './ui/hud';
 import { installIcons } from './ui/icons';
-import { EVENT_ON, EVENT_WORLD, claimPrize, isOpen, mayEnter, openTicket, syncClock, swapCandy, untilOpen, type Prize } from './game/xmas';
+import { EVENT_ON, EVENT_WORLD, claimPrize, isOpen, mayEnter, pickTier, playCode, openTicket, syncClock, swapCandy, untilOpen, type Prize } from './game/xmas';
 import { bossInfo, LAST_WORLD, WORLDS, worldById } from './game/worlds';
 import { Tutorial } from './game/tutorial';
 import { autoPick } from './game/auto';
@@ -92,7 +92,7 @@ function loadout(): Loadout {
     skin: previewOv?.skin ?? skinById(save.eq.skin),
     job: previewOv?.job ?? myJob(save.eq.job),
     jobLv: masteryLv(save.eq.job),
-    world: unlockedWorld(save.world),
+    world: playCode(unlockedWorld(save.world)),
   };
 }
 
@@ -128,7 +128,7 @@ const ui = new UI({
         share: false,
       });
     view([myLoad().name], 0, 0);
-    const q = quickMatch(save.world === EVENT_WORLD && mayEnter() ? EVENT_WORLD : 1, myLoad().name, (w) => view(w.names, w.me, w.left));
+    const q = quickMatch(save.world === EVENT_WORLD && mayEnter() ? playCode(EVENT_WORLD) : 1, myLoad().name, (w) => view(w.names, w.me, w.left));
     matching = q;
     q.promise.then(
       (r) => {
@@ -148,7 +148,7 @@ const ui = new UI({
     coopReset();
     try {
       const code = await newRoomCode();
-      coopConnect(new Online(code, myLoad(), unlockedWorld(save.world)));
+      coopConnect(new Online(code, myLoad(), playCode(unlockedWorld(save.world))));
     } catch {
       ui.toast('서버에 연결할 수 없다');
       ui.coopMenu();
@@ -161,7 +161,7 @@ const ui = new UI({
   coopBot() {
     coopReset();
     const bot: NetLoadout = { gun: 'g_revolver', gunLvl: 2, sword: 's_katana', swordLvl: 2, skin: 'k_mint', job: 'j_ninja', name: '연습 봇' };
-    coopConnect(new Local(myLoad(), bot, unlockedWorld(save.world)));
+    coopConnect(new Local(myLoad(), bot, playCode(unlockedWorld(save.world))));
   },
   coopCancel() {
     coopReset();
@@ -189,6 +189,7 @@ const ui = new UI({
     return true;
   },
   eventSwap: swapCandy,
+  eventTier: pickTier,
   pickWorld(id) {
     save.world = unlockedWorld(id);
     persist();
@@ -250,7 +251,7 @@ function coopWaitView(l: CoopLink, status = '') {
   const bot = l instanceof Local;
   const host = l.online.indexOf(true);
   ui.coopWait({
-    title: bot ? '봇과 연습' : '협동 대기실',
+    title: bot ? '봇과 연습' : status ? '협동 대기실' : `협동 대기실 · ${worldById(l.world).name}`,
     code: bot ? '' : l.room,
     sub: bot ? '준비 중' : l.here < 2 ? '코드나 초대 링크를 보내 친구를 기다리자' : l.host ? '더 기다리거나 지금 출발하자' : '방장이 시작하기를 기다리는 중',
     seats: (bot ? l.roster.slice(0, 2) : l.roster).map((r, i) => (r ? { name: r.name, me: i === l.seat, host: !bot && i === host, off: !l.online[i] } : null)),
@@ -427,8 +428,7 @@ function finishTutorial(done: boolean) {
 }
 
 function finishRun(r: RunResult) {
-  const wd = worldById(r.world);
-  const bonus = Math.round((Math.floor(r.time / 10) * 2 + (r.won ? 800 : 0) + r.perfects * 3) * wd.gold);
+  const bonus = Math.round((Math.floor(r.time / 10) * 2 + (r.won ? 800 : 0) + r.perfects * 3) * run.world.gold);
   let note = '';
   if (r.won && r.world > save.cleared && r.world <= LAST_WORLD) {
     save.cleared = r.world;
@@ -445,7 +445,7 @@ function finishRun(r: RunResult) {
   save.xmas.candy += r.candy;
   let prize: Prize | null = null;
   if (r.world === EVENT_WORLD && r.won) {
-    if (save.xmas.open) prize = claimPrize();
+    if (save.xmas.open) prize = claimPrize(r.tier ?? 0);
     else note = '사탕을 모아 맵을 열면 클리어할 때마다 한정 보상을 받는다';
   }
   if (spoils.length || prize) sfx.cue('relic_get', 1, 1, 0.5);

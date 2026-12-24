@@ -1,4 +1,4 @@
-import { EVENT_ON, EVENT_WORLD, PRIZE, SWAP, TICKET, clockText, isOpen, mayEnter, prizeStage, untilOpen, type Prize, type PrizeCat } from '../game/xmas';
+import { EVENT_ON, EVENT_WORLD, PRIZE, SWAP, TICKET, TIERS, hasAll, clockText, isOpen, mayEnter, prizeStage, untilOpen, type Prize, type PrizeCat } from '../game/xmas';
 import { drawPhotos } from '../game/hyeonGun';
 import { mountLogo } from './logo';
 import { isPicture } from '../game/skinArt';
@@ -44,6 +44,7 @@ export interface AppApi {
   /** pay the candy that opens the event's world */
   eventOpen(): boolean;
   eventSwap(): boolean;
+  eventTier(i: number): void;
   setPanelSide(side: 'none' | 'right'): void;
   resume(): void;
   quitRun(): void;
@@ -1685,7 +1686,7 @@ export class UI {
     const html = !isOpen()
       ? `<i>${ic('tree')}크리스마스 이벤트</i><b class="xclock">${clockText(untilOpen())}</b><small>12월 25일 0시에 열린다</small>`
       : x.open
-        ? `<i>${ic('tree')}성탄 전야</i><b>${on ? '이 맵으로 출격' : '입장 가능'}</b><small>${ic('candy')}${fmt(x.candy)} · 클리어 ${x.wins}회</small>`
+        ? `<i>${ic('tree')}성탄 전야</i><b>${on ? '이 맵으로 출격' : '입장 가능'}</b><small>${ic('candy')}${fmt(x.candy)} · ${TIERS[x.tier].name}</small>`
         : `<i>${ic('tree')}크리스마스 이벤트</i><b>${ic('candy')}${fmt(x.candy)} / ${TICKET}</b><span class="xbar"><u style="width:${Math.min(100, (x.candy / TICKET) * 100)}%"></u></span>`;
     if (c.dataset.h !== html) {
       c.dataset.h = html;
@@ -1717,7 +1718,7 @@ export class UI {
     return t;
   }
   private prizeRow(z: Prize) {
-    if (!z.cat) return el('div', 'spoil', `<div class="pvbox"><b class="coin"></b></div><div><b>골드 ${fmt(z.gold)}</b><small>한정 보상을 모두 모았다</small></div>`);
+    if (!z.cat) return el('div', 'spoil', `<div class="pvbox"><b class="coin"></b></div><div><b>골드 ${fmt(z.gold)}</b><small>${z.missed ? '이번에는 한정 보상이 나오지 않았다 · 난이도가 높을수록 잘 나온다' : '한정 보상을 모두 모았다'}</small></div>`);
     const cat = z.cat, id = z.id!;
     const d = cat === 'job' ? jobAt(jobById(id), z.woke ? 1 : 0) : cat === 'gun' ? gunAt(gunById(id), z.woke ? AWAKEN_LV : 0) : swordAt(swordById(id), z.woke ? AWAKEN_LV : 0);
     const row = el('div', 'spoil', `<div class="pvbox"></div><div><b>${d.name}</b><small>한정 ${{ gun: '총', sword: '검', job: '직업' }[cat]} · ${z.woke ? (cat === 'job' ? '전직했다' : '각성했다') : '새로 얻음 · 장비에서 장착'}</small></div>`);
@@ -1734,9 +1735,10 @@ export class UI {
       <ol class="xsteps">
         <li><b>사탕 모으기</b><span>모든 월드의 적이 가끔 떨어뜨린다. 정예는 2개, 보스는 10개</span></li>
         <li><b>맵 열기</b><span>사탕 ${TICKET}개로 '성탄 전야'를 연다. 한 번 열면 계속 들어갈 수 있다</span></li>
-        <li><b>세 보스 잡기</b><span>클리어할 때마다 한정 총, 검, 직업 중 하나. 같은 것이 또 나오면 각성하거나 전직한다</span></li>
+        <li><b>세 보스 잡기</b><span>난이도에 따른 확률로 한정 총, 검, 직업 중 하나. 같은 것이 또 나오면 각성하거나 전직한다</span></li>
       </ol>
       <div class="xprizes"></div>
+      ${open && x.open ? `<div class="xtiers">${TIERS.map((t, i) => `<button class="xt t${i}${i === x.tier ? ' sel' : ''}" data-t="${i}"><b>${t.name}</b><small>${t.note}</small><em>${hasAll() ? `<b class="coin"></b>${fmt(t.gold)}` : `한정 보상 ${Math.round(t.chance * 100)}%`}</em></button>`).join('')}</div>` : ''}
       <div class="xgo${open && x.open ? ' full' : ''}"${open ? '' : ' hidden'}>
         <div class="xhave">${ic('candy')}<b>${fmt(x.candy)}</b>${x.open ? `<span>클리어 ${x.wins}회</span>` : `<span>/ ${TICKET}</span><span class="xbar"><u style="width:${Math.min(100, (x.candy / TICKET) * 100)}%"></u></span>`}</div>
         ${!open ? '' : x.open
@@ -1751,6 +1753,12 @@ export class UI {
       if (b) b.onclick = f;
     };
     const again = () => (m.remove(), this.event());
+    m.querySelectorAll<HTMLElement>('.xt').forEach((b) => (b.onclick = () => {
+      this.app.eventTier(Number(b.dataset.t));
+      sfx.ui();
+      m.querySelectorAll('.xt').forEach((q) => q.classList.toggle('sel', q === b));
+      this.eventCard();
+    }));
     on('close', () => { sfx.cue('ui_close'); m.remove(); });
     on('open', () => {
       if (!this.app.eventOpen()) return sfx.deny();
