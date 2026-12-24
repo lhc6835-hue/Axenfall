@@ -44,6 +44,12 @@ const TILE = new Float32Array(TN * TN);
 }
 /** smooth noise 0..1 at a world pixel */
 export const tileNoise = (x: number, y: number) => TILE[(Math.floor(y) & (TN - 1)) * TN + (Math.floor(x) & (TN - 1))];
+/** the same noise without its steps: for anything that should run like a liquid */
+export function flowNoise(x: number, y: number) {
+  const x0 = Math.floor(x), y0 = Math.floor(y), u = x - x0, v = y - y0, a = tileNoise(x0, y0), b = tileNoise(x0, y0 + 1);
+  const t = a + (tileNoise(x0 + 1, y0) - a) * u;
+  return t + (b + (tileNoise(x0 + 1, y0 + 1) - b) * u - t) * v;
+}
 
 /** paint one pixel of burning gas; v is how hot it is, 0..1 */
 function burn(g: Gfx, x: number, y: number, v: number, ramp: number[], light = 1) {

@@ -18,6 +18,7 @@ import { masteryBonus } from './mastery';
 import { front, rays } from './advArt';
 import { BLOW_CUE, blowOf, burst, drawBlow, type Hit } from './impact';
 import { ADV_SKILLS, firePillar, husk } from './advSkills';
+import { midas, verdict } from './advSkills2';
 
 export interface Ent {
   t: number;
@@ -30,6 +31,8 @@ export interface Ent {
 export interface HitOpt {
   crit?: boolean;
   stun?: number;
+  /** damage only: nothing is drawn, heard or felt */
+  quiet?: boolean;
 }
 type Src = 'gun' | 'sword' | 'parry' | 'shot' | 'skill';
 
@@ -112,6 +115,26 @@ export class JobCtl {
   puppet = false;
   /** necromancer: gathered souls */
   souls = 0;
+  /** the reaper carries more of them */
+  get soulCap() {
+    return this.def.id === 'j_necro' && this.def.adv === 2 ? 20 : 12;
+  }
+  private shed = 0;
+  /** part of a soul: whole ones are counted, the rest is kept for later */
+  gather(n: number) {
+    this.shed += n;
+    while (this.shed >= 1) {
+      this.shed--;
+      this.souls = Math.min(this.soulCap, this.souls + 1);
+    }
+  }
+  /** plague master: who is poisoned, for how long, and when it next bites */
+  private venoms = new Map<Enemy, { left: number; tk: number }>();
+  /** lord of magnetism: until the field can throw shots down again */
+  private fieldT = 0;
+  /** judge: until the next answer to a parry; lord of the dead: how many the trait has raised */
+  private verdictT = 0;
+  private raised = 0;
   /** ninja: the edge right after a dash */
   edge = 0;
   /** paladin: standing in the sanctuary */
@@ -138,7 +161,7 @@ export class JobCtl {
     m.maxHp += up.hp;
     m.skillCd -= up.cd;
     m.skillDmg += up.dmg;
-    if (def.id === 'j_paladin') m.maxHp += 30;
+    if (def.id === 'j_paladin') m.maxHp += def.adv === 2 ? 60 : 30;
     if (def.id === 'j_ninja') m.dashCd -= def.adv === 2 ? 0.45 : 0.3;
     if (def.id === 'j_star') m.skillCd -= 0.2;
   }
@@ -160,6 +183,7 @@ export class JobCtl {
       }
       case 'j_ninja': return this.edge > 0 ? dmg * 1.5 : dmg;
       case 'j_berserker': return dmg * (1 + (adv === 1 ? 0.7 : 0.6) * (1 - clamp(this.p.hp / this.run.mods.maxHp, 0, 1)));
+      case 'j_alchemist': return adv === 2 && (e.elite || e.boss) ? dmg * 1.25 : dmg;
       case 'j_necro': return dmg * (1 + this.souls * 0.015);
       case 'j_star': return dmg * 1.15;
     }
@@ -173,11 +197,13 @@ export class JobCtl {
       this.drain -= h;
       this.heal(h);
     }
-    if (id === 'j_storm' && (src === 'gun' || src === 'sword') && this.chainCd <= 0 && Math.random() < 0.18) {
+    const adv = this.def.adv, struck = src === 'gun' || src === 'sword';
+    if (id === 'j_alchemist' && adv === 1 && struck) this.venom(e, 3);
+    if (id === 'j_storm' && struck && this.chainCd <= 0 && Math.random() < (adv === 1 ? 0.3 : 0.18)) {
       this.chainCd = 0.3;
       let from = e;
       const seen = new Set<Enemy>([e]);
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < (adv === 1 ? 5 : 3); i++) {
         const next = this.foes(from.x, from.y, 62).find((q) => !seen.has(q));
         if (!next) break;
         seen.add(next);
@@ -214,7 +240,7 @@ export class JobCtl {
       this.heal(4);
       run.fx.ring(this.p.x, this.p.y, 4, 18, 0.25, this.def.a, 2);
       run.fx.pop(this.p.x, this.p.y - 16, '장전 완료', hex(this.def.b), 0.9);
-    } else if (id === 'j_necro' && this.souls < 12) {
+    } else if (id === 'j_necro' && this.souls < this.soulCap) {
       // the soul leaves the body and drifts home
       const s = { x: e.x, y: e.y };
       this.add(0.45, {
@@ -228,20 +254,70 @@ export class JobCtl {
           g.disc(s.x, s.y, 1.8, this.def.b);
           g.glow(s.x, s.y, 9, this.def.a, 0.7);
         },
-        end: () => (this.souls = Math.min(12, this.souls + 1)),
+        end: () => {
+          this.souls = Math.min(this.soulCap, this.souls + 1);
+          if (adv === 2 && this.souls % 4 === 0) this.heal(1);
+        },
       });
-    } else if (id === 'j_alchemist' && Math.random() < 0.2) {
+    } else if (id === 'j_alchemist' && adv === 2) {
+      if (Math.random() < 0.15) midas(this, e);
+    } else if (id === 'j_alchemist' && Math.random() < (adv === 1 && this.venoms.has(e) ? 0.35 : 0.2)) {
       const x = e.x, y = e.y;
       this.later(0.14, () => {
         this.boom(x, y, 24, 0x7aff6a, 0xe8ffb0, 0.5);
         sfx.cue('j_alch_pop');
+        if (adv === 1) for (const q of this.foes(x, y, 30)) this.venom(q, 3);
         this.area(x, y, 24, 1.4, 90);
       });
     }
+    // what the lord of the dead kills may get up again on his side
+    if (id === 'j_necro' && adv === 1 && this.raised < 5 && Math.random() < 0.15) {
+      this.raised++;
+      this.later(0.3, () => this.bone(e.x, e.y, 7, this.raised, 1, () => this.raised--));
+    }
+  }
+
+  /** poison in the blood: it bites every half second until it runs out */
+  venom(e: Enemy, sec: number) {
+    if (e.dead || e.type === 'dummy' || this.puppet) return;
+    const v = this.venoms.get(e);
+    if (v) v.left = Math.max(v.left, sec);
+    else this.venoms.set(e, { left: sec, tk: 0.5 });
+  }
+  private stepTraits(dt: number) {
+    const run = this.run, p = this.p;
+    for (const [e, v] of this.venoms) {
+      v.left -= dt;
+      v.tk -= dt;
+      if (e.dead || v.left <= 0) {
+        this.venoms.delete(e);
+        continue;
+      }
+      if (Math.random() < dt * 7) run.fx.spawn(PK.Mote, e.x + rand(-e.r, e.r), e.y - e.z - rand(0, e.r), 0, rand(-30, -14), rand(0.35, 0.6), 0x9ae83a, { c2: 0xeaffb0 });
+      if (v.tk > 0) continue;
+      v.tk = run.coop ? 1 : 0.5;
+      this.hit(e, 0.35 * (v.tk / 0.5), 0, 0, { crit: false, quiet: true });
+    }
+    this.verdictT -= dt;
+    if (this.def.id !== 'j_storm' || this.def.adv !== 2 || this.puppet) return;
+    this.fieldT -= dt;
+    if (this.fieldT > 0 || !run.shots.some((s) => !s.friendly && !s.lob && s.life > 0 && Math.hypot(s.x - p.x, s.y - p.y) < 36)) return;
+    this.fieldT = 4;
+    this.sweepShots(p.x, p.y, 58);
+    sfx.cue('j_mag_field');
+    run.fx.light(p.x, p.y, 90, this.def.a, 0.8, 0.25);
+    this.add(0.35, { floor: (g, q) => front(g, p.x, p.y, 12 + 50 * ease.outCubic(q.t / q.dur), 16, this.def.a, 1 - q.t / q.dur) });
   }
 
   onParry(perfect: boolean) {
-    if (this.def.id === 'j_paladin') this.heal(4);
+    if (this.def.id === 'j_paladin') {
+      this.heal(this.def.adv === 2 ? 6 : 4);
+      const q = this.def.adv === 1 && this.verdictT <= 0 ? this.foes(this.p.x, this.p.y, 120)[0] : null;
+      if (q) {
+        this.verdictT = 0.5;
+        verdict(this, q);
+      }
+    }
     if (this.def.id === 'j_chrono') {
       const d = perfect ? 2.5 : 1;
       this.cds[0] -= d;
@@ -266,6 +342,7 @@ export class JobCtl {
   /** incoming damage */
   onHurt(dmg: number) {
     if (this.warded) dmg *= 0.5;
+    if (this.def.id === 'j_paladin' && this.def.adv === 2) dmg *= 0.85;
     if (this.def.id === 'j_berserker' && this.def.adv === 2 && this.p.hp < this.run.mods.maxHp / 2) dmg *= 0.75;
     if (this.def.id === 'j_dragoon') {
       dmg *= 0.85;
@@ -312,6 +389,7 @@ export class JobCtl {
       this.run.weighty = false;
       if (e.hp === hp && !e.dead) return; // it was out of reach after all
     }
+    if (o.quiet) return;
     e.struckAt = this.run.clock;
     this.feel(e, x, y, w, kx, ky, again);
   }
@@ -1298,61 +1376,66 @@ export class JobCtl {
     });
     for (let i = 0; i < n; i++) {
       const a0 = (i / n) * TAU - PI / 2;
-      const s = { x: x + cos(a0) * 30, y: y + sin(a0) * 30, face: a0, cd: rand(0.1, 0.4), swing: 1, hop: rand(0, 6) };
-      this.later(0.15 + i * 0.07, () => {
-        run.fx.dust(s.x, s.y + 3, 6);
-        run.fx.ring(s.x, s.y, 2, 14, 0.3, 0x5affa8, 2);
-        run.fx.shards(s.x, s.y, 5, 0x4a4438, 0x2a2620, 0.8);
-        for (let q = 0; q < 8; q++) run.fx.flame(s.x + rand(-5, 5), s.y + 4, rand(-12, 12), rand(-90, -30), rand(0.3, 0.6), rand(2.6, 4.4), Fuel.Soul, { heat: 1.2 });
-        this.add(12, {
-          upd: (dt, e) => {
-            if (e.t < 0.35) return;
-            s.cd -= dt;
-            s.swing += dt * 4;
-            const t = this.foes(p.x, p.y, 150).sort((u, v) => Math.hypot(u.x - s.x, u.y - s.y) - Math.hypot(v.x - s.x, v.y - s.y))[i % 2 ? 1 : 0] ?? this.foes(p.x, p.y, 150)[0];
-            const gx = t ? t.x : p.x + cos(a0 + e.t * 0.6) * 24, gy = t ? t.y : p.y + sin(a0 + e.t * 0.6) * 24;
-            const dx = gx - s.x, dy = gy - s.y, d = Math.hypot(dx, dy) || 1, stop = t ? t.r + 8 : 3;
-            if (d > stop) {
-              s.x += (dx / d) * 105 * dt;
-              s.y += (dy / d) * 105 * dt;
-              s.hop += dt * 11;
-            }
-            if (t) s.face = Math.atan2(dy, dx);
-            else if (d > stop) s.face = Math.atan2(dy, dx);
-            if (t && d <= stop + 3 && s.cd <= 0) {
-              s.cd = 0.6;
-              s.swing = 0;
-              this.hit(t, 1.1, cos(s.face) * 70, sin(s.face) * 70);
-              run.fx.crescent(s.x, s.y, 13, s.face - 1.1, s.face + 1.1, 3, 0x9affc8, 0.14);
-              sfx.cue('j_necro_bite');
-            }
-            if (Math.random() < dt * 5) run.fx.spawn(PK.Mote, s.x, s.y, rand(-6, 6), rand(-24, -10), 0.5, 0x5affa8, { c2: 0xd8ffe8 });
-          },
-          over: (g, e) => {
-            // a cube of old bone around a green ember, climbing out of the floor
-            const up = ease.outCubic(clamp(e.t / 0.35, 0, 1)), f = Math.min(1, (e.dur - e.t) * 3);
-            const bx = s.x, by = s.y - Math.abs(sin(s.hop)) * 2.5 + (1 - up) * 9, tilt = sin(s.hop) * 0.14, h = 8 * up;
-            g.ellipse(s.x, s.y + 6, 5, 1.8, 0, 0.35 * f, true);
-            g.quad(bx, by, tilt, -5, -5, 10, h + 2, 0x0c0a14, f);
-            g.quad(bx, by, tilt, -4, -4, 8, h, 0xd8d4c0, f);
-            g.quad(bx, by, tilt, 1, -4, 3, h, 0xa8a48e, f);
-            if (up > 0.7) {
-              g.quad(bx, by, tilt + PI / 4, -1.7, -1.7, 3.4, 3.4, 0x0f2a1c, f);
-              g.quad(bx, by, tilt + PI / 4, -1, -1, 2, 2, 0x8affc0, f);
-            }
-            g.glow(bx, by, 10, 0x3aff9a, 0.45 * f);
-            const sw = s.swing < 1 ? -1.4 + ease.outCubic(s.swing) * 2.8 : -0.5;
-            g.quad(bx, by + 1, s.face + sw, 4, -1.6, 10, 3.2, 0x0c0a14, f);
-            g.quad(bx, by + 1, s.face + sw, 5, -0.8, 8, 1.6, 0xf0ecd8, f);
-          },
-          end: () => {
-            run.fx.shards(s.x, s.y, 7, 0xe0dcc8, 0x8a8674, 0.8);
-            for (let q = 0; q < 7; q++) run.fx.flame(s.x + rand(-4, 4), s.y + rand(-4, 4), rand(-20, 20), rand(-60, -20), rand(0.3, 0.6), rand(2.4, 4), Fuel.Soul);
-            run.fx.light(s.x, s.y, 24, 0x5affa8, 0.7, 0.2);
-          },
-        });
-      });
+      this.later(0.15 + i * 0.07, () => this.bone(x + cos(a0) * 30, y + sin(a0) * 30, 12, i));
     }
+  }
+
+  /** one of the dead gets up and fights beside him for `dur` seconds */
+  bone(x: number, y: number, dur: number, i: number, mul = 1, gone?: () => void) {
+    const p = this.p, run = this.run, a0 = i * 2.4;
+    const s = { x, y, face: a0, cd: rand(0.1, 0.4), swing: 1, hop: rand(0, 6) };
+    run.fx.dust(s.x, s.y + 3, 6);
+    run.fx.ring(s.x, s.y, 2, 14, 0.3, 0x5affa8, 2);
+    run.fx.shards(s.x, s.y, 5, 0x4a4438, 0x2a2620, 0.8);
+    for (let q = 0; q < 8; q++) run.fx.flame(s.x + rand(-5, 5), s.y + 4, rand(-12, 12), rand(-90, -30), rand(0.3, 0.6), rand(2.6, 4.4), Fuel.Soul, { heat: 1.2 });
+    this.add(dur, {
+      upd: (dt, e) => {
+        if (e.t < 0.35) return;
+        s.cd -= dt;
+        s.swing += dt * 4;
+        const t = this.foes(p.x, p.y, 150).sort((u, v) => Math.hypot(u.x - s.x, u.y - s.y) - Math.hypot(v.x - s.x, v.y - s.y))[i % 2 ? 1 : 0] ?? this.foes(p.x, p.y, 150)[0];
+        const gx = t ? t.x : p.x + cos(a0 + e.t * 0.6) * 24, gy = t ? t.y : p.y + sin(a0 + e.t * 0.6) * 24;
+        const dx = gx - s.x, dy = gy - s.y, d = Math.hypot(dx, dy) || 1, stop = t ? t.r + 8 : 3;
+        if (d > stop) {
+          s.x += (dx / d) * 105 * dt;
+          s.y += (dy / d) * 105 * dt;
+          s.hop += dt * 11;
+        }
+        if (t) s.face = Math.atan2(dy, dx);
+        else if (d > stop) s.face = Math.atan2(dy, dx);
+        if (t && d <= stop + 3 && s.cd <= 0) {
+          s.cd = 0.6;
+          s.swing = 0;
+          this.hit(t, 1.1 * mul, cos(s.face) * 70, sin(s.face) * 70);
+          run.fx.crescent(s.x, s.y, 13, s.face - 1.1, s.face + 1.1, 3, 0x9affc8, 0.14);
+          sfx.cue('j_necro_bite');
+        }
+        if (Math.random() < dt * 5) run.fx.spawn(PK.Mote, s.x, s.y, rand(-6, 6), rand(-24, -10), 0.5, 0x5affa8, { c2: 0xd8ffe8 });
+      },
+      over: (g, e) => {
+        // a cube of old bone around a green ember, climbing out of the floor
+        const up = ease.outCubic(clamp(e.t / 0.35, 0, 1)), f = Math.min(1, (e.dur - e.t) * 3);
+        const bx = s.x, by = s.y - Math.abs(sin(s.hop)) * 2.5 + (1 - up) * 9, tilt = sin(s.hop) * 0.14, h = 8 * up;
+        g.ellipse(s.x, s.y + 6, 5, 1.8, 0, 0.35 * f, true);
+        g.quad(bx, by, tilt, -5, -5, 10, h + 2, 0x0c0a14, f);
+        g.quad(bx, by, tilt, -4, -4, 8, h, 0xd8d4c0, f);
+        g.quad(bx, by, tilt, 1, -4, 3, h, 0xa8a48e, f);
+        if (up > 0.7) {
+          g.quad(bx, by, tilt + PI / 4, -1.7, -1.7, 3.4, 3.4, 0x0f2a1c, f);
+          g.quad(bx, by, tilt + PI / 4, -1, -1, 2, 2, 0x8affc0, f);
+        }
+        g.glow(bx, by, 10, 0x3aff9a, 0.45 * f);
+        const sw = s.swing < 1 ? -1.4 + ease.outCubic(s.swing) * 2.8 : -0.5;
+        g.quad(bx, by + 1, s.face + sw, 4, -1.6, 10, 3.2, 0x0c0a14, f);
+        g.quad(bx, by + 1, s.face + sw, 5, -0.8, 8, 1.6, 0xf0ecd8, f);
+      },
+      end: () => {
+        run.fx.shards(s.x, s.y, 7, 0xe0dcc8, 0x8a8674, 0.8);
+        for (let q = 0; q < 7; q++) run.fx.flame(s.x + rand(-4, 4), s.y + rand(-4, 4), rand(-20, 20), rand(-60, -20), rand(0.3, 0.6), rand(2.4, 4), Fuel.Soul);
+        run.fx.light(s.x, s.y, 24, 0x5affa8, 0.7, 0.2);
+        gone?.();
+      },
+    });
   }
 
   private soulStorm() {
@@ -2136,6 +2219,7 @@ export class JobCtl {
 
   update(dt: number) {
     this.updateWear(dt);
+    this.stepTraits(dt);
     for (const i of [0, 1]) {
       const was = this.cds[i];
       this.cds[i] = was - dt;

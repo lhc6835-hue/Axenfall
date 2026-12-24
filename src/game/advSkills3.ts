@@ -3,10 +3,11 @@
 import type { Gfx } from '../engine/gfx';
 import { sfx } from '../engine/audio';
 import { TAU, angDiff, clamp, ease, hash2, mix, rand } from '../engine/math';
-import { INK, brackets, crescent, front, horn, inOut, rays, strike } from './advArt';
+import { INK, crescent, front, horn, inOut, rays, strike } from './advArt';
 import type { Cast } from './advSkills';
 import type { Enemy } from './enemies';
-import { Fuel, flameTongue, tileNoise } from './fire';
+import { Fuel, flameTongue, tileNoise, flowNoise } from './fire';
+import { arcBolt } from './aura';
 import { PK } from './fx';
 import type { JobCtl } from './jobs';
 import { boltLine, scorched, wake } from './skillArt';
@@ -67,7 +68,7 @@ function smite(c: JobCtl, x: number, y: number, r: number, mul: number, w: numbe
   });
   fx.light(x, y, r * 3.4, col, 0.85, 0.16);
   fx.sparks(x, y, -PI / 2, 1.5, Math.round(5 + w), 210, col, 0xffffff, 0.3);
-  c.area(x, y, r, mul, 60, { stun });
+  if (mul) c.area(x, y, r, mul, 60, { stun });
 }
 
 /** the spear of thunder: two slivers set off from each other, so it reads as a bolt; its point is at (x, y) */
@@ -90,7 +91,7 @@ function thunderSpear(g: Gfx, x: number, y: number, a: number, L: number, w: num
 }
 /** he hurls it into the crowd, and the sky answers the metal */
 const spear: Cast = (c) => {
-  const p = c.p, fx = c.run.fx, HOLD = 0.34, FLY = 0.13, [x, y] = c.crowd(175, 44), sx = p.x, sy = p.y - 34, a = Math.atan2(y - sy, x - sx), L = 62, stand = cos(a) >= 0 ? PI / 2 - 0.32 : PI / 2 + 0.32;
+  const p = c.p, fx = c.run.fx, HOLD = 0.34, FLY = 0.13, [x, y] = c.crowd(175, 44), sx = p.x, sy = p.y - 34, a = Math.atan2(y - sy, x - sx), L = 78, stand = cos(a) >= 0 ? PI / 2 - 0.32 : PI / 2 + 0.32;
   sfx.cue('j_thunder_hold');
   c.add(HOLD, {
     over: (g, e) => {
@@ -101,7 +102,7 @@ const spear: Cast = (c) => {
         g.beam(sx + cos(b) * r, sy + sin(b) * r, sx + cos(b + 0.4) * r * 0.5, sy + sin(b + 0.4) * r * 0.5, 1.4, i % 2 ? VOLT[2] : 0xffffff, k);
       }
       const back = 10 * ease.outCubic(k);
-      thunderSpear(g, sx + cos(a) * (L * 0.5 - back), sy + sin(a) * (L * 0.5 - back), a, L * ease.outBack(k), 5.5, 1, e.t);
+      thunderSpear(g, sx + cos(a) * (L * 0.5 - back), sy + sin(a) * (L * 0.5 - back), a, L * ease.outBack(k), 7.5, 1, e.t);
       g.glow(sx, sy, 46, VOLT[1], 0.5 * k);
     },
   });
@@ -113,7 +114,7 @@ const spear: Cast = (c) => {
         const u = ease.inQuad(e.t / FLY), hx = sx + (x - sx) * u, hy = sy + (y - sy) * u;
         g.poly([hx, hy, sx - sin(a) * 1, sy + cos(a) * 1, sx + sin(a) * 1, sy - cos(a) * 1], VOLT[2], 0.6, true);
         g.beam(sx, sy, hx, hy, 3, VOLT[1], 0.6);
-        thunderSpear(g, hx, hy, a, L, 5.5, 1, e.t);
+        thunderSpear(g, hx, hy, a, L, 7.5, 1, e.t);
       },
       end: () => {
         // everything along its flight is grazed
@@ -161,21 +162,23 @@ const spear: Cast = (c) => {
 function thunderhead(g: Gfx, x: number, y: number, W: number, t: number, k: number, lit: number, seed: number) {
   const H = W * 0.36, [x0, x1, y0, y1] = view(g, x, y - H * 0.4, W * 1.1, H * 1.1), puffs: [number, number, number][] = [];
   for (let i = 0; i < 9; i++) {
-    const u = (i / 8) * 2 - 1;
-    puffs.push([u * W * 0.78, -H * (0.32 + 0.42 * (1 - u * u) * (0.6 + 0.6 * hash2(i, 4))) + sin(t * 1.4 + i) * 1.2, H * (0.36 + 0.26 * (1 - u * u))]);
+    // a broad base, and heads piled on it
+    const u = (i / 8) * 2 - 1, q = 1 - u * u;
+    puffs.push([u * W * 0.8, -H * 0.24 + sin(t * 1.4 + i) * 1.1, H * (0.27 + 0.13 * q)]);
+    if (i % 2) puffs.push([u * W * 0.62 + (hash2(i, 6) - 0.5) * 9, -H * (0.5 + 0.34 * q * (0.6 + 0.6 * hash2(i, 4))) + sin(t * 1.1 + i * 2) * 1.4, H * (0.26 + 0.2 * q)]);
   }
   for (let iy = y0; iy <= y1; iy++)
     for (let ix = x0; ix <= x1; ix++) {
       const dx = ix + 0.5 - x, dy = iy + 0.5 - y;
       let f = 0, up = 0;
       for (const [px, py, r] of puffs) {
-        const q = 1 - ((dx - px) ** 2 + (dy - py) ** 2) / (r * r * 1.7);
+        const q = 1 - ((dx - px) ** 2 + (dy - py) ** 2) / (r * r * 1.45);
         if (q > 0) {
           f += q * q;
           up += q * q * ((dy - py) / r);
         }
       }
-      const n = tileNoise(ix * 0.9 + t * 7, iy * 1.1 + seed), e = f - 0.2 - 0.34 * n;
+      const n = flowNoise(ix * 0.55 + t * 5, iy * 0.7 + seed), e = f - 0.12 - 0.3 * n;
       if (e < 0) continue;
       const s = up / f + (n - 0.5) * 0.9, flash = lit * clamp(1.1 - Math.abs(dx) / W, 0, 1);
       // lit from above by the sky, from below by its own fire
@@ -186,7 +189,7 @@ function thunderhead(g: Gfx, x: number, y: number, W: number, t: number, k: numb
 }
 /** a thunderhead gathers over the crowd and does not stop */
 const tempest: Cast = (c) => {
-  const [x, y] = c.crowd(140, 60), fx = c.run.fx, R = 76, DUR = 4.4, UP = 92, W = 78, seed = rand(0, 99);
+  const [x, y] = c.crowd(140, 60), fx = c.run.fx, R = 76, DUR = 4.4, UP = 84, W = 80, seed = rand(0, 99);
   let next = 0.5, lit = 0;
   sfx.cue('j_thunder_cloud');
   c.add(DUR, {
@@ -253,14 +256,20 @@ function plasma(g: Gfx, x: number, y: number, r: number, t: number, k: number) {
     for (let ix = x0; ix <= x1; ix++) {
       const dx = ix + 0.5 - x, dy = iy + 0.5 - y, d = hypot(dx, dy) / r;
       if (d > 1.45) continue;
-      const a = Math.atan2(dy, dx) * 6 + d * 3, n = tileNoise(a * 3.2 + t * 30, d * 16 - t * 60) * 0.6 + tileNoise(ix * 1.1 - t * 26, iy * 1.1 + t * 20) * 0.5;
-      const v = 1.28 - d * 1.05 + (n - 0.55) * 1.1 * Math.min(1, d * 1.4);
-      if (v < 0.16) continue;
-      const c = v > 0.86 ? 0xffffff : v > 0.62 ? PLASMA[3] : v > 0.36 ? PLASMA[2] : PLASMA[1];
-      g.blend(ix, iy, c, Math.min(1, 0.45 + v) * k);
-      g.lit(ix, iy, PLASMA[2], v * 0.2 * k);
+      const n = flowNoise(ix * 0.5 - t * 15, iy * 0.5 + t * 11), skin = d + (n - 0.5) * 0.3;
+      if (skin > 1.06) continue;
+      const vein = Math.abs(flowNoise(ix * 0.42 + t * 9 + 60, iy * 0.42 - t * 13) - 0.5);
+      const v = skin > 0.94 ? 0.6 : skin > 0.82 ? 1 : d < 0.34 + n * 0.12 ? 1 : vein < 0.03 ? 0.95 : vein < 0.075 ? 0.6 : skin > 0.68 ? 0.4 : 0.12;
+      g.blend(ix, iy, v > 0.9 ? 0xffffff : v > 0.5 ? PLASMA[2] : v > 0.3 ? PLASMA[1] : PLASMA[0], (v > 0.5 ? 1 : 0.88) * k);
+      g.lit(ix, iy, PLASMA[2], (0.04 + v * 0.1) * k);
     }
-  g.glow(x, y, r * 4, PLASMA[1], 0.5 * k);
+  g.glow(x, y, r * 4, PLASMA[1], 0.42 * k);
+  // threads leap off the skin and come back to it
+  const n = Math.floor(t * 18);
+  for (let i = 0; i < 4; i++) {
+    const a = i * 1.57 + hash2(i, n) * 1.4;
+    arcBolt(g, x, y, a, a + 0.9, r * (1.12 + 0.2 * hash2(n, i)), n * 3 + i, PLASMA[2], 0xffffff);
+  }
 }
 /** a ball of lightning drifts through them, tied to everyone it passes */
 const orb: Cast = (c, aim) => {
@@ -489,12 +498,10 @@ function giant(c: JobCtl, x: number, y: number, dur: number) {
         // over the shoulder, then down through the target
         const sw = T < 0.34 ? -2.1 * d * ease.outQuad(T / 0.34) : T < 0.44 ? (-2.1 + 2.3 * ease.outCubic((T - 0.34) / 0.1)) * d : T < 0.75 ? 0.2 * d : -1.25 * d, b = (T < 0.75 ? s.a : d > 0 ? 0 : PI) + sw;
         if (T > 0.34 && T < 0.6) crescent(g, bx, by, 45, b - (T < 0.44 ? 1.9 : 1.2) * d, b, 13, GRAVE[2], 1 - (T - 0.34) / 0.26, 0xffffff);
-        const S = (o: number, w: number, l: number, u: number) => g.quad(bx, by, b, u, -w / 2 + o, l, w, 0, 0);
-        void S;
-        g.quad(bx, by, b, 9, -5, 38, 10, INK, f);
-        g.quad(bx, by, b, 10, -4, 36, 8, BONE[1], f);
-        g.quad(bx, by, b, 10, -4, 36, 3.4, BONE[3], f);
-        g.quad(bx, by, b, 46, -3, 3, 6, INK, f);
+        const cb = cos(b), sb = sin(b), P = (u: number, v: number): [number, number] => [bx + cb * u - sb * v, by + sb * u + cb * v];
+        g.poly([...P(9, -6.4), ...P(43, -7.4), ...P(56, 0.6), ...P(43, 7.4), ...P(9, 6.4)], INK, f);
+        g.poly([...P(10, -5.2), ...P(42.6, -6), ...P(54, 0.6), ...P(42.6, 6), ...P(10, 5.2)], BONE[1], f);
+        g.poly([...P(10, -5.2), ...P(42.6, -6), ...P(54, 0.6), ...P(10, 0)], BONE[3], f);
         for (let i = 0; i < 3; i++) g.quad(bx, by, b, 17 + i * 10, -1, 5, 2, GRAVE[2], f);
         g.quad(bx, by, b, 8, -8, 5, 16, INK, f);
         g.quad(bx, by, b, 9, -7, 3, 14, BONE[2], f);
@@ -532,8 +539,8 @@ function giant(c: JobCtl, x: number, y: number, dur: number) {
   });
 }
 /** a grave opens and the host climbs out, a giant at its head */
-const host: Cast = (c) => {
-  const p = c.p, x = p.x, y = p.y, n = 3 + Math.floor((c.puppet ? 4 : c.souls) / 4);
+const host: Cast = (c, aim) => {
+  const p = c.p, x = p.x + cos(aim) * 34, y = p.y + sin(aim) * 26 + 6, n = 3 + Math.floor((c.puppet ? 4 : c.souls) / 4);
   sfx.cue('j_host_rise');
   c.shake(4);
   openGrave(c, x, y, 54, 1.3);
@@ -542,7 +549,7 @@ const host: Cast = (c) => {
     const a = 0.5 + (i / Math.max(1, n - 1)) * (PI - 1);
     c.later(0.18 + i * 0.07, () => c.bone(x + cos(a) * 36, y + sin(a) * 24, 12, i, 1.3));
   }
-  c.later(0.3, () => giant(c, x, y - 26, 12));
+  c.later(0.3, () => giant(c, x + cos(aim) * 14, y - 4 + sin(aim) * 14, 12));
 };
 
 /** ribs close over the crowd like a trap, grind, and snap shut */
@@ -673,7 +680,7 @@ const reap: Cast = (c, aim) => {
         const a = Math.atan2(q.y - p.y, q.x - p.x), lead = head + dir * 0.7, u = ((lead - a) * dir) % TAU, gone = (u + TAU) % TAU;
         if (cut[blow].has(q) || gone > Math.abs(head - was) + 0.5) continue;
         cut[blow].add(q);
-        const low = !q.boss && q.hp < q.maxHp * 0.35;
+        const low = !q.boss && q.hp < q.max * 0.35;
         c.hit(q, (blow ? 3.4 : 2.7) * (low ? 2.5 : 1), -cos(a) * 95 - sin(a) * dir * 90, -sin(a) * 95 + cos(a) * dir * 90, { stun: 0.35 });
         for (let i = 0; i < 4; i++) fx.flame(q.x, q.y, -sin(a) * dir * rand(40, 130), cos(a) * dir * rand(40, 130) - 20, rand(0.25, 0.5), rand(2.4, 4.4), Fuel.Star, { heat: 1, drag: 3 });
         wisp(c, q.x, q.y, 0.18 + 0.08 * cut[blow].size);
@@ -758,7 +765,7 @@ const river: Cast = (c, aim) => {
         for (const q of c.foes(gx + ca * far * 0.5, gy + sa * far * 0.5, far * 0.5 + 30)) {
           const dx = q.x - gx, dy = q.y - gy, u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
           if (u < -8 || u > far || Math.abs(v) > 24 + u * 0.07 + q.r) continue;
-          c.hit(q, 0.95 * more * (tk / 0.2), ca * 70, sa * 70, { stun: 0.1 });
+          c.hit(q, 0.72 * more * (tk / 0.2), ca * 70, sa * 70, { stun: 0.1 });
         }
         c.shake(1.5);
       }
@@ -773,7 +780,7 @@ const river: Cast = (c, aim) => {
         for (let ix = x0; ix <= x1; ix++) {
           const dx = ix + 0.5 - gx, dy = iy + 0.5 - gy, u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
           if (u < b - 6 || u > f) continue;
-          const wide = (15 + Math.min(u, 40) * 0.24 + u * 0.05) * Math.min(1, Math.sqrt(Math.max(0, f - u) / 30)), bank = wide + (tileNoise(u * 0.6 - e.t * 60, 30 + Math.sign(v) * 9) - 0.5) * 8 - Math.abs(v);
+          const wide = (15 + Math.min(u, 40) * 0.24 + u * 0.05) * Math.min(1, Math.sqrt(Math.max(0, f - u) / 30)) * (b > 1 ? Math.min(1, Math.sqrt(Math.max(0, u - b) / 46)) : 1), bank = wide + (tileNoise(u * 0.6 - e.t * 60, 30 + Math.sign(v) * 9) - 0.5) * 8 - Math.abs(v);
           if (bank < 0 || (u < b && tileNoise(ix * 2, iy * 2) > (u - b + 6) / 6)) continue;
           // the current: long threads that run with it, fastest in the middle
           const wob = sin(u * 0.045 - e.t * 5) * 4, n = tileNoise(u * 0.42 - e.t * (95 - Math.abs(v)), (v + wob) * 2.1 + 50);

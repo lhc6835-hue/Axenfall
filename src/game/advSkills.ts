@@ -10,7 +10,7 @@ import { HALF, type Stem, briar, even, runner, tendril } from './briar';
 import type { Enemy } from './enemies';
 import { Fuel, flameTongue, tileNoise } from './fire';
 import { PK } from './fx';
-import type { JobCtl } from './jobs';
+import type { Ent, JobCtl } from './jobs';
 import { scorched } from './skillArt';
 
 export type Cast = (c: JobCtl, aim: number) => void;

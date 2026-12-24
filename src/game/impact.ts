@@ -17,10 +17,10 @@ const BLOWS: Record<string, [Blow, Blow, Blow]> = {
   j_hunter: ['pierce', 'pierce', 'pierce'],
   j_ninja: ['cut', 'cut', 'cut'],
   j_berserker: ['blunt', 'burn', 'blunt'],
-  j_alchemist: ['burn', 'burn', 'burn'],
-  j_paladin: ['blunt', 'blunt', 'blunt'],
+  j_alchemist: ['burn', 'burn', 'blunt'],
+  j_paladin: ['blunt', 'cut', 'blunt'],
   j_storm: ['arc', 'arc', 'arc'],
-  j_necro: ['arc', 'arc', 'arc'],
+  j_necro: ['arc', 'blunt', 'cut'],
   j_dragoon: ['burn', 'burn', 'burn'],
   j_chrono: ['arc', 'arc', 'arc'],
   j_blood: ['pierce', 'pierce', 'pierce'],
@@ -40,7 +40,7 @@ export function burst(fx: FX, e: Enemy, h: Hit, full: boolean) {
   fx.shards(x, y, Math.round((2 + 3 * k) * (full ? 1 : 0.6)), body, mix(body, 0x000000, 0.55), 0.8 + 0.6 * k, a, 0.8);
   if (!full) return;
   fx.light(x, y, 18 + 16 * k, c, 0.28 * Math.min(1, k), 0.14);
-  if (how === 'burn') for (let i = 0; i < 2 + 3 * k; i++) fx.flame(x, y, cos(a) * rand(30, 130) + rand(-30, 30), sin(a) * rand(30, 130) - rand(10, 60), rand(0.2, 0.42), rand(2.4, 4.4), Fuel.Fire, { heat: 1.1, drag: 3 });
+  if (how === 'burn') for (let i = 0; i < 2 + 3 * k; i++) fx.flame(x, y, cos(a) * rand(30, 130) + rand(-30, 30), sin(a) * rand(30, 130) - rand(10, 60), rand(0.2, 0.42), rand(2.4, 4.4), ((c >> 8) & 255) > (c >> 16) ? Fuel.Acid : Fuel.Fire, { heat: 1.1, drag: 3 });
   if (how === 'blunt') fx.dust(e.x, e.y + e.r * 0.7, Math.round(2 + 3 * k));
 }
 

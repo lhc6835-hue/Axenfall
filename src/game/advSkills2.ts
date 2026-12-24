@@ -5,7 +5,7 @@ import { TAU, clamp, ease, hash2, mix, rand } from '../engine/math';
 import { INK, brackets, cracks, front, inOut, rays, strike, zone } from './advArt';
 import type { Cast } from './advSkills';
 import type { Enemy } from './enemies';
-import { Fuel, flameTongue, tileNoise } from './fire';
+import { Fuel, flameTongue, tileNoise, flowNoise } from './fire';
 import { PK } from './fx';
 import type { JobCtl } from './jobs';
 import { gon } from './skillArt';
@@ -36,17 +36,17 @@ function slime(g: Gfx, wells: Well[], t: number, k: number) {
         const dx = ix + 0.5 - w.x, dy = (iy + 0.5 - w.y) * 1.16, q = 1 - (dx * dx + dy * dy) / (w.r * w.r * 2.2);
         if (q > 0) f += q * q;
       }
-      const e = f - 0.3 - 0.16 * tileNoise(ix * 0.7 + 20, iy * 0.8 + t * 2);
+      const e = f - 0.3 - 0.16 * flowNoise(ix * 0.5 + 20, iy * 0.6 + t * 2);
       if (e < -0.05) continue;
       if (e < 0) {
         g.blend(ix, iy, 0x0a1406, 0.7 * k);
         continue;
       }
       // slow folds of lighter fluid drift through it; the shore catches the light on its upper side only
-      const m = (tileNoise(ix * 0.5 + 40, iy * 0.7 - t * 3) - 0.5) * 14, n = tileNoise(ix * 0.55 + m + t * 4, iy * 1.1 + m * 0.5), v = Math.abs(n - 0.5);
-      const c = e < 0.05 ? VENOM[3] : e < 0.12 ? VENOM[1] : v < 0.022 ? VENOM[3] : v < 0.07 ? VENOM[2] : n > 0.62 ? VENOM[1] : mix(VENOM[0], VENOM[1], 0.4);
+      const m = (flowNoise(ix * 0.22 + 40, iy * 0.3 - t * 2) - 0.5) * 9, n = flowNoise(ix * 0.3 + m + t * 2.4, iy * 0.46 + m * 0.6), v = Math.abs(n - 0.5);
+      const c = e < 0.05 ? VENOM[3] : e < 0.12 ? VENOM[1] : v < 0.012 ? VENOM[3] : v < 0.034 ? VENOM[2] : n > 0.6 ? VENOM[1] : mix(VENOM[0], VENOM[1], n > 0.42 ? 0.55 : 0.2);
       g.blend(ix, iy, c, 0.9 * k);
-      g.lit(ix, iy, VENOM[3], (v < 0.07 ? 0.16 : 0.05) * k);
+      g.lit(ix, iy, VENOM[3], (v < 0.034 ? 0.14 : 0.04) * k);
     }
 }
 /** drops thrown clear of it; each falls back on its own */
@@ -269,6 +269,23 @@ function coins(c: JobCtl, x: number, y: number, n: number) {
   sfx.coin();
 }
 
+/** whoever falls to the golden king may turn to gold on the spot (his trait) */
+export function midas(c: JobCtl, e: Enemy) {
+  const { x, y, r } = e, h = r * 2 + 6;
+  c.later(0.05, () =>
+    c.add(0.4, {
+      over: (g, q) => ingot(g, x, y + r, r * 1.7, h * ease.outBack(clamp(q.t / 0.1, 0, 1)), clamp(q.t / 0.38, 0, 0.999)),
+      end: () => {
+        c.run.fx.shards(x, y, 9, GOLD[3], GOLD[1], 1.2);
+        c.run.fx.ring(x, y, 4, 26, 0.25, GOLD[3], 2);
+        c.area(x, y, 26, 1.3, 90);
+        coins(c, x, y, 1);
+        sfx.cue('j_gold_break', 0.6, 1.25);
+      },
+    }),
+  );
+}
+
 /** a circle is drawn, and bars of gold stamp up through it one after another */
 const transmute: Cast = (c) => {
   const [x, y] = c.crowd(135, 50), fx = c.run.fx, R = 64, N = 10, bars: { x: number; y: number; w: number; h: number; at: number }[] = [];
@@ -350,7 +367,7 @@ function stone(g: Gfx, x: number, y: number, s: number, t: number, hot: number) 
 const philosopher: Cast = (c) => {
   const p = c.p, fx = c.run.fx, DUR = 6, R = 118, beams: { e: Enemy; t: number }[] = [];
   let tk = 0.45, pulse = 9, spent = 0;
-  const at = (t: number): [number, number] => [p.x, p.y - p.lift - 32 - sin(t * 2.6) * 2.5];
+  const at = (t: number): [number, number] => [p.x, p.y - p.lift - 42 - sin(t * 2.6) * 2.5];
   sfx.cue('j_stone_rise');
   c.add(DUR, {
     upd: (dt, e) => {
@@ -358,7 +375,7 @@ const philosopher: Cast = (c) => {
       tk -= dt;
       c.heal(2 * dt);
       for (const b of beams) b.t += dt;
-      while (beams.length && beams[0].t > 0.24) beams.shift();
+      while (beams.length && beams[0].t > 0.36) beams.shift();
       if (tk > 0 || e.t > DUR - 0.35) return;
       tk += 0.5;
       const list = c.foes(p.x, p.y, R).slice(0, 5);
@@ -378,19 +395,36 @@ const philosopher: Cast = (c) => {
     floor: (g, e) => {
       const k = inOut(e, 0.4, 0.3);
       g.glow(p.x, p.y, 70, 0xff3a50, 0.2 * k);
+      // broad shafts wheel round the stone, three long and three short, each dying away before its end
+      const [sx, sy] = at(e.t), hot = clamp(1 - pulse * 4, 0, 1);
+      for (let i = 0; i < 6; i++) {
+        const a = e.t * 0.55 + (i * PI) / 3, L = (i % 2 ? 66 : 112) * k * (1 + 0.2 * hot), w = i % 2 ? 0.11 : 0.17;
+        for (let j = 0; j < 6; j++) {
+          const u = (L * j) / 6, v = (L * (j + 1)) / 6;
+          for (const [ww, col, al] of [[w, 0xff3a50, 0.2], [w * 0.45, 0xffa898, 0.2]] as const)
+            g.poly([sx + cos(a - ww) * u, sy + sin(a - ww) * u, sx + cos(a - ww) * v, sy + sin(a - ww) * v, sx + cos(a + ww) * v, sy + sin(a + ww) * v, sx + cos(a + ww) * u, sy + sin(a + ww) * u], col, al * (1 + hot) * (1 - (j + 0.5) / 6) ** 1.3, true);
+        }
+      }
       if (pulse < 0.4) front(g, p.x, p.y + 2, 12 + 60 * ease.outCubic(pulse / 0.4), 12, 0xff5a68, (1 - pulse / 0.4) * 0.6);
     },
     over: (g, e) => {
-      const [sx, sy] = at(e.t), s = 9 * ease.outBack(clamp(e.t / 0.35, 0, 1)) * (e.t > DUR - 0.35 ? 1 + (e.t - DUR + 0.35) * 2.4 : 1), hot = Math.max(clamp(1 - pulse * 5, 0, 1), clamp((e.t - DUR + 0.35) / 0.35, 0, 1));
+      const [sx, sy] = at(e.t), s = 13 * ease.outBack(clamp(e.t / 0.35, 0, 1)) * (e.t > DUR - 0.35 ? 1 + (e.t - DUR + 0.35) * 2.4 : 1), hot = Math.max(clamp(1 - pulse * 5, 0, 1), clamp((e.t - DUR + 0.35) / 0.35, 0, 1));
+      const kk = inOut(e, 0.5, 0.2);
       for (const b of beams) {
         // a shaft of light, narrow at the stone and opening onto the foe, whose skin turns to gold under it
-        const k = 1 - b.t / 0.24, ex = b.e.x, ey = b.e.y - b.e.z, d = hypot(ex - sx, ey - sy) || 1, nx = (-(ey - sy) / d) * b.e.r, ny = ((ex - sx) / d) * b.e.r;
+        const k = 1 - (b.t / 0.36) ** 2, ex = b.e.x, ey = b.e.y - b.e.z, d = hypot(ex - sx, ey - sy) || 1, nx = (-(ey - sy) / d) * b.e.r, ny = ((ex - sx) / d) * b.e.r;
         g.poly([sx, sy, ex + nx, ey + ny, ex - nx, ey - ny], 0xff4a5a, 0.5 * k, true);
         g.poly([sx, sy, ex + nx * 0.4, ey + ny * 0.4, ex - nx * 0.4, ey - ny * 0.4], 0xfff0e0, 0.9 * k, true);
         g.glowLine(sx, sy, ex, ey, 9, 0xff4a5a, 0.35 * k);
         g.poly(gon(ex, ey, b.e.r + 2, 8, 0.4), GOLD[3], 0.75 * k, true);
       }
       stone(g, sx, sy, s, e.t, hot);
+      for (let i = 0; i < 4; i++) {
+        // splinters of it keep their place round the whole
+        const a = -e.t * 1.6 + (i * PI) / 2, r = (s + 8) * kk + 5 * hot, x = sx + cos(a) * r, y = sy + sin(a) * r;
+        g.quad(x, y, a + PI / 4, -3.2, -3.2, 6.4, 6.4, INK);
+        g.quad(x, y, a + PI / 4, -2.2, -2.2, 4.4, 4.4, i % 2 ? 0xff5a68 : 0xffc0c0);
+      }
     },
     end: () => {
       const [sx, sy] = at(DUR);
@@ -539,7 +573,7 @@ const gaze: Cast = (c) => {
       tk -= dt;
       if (tk <= 0) {
         tk = c.tick;
-        c.area(s.x, s.y, 25, 1.3 * (tk / 0.2), 26, { stun: 0.12 });
+        c.area(s.x, s.y, 25, 1 * (tk / 0.2), 26, { stun: 0.12 });
       }
       for (let i = 0; i < 2; i++) {
         const a = rand(0, TAU);
@@ -548,11 +582,23 @@ const gaze: Cast = (c) => {
     },
     floor: (g, e) => {
       // the track glows and cools behind it
-      for (let i = 1; i < path.length; i++) {
-        const a = path[i - 1], b = path[i], u = (e.t - b.t) / 1.5;
-        if (u >= 1) continue;
-        g.beam(a.x, a.y, b.x, b.y, 17 * (1 - u * 0.4), 0x140c08, 0.55 * (1 - u));
-        g.beam(a.x, a.y, b.x, b.y, 11 * (1 - u), u < 0.25 ? HOLY[3] : u < 0.55 ? HOLY[1] : 0xb8541a, 0.9 * (1 - u));
+      const tr = path.filter((q) => e.t - q.t < 1.9);
+      if (tr.length > 1) {
+        const a0 = Math.min(...tr.map((q) => q.x)), a1 = Math.max(...tr.map((q) => q.x)), b0 = Math.min(...tr.map((q) => q.y)), b1 = Math.max(...tr.map((q) => q.y));
+        const [vx0, vx1, vy0, vy1] = view(g, (a0 + a1) / 2, (b0 + b1) / 2, (a1 - a0) / 2 + 14, (b1 - b0) / 2 + 14);
+        for (let iy = vy0; iy <= vy1; iy++)
+          for (let ix = vx0; ix <= vx1; ix++) {
+            let v = 0;
+            for (const q of tr) {
+              const dx = ix + 0.5 - q.x, dy = iy + 0.5 - q.y, dd = dx * dx + dy * dy;
+              if (dd < 150) v = Math.max(v, (1 - dd / 150) * (1 - (e.t - q.t) / 1.9));
+            }
+            if (v < 0.05) continue;
+            const n = flowNoise(ix * 0.6, iy * 0.6), h = v * 1.5 - n * 0.9;
+            g.blend(ix, iy, 0x120a08, Math.min(0.7, v * 2.2));
+            if (h > 0.02) g.blend(ix, iy, h > 0.62 ? HOLY[3] : h > 0.36 ? HOLY[1] : h > 0.16 ? 0xc8641a : 0x6a2c10, 0.9);
+            if (h > 0.16) g.lit(ix, iy, HOLY[1], h * 0.25);
+          }
       }
       const k = inOut(e, 0.2, 0.25);
       g.ellipse(s.x, s.y, 27 * k, 13 * k, HOLY[1], 0.6 * k, true);
@@ -716,7 +762,7 @@ const fortress: Cast = (c) => {
         tk = c.tick * 2;
         for (const q of c.foes(x, y, R + 8)) {
           const d = hypot(q.x - x, q.y - y) || 1;
-          c.hit(q, 0.85 * (tk / 0.4), ((q.x - x) / d) * 130, ((q.y - y) / d) * 130);
+          c.hit(q, 0.6 * (tk / 0.4), ((q.x - x) / d) * 130, ((q.y - y) / d) * 130);
           // the block it ran into lights up
           let near = bricks[0];
           for (const b of bricks) if (hypot(b.x - q.x, b.y - q.y) < hypot(near.x - q.x, near.y - q.y)) near = b;

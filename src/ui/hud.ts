@@ -360,7 +360,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
       ctx.fillRect(sx + 2, sy - 3, 8, 7);
       txt(ctx, i ? 'E' : 'Q', sx + 6, sy + 0.6, 4, '#0b0915', 'center', false);
     }
-  if (job.def.id === 'j_necro') txt(ctx, `영혼 ${job.souls}/12`, touch ? 5 : 106, touch ? by - 5 : H - 37, 4.6, '#8affc0', 'left');
+  if (job.def.id === 'j_necro') txt(ctx, `영혼 ${job.souls}/${job.soulCap}`, touch ? 5 : 106, touch ? by - 5 : H - 37, 4.6, '#8affc0', 'left');
 
   // parry count, bottom-right
   let statW = 0;

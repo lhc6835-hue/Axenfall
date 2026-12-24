@@ -2,7 +2,9 @@
 // so the way a job went can be read at a glance. Flat, and always behind, like everything else about a job.
 import type { Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, hash2, mix } from '../engine/math';
-import { type Pose, type Tones, field, mantle, off, plume, scarf, spark4 } from './aura';
+import { horn } from './advArt';
+import { type Pose, type Tones, arcBolt, field, mantle, off, plume, scarf, spark4 } from './aura';
+import { lightSword } from './advSkills2';
 import type { JobDef } from './data';
 import { Fuel, flameTongue, tileNoise } from './fire';
 
@@ -294,6 +296,227 @@ export function drawAdvanced(g: Gfx, def: JobDef, x: number, y: number, t: numbe
       }
       return true;
     }
+    case 'j_alchemist.1': {
+      // the plague master: poison wells up at his feet, and globs of it circle him, stretch, touch and run together
+      const T = [0x1e4a10, 0x4c9a1a, 0x8fdc30, 0xeaffb0] as Tones, balls: [number, number, number][] = [];
+      for (let i = 0; i < 7; i++) {
+        const a = t * (0.75 + 0.1 * (i % 3)) + i * 0.9, r = 19 + 5 * sin(t * 1.3 + i * 2.3), lag = 1 + 0.35 * sin(a + 1);
+        balls.push([cos(a) * r - w.vx * 0.05 * lag, 1 + sin(a) * r * 0.86 - w.vy * 0.05 * lag, 4.2 + 1.5 * sin(t * 1.9 + i * 1.7)]);
+      }
+      for (let i = 0; i < 4; i++) {
+        // drops let go of the pool and climb
+        const [k, n] = life(i, 1.9);
+        balls.push([(hash2(i, n) - 0.5) * 34 - w.vx * 0.05 * k, 9 - k * 38, 3.6 * sin(Math.min(1, k * 1.15) * PI * 0.92 + 0.2)]);
+      }
+      g.glow(x, y, 36, 0x8ae02a, 0.24);
+      for (let iy = -36; iy <= 28; iy++) {
+        const near = balls.filter((b) => Math.abs(iy - b[1]) < b[2] * 1.52);
+        if (!near.length && iy < 0) continue;
+        for (let ix = -36; ix <= 36; ix++) {
+          let f = Math.max(0, 1.1 - (ix * ix) / 620 - ((iy - 11) * (iy - 11)) / 74) * 0.95, shine = false;
+          for (const [bx, by, r] of near) {
+            const u = ix - bx, v = iy - by, dd = u * u + v * v, q = 1 - dd / (r * r * 2.3);
+            if (q <= 0) continue;
+            f += q * q;
+            // a curl of light just inside the upper left of each
+            if (dd > r * r * 0.4 && dd < r * r * 0.86 && u < v * 0.4 + 0.5 && v < u * 0.4 + 0.5) shine = true;
+          }
+          if (f < 0.22) continue;
+          const c = f < 0.33 ? T[0] : shine ? T[3] : f < 0.5 ? T[2] : f < 0.72 ? mix(T[1], T[2], 0.45) : T[1];
+          g.blend(x + ix, y - 2 + iy, c, f < 0.33 ? 0.9 : 0.94);
+          g.lit(x + ix, y - 2 + iy, T[2], 0.07);
+        }
+      }
+      return true;
+    }
+    case 'j_alchemist.2': {
+      // the golden king: two squares of light turn against each other, and small bars of gold rise through them
+      const cx = x + wx * 0.8, cy = y - 2 + wy * 0.8, pulse = 0.5 + 0.5 * sin(t * 2.4);
+      g.glow(cx, cy, 38, 0xffb82a, 0.24 + 0.08 * pulse);
+      for (const [R, dir, c, th] of [[29, 1, 0xf0a020, 2.4], [22, -1, 0xffdc6a, 1.6]] as const)
+        for (let i = 0; i < 4; i++) {
+          const a = dir * t * 0.5 + (i * PI) / 2, b = a + PI / 2, ax = cx + cos(a) * R, ay = cy + sin(a) * R, bx = cx + cos(b) * R, by = cy + sin(b) * R;
+          g.beam(ax, ay, bx, by, th + 2, 0x4a2806, 0.5);
+          g.beam(ax, ay, bx, by, th, c);
+          // a glint runs along every side
+          const u = (t * 0.7 + i * 0.25) % 1, v = Math.min(1, u + 0.16);
+          g.beam(ax + (bx - ax) * u, ay + (by - ay) * u, ax + (bx - ax) * v, ay + (by - ay) * v, th, 0xffffff);
+          g.quad(ax, ay, a, -2.5, -2.5, 5, 5, 0x4a2806);
+          g.quad(ax, ay, a, -1.6, -1.6, 3.2, 3.2, 0xfffae0);
+        }
+      mantle(g, x, y, t, w, [0x8a5010, 0xd8901c, 0xffcf4a, 0xfffae0], 6.5, 13, 34, 0.55, 1);
+      for (let i = 0; i < 6; i++) {
+        const [k, n] = life(i, 2), sx = Math.round(x + (hash2(i, n) - 0.5) * 44 + wx * 7 * k), sy = Math.round(y + 12 - k * 42), f = Math.min(1, k * 6, (1 - k) * 5), s = i % 2 ? 4 : 3;
+        g.rect(sx - 1, sy - 1, s + 2, s * 2, 0x4a2806, f);
+        g.rect(sx, sy, s, s * 2 - 2, 0xf0b02a, f);
+        g.rect(sx, sy, s, 1, 0xfffae0, f);
+        g.rect(sx, sy, 1, s * 2 - 2, 0xffdc6a, f);
+      }
+      return true;
+    }
+    case 'j_paladin.1': {
+      // the judge: a great sword of light stands behind him, point down, under the halo
+      const cx = x + wx * 0.7, cy = y + wy * 0.6, beat = 0.5 + 0.5 * sin(t * 2.2);
+      g.glow(cx, cy - 10, 44, 0xffc23a, 0.26 + 0.08 * beat);
+      field(g, x, y + 8, 17, 38, 4, [0xb87a18, 0xf0b030, 0xffe08a, 0xfffbe0], (dx, dy) => {
+        // shafts of light rise off the ground either side of the blade
+        const s = dx + w.vx * 0.05 * (dy / 38), col = clamp((tileNoise(s * 2.1 + 9, t * 4) - 0.24) * 1.9, 0, 1), h = 12 + 25 * col, e = 1 - Math.abs(s) / 17;
+        return e <= 0 || dy > 3.4 * Math.sqrt(Math.max(0, 1 - (s / 17) ** 2)) ? 0 : (1 + Math.min(0, dy) / h) * (0.3 + 0.8 * col) * Math.min(1, e * 2.4);
+      }, 0.6, 0.24);
+      lightSword(g, cx, cy + 17 + sin(t * 1.6) * 1.2, 54, 13, 0.7);
+      const gl = (t * 0.55) % 1;
+      if (gl < 0.5) spark4(g, cx, cy - 18 + gl * 58, 5, 0xffffff, sin(gl * TAU));
+      g.ring(cx, cy - 5, 13, 3.4, 0xa86a14, 0.7);
+      g.ring(cx, cy - 5, 13, 1.6, 0xfff4c0);
+      for (let i = 0; i < 7; i++) {
+        const [k, n] = life(i, 1.5);
+        g.blend(x + (hash2(i, n) - 0.5) * 34, y + 8 - k * 40, 0xffffff, sin(k * PI));
+      }
+      return true;
+    }
+    case 'j_paladin.2': {
+      // the bulwark: twelve blocks of light keep a wall round him, and settle into place in turn
+      const cx = x + wx * 0.6, cy = y - 2 + wy * 0.6, N = 12, R = 24;
+      g.glow(cx, cy, 40, 0x4a90ff, 0.26);
+      field(g, cx, cy, R, R, R, [0x1c3c80, 0x3a78d8, 0x86c8ff, 0xe4f6ff], (dx, dy) => {
+        const d = Math.hypot(dx, dy) / R, u = (t * 0.7) % 1;
+        return d > 1 ? 0 : 0.14 + 0.24 * d * d + 0.5 * Math.max(0, 1 - Math.abs(d - u) * 9) * (1 - u);
+      }, 0.75, 0.05);
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * TAU + t * 0.22, u = ((t * 0.9 - i / N) % 1 + 1) % 1, hop = u < 0.14 ? sin((u / 0.14) * PI) : 0, r = R + hop * 4, bx = cx + cos(a) * r, by = cy + sin(a) * r;
+        g.quad(bx, by, a, -4.6, -5.8, 9.2, 11.6, 0x10264e);
+        g.quad(bx, by, a, -3.6, -4.8, 7.2, 9.6, mix(0x3a78d8, 0xffffff, hop * 0.7));
+        g.quad(bx, by, a, 1.4, -4.8, 2.2, 9.6, 0xe4f6ff);
+        g.quad(bx, by, a, -2, -3, 2.6, 6, mix(0x86c8ff, 0xffffff, hop));
+      }
+      mantle(g, x, y, t, w, [0x1c3c80, 0x3a78d8, 0x9ad4ff, 0xffffff], 5.5, 9, 26, 0.5, 0.95);
+      g.ring(cx, cy - 3, 12, 3.4, 0x8a6418, 0.7);
+      g.ring(cx, cy - 3, 12, 1.6, 0xfff0b8);
+      for (let i = 0; i < 5; i++) {
+        const [k, n] = life(i, 1.7);
+        g.blend(x + (hash2(i, n) - 0.5) * 36, y + 10 - k * 32, 0xe4f6ff, sin(k * PI));
+      }
+      return true;
+    }
+    case 'j_storm.1': {
+      // the thunder emperor: storm cloud boils round him and lightning keeps finding the ground beside him
+      const T: Tones = [0x1e184a, 0x3c3486, 0x7a66e0, 0xe6e0ff], beat = Math.floor(t * 2.6), q = t * 2.6 - beat;
+      const flash = q < 0.3 ? 1 - q / 0.3 : 0;
+      g.glow(x, y - 4, 42, 0x7a5cff, 0.2 + 0.3 * flash);
+      field(g, x + wx, y - 3 + wy, 30, 25, 20, T, (dx, dy) => {
+        const d = Math.hypot(dx / 27, dy / 19), a = Math.atan2(dy, dx), n = tileNoise(cos(a + t * 0.35) * 20 + d * 14 + 60, sin(a + t * 0.35) * 20 + t * 5), ring = 1 - Math.abs(d - 0.72) * 2.7;
+        return ring <= 0 ? 0 : ring * (0.1 + 0.95 * n) * (1 + 0.8 * flash) + (dy < -4 ? 0.06 : 0);
+      }, 1.15, 0.08 + 0.1 * flash);
+      mantle(g, x, y, t, w, [0x2a2070, 0x5a3cf0, 0xa08cff, 0xffffff], 6, 12, 46, 0.55, 1);
+      if (q < 0.42) {
+        // struck either side in turn
+        const side = beat % 2 ? 1 : -1, ex = x + side * (15 + 8 * hash2(beat, 3)), n = Math.floor(q * 12) + beat * 5;
+        let px = ex + side * 5 + (hash2(beat, 1) - 0.5) * 14, py = y - 33;
+        for (let i = 1; i <= 6; i++) {
+          const u = i / 6, nx = ex + (1 - u) * side * 5 + (i < 6 ? (hash2(i, n) - 0.5) * 11 : 0), ny = y - 33 + u * 42;
+          g.beam(px, py, nx, ny, 4 * (1 - q), 0x7a5cff, 0.85);
+          g.beam(px, py, nx, ny, 1.9 * (1 - q), 0xffffff);
+          px = nx;
+          py = ny;
+        }
+        g.glowLine(ex, y - 30, ex, y + 9, 11, 0x9a80ff, 0.45 * (1 - q * 2));
+        g.ellipse(ex, y + 9, 8 * (0.4 + q), 3 * (0.4 + q), 0xe6e0ff, 1 - q * 2.2, true);
+      }
+      for (let i = 0; i < 2; i++) {
+        const m = Math.floor(t * 7 + i * 0.5), a = hash2(m, i) * TAU;
+        arcBolt(g, x + wx, y - 1 + wy, a, a + 1.5 * (m % 2 ? 1 : -1), 13 + hash2(m, i + 3) * 4, m * 7 + i, 0x7a5cff, 0xffffff);
+      }
+      return true;
+    }
+    case 'j_storm.2': {
+      // the lord of magnetism: four pieces of iron ride a ring of current
+      const cx = x + wx * 0.8, cy = y - 2 + wy * 0.8, R = 23, rot = t * 0.9, n = Math.floor(t * 14);
+      g.glow(cx, cy, 38, 0x2ab8f0, 0.24);
+      field(g, cx, cy, 31, 31, 31, [0x0a3a58, 0x0e78a8, 0x3ae0ff, 0xe0fdff], (dx, dy) => {
+        // rings of force close in on him
+        const d = Math.hypot(dx, dy), u = (d / 13 + t * 1.3) % 1;
+        return d > 31 || d < 7 ? 0 : (u < 0.2 ? 0.42 : 0.1) * Math.min(1, (31 - d) / 9);
+      }, 0.8, 0.06);
+      mantle(g, x, y, t, w, [0x0a3a58, 0x0e8ac0, 0x3ae0ff, 0xffffff], 6, 9, 34, 0.55, 0.95);
+      for (let i = 0; i < 4; i++) arcBolt(g, cx, cy, rot + (i * PI) / 2 + 0.3, rot + (i * PI) / 2 + PI / 2 - 0.3, R, n * 5 + i, 0x3ae0ff, 0xffffff);
+      for (let i = 0; i < 4; i++) {
+        const a = rot + (i * PI) / 2, px = cx + cos(a) * R, py = cy + sin(a) * R + sin(t * 3 + i * 2), b = a + PI / 2;
+        for (const pass of [0, 1])
+          for (const [u, v] of [[-1, 0], [0, 0], [1, 0], [0, 1]]) {
+            const s = 4.4, qx = px + (cos(b) * u - sin(b) * v) * s, qy = py + (sin(b) * u + cos(b) * v) * s;
+            if (!pass) g.quad(qx, qy, b, -s / 2 - 1.1, -s / 2 - 1.1, s + 2.2, s + 2.2, 0x0c0a14);
+            else {
+              g.quad(qx, qy, b, -s / 2, -s / 2, s, s, 0x7c88a4);
+              g.quad(qx, qy, b, -s / 2, -s / 2, s, 1.2, 0xd8e4f4);
+              g.quad(qx, qy, b, -0.7, -0.7, 1.4, 1.4, 0x3ae0ff);
+            }
+          }
+      }
+      return true;
+    }
+    case 'j_necro.1': {
+      // the lord of the dead: great ribs curve up out of the grave light on either side of him
+      const cx = x + wx * 0.5, cy = y + wy * 0.4, breath = sin(t * 1.8);
+      g.glow(cx, cy, 40, 0x3aff9a, 0.22);
+      field(g, x, y + 8, 28, 8, 7, [0x0a2a1c, 0x14583e, 0x3ac88a, 0xdcffec], (dx, dy) => {
+        const v = 1 - Math.hypot(dx / 28, dy / 7.5) + (tileNoise(dx * 0.9 + 30, dy * 1.7 + t * 5) - 0.5) * 0.45;
+        return v < 0.04 ? 0 : v < 0.13 ? 0.62 : 0.2 + 0.25 * tileNoise(dx + t * 9, dy * 3);
+      }, 1, 0.08);
+      for (let i = 0; i < 5; i++) {
+        const u = i / 2 - 1;
+        flameTongue(g, cx + u * 17, y + 8 - u * u * 2, 9, 20 + 10 * (1 - u * u) + 4 * sin(t * 2.2 + i * 2), t * 0.6, i + 3, Fuel.Soul, -w.vx * 0.05, 0.4);
+      }
+      for (const d of [-1, 1])
+        for (let i = 1; i >= 0; i--) {
+          const bx = cx + d * (22 - i * 9), by = y + 9 - i * 2;
+          horn(g, bx, by, -PI / 2 + d * (0.55 - i * 0.12 + breath * 0.04), 39 - i * 8, 7.4 - i * 1.2, -d * (1.75 + breath * 0.07), 0xc8ffe4, 0x2a9a6a, 0.86);
+        }
+      souled(g, x + wx, y - 2 + wy, t, souls, 17, 0x1e8a5a, 0x5affa8, 0xeafff4);
+      return true;
+    }
+    case 'j_necro.2': {
+      // the reaper: one great blade of cold light wheels behind him, and the souls follow it round
+      const cx = x + wx * 0.7, cy = y - 3 + wy * 0.7, a = t * 0.8, L = 27;
+      g.glow(cx, cy, 42, 0x6a78ff, 0.24);
+      field(g, x, y + 8, 27, 9, 6, [0x16143a, 0x2c2a78, 0x5a5ae0, 0xc8d0ff], (dx, dy) => (1 - Math.hypot(dx / 27, dy / 8)) * (0.3 + 0.85 * tileNoise(dx * 0.8 + t * 11, dy * 2.2 + 30)), 1, 0.06);
+      // its wake, then the blade itself: thick in the middle, a point at either end
+      const wake = (R1: number, h: number, c: number, al: number) => {
+        const N = 16;
+        for (let i = 0; i < N; i++) {
+          const f = (q: number): [number, number, number, number] => {
+            const b = a + 1.1 - q * 3.4, h2 = h * (1 - q);
+            return [cx + cos(b) * R1, cy + sin(b) * R1, cx + cos(b) * (R1 - h2), cy + sin(b) * (R1 - h2)];
+          }, A = f(i / N), B = f((i + 1) / N);
+          g.poly([A[0], A[1], B[0], B[1], B[2], B[3], A[2], A[3]], c, al * (1 - i / N));
+        }
+      };
+      wake(L + 3, 11, 0x2c2a78, 0.9);
+      wake(L + 3, 4.5, 0x7a88ff, 0.9);
+      const n = 14;
+      for (const [e, c, half] of [[1.4, 0x0c0a14, 0], [0, 0x9aa8ff, 0], [0, 0xffffff, 1]] as const)
+        for (let i = 0; i < n; i++) {
+          const p = (u: number): [number, number, number, number] => {
+            const b = a + 0.2 + u * 1.9, h = 8.5 * Math.pow(sin(Math.min(1, u * 0.94 + 0.06) * PI), 0.8) + e, o = L + 3 + e, m = half ? o - h * 0.5 : o;
+            return [cx + cos(b) * m, cy + sin(b) * m, cx + cos(b) * (o - h - e), cy + sin(b) * (o - h - e)];
+          }, A = p(i / n), B = p((i + 1) / n);
+          g.poly([A[0], A[1], B[0], B[1], B[2], B[3], A[2], A[3]], c);
+        }
+      g.glow(cx + cos(a + 1.1) * L, cy + sin(a + 1.1) * L, 18, 0x9aa8ff, 0.4);
+      for (let i = 0; i < 3; i++) flameTongue(g, x + (i - 1) * 11, y + 9 - (i === 1 ? 0 : 1), 8, 17 + 6 * (i === 1 ? 1 : 0) + 3 * sin(t * 2 + i), t * 0.6, i + 21, Fuel.Star, -w.vx * 0.05, 0.35);
+      souled(g, cx, cy + 1, t, souls, 16, 0x3a3ac0, 0x9aa8ff, 0xffffff);
+      return true;
+    }
   }
   return false;
+}
+/** the souls it has gathered, circling with short tails; past twelve they form a second ring the other way */
+function souled(g: Gfx, x: number, y: number, t: number, souls: number, R: number, tail: number, mid: number, head: number) {
+  for (let i = 0; i < souls; i++) {
+    const out = i >= 12, n = out ? souls - 12 : Math.min(12, souls), a = (out ? -1 : 1) * t * 1.4 + ((i % 12) / n) * TAU, d = out ? -1 : 1;
+    for (let j = 6; j >= 0; j--) {
+      const q = a - d * j * 0.085, r = R + (out ? 7 : 0) + sin(t * 3 + i * 2 - j * 0.3) * 1.4;
+      g.disc(x + cos(q) * r, y + sin(q) * r, 1.9 - j * 0.2, j > 3 ? tail : j ? mid : head, 1 - j * 0.12);
+    }
+    g.glow(x + cos(a) * R, y + sin(a) * R, 6, mid, 0.35);
+  }
 }
