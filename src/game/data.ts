@@ -476,7 +476,7 @@ export const SWORDS: SwordDef[] = [
 // ---------------- skins ----------------
 export type SkinKind = 'flat' | 'checker' | 'stripe' | 'neon' | 'jelly' | 'gold' | 'lava' | 'galaxy' | 'prism'
   /** pictures, drawn in skinArt.ts */
-  | 'grass' | 'brick' | 'tetro' | 'circuit' | 'frost' | 'rain' | 'glass' | 'abyss' | 'storm' | 'blocks';
+  | 'grass' | 'brick' | 'tetro' | 'circuit' | 'frost' | 'rain' | 'glass' | 'abyss' | 'storm' | 'blocks' | 'gift';
 export interface SkinDef {
   id: string;
   name: string;
@@ -514,6 +514,8 @@ export const SKINS: SkinDef[] = [
   { id: 'k_storm', name: '뇌운', rarity: 'mythic', price: 40000, kind: 'storm', a: 0xb48aff, b: 0x3a2a68, desc: '먹구름을 가둔 큐브. 번개가 칠 때마다 주위가 밝아진다.' },
   { id: 'k_aurora', name: '오로라', rarity: 'transcendent', price: 75000, kind: 'galaxy', a: 0x7af6ff, b: 0x0a2a3a, desc: '극지의 하늘을 담은 큐브. 빛의 띠가 흐른다.' },
   { id: 'k_blocks', name: '네 줄 지우기', rarity: 'transcendent', price: 80000, kind: 'blocks', a: 0xffe08a, b: 0x120e24, desc: '큐브 안에서 블록이 쌓이고, 네 줄이 차는 순간 한꺼번에 지워진다.' },
+  // the Christmas event's, for candy
+  { id: 'k_xmas', name: '선물 상자', rarity: 'limited', price: 0, kind: 'gift', a: 0xe03a4a, b: 0xffd05a, desc: '포장이 열릴 때마다 별이 터져 나오고, 다음에는 다른 포장지로 갈아입는다.' },
 ];
 
 // ---------------- jobs ----------------

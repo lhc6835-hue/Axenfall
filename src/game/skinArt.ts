@@ -20,6 +20,24 @@ const BEAT = 1.7;
 /** 0..1: how bright the storm skin's lightning is right now (two quick strokes) */
 export const strike = (time: number) => { const q = time % BEAT; return q < 0.09 ? 1 : q < 0.15 ? 0.15 : q < 0.36 ? 1 - (q - 0.15) / 0.21 : 0; };
 
+/** the present: how far its wrapping stands open (0..1), and which wrapping it wears this time round */
+const GIFT = 4.2, WRAPS = [[0xe03a4a, 0xffd05a], [0x2aa05c, 0xfff0dc], [0x3a78e0, 0xffffff], [0xf0b83a, 0xd8304a]];
+export function lid(time: number) {
+  const q = (Math.max(0, time) % GIFT) - 2.5;
+  // it stirs twice, springs open, hangs, and drops shut
+  return q < 0 ? 0 : q < 0.09 || (q > 0.2 && q < 0.29) ? 0.34 : q < 0.45 ? 0 : q < 1.45 ? 1 : q < 1.52 ? 0.5 : 0;
+}
+const BOW = ['.###...###.', '#oo##.##oo#', '#ooo###ooo#', '.####.####.', '...##.##...', '..##...##..', '...........'].map((r) => r.padEnd(12, '.'));
+const wrapOf = (time: number) => WRAPS[Math.floor((Math.max(0, time) + 0.15) / GIFT) % WRAPS.length];
+/** what flies out: for the n-th star its place in units of the cube's half side, colour and strength, or null */
+const STAR = [0xff5a6a, 0xffe07a, 0x6af09a, 0x7ac8ff, 0xffffff, 0xff9ad8];
+export function giftStar(n: number, time: number): [number, number, number, number] | null {
+  const k = Math.floor(time / GIFT), t = (time % GIFT) - 2.97 - n * 0.045;
+  if (t < 0 || t > 0.75) return null;
+  const a = (n * Math.PI * 2) / 7 + k * 0.7 + (hash2(k, n) - 0.5) * 0.4, v = 2.4 + hash2(n, k + 3) * 1.3, r = v * Math.sqrt(t);
+  return [Math.cos(a) * r, Math.sin(a) * r + 0.9 * t * t, STAR[(n + k) % STAR.length], 1 - (t / 0.75) ** 2];
+}
+
 /**
  * `level` is the height of this pixel above the cube's middle on the screen, -1..1 downwards: liquids stay
  * level when the cube leans.
@@ -119,6 +137,26 @@ export function faceColor(s: SkinDef, x: number, y: number, level: number, side:
       }
       return fl > 0.5 ? mix(B, 0xffe08a, fl * 0.5) : (i + j) & 1 ? B : mix(B, 0xffffff, 0.05);
     }
+    case 'gift': {
+      const [paper, tie] = wrapOf(time), up = Math.round(lid(time) * 2), dx = x - 5, dy = y - 5;
+      // seen from above: the four quarters of the wrapping slide apart and light stands in between
+      const c = Math.abs(dx) - up, d = Math.abs(dy) - up;
+      if (up && (c < 0 || d < 0)) {
+        // a star turns where the bow was
+        const a = Math.abs(dx), e = Math.abs(dy), f = Math.floor(time * 7), pt = f & 1 ? a + e < 2 || (a === e && a < 3) : a + e < 2 || (a * e === 0 && a + e < 4);
+        if (pt && up > 1) return a + e < 1 ? 0xffffff : 0xfff2b0;
+        return hash2(x + f * 3, y + f * 5) > 0.88 ? STAR[Math.floor(hash2(x + f, y) * 6)] : a + e > 5 ? 0xd08a2a : 0xe8a83a;
+      }
+      const b = !up && dy >= -3 && dy <= 3 ? BOW[dy + 3][x] : '.';
+      if (b === '#') return y < 5 ? mix(tie, 0xffffff, 0.45) : tie;
+      if (b === 'o') return mix(tie, 0x000000, 0.5);
+      const band = c === 0 || d === 0, gleam = Math.abs(x + y - ((time * 16) % 44)) < 1;
+      // the bow's shadow, one down and to the right
+      const under = !up && dy >= -2 && dy <= 4 && x > 0 && BOW[dy + 2][x - 1] !== '.';
+      const q = band ? mix(tie, 0x000000, 0.12) : c === 3 && d === 3 ? mix(paper, tie, 0.55) : paper;
+      if (frame || (up && (c === 5 - up || d === 5 - up))) return mix(q, 0x000000, band ? 0.32 : 0.42);
+      return gleam ? mix(q, 0xffffff, 0.5) : under ? mix(q, 0x000000, 0.34) : up && (c === 0 || d === 0) ? mix(q, 0xffffff, 0.4) : q;
+    }
   }
   return A;
 }
@@ -132,6 +170,7 @@ export function faceGlow(s: SkinDef, time: number): [number, number] {
     case 'glass': return [hsv(0.02 + ((time * 0.28) % 1), 0.6, 1), 0.2];
     case 'abyss': return [s.a, 0.16];
     case 'storm': return [s.a, 0.14 + strike(time) * 0.4];
+    case 'gift': return [lid(time) > 0.9 ? 0xffd86a : wrapOf(time)[0], 0.1 + (lid(time) > 0.9 ? 0.2 : 0)];
     case 'blocks': return [0xffe08a, 0.12 + lineFlash(time) * 0.45];
   }
   return [0, 0];
@@ -145,10 +184,11 @@ export function trailOf(s: SkinDef, time: number): number | null {
     case 'glass': return hsv(Math.floor(time * 6) * 0.113, 0.6, 1);
     case 'abyss': return mix(s.a, 0xffffff, 0.2);
     case 'storm': return strike(time) > 0.2 ? 0xffffff : s.a;
+    case 'gift': return [0xff4a5a, 0x4ae08a, 0xffd86a][Math.floor(time * 8) % 3];
     case 'blocks': return BLOCK_TRAIL[Math.floor(time * 9) % BLOCK_TRAIL.length];
   }
   return null;
 }
 
-const PICTURES = new Set<SkinKind>(['grass', 'brick', 'tetro', 'circuit', 'frost', 'rain', 'glass', 'abyss', 'storm', 'blocks']);
+const PICTURES = new Set<SkinKind>(['grass', 'brick', 'tetro', 'circuit', 'frost', 'rain', 'glass', 'abyss', 'storm', 'blocks', 'gift']);
 export const isPicture = (k: SkinKind) => PICTURES.has(k);

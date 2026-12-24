@@ -69,6 +69,16 @@ export function swapCandy() {
   persist();
   return true;
 }
+/** the cube's present wrapping, for candy */
+export const WRAP = { id: 'k_xmas', candy: 200 };
+export const hasWrap = () => save.skins.includes(WRAP.id);
+export function buyWrap() {
+  if (!isOpen() || hasWrap() || save.xmas.candy < WRAP.candy) return false;
+  save.xmas.candy -= WRAP.candy;
+  save.skins.push(WRAP.id);
+  persist();
+  return true;
+}
 export const mayEnter = () => isOpen() && save.xmas.open;
 /** the number a run or a room is started with: the event's world carries its difficulty along */
 export const playCode = (world: number) => (world === EVENT_WORLD ? eventCode(save.xmas.tier) : world);

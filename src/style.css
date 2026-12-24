@@ -798,3 +798,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 24px; border: 0; bord
 .xp.s2 > u { color: #0f1a14; background: #5ad88a; }
 .xp.no { opacity: .55; } .xp.no > u { color: var(--dim); background: #2c2436; }
 .xt em { white-space: nowrap; }
+.xprizes.four { grid-template-columns: repeat(4, 1fr); }
+.xp.wrap { border-color: #2f9a50; } .xp.wrap > u { display: inline-flex; align-items: center; gap: 5px; --ip: 1.5px; background: #ffb4a8; } .xp.wrap.s2 > u { background: #5ad88a; }
+.xp.wrap .btn { margin-top: 3px; padding: 3px 14px 7px; min-height: 0; font: var(--t1); }
+.xp.wrap > u .ic { color: #b01c34; }

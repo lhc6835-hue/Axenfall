@@ -1,4 +1,4 @@
-import { EVENT_ON, EVENT_WORLD, PRIZE, PRIZES, SWAP, TICKET, TIERS, odds, clockText, isOpen, mayEnter, prizeStage, untilOpen, type Prize, type PrizeCat } from '../game/xmas';
+import { EVENT_ON, EVENT_WORLD, PRIZE, PRIZES, SWAP, TICKET, WRAP, hasWrap, TIERS, odds, clockText, isOpen, mayEnter, prizeStage, untilOpen, type Prize, type PrizeCat } from '../game/xmas';
 import { drawPhotos } from '../game/hyeonGun';
 import { mountLogo } from './logo';
 import { isPicture } from '../game/skinArt';
@@ -44,6 +44,7 @@ export interface AppApi {
   /** pay the candy that opens the event's world */
   eventOpen(): boolean;
   eventSwap(): boolean;
+  eventWrap(): boolean;
   eventTier(i: number): void;
   setPanelSide(side: 'none' | 'right'): void;
   resume(): void;
@@ -670,6 +671,7 @@ export class UI {
         const st = prizeStage(cat as PrizeCat);
         if (!st) list.after(el('div', 'relic-strip xstrip', `<b>한정</b><small>크리스마스 맵 '성탄 전야' ${cat === 'job' ? '모든 난이도' : cat === 'sword' ? '보통과 어려움' : '어려움'}에서 확률로 얻는다</small><span>${(cat === 'gun' ? gunById : cat === 'sword' ? swordById : jobById)(PRIZE[cat as PrizeCat]).name}<em>크리스마스</em></span>`));
       }
+      if (EVENT_ON && cat === 'skin' && !hasWrap()) list.after(el('div', 'relic-strip xstrip', `<b>한정</b><small>크리스마스 이벤트 창에서 사탕 ${WRAP.candy}개로 바꾼다</small><span>${skinById(WRAP.id).name}<em>크리스마스</em></span>`));
       for (const d of all) {
         const has = ownedIds.includes(d.id);
         if (!has) continue;
@@ -1717,6 +1719,14 @@ export class UI {
     t.querySelector('.pvbox')!.appendChild(previewCanvas({ cat, id, awake: st === 2 && cat !== 'job', path: st === 2 ? 1 : 0 }));
     return t;
   }
+  /** the present as a skin for the cube: not a matter of luck, it costs candy */
+  private wrapTile() {
+    const has = hasWrap(), worn = save.eq.skin === WRAP.id, need = WRAP.candy - save.xmas.candy, d = skinById(WRAP.id);
+    const t = el('div', `xp wrap s${has ? 2 : 1}`, `<u>${has ? '보유' : `${ic('candy')}${WRAP.candy}`}</u><div class="pvbox"></div><i>스킨</i><b>${d.name}</b>${
+      worn ? '<small>장착 중</small>' : has ? '<button class="btn" data-a="wear">장착</button>' : `<button class="btn${need > 0 ? '' : ' primary'}" data-a="wrap"${need > 0 ? ' disabled' : ''}>${need > 0 ? `사탕 ${need}개 더` : '받기'}</button>`}`);
+    t.querySelector('.pvbox')!.appendChild(previewCanvas({ cat: 'skin', id: WRAP.id }));
+    return t;
+  }
   /** what a difficulty still gives, in one line */
   private tierLine(i: number) {
     const o = odds(i), left = PRIZES.filter((c) => o[c] > 0);
@@ -1754,9 +1764,11 @@ export class UI {
     </div>`;
     const tiles = m.querySelector('.xprizes')!;
     for (const c of PRIZES) tiles.appendChild(this.prizeTile(c));
+    if (open) tiles.appendChild(this.wrapTile());
+    tiles.classList.toggle('four', open);
     /** the chance of each at the difficulty that is picked */
     const chances = () => {
-      if (!open || !x.open) return tiles.querySelectorAll('u').forEach((u) => u.remove());
+      if (!open || !x.open) return tiles.querySelectorAll('.xp:not(.wrap) u').forEach((u) => u.remove());
       const o = odds(save.xmas.tier);
       PRIZES.forEach((c, i) => {
         const t = tiles.children[i], st = prizeStage(c), k = Math.round(o[c] * 100);
@@ -1781,6 +1793,19 @@ export class UI {
     on('open', () => {
       if (!this.app.eventOpen()) return sfx.deny();
       sfx.cue('xmas_open');
+      m.remove();
+      this.lobby();
+      this.event();
+    });
+    on('wrap', () => {
+      if (!this.app.eventWrap()) return sfx.deny();
+      sfx.cue('xmas_open');
+      again();
+    });
+    on('wear', () => {
+      save.eq.skin = WRAP.id;
+      persist();
+      sfx.cue('eq_skin');
       m.remove();
       this.lobby();
       this.event();

@@ -2,7 +2,7 @@
 // Local frame: origin at the gripping hand, +x along the barrel / blade, +y "below".
 import { Gfx, Xf } from '../engine/gfx';
 import { TAU, hash2, hsv, mix } from '../engine/math';
-import { faceColor, faceGlow, isPicture } from './skinArt';
+import { faceColor, faceGlow, isPicture, giftStar } from './skinArt';
 import type { GunLook, SkinDef, SwordLook } from './data';
 import { drawRelicGun, drawRelicSword } from './relicArt';
 import { drawHyeonGun } from './hyeonGun';
@@ -1174,6 +1174,14 @@ export function drawCube(g: Gfx, skin: SkinDef, cx: number, cy: number, s: numbe
   if (picture) {
     const [c, k] = faceGlow(skin, time);
     if (k > 0) g.glow(cx, cy, s * 1.3, c, k);
+    if (kind === 'gift')
+      for (let n = 0; n < 7; n++) {
+        const q = giftStar(n, time);
+        if (!q) continue;
+        const X = cx + q[0] * s * 0.5, Y = cy + q[1] * s * 0.5;
+        g.px(X, Y, mix(q[2], 0xffffff, 0.5), q[3]);
+        if (n & 1) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.blend(X + a, Y + b, q[2], q[3] * 0.75);
+      }
   }
   if (kind === 'neon') g.glow(cx, cy, s * 1.4, A, 0.35);
   if (kind === 'lava') g.glow(cx, cy, s * 1.2, A, 0.22 + 0.08 * Math.sin(time * 5));

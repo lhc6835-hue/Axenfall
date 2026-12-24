@@ -10,7 +10,7 @@ import { masteryGain, masteryOf } from './game/mastery';
 import { Run, type Loadout, type RunResult } from './game/run';
 import { drawHud, type Banner } from './ui/hud';
 import { installIcons } from './ui/icons';
-import { EVENT_ON, EVENT_WORLD, claimPrize, isOpen, mayEnter, pickTier, playCode, openTicket, syncClock, swapCandy, untilOpen, type Prize } from './game/xmas';
+import { EVENT_ON, EVENT_WORLD, claimPrize, isOpen, mayEnter, pickTier, playCode, openTicket, syncClock, buyWrap, swapCandy, untilOpen, type Prize } from './game/xmas';
 import { bossInfo, LAST_WORLD, WORLDS, worldById } from './game/worlds';
 import { Tutorial } from './game/tutorial';
 import { autoPick } from './game/auto';
@@ -189,6 +189,7 @@ const ui = new UI({
     return true;
   },
   eventSwap: swapCandy,
+  eventWrap: buyWrap,
   eventTier: pickTier,
   pickWorld(id) {
     save.world = unlockedWorld(id);
