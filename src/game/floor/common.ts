@@ -11,6 +11,8 @@ export interface Chunk {
   phase: Float32Array;
   /** single spots that glint or spark: x, y, phase */
   grain: number[];
+  /** small coloured lamps on a string: x, y, number */
+  lamps?: number[];
 }
 
 // ---------------- noise ----------------
@@ -116,6 +118,28 @@ export function toChunk(px: Uint32Array, veins: number[], grain: number[]): Chun
     phase[i] = veins[i * 2 + 1];
   }
   return { px, vein, phase, grain };
+}
+/** signed distance in pixels to a line that wanders without end, 99 where it is far off */
+export function wander(x: number, y: number, seed: number, s: number) {
+  const f = (a: number, b: number) => noise(a / s, b / (s * 0.8), seed) + 0.12 * noise(a / (s * 0.3), b / (s * 0.3), seed + 1), v = f(x, y);
+  if (Math.abs(v) > 0.12) return 99;
+  const gx = f(x + 1, y) - v, gy = f(x, y + 1) - v;
+  return v / Math.max(0.0022, Math.hypot(gx, gy));
+}
+/** one lamp to every short stretch of such a line, for the square that starts at (X, Y) */
+export function strung(X: number, Y: number, seed: number, s: number, gap: number, side: number) {
+  const out: number[] = [];
+  for (let j = Math.ceil(Y / gap); j * gap < Y + S; j++)
+    for (let i = Math.ceil(X / gap); i * gap < X + S; i++) {
+      let best = 1.2, bx = 0, by = 0;
+      for (let v = 1; v < gap; v += 2)
+        for (let u = 1; u < gap; u += 2) {
+          const d = Math.abs(wander(i * gap + u, j * gap + v, seed, s));
+          if (d < best) (best = d), (bx = i * gap + u), (by = j * gap + v);
+        }
+      if (best < 1.2) out.push(bx, by + (rnd(i, j, seed + 2) > 0.5 ? side : -side), Math.floor(rnd(i, j, seed + 3) * 1000));
+    }
+  return out;
 }
 /** how much of a pixel a stroke of half-width w covers at distance d */
 export const ln = (d: number, w: number) => Math.max(0, Math.min(1, w + 0.5 - Math.abs(d)));

@@ -1,4 +1,4 @@
-import { EVENT_ON, EVENT_WORLD, PRIZE, SWAP, TICKET, TIERS, hasAll, clockText, isOpen, mayEnter, prizeStage, untilOpen, type Prize, type PrizeCat } from '../game/xmas';
+import { EVENT_ON, EVENT_WORLD, PRIZE, PRIZES, SWAP, TICKET, TIERS, odds, clockText, isOpen, mayEnter, prizeStage, untilOpen, type Prize, type PrizeCat } from '../game/xmas';
 import { drawPhotos } from '../game/hyeonGun';
 import { mountLogo } from './logo';
 import { isPicture } from '../game/skinArt';
@@ -668,7 +668,7 @@ export class UI {
       // the event's three: where they come from, until they are here
       if (EVENT_ON && cat !== 'skin') {
         const st = prizeStage(cat as PrizeCat);
-        if (!st) list.after(el('div', 'relic-strip xstrip', `<b>한정</b><small>크리스마스 맵 '성탄 전야'를 클리어하면 하나씩 얻는다</small><span>${(cat === 'gun' ? gunById : cat === 'sword' ? swordById : jobById)(PRIZE[cat as PrizeCat]).name}<em>크리스마스</em></span>`));
+        if (!st) list.after(el('div', 'relic-strip xstrip', `<b>한정</b><small>크리스마스 맵 '성탄 전야' ${cat === 'job' ? '모든 난이도' : cat === 'sword' ? '보통과 어려움' : '어려움'}에서 확률로 얻는다</small><span>${(cat === 'gun' ? gunById : cat === 'sword' ? swordById : jobById)(PRIZE[cat as PrizeCat]).name}<em>크리스마스</em></span>`));
       }
       for (const d of all) {
         const has = ownedIds.includes(d.id);
@@ -1713,12 +1713,18 @@ export class UI {
   private prizeTile(cat: PrizeCat) {
     const id = PRIZE[cat], st = prizeStage(cat), t = el('div', `xp s${st}`);
     const d = cat === 'job' ? jobAt(jobById(id), st === 2 ? 1 : 0) : cat === 'gun' ? gunAt(gunById(id), st === 2 ? AWAKEN_LV : 0) : swordAt(swordById(id), st === 2 ? AWAKEN_LV : 0);
-    t.innerHTML = `<div class="pvbox"></div><i>${{ gun: '총', sword: '검', job: '직업' }[cat]}</i><b>${d.name}</b><small>${st === 2 ? (cat === 'job' ? '전직 완료' : '각성 완료') : st === 1 ? (cat === 'job' ? '보유 · 한 번 더 나오면 전직' : '보유 · 한 번 더 나오면 각성') : '아직 없음'}</small>`;
+    t.innerHTML = `<u></u><div class="pvbox"></div><i>${{ gun: '총', sword: '검', job: '직업' }[cat]}</i><b>${d.name}</b><small>${st === 2 ? (cat === 'job' ? '전직 완료' : '각성 완료') : st === 1 ? (cat === 'job' ? '보유 · 한 번 더 나오면 전직' : '보유 · 한 번 더 나오면 각성') : '아직 없음'}</small>`;
     t.querySelector('.pvbox')!.appendChild(previewCanvas({ cat, id, awake: st === 2 && cat !== 'job', path: st === 2 ? 1 : 0 }));
     return t;
   }
+  /** what a difficulty still gives, in one line */
+  private tierLine(i: number) {
+    const o = odds(i), left = PRIZES.filter((c) => o[c] > 0);
+    if (!left.length) return `다 모음 · <b class="coin"></b>${fmt(TIERS[i].gold)}`;
+    return `${left.map((c) => ({ gun: '총', sword: '검', job: '직업' })[c]).join('·')} ${Math.round(left.reduce((a, c) => a + o[c], 0) * 100)}%`;
+  }
   private prizeRow(z: Prize) {
-    if (!z.cat) return el('div', 'spoil', `<div class="pvbox"><b class="coin"></b></div><div><b>골드 ${fmt(z.gold)}</b><small>${z.missed ? '이번에는 한정 보상이 나오지 않았다 · 난이도가 높을수록 잘 나온다' : '한정 보상을 모두 모았다'}</small></div>`);
+    if (!z.cat) return el('div', 'spoil', `<div class="pvbox"><b class="coin"></b></div><div><b>골드 ${fmt(z.gold)}</b><small>${z.missed ? '이번에는 한정 보상이 나오지 않았다 · 난이도가 높을수록 잘 나온다' : z.dry ? '이 난이도의 한정 보상은 다 모았다 · 나머지는 더 어려운 곳에서 나온다' : '한정 보상을 모두 모았다'}</small></div>`);
     const cat = z.cat, id = z.id!;
     const d = cat === 'job' ? jobAt(jobById(id), z.woke ? 1 : 0) : cat === 'gun' ? gunAt(gunById(id), z.woke ? AWAKEN_LV : 0) : swordAt(swordById(id), z.woke ? AWAKEN_LV : 0);
     const row = el('div', 'spoil', `<div class="pvbox"></div><div><b>${d.name}</b><small>한정 ${{ gun: '총', sword: '검', job: '직업' }[cat]} · ${z.woke ? (cat === 'job' ? '전직했다' : '각성했다') : '새로 얻음 · 장비에서 장착'}</small></div>`);
@@ -1735,10 +1741,10 @@ export class UI {
       <ol class="xsteps">
         <li><b>사탕 모으기</b><span>모든 월드의 적이 가끔 떨어뜨린다. 정예는 2개, 보스는 10개</span></li>
         <li><b>맵 열기</b><span>사탕 ${TICKET}개로 '성탄 전야'를 연다. 한 번 열면 계속 들어갈 수 있다</span></li>
-        <li><b>세 보스 잡기</b><span>난이도에 따른 확률로 한정 총, 검, 직업 중 하나. 같은 것이 또 나오면 각성하거나 전직한다</span></li>
+        <li><b>세 보스 잡기</b><span>한정 직업, 검, 총 중 하나를 확률로 얻는다. 어려울수록 강한 것이 나오고, 같은 것이 또 나오면 각성한다</span></li>
       </ol>
       <div class="xprizes"></div>
-      ${open && x.open ? `<div class="xtiers">${TIERS.map((t, i) => `<button class="xt t${i}${i === x.tier ? ' sel' : ''}" data-t="${i}"><b>${t.name}</b><small>${t.note}</small><em>${hasAll() ? `<b class="coin"></b>${fmt(t.gold)}` : `한정 보상 ${Math.round(t.chance * 100)}%`}</em></button>`).join('')}</div>` : ''}
+      ${open && x.open ? `<div class="xtiers">${TIERS.map((t, i) => `<button class="xt t${i}${i === x.tier ? ' sel' : ''}" data-t="${i}"><b>${t.name}</b><small>${t.note}</small><em>${this.tierLine(i)}</em></button>`).join('')}</div>` : ''}
       <div class="xgo${open && x.open ? ' full' : ''}"${open ? '' : ' hidden'}>
         <div class="xhave">${ic('candy')}<b>${fmt(x.candy)}</b>${x.open ? `<span>클리어 ${x.wins}회</span>` : `<span>/ ${TICKET}</span><span class="xbar"><u style="width:${Math.min(100, (x.candy / TICKET) * 100)}%"></u></span>`}</div>
         ${!open ? '' : x.open
@@ -1747,7 +1753,18 @@ export class UI {
       </div>
     </div>`;
     const tiles = m.querySelector('.xprizes')!;
-    for (const c of ['gun', 'sword', 'job'] as const) tiles.appendChild(this.prizeTile(c));
+    for (const c of PRIZES) tiles.appendChild(this.prizeTile(c));
+    /** the chance of each at the difficulty that is picked */
+    const chances = () => {
+      if (!open || !x.open) return tiles.querySelectorAll('u').forEach((u) => u.remove());
+      const o = odds(save.xmas.tier);
+      PRIZES.forEach((c, i) => {
+        const t = tiles.children[i], st = prizeStage(c), k = Math.round(o[c] * 100);
+        t.classList.toggle('no', !k && st < 2);
+        t.querySelector('u')!.textContent = st === 2 ? '완료' : k ? `${k}%` : '안 나옴';
+      });
+    };
+    chances();
     const on = (a: string, f: () => void) => {
       const b = m.querySelector<HTMLElement>(`[data-a=${a}]`);
       if (b) b.onclick = f;
@@ -1757,6 +1774,7 @@ export class UI {
       this.app.eventTier(Number(b.dataset.t));
       sfx.ui();
       m.querySelectorAll('.xt').forEach((q) => q.classList.toggle('sel', q === b));
+      chances();
       this.eventCard();
     }));
     on('close', () => { sfx.cue('ui_close'); m.remove(); });

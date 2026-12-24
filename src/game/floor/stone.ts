@@ -27,8 +27,8 @@ function windowAt(i: number, j: number): [number, number, number, number] | null
 }
 
 // ---------------- the clock ----------------
-const CLOCK = 80;
-function clockAt(i: number, j: number): [number, number, number] | null {
+export const CLOCK = 80;
+export function clockAt(i: number, j: number): [number, number, number] | null {
   if (i === 0 && j === 0) return [0, 6, 0];
   if (rnd(i, j, 130) > 0.5) return null;
   return [(i + (rnd(i, j, 131) - 0.5) * 0.5) * 620, (j + (rnd(i, j, 132) - 0.5) * 0.5) * 470, Math.floor(rnd(i, j, 133) * 12) * (Math.PI / 6)];

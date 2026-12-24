@@ -1,6 +1,7 @@
 // Draws the ground of each world from squares baked by bakers.ts, and lights them every frame.
 import type { Gfx } from '../../engine/gfx';
 import type { Mood } from '../finale';
+import { EVENT_ON } from '../event';
 import { bakers } from './bakers';
 import { DEEP, rnd, S, type Chunk } from './common';
 import { bakeMelt, MOLTEN } from './forge';
@@ -96,6 +97,46 @@ function glints(g: Gfx, c: Chunk, clock: number, bright: number, soft: number) {
   }
 }
 const wrap = (v: number, m: number) => ((v % m) + m) % m;
+
+// ---------------- what the event adds to every floor ----------------
+const LAMPS = [0xff4a4a, 0xffd04a, 0x5ae07a, 0x5ab8ff, 0xff8ad8];
+/** the string of coloured lamps, blinking in turn; `sunk`: seen through ice; `one`: all of one colour */
+function drawLamps(g: Gfx, world: number, clock: number, sunk = false, one = 0) {
+  squares(g, world, (c) => {
+    const l = c.lamps;
+    if (!l) return;
+    for (let q = 0; q < l.length; q += 3) {
+      const x = l[q], y = l[q + 1], n = l[q + 2], sx = x + g.ox, sy = y + g.oy;
+      if (sx < -6 || sy < -6 || sx > g.w + 6 || sy > g.h + 6) continue;
+      const on = (Math.floor(clock * 1.3) + n) % 4 !== 0, lamp = one || LAMPS[n % 5];
+      if (sunk) {
+        if (on) g.glow(x + 0.5, y + 0.5, 9, lamp, 0.26);
+        g.rectBlend(x, y, 2, 2, on ? lamp : 0x1c3040, on ? 0.62 : 0.5);
+        continue;
+      }
+      g.px(x, y, on ? 0xffffff : 0x40404c);
+      g.px(x + 1, y, on ? lamp : 0x30303a);
+      g.px(x, y + 1, on ? lamp : 0x30303a);
+      g.px(x + 1, y + 1, on ? lamp : 0x24242c);
+      if (on) g.glow(x + 1, y + 1, 7, lamp, one ? 0.17 : 0.24);
+    }
+  });
+}
+/** a light fall of snow over the worlds that have none of their own; `melt`: it does not last down to the ground */
+function drawFlurry(g: Gfx, clock: number, n: number, a: number, b: number, melt = false) {
+  const W = g.w + 60, H = g.h + 40;
+  for (let i = 0; i < n; i++) {
+    const near = i % 6 === 0, par = near ? 1.2 : 1, t = clock * ((near ? 22 : 12) + rnd(i, 5, 60) * 7);
+    const x = wrap(rnd(i, 6, 60) * W + t * 0.35 + Math.sin(clock * 0.8 + i) * 6 + g.ox * par, W) - 30 - g.ox;
+    const fall = clock * 0.22 + rnd(i, 8, 60), k = melt ? Math.min(1, (1 - (fall % 1)) * 1.8) : 1;
+    const y = wrap(rnd(i, 7, 60) * H + t + g.oy * par, H) - 20 - g.oy;
+    if (near) {
+      g.blend(x, y, a, 0.72 * k);
+      g.blend(x + 1, y, b, 0.4 * k);
+      g.blend(x, y + 1, b, 0.4 * k);
+    } else g.blend(x, y, i % 2 ? a : b, 0.5 * k);
+  }
+}
 
 // ---------------- world 1: moonlight on stone ----------------
 function drawStone(g: Gfx, clock: number) {
@@ -207,6 +248,8 @@ function drawEmbers(g: Gfx, clock: number) {
 // ---------------- world 3: sky on ice ----------------
 let deep: Uint8Array | null = null;
 let sky = new Float32Array(0);
+/** its two bands: green and violet, or green and red for the event */
+const AURORA = EVENT_ON ? [0.14, 1, 0.42, 1.15, 0.24, 0.36] : [0.12, 1, 0.72, 0.62, 0.32, 1];
 
 function drawIce(g: Gfx, clock: number) {
   const under = (deep ??= bakeDeep());
@@ -246,9 +289,9 @@ function drawIce(g: Gfx, clock: number) {
         col[i] = (p & 0xffffff) + (((k * 40) >> 8) << 16) + (((k * 88) >> 8) << 8) + ((k * 118) >> 8);
         if (gn + vi > 0.02) {
           const m = gl * 0.0004, i3 = i * 3;
-          L[i3] += (gn * 0.12 + vi * 0.62) * m;
-          L[i3 + 1] += (gn + vi * 0.32) * m;
-          L[i3 + 2] += (gn * 0.72 + vi) * m;
+          L[i3] += (gn * AURORA[0] + vi * AURORA[3]) * m;
+          L[i3 + 1] += (gn * AURORA[1] + vi * AURORA[4]) * m;
+          L[i3 + 2] += (gn * AURORA[2] + vi * AURORA[5]) * m;
         }
         gn += dg;
         vi += dv;
@@ -285,7 +328,6 @@ export function drawSnow(g: Gfx, clock: number) {
 }
 
 // ---------------- the Christmas world: lamplight on snow ----------------
-const LAMPS = [0xff4a4a, 0xffd04a, 0x5ae07a, 0x5ab8ff, 0xff8ad8];
 function drawSquare(g: Gfx, clock: number) {
   const { w, ox, oy, col, L } = g;
   squares(g, 5, (c, bx, by, ax, ay, ex, ey) => {
@@ -305,18 +347,7 @@ function drawSquare(g: Gfx, clock: number) {
       }
     }
   });
-  squares(g, 5, (c) => {
-    for (let q = 0; q < c.grain.length; q += 3) {
-      const n = c.grain[q + 2], x = c.grain[q], y = c.grain[q + 1], sx = x + ox, sy = y + oy;
-      if (sx < -6 || sy < -6 || sx > w + 6 || sy > g.h + 6) continue;
-      const on = (Math.floor(clock * 1.3) + n) % 4 !== 0, lamp = LAMPS[n % 5];
-      g.px(x, y, on ? 0xffffff : 0x40404c);
-      g.px(x + 1, y, on ? lamp : 0x30303a);
-      g.px(x, y + 1, on ? lamp : 0x30303a);
-      g.px(x + 1, y + 1, on ? lamp : 0x24242c);
-      if (on) g.glow(x + 1, y + 1, 7, lamp, 0.24);
-    }
-  });
+  drawLamps(g, 5, clock);
 }
 
 // ---------------- world 4: an eclipse in black marble ----------------
@@ -390,12 +421,22 @@ function drawRise(g: Gfx, clock: number, mood: Mood = CALM) {
 }
 
 export function drawGround(g: Gfx, world: number, clock: number, mood?: Mood) {
-  if (world === 4) return drawThrone(g, clock, mood);
+  if (world === 4) {
+    drawThrone(g, clock, mood);
+    if (EVENT_ON) drawLamps(g, 4, clock, false, 0xffc860);
+    return;
+  }
   if (world === 5) return drawSquare(g, clock);
   (world === 2 ? drawForge : world === 3 ? drawIce : drawStone)(g, clock);
+  if (EVENT_ON) drawLamps(g, world, clock, world === 3);
 }
 /** what floats in the air just above it */
 export function drawAir(g: Gfx, world: number, clock: number, mood?: Mood) {
+  if (EVENT_ON) {
+    if (world === 1) drawFlurry(g, clock, 44, 0xd8dcff, 0x8c92d0);
+    else if (world === 2) drawFlurry(g, clock, 40, 0xf0e8e4, 0xa09aa4, true);
+    else if (world === 4) drawFlurry(g, clock, 34, 0xfff0d0, 0xb8a4a8);
+  }
   if (world === 4) return drawRise(g, clock, mood);
   (world === 2 ? drawEmbers : world === 3 || world === 5 ? drawSnow : drawDust)(g, clock);
 }

@@ -30,20 +30,26 @@ function cast(dx: number, dy: number, turn: number) {
   if (r < 66 && r > 27) cR = Math.max(cR, ln(Math.hypot(at(6, 0.5), r - 41) - 6, 0.4) * 0.8);
 }
 
-export function bakeForge(cx: number, cy: number): Chunk {
-  const px = new Uint32Array(S * S), grain: number[] = [], X = cx * S, Y = cy * S;
+export function castsNear(X: number, Y: number) {
   const casts: [number, number, number][] = [];
   for (let j = Math.round(Y / 480) - 1; j <= Math.round(Y / 480) + 1; j++)
     for (let i = Math.round(X / 640) - 1; i <= Math.round(X / 640) + 1; i++) {
       const q = castAt(i, j);
       if (q && q[0] > X - 140 && q[0] < X + S + 140 && q[1] > Y - 140 && q[1] < Y + S + 140) casts.push(q);
     }
-  /** above 0 the plates are gone */
-  const goneAt = (x: number, y: number) => {
-    let v = noise(x / 175, y / 135, 202) + 0.4 * noise(x / 47, y / 41, 203) + 0.13 * noise(x / 13, y / 12, 204) - 0.19;
-    for (const [qx, qy] of casts) v -= (1 - step(Math.hypot(x - qx, y - qy), 84, 128)) * 1.2;
-    return v;
-  };
+  return casts;
+}
+/** above 0 the plates are gone */
+export function gone0(x: number, y: number, casts: [number, number, number][]) {
+  let v = noise(x / 175, y / 135, 202) + 0.4 * noise(x / 47, y / 41, 203) + 0.13 * noise(x / 13, y / 12, 204) - 0.19;
+  for (const [qx, qy] of casts) v -= (1 - step(Math.hypot(x - qx, y - qy), 84, 128)) * 1.2;
+  return v;
+}
+
+export function bakeForge(cx: number, cy: number): Chunk {
+  const px = new Uint32Array(S * S), grain: number[] = [], X = cx * S, Y = cy * S;
+  const casts = castsNear(X, Y);
+  const goneAt = (x: number, y: number) => gone0(x, y, casts);
   for (let y = 0; y < S; y++)
     for (let x = 0; x < S; x++) {
       const wx = X + x, wy = Y + y, dot = rnd(wx, wy, 201);

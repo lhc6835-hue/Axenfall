@@ -87,26 +87,35 @@ export function prizeStage(cat: PrizeCat): 0 | 1 | 2 {
   const lv = (cat === 'gun' ? save.guns : save.swords)[PRIZE[cat]];
   return lv === undefined ? 0 : lv >= AWAKEN_LV ? 2 : 1;
 }
-export interface Prize { cat?: PrizeCat; id?: string; /** the second one of its kind wakes it */ woke: boolean; gold: number; /** there was something to win, but not this time */ missed?: boolean }
-export const hasAll = () => (Object.keys(PRIZE) as PrizeCat[]).every((c) => prizeStage(c) === 2);
+/** weakest first, by how much each shortened the fights when put to the test */
+export const PRIZES: PrizeCat[] = ['job', 'sword', 'gun'];
+export interface Prize { cat?: PrizeCat; id?: string; /** the second one of its kind wakes it */ woke: boolean; gold: number; /** there was something to win, but not this time */ missed?: boolean; /** this difficulty has nothing left to give, another one does */ dry?: boolean }
+export const hasAll = () => PRIZES.every((c) => prizeStage(c) === 2);
 
-/**
- * A clear may bring one of the three at random, by the chance of its difficulty: first the thing itself, then its
- * awakening. Gold when it does not, and once all is had.
- */
+/** the chance of each reward right now: what is already complete leaves its share to the others of that difficulty */
+export function odds(tier: number): Record<PrizeCat, number> {
+  const d = (TIERS[tier] ?? TIERS[0]).drop, sum = (cs: PrizeCat[]) => cs.reduce((a, c) => a + d[c], 0);
+  const left = PRIZES.filter((c) => d[c] > 0 && prizeStage(c) < 2), k = left.length ? sum(PRIZES) / sum(left) : 0;
+  const of = (c: PrizeCat) => (left.includes(c) ? d[c] * k : 0);
+  return { job: of('job'), sword: of('sword'), gun: of('gun') };
+}
+
+/** A clear may bring one of the three: first the thing itself, then its awakening. Gold when it does not. */
 export function claimPrize(tier: number): Prize {
-  const T = TIERS[tier] ?? TIERS[0];
+  const T = TIERS[tier] ?? TIERS[0], o = odds(tier);
   save.xmas.wins++;
-  const left = (Object.keys(PRIZE) as PrizeCat[]).filter((c) => prizeStage(c) < 2);
-  if (!left.length) {
+  if (!PRIZES.some((c) => o[c] > 0)) {
     save.gold += T.gold;
-    return { woke: false, gold: T.gold };
+    return { woke: false, gold: T.gold, dry: !hasAll() };
   }
-  if (Math.random() >= T.chance) {
+  let r = Math.random();
+  // (the shares of the hardest add up to one, give or take the last digit)
+  const cat = PRIZES.find((c) => o[c] > 0 && (r -= o[c]) < 1e-9);
+  if (!cat) {
     save.gold += T.miss;
     return { woke: false, gold: T.miss, missed: true };
   }
-  const cat = left[Math.floor(Math.random() * left.length)], id = PRIZE[cat], woke = prizeStage(cat) === 1;
+  const id = PRIZE[cat], woke = prizeStage(cat) === 1;
   if (cat === 'job') {
     if (woke) save.adv[id] = { own: 1, on: 1 };
     else save.jobs.push(id);

@@ -792,3 +792,9 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 24px; border: 0; bord
 @media (max-height: 500px) {
   .modal.xmas.in .xp .pvbox { max-width: 96px; } .xt { padding: 2px 10px 6px; }
 }
+/* the chance of each limited reward, on its tile */
+.xp { position: relative; }
+.xp > u { position: absolute; z-index: 1; top: 6px; right: 6px; padding: 1px 7px 3px; font: var(--t1b); text-decoration: none; color: #1a0f14; background: #ffd86a; }
+.xp.s2 > u { color: #0f1a14; background: #5ad88a; }
+.xp.no { opacity: .55; } .xp.no > u { color: var(--dim); background: #2c2436; }
+.xt em { white-space: nowrap; }

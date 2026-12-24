@@ -1,6 +1,6 @@
 // The square of a toy town on Christmas night: brick laid in patterns under trodden snow, warm window light lying across
 // it, sled tracks, and a string of coloured lamps that somebody dropped and nobody picked up.
-import { ln, noise, pack, rnd, S, step, toChunk, type Chunk } from './common';
+import { ln, noise, pack, rnd, S, step, strung, toChunk, wander, type Chunk } from './common';
 
 // ---------------- windows ----------------
 /** light 0..1 from a window of six panes, slanting over the ground */
@@ -47,21 +47,11 @@ function rose(dx: number, dy: number) {
 }
 const TINT = [[0, 0, 0], [150, 146, 168], [128, 30, 42], [30, 92, 62], [150, 112, 44]];
 
-// ---------------- lines that wander across the whole town ----------------
-/** signed distance in pixels to a line without end */
-function wander(x: number, y: number, seed: number, s: number) {
-  const f = (a: number, b: number) => noise(a / s, b / (s * 0.8), seed) + 0.12 * noise(a / (s * 0.3), b / (s * 0.3), seed + 1), v = f(x, y);
-  if (Math.abs(v) > 0.12) return 99;
-  const gx = f(x + 1, y) - v, gy = f(x, y + 1) - v;
-  return v / Math.max(0.0022, Math.hypot(gx, gy));
-}
-const LAMP = 11;
-
 const BRICK = [[50, 27, 33], [58, 32, 35], [44, 25, 36], [54, 36, 42]];
 const SNOW = [[48, 60, 94], [66, 82, 118], [84, 102, 138], [118, 138, 170]];
 
 export function bakeYule(cx: number, cy: number): Chunk {
-  const px = new Uint32Array(S * S), grain: number[] = [], X = cx * S, Y = cy * S;
+  const px = new Uint32Array(S * S), X = cx * S, Y = cy * S;
   const wins: [number, number, number, number][] = [], roses: [number, number][] = [];
   for (let j = Math.floor(Y / 200) - 1; j <= Math.floor(Y / 200) + 1; j++)
     for (let i = Math.floor(X / 250) - 1; i <= Math.floor(X / 250) + 1; i++) {
@@ -132,16 +122,5 @@ export function bakeYule(cx: number, cy: number): Chunk {
       light *= (0.86 + rough * 0.2 + stain * 0.1) * wet;
       px[y * S + x] = pack(r, g, bl, Math.min(1, light) * 255);
     }
-  // one lamp to every short stretch of cord
-  for (let j = Math.ceil(Y / LAMP); j * LAMP < Y + S; j++)
-    for (let i = Math.ceil(X / LAMP); i * LAMP < X + S; i++) {
-      let best = 1.2, bx = 0, by = 0;
-      for (let v = 1; v < LAMP; v += 2)
-        for (let u = 1; u < LAMP; u += 2) {
-          const d = Math.abs(wander(i * LAMP + u, j * LAMP + v, 450, 260));
-          if (d < best) (best = d), (bx = i * LAMP + u), (by = j * LAMP + v);
-        }
-      if (best < 1.2) grain.push(bx, by + (rnd(i, j, 452) > 0.5 ? 2 : -2), Math.floor(rnd(i, j, 453) * 1000));
-    }
-  return toChunk(px, [], grain);
+  return { ...toChunk(px, [], []), lamps: strung(X, Y, 450, 260, 11, 2) };
 }
