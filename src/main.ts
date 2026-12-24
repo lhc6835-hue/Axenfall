@@ -72,7 +72,7 @@ function mouseWorld(): [number, number] {
 }
 
 /** carols for as long as the event is on, the days before it opens included */
-const lobbyTune = EVENT_ON ? 'lobby_xmas' : 'lobby';
+const lobbyTune = EVENT_ON ? 'lobby_town' : 'lobby';
 
 // ---------------- app state ----------------
 type Mode = 'lobby' | 'play';
