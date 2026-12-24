@@ -1,5 +1,7 @@
 import { poiseOf } from '../game/kings';
 import { clamp, ease, hex } from '../engine/math';
+import { mix } from '../engine/math';
+import { SEAT_COLORS } from '../net/coop/protocol';
 import type { Run } from '../game/run';
 import { bossInfo, fallen } from '../game/worlds';
 import type { Finale } from '../game/finale';
@@ -7,6 +9,8 @@ import { drawCoin, drawIcon } from './icons';
 
 // Everything here is laid out in whole HUD pixels; one HUD pixel is PX device pixels.
 let PX = 3;
+/** height of one teammate's line in the player card */
+const MATE_H = 12;
 /** the pixel fonts and the size (in device pixels) each one was drawn for */
 const FACES = [[10, 'Galmuri9'], [12, 'Galmuri11'], [15, 'Galmuri14']] as const;
 
@@ -141,7 +145,7 @@ function drawMinimap(ctx: CanvasRenderingContext2D, run: Run, x0: number, y0: nu
       if (down && Math.sin(t * 10) < -0.3) continue;
       ctx.fillStyle = '#0b1220';
       ctx.fillRect(x - 2, y - 2, 5, 5);
-      ctx.fillStyle = down ? '#ff8a9a' : '#6ac8ff';
+      ctx.fillStyle = down ? '#ff8a9a' : hex(SEAT_COLORS[s]);
       ctx.fillRect(x - 1, y - 1, 3, 3);
     }
   // the boss: a diamond that swells, pinned to the rim when far away
@@ -261,8 +265,8 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
   for (let i = 1; i < 10; i++) ctx.fillRect(Math.round((W * i) / 10), 0, 1, 3);
 
   const co = run.coop;
-  // player card: level plate + HP (and the teammate underneath in co-op)
-  panel(ctx, 3, 7, 94, co ? 28 : 15);
+  // player card: level plate + HP (and the teammates underneath in co-op)
+  panel(ctx, 3, 7, 94, 15 + (co ? co.mates.filter(Boolean).length * MATE_H + 1 : 0));
   ctx.fillStyle = '#2b4f86';
   ctx.fillRect(6, 10, 21, 9);
   ctx.fillStyle = '#4a7cc0';
@@ -393,19 +397,21 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
     const ping = co.latency;
     const col = ping < 120 ? '#8affb8' : ping < 200 ? '#ffe08a' : '#ff8a9a';
     txt(ctx, co.link.local ? '연습 · 내 기기' : `핑 ${ping}ms · 체감 ${co.feltDelay}ms · ${co.link.colo}`, W - 4, 33, 4.6, col, 'right');
-    // teammate panel under my HP
+    // the teammates' lines under my HP
+    let row = 0;
     for (let s = 0; s < co.mates.length; s++) {
       const m = co.mates[s];
       const info = co.mateInfo[s];
       const name = co.link.roster[s]?.name ?? '동료';
       if (!m || !info) continue;
-      txt(ctx, name, 6, 25, 4.6, '#bfe8ff', 'left', false);
+      const hue = hex(SEAT_COLORS[s]), pale = hex(mix(SEAT_COLORS[s], 0xffffff, 0.55)), ry0 = 25 + row++ * MATE_H;
+      txt(ctx, name, 6, ry0, 4.6, pale, 'left', false);
       const state = !info.online ? '연결 끊김' : info.down ? '쓰러짐' : '';
-      if (state) txt(ctx, state, 94, 25, 4.6, '#ff8a9a', 'right', false);
-      gauge(ctx, 6, 29, 88, 3, info.hp / Math.max(1, info.mx), info.down ? '#5a5070' : '#6ac8ff');
+      if (state) txt(ctx, state, 94, ry0, 4.6, '#ff8a9a', 'right', false);
+      gauge(ctx, 6, ry0 + 4, 88, 3, info.hp / Math.max(1, info.mx), info.down ? '#5a5070' : hue);
       // a name tag over their cube
       const [sx, sy] = toS(m.x, m.y - 14);
-      txt(ctx, name, sx, sy, 4.6, info.down ? '#ff8a9a' : '#bfe8ff', 'center');
+      txt(ctx, name, sx, sy, 4.6, info.down ? '#ff8a9a' : pale, 'center');
       if (info.down) {
         const [rx, ry] = toS(m.x, m.y + 20);
         txt(ctx, info.rv > 0 ? `부활 중 ${Math.round(info.rv * 100)}%` : '곁에 서서 일으키자', rx, ry, 4.6, '#6affa8', 'center');
@@ -419,13 +425,27 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
       const [bx, by] = toS(ptr.x - ptr.ca * 9, ptr.y - ptr.sa * 9);
       const align: CanvasTextAlign = ptr.ca > 0.4 ? 'right' : ptr.ca < -0.4 ? 'left' : 'center';
       const ty = by + (ptr.sa > 0.4 ? -3 : ptr.sa < -0.4 ? 6 : 2);
-      txt(ctx, label, bx, ty, 4.6, ptr.down ? '#ff8a9a' : '#bfe8ff', align);
+      txt(ctx, label, bx, ty, 4.6, ptr.down ? '#ff8a9a' : hex(mix(SEAT_COLORS[ptr.s], 0xffffff, 0.55)), align);
     }
     if (p.dead && !run.over) {
       txt(ctx, '쓰러졌다', mid, H * 0.36, 12, '#ff8a9a', 'center');
       txt(ctx, co.myRevive > 0 ? `동료가 일으키는 중 ${Math.round(co.myRevive * 100)}%` : '동료가 곁에 3초 서 있으면 일어난다', mid, H * 0.36 + 14, 5, '#ffffff', 'center');
     }
   }
+
+  // upgrades the player's list has just taken, one line each above the bottom edge
+  run.taken.forEach((q, i) => {
+    const age = run.clock - q.at;
+    if (age > 3) return;
+    const c = q.u.tag === '총' ? '#ffb35a' : q.u.tag === '검' ? '#6ee7ff' : q.u.tag === '술' ? '#c8a8ff' : '#7affb0';
+    const label = `자동 · ${q.u.name}`, lv = `${q.lv}/${q.u.max}`;
+    const w = Math.round(textW(ctx, label, 5) + textW(ctx, lv, 4.6) + 18), y = H - 24 - i * 14 + Math.round(ease.outCubic(Math.min(1, age / 0.18)) * -6 + 6);
+    ctx.globalAlpha = Math.min(1, (3 - age) / 0.4);
+    panel(ctx, mid - (w >> 1), y, w, 12, c);
+    txt(ctx, label, mid - (w >> 1) + 6, y + 6.5, 5, '#ffffff', 'left', false);
+    txt(ctx, lv, mid + (w >> 1) - 6, y + 6.5, 4.6, c, 'right', false);
+    ctx.globalAlpha = 1;
+  });
 
   // banner: a ribbon that snaps open across the screen, the words on it
   if (banner && banner.t > 0) {

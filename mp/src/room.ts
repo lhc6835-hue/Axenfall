@@ -1,11 +1,16 @@
 // One co-op room per code (idFromName(code)): sockets in, RoomCore in the middle, a 30Hz clock that
 // only runs while someone is connected and the match is on.
 import { RoomCore } from '../../src/net/coop/room';
-import { RECONNECT_MS, TICK_HZ, type CMsg, type Loadout, type SMsg } from '../../src/net/coop/protocol';
+import { MAX_PLAYERS, PROTO, RECONNECT_MS, TICK_HZ, type CMsg, type Loadout, type SMsg } from '../../src/net/coop/protocol';
+
+/** what a refused player reads */
+const NO: Record<string, string> = { full: '방이 가득 찼다', playing: '이미 시작한 방이다', old: '게임이 업데이트됐다 · 새로고침해 주세요' };
+/** quick match: how long the others wait for someone who was matched but never arrives */
+const NOSHOW_MS = 9000;
 
 export class Room {
   private core: RoomCore | null = null;
-  private socks: (WebSocket | null)[] = [null, null];
+  private socks: (WebSocket | null)[] = Array.from({ length: MAX_PLAYERS }, () => null);
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(_state: DurableObjectState, _env: unknown) {}
@@ -71,9 +76,9 @@ export class Room {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
     server.accept();
-    const r = core.join(url.searchParams.get('token'), load, Number(url.searchParams.get('world')) || 1);
+    const r = Number(url.searchParams.get('v')) !== PROTO ? { error: 'old' } : core.join(url.searchParams.get('token'), load, Number(url.searchParams.get('world')) || 1, Number(url.searchParams.get('n')) || 0);
     if ('error' in r) {
-      server.send(JSON.stringify({ k: 'error', msg: r.error }));
+      server.send(JSON.stringify({ k: 'error', msg: NO[r.error] ?? '접속할 수 없다' }));
       server.close(4000, r.error);
       return new Response(null, { status: 101, webSocket: client });
     }
@@ -89,15 +94,21 @@ export class Room {
       }
     }
     core.announce(seat);
+    if (url.searchParams.get('n') && core.phase === 'waiting')
+      setTimeout(() => {
+        core.waitedEnough();
+        this.clock();
+      }, NOSHOW_MS);
     server.addEventListener('message', (m) => {
       if (this.socks[seat] !== server) return;
-      let msg: CMsg;
+      let msg: CMsg | CMsg[];
       try {
         msg = JSON.parse(String(m.data));
       } catch {
         return;
       }
-      core.message(seat, msg);
+      // several at once come as a list
+      for (const one of Array.isArray(msg) ? msg.slice(0, 64) : [msg]) core.message(seat, one as CMsg);
       this.clock();
     });
     const gone = () => {

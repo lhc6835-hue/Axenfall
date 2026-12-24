@@ -1,13 +1,20 @@
-// Wire format for 2-player co-op. Shared by the server (Durable Object), the in-browser practice
+// Wire format for co-op (two to four players). Shared by the server (Durable Object), the in-browser practice
 // room and the client. Times are server wall-clock milliseconds (Date.now on the server).
 import type { EType } from '../../game/enemies';
 import type { Zone } from '../../game/zones';
 
 export const TICK_HZ = 30;
-/** a snapshot goes out every Nth tick (15 per second); clients render ~110ms in the past */
+/** a snapshot goes out every Nth tick (15 per second); clients render a little in the past, as far as their line needs */
 export const SNAP_EVERY = 2;
-export const INTERP_MS = 110;
-export const MAX_PLAYERS = 2;
+export const MAX_PLAYERS = 4;
+/** each seat's own colour: name, bar, map dot, edge badge */
+export const SEAT_COLORS = [0x6ac8ff, 0xffb35a, 0x7af0a0, 0xd8a0ff];
+/** both ends of the line have to speak the same version */
+export const PROTO = 2;
+/** what a player without an account is called */
+export const GUEST_NAME = '플레이어';
+/** where each seat starts, around the middle of the arena */
+export const SPOTS: [number, number][] = [[-24, 0], [24, 0], [0, 26], [0, -26]];
 /** a dropped player keeps their seat this long before the room gives up on them */
 export const RECONNECT_MS = 45_000;
 
@@ -31,7 +38,8 @@ export interface Loadout {
 /**
  * Enemy snapshot tuple:
  * [id, type, x*10, y*10, state, t*1000, atk*1000, face*1000, hp, max, flags(1 elite, 2 saw out, phase in bits 2-3, a king's stance from bit 4 up), z,
- *  spawnT*100, pattern, sub*100, tx, ty, guardCd*100, marks?]  (the last six only for bosses)
+ *  spawnT*100, jumps, pattern, sub*100, tx, ty, guardCd*100, marks?]  (the last six only for bosses)
+ * jumps counts the times it went somewhere without crossing the space between, so nobody draws it sliding there.
  */
 export type ESnap = number[];
 
@@ -50,6 +58,8 @@ export interface PSnap {
   dn: 0 | 1;
   rv: number;
   on: 0 | 1;
+  /** the last of this player's blows (see CMsg n) these numbers include */
+  n: number;
 }
 
 export interface Snap {
@@ -92,13 +102,16 @@ export type CMsg =
   | { k: 'st'; x: number; y: number; vx: number; vy: number; a: number; w: number; hp: number; mx: number }
   | { k: 'atk'; a: number }
   | { k: 'skill'; i: number; a: number }
-  | { k: 'hit'; id: number; d: number; kx: number; ky: number; st?: number }
-  | { k: 'parry'; id: number; pf: boolean; d: number; a: number; /** extra stance this blade breaks off a king */ x?: number }
+  /** n numbers a player's blows, upwards */
+  | { k: 'hit'; n: number; id: number; d: number; kx: number; ky: number; st?: number }
+  | { k: 'parry'; n: number; id: number; pf: boolean; d: number; a: number; /** extra stance this blade breaks off a king */ x?: number }
   | { k: 'refl'; sid: number; pf: boolean }
   | { k: 'shit'; sid: number }
   | { k: 'down' }
   | { k: 'ping'; c: number }
   | { k: 'again' }
+  /** the host: go with whoever is here */
+  | { k: 'start' }
   | { k: 'leave' };
 
 /** room → client, besides snapshots and event batches */

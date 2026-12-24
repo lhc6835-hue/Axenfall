@@ -1,4 +1,4 @@
-// The co-op room: the authoritative world for two players. It owns the enemies (the very same Enemy
+// The co-op room: the authoritative world for two to four players. It owns the enemies (the very same Enemy
 // class and AI the solo game uses), spawning, bosses, the team's experience, downs and revives, and
 // the result. Each player owns their own cube: where it is, what their gun and blade hit, and whether
 // they parried a blow, all judged on their own screen and reported here. Runs in the Durable Object
@@ -8,15 +8,29 @@ import { TAU, rand } from '../../engine/math';
 import { Enemy, SPECS, type EType } from '../../game/enemies';
 import type { Zone } from '../../game/zones';
 import { crowdCap, fallen, pickFoe, swarmOf, thin, worldById, type WorldDef } from '../../game/worlds';
-import { ESTATES, ETYPES, MAX_PLAYERS, r1, type CMsg, type ESnap, type Ev, type Loadout, type PSnap, type Snap } from './protocol';
+import { ESTATES, ETYPES, MAX_PLAYERS, SPOTS, r1, type CMsg, type ESnap, type Ev, type Loadout, type PSnap, type Snap } from './protocol';
 
 
-/** two cubes: a little more of everything */
-const HP_MUL = 1.35;
-const RATE_MUL = 1.5;
-const CAP_MUL = 1.4;
-const BOSS_HP_MUL = 1.7;
-const XP_MUL = 0.7;
+/** by how many cubes are playing (0..4): more of everything, while each still levels and earns at the same pace */
+const TEAM = {
+  hp: [1, 1, 1.35, 1.7, 2.1],
+  rate: [1, 1, 1.5, 1.9, 2.2],
+  cap: [1, 1, 1.4, 1.55, 1.7],
+  boss: [1, 1, 1.7, 2.4, 3.1],
+  xp: [1, 1, 0.7, 0.55, 0.48],
+  gold: [1, 1, 1, 0.79, 0.68],
+  swarm: [10, 10, 10, 8, 7],
+  /** how many more may be winding up a blow, or have shots in the air, at once */
+  attackers: [0, 0, 0, 2, 4],
+  shots: [1, 1, 1, 1.3, 1.6],
+};
+/** half of the widest screen, and a little more: what appears outside this box is seen by nobody */
+const VIEW_X = 252;
+const VIEW_Y = 124;
+/** a cube has run on for about this long (s) before it sees what the room has just made */
+const AHEAD = 0.3;
+/** farther than this in one tick is not walking */
+const JUMP = 24;
 const REVIVE_S = 3;
 const REVIVE_R = 24;
 
@@ -34,6 +48,10 @@ export interface Seat {
   down: boolean;
   rv: number;
   online: boolean;
+  /** when this position was reported */
+  at: number;
+  /** the last blow of theirs taken into account */
+  n: number;
 }
 
 interface HShot {
@@ -93,6 +111,8 @@ export class CoopSim {
   private events: Ev[] = [];
   private host: EnemyHost;
   private current: Enemy | null = null;
+  /** the cube each enemy is after */
+  private quarry = new WeakMap<Enemy, Seat>();
 
   constructor(worldId: number, private now: () => number) {
     this.world = worldById(worldId);
@@ -104,9 +124,9 @@ export class CoopSim {
       player: null as unknown as Seat,
       fx: NO_FX,
       attackers: () => this.enemies.filter((e) => !e.dead && !e.boss && (e.state === 'windup' || e.state === 'strike')).length,
-      attackCap: () => 3 + Math.floor(this.time / 150) + (this.world.toTheEnd ? 2 : 0),
+      attackCap: () => 3 + Math.floor(this.time / 150) + (this.world.toTheEnd ? 2 : 0) + this.team('attackers'),
       hostileShots: () => this.shots.length,
-      shotCap: () => (this.boss ? 34 : 11 + Math.floor(this.time / 60)) + (this.world.toTheEnd ? 14 : 0),
+      shotCap: () => ((this.boss ? 34 : 11 + Math.floor(this.time / 60)) + (this.world.toTheEnd ? 14 : 0)) * this.team('shots'),
       enemyShot(x, y, vx, vy, dmg, r, c, kind, force) {
         if (!force && sim.shots.length >= this.shotCap()) return;
         const sid = sim.sid++;
@@ -158,9 +178,13 @@ export class CoopSim {
       old.load = load;
       return old;
     }
-    const st: Seat = { s, load, x: s ? 24 : -24, y: 0, vx: 0, vy: 0, a: 0, w: 0, hp: 100, mx: 100, down: false, rv: 0, online: true };
+    const st: Seat = { s, load, x: SPOTS[s][0], y: SPOTS[s][1], vx: 0, vy: 0, a: 0, w: 0, hp: 100, mx: 100, down: false, rv: 0, online: true, at: this.now(), n: 0 };
     this.seats[s] = st;
     return st;
+  }
+
+  private team(k: keyof typeof TEAM) {
+    return TEAM[k][this.seats.filter((p) => p).length];
   }
 
   private alive() {
@@ -171,12 +195,14 @@ export class CoopSim {
   input(s: number, m: CMsg) {
     const p = this.seats[s];
     if (!p) return;
+    if ((m.k === 'hit' || m.k === 'parry') && Number.isFinite(m.n)) p.n = m.n;
     switch (m.k) {
       case 'st':
         // the cube is the player's own; only keep it sane
         if (Number.isFinite(m.x) && Number.isFinite(m.y)) {
           p.x = m.x;
           p.y = m.y;
+          p.at = this.now();
           p.vx = m.vx;
           p.vy = m.vy;
           p.a = m.a;
@@ -271,10 +297,10 @@ export class CoopSim {
     e.dead = true;
     this.kills++;
     const bounty = e.boss ? 1 : 2;
-    const gc = e.spec.gold * (e.elite ? 12 : 1) * bounty * this.world.gold;
+    const gc = e.spec.gold * (e.elite ? 12 : 1) * bounty * this.world.gold * (e.boss ? 1 : this.team('gold'));
     const g = Math.floor(gc) + (Math.random() < gc % 1 ? 1 : 0);
     this.emit({ k: 'kill', t: 0, id: e.id, by, x: r1(e.x), y: r1(e.y), g });
-    this.gainXp(e.spec.xp * (e.elite ? 5 : 1) * bounty * XP_MUL);
+    this.gainXp(e.spec.xp * (e.elite ? 5 : 1) * bounty * this.team('xp'));
     if (e.type === 'splitter') {
       for (let i = 0; i < (e.elite ? 3 : 2) + (e.risen ? 1 : 0); i++) {
         const sa = (i / 2) * TAU + rand(0, 1);
@@ -330,18 +356,33 @@ export class CoopSim {
   // ---------------- the world ----------------
   private scale() {
     const t = this.time;
-    return (1 + t / 95 + Math.max(0, t - 300) / 70) * this.world.hp * HP_MUL;
+    return (1 + t / 95 + Math.max(0, t - 300) / 70) * this.world.hp * this.team('hp');
+  }
+
+  /** a spot just outside everyone's screen, near one of them */
+  private offstage(): [number, number] {
+    const ps = this.alive();
+    const near = ps.length ? ps.map((p) => ({ x: p.x + p.vx * AHEAD, y: p.y + p.vy * AHEAD })) : [this.seats.find((q) => q) ?? { x: 0, y: 0 }];
+    let best: [number, number] = [0, 0], out = -Infinity;
+    for (let i = 0; i < 14; i++) {
+      const p = near[Math.floor(Math.random() * near.length)], a = rand(0, TAU), c = Math.cos(a), s = Math.sin(a);
+      const R = Math.min(VIEW_X / Math.max(1e-6, Math.abs(c)), VIEW_Y / Math.max(1e-6, Math.abs(s)));
+      const x = p.x + c * R, y = p.y + s * R;
+      // how far outside the nearest screen it is; the first that is outside them all will do
+      const o = Math.min(...near.map((q) => Math.max(Math.abs(q.x - x) / VIEW_X, Math.abs(q.y - y) / VIEW_Y)));
+      if (o > out) {
+        out = o;
+        best = [x, y];
+      }
+      if (o >= 0.999) break;
+    }
+    return best;
   }
 
   private spawn(type: EType, elite = false, x?: number, y?: number) {
     let sx = x, sy = y;
     if (sx === undefined || sy === undefined) {
-      const ps = this.alive();
-      const p = ps.length ? ps[Math.floor(Math.random() * ps.length)] : this.seats.find((q) => q) ?? { x: 0, y: 0 };
-      const a = rand(0, TAU);
-      const R = 222;
-      sx = p.x + Math.cos(a) * R;
-      sy = p.y + Math.sin(a) * R;
+      [sx, sy] = this.offstage();
     }
     const e = new Enemy(type, sx, sy, this.scale(), elite, !!this.world.toTheEnd);
     this.enemies.push(e);
@@ -358,12 +399,12 @@ export class CoopSim {
     if (!this.boss && B && t >= B.at && this.bossRest <= 0) {
       const last = n === W.bosses.length - 1;
       if (B.type === 'origin') {
-        // born between the two of them; everything lesser is swept off the stage
+        // born in the midst of them; everything lesser is swept off the stage
         const mx = ps.reduce((a, p) => a + p.x, 0) / ps.length, my = ps.reduce((a, p) => a + p.y, 0) / ps.length;
         this.host.clearSky();
         this.boss = this.spawn(B.type, false, mx, my - 58);
       } else this.boss = this.spawn(B.type);
-      this.boss.hp = this.boss.max = B.hp * (1 + this.level * 0.03) * BOSS_HP_MUL;
+      this.boss.hp = this.boss.max = B.hp * (1 + this.level * 0.03) * this.team('boss');
       if (B.dmg) this.boss.dmg = B.dmg;
       this.emit({ k: 'banner', t: 0, text: last ? '최종 보스' : '보스 출현', sub: B.name, color: B.color, boss: B.type });
     }
@@ -373,8 +414,9 @@ export class CoopSim {
       this.swarms.shift();
       const kinds = swarmOf(W, n);
       for (const p of ps) {
-        for (let i = 0; i < 10; i++) {
-          const a = (i / 10) * TAU;
+        const m = this.team('swarm');
+        for (let i = 0; i < m; i++) {
+          const a = (i / m) * TAU;
           this.spawn(kinds[i % 3 === 0 ? 1 : 0], false, p.x + Math.cos(a) * 150, p.y + Math.sin(a) * 150);
         }
       }
@@ -386,9 +428,9 @@ export class CoopSim {
       const types = W.elites(t, n);
       this.spawn(types[Math.floor(Math.random() * types.length)], true);
     }
-    const cap = this.boss?.type === 'origin' ? 22 : crowdCap(W, t, this.boss?.type) * CAP_MUL;
+    const cap = this.boss?.type === 'origin' ? 22 : crowdCap(W, t, this.boss?.type) * this.team('cap');
     if (this.enemies.length > cap) return;
-    const rate = (0.75 + t / 50) * thin(W, this.boss?.type) * RATE_MUL;
+    const rate = (0.75 + t / 50) * thin(W, this.boss?.type) * this.team('rate');
     this.spawnAcc += rate * dt;
     while (this.spawnAcc >= 1) {
       this.spawnAcc--;
@@ -413,10 +455,16 @@ export class CoopSim {
             best = p;
           }
         }
+        // it finishes what it started on one cube, and is not torn between two that are as near
+        const old = this.quarry.get(e);
+        if (old && old !== best && ps.includes(old) && (e.state !== 'chase' || (old.x - e.x) ** 2 + (old.y - e.y) ** 2 < bd * 1.5)) best = old;
+        this.quarry.set(e, best);
         this.host.player = best;
       } else this.host.player = this.seats.find((q) => q) as Seat;
       this.current = e;
+      const x = e.x, y = e.y;
       e.update(this.host as never, dt);
+      if (Math.abs(e.x - x) + Math.abs(e.y - y) > JUMP && Math.hypot(e.x - x, e.y - y) > JUMP) e.jumps++;
     }
     this.current = null;
     this.separate();
@@ -521,7 +569,7 @@ export class CoopSim {
       const row: ESnap = [
         n.id, ETYPES.indexOf(n.type), Math.round(n.x * 10), Math.round(n.y * 10), ESTATES.indexOf(n.state),
         Math.round(n.t * 1000), Math.round(n.atk * 1000), Math.round(n.face * 1000), Math.ceil(n.hp), Math.round(n.max),
-        (n.elite ? 1 : 0) | (n.sawOut > 0 ? 2 : 0) | (n.phase << 2) | (Math.max(0, n.poise) << 4), Math.round(n.z), Math.round(n.spawnT * 100),
+        (n.elite ? 1 : 0) | (n.sawOut > 0 ? 2 : 0) | (n.phase << 2) | (Math.max(0, n.poise) << 4), Math.round(n.z), Math.round(n.spawnT * 100), n.jumps,
       ];
       if (n.boss) row.push(n.pattern, Math.round(n.sub * 100), Math.round(n.tx), Math.round(n.ty), Math.round(n.guardCd * 100), ...n.marks.map((v) => Math.round(v)));
       e.push(row);
@@ -529,7 +577,9 @@ export class CoopSim {
     const p: PSnap[] = [];
     for (const q of this.seats) {
       if (!q) continue;
-      p.push({ s: q.s, x: r1(q.x), y: r1(q.y), vx: r1(q.vx), vy: r1(q.vy), a: r1(q.a * 100) / 100, w: r1(q.w * 100) / 100, hp: Math.ceil(q.hp), mx: q.mx, dn: q.down ? 1 : 0, rv: r1(q.rv), on: q.online ? 1 : 0 });
+      // where it must be by now, going on as it was
+      const on = q.down || !q.online ? 0 : Math.min(120, Math.max(0, this.now() - q.at)) / 1000;
+      p.push({ s: q.s, x: r1(q.x + q.vx * on), y: r1(q.y + q.vy * on), vx: r1(q.vx), vy: r1(q.vy), a: r1(q.a * 100) / 100, w: r1(q.w * 100) / 100, hp: Math.ceil(q.hp), mx: q.mx, dn: q.down ? 1 : 0, rv: r1(q.rv), on: q.online ? 1 : 0, n: q.n });
     }
     return { k: 'snap', t: this.now(), mt: r1(this.time), e, p, lv: this.level, xp: r1(this.xp), xn: this.xpNeed, b: this.boss?.id ?? 0, bd: this.bossDone };
   }

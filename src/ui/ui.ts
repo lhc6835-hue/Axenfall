@@ -16,8 +16,10 @@ import { drawGunOf, drawSwordOf } from '../game/awakenArt';
 import { ADVANCES, jobAt, type Path } from '../game/advance';
 import { ADVANCE_LV, MASTERY_MAX, advanceCost, masteryBonus, masteryOf } from '../game/mastery';
 import { hex } from '../engine/math';
+import { GUEST_NAME, SEAT_COLORS } from '../net/coop/protocol';
 import { LAST_WORLD, WORLDS, worldById } from '../game/worlds';
 import type { TutView } from '../game/tutorial';
+import { AUTO_PRESETS, autoPick } from '../game/auto';
 import { canFullscreen, enterFullscreen, exitFullscreen } from './fullscreen';
 import { cloud, errorText, fetchRanking, isFresh, rankingUsable, signIn, signOut, syncNow, type Board, type ConflictChoice, type RankRow, type ScoreResult, type Summary, type SwitchInfo } from '../net/cloud';
 
@@ -29,7 +31,7 @@ export interface AppApi {
   coopJoin(code: string): void;
   coopBot(): void;
   coopCancel(): void;
-  coopAgain(): void;
+  coopStart(): void;
   skipTutorial(): void;
   preview(o: { gun?: GunDef; sword?: SwordDef; skin?: SkinDef; job?: JobDef } | null): void;
   /** the showcase cube performs one of its job's skills */
@@ -234,12 +236,12 @@ function defOf(cat: ShopCat, id: string): GunDef | SwordDef | SkinDef | JobDef {
 const head = (title: string, close = '') => `<header class="wh"><h2>${title}</h2>${close ? `<button class="xbtn" type="button" data-a="${close}" aria-label="닫기">${ic('close')}</button>` : ''}</header>`;
 
 /** the switches and sliders shared by the settings and the pause window */
-const soundRows = () => {
+const soundRows = (more = '') => {
   const one = (k: 'snd' | 'bgm', v: 'sfx' | 'music', icon: string, name: string, on: boolean, vol: number) => `<div class="set">${ic(icon)}<span>${name}</span>
     <button type="button" class="sw${on ? ' on' : ''}" data-a="${k}" aria-label="${name}">${on ? '켜짐' : '꺼짐'}</button>
     <label class="vol"><input type="range" min="0" max="100" step="5" data-v="${v}" value="${vol}" style="--v:${vol}%" aria-label="${name} 크기"><b>${vol}</b></label></div>`;
   return `<div class="set-grid" style="display:grid;gap:8px">${one('snd', 'sfx', 'sound', '효과음', save.sound, Math.round(save.sfxVol * 100))}${one('bgm', 'music', 'music', '배경음', save.music, Math.round(save.musicVol * 100))}</div>
-    ${canFullscreen() ? `<div class="set">${ic('full')}<span>전체화면</span><button type="button" class="sw${save.fullscreen ? ' on' : ''}" data-a="fs" aria-label="전체화면">${save.fullscreen ? '자동' : '끔'}</button></div>` : ''}`;
+    <div class="set-grid" style="display:grid;gap:8px">${canFullscreen() ? `<div class="set">${ic('full')}<span>전체화면</span><button type="button" class="sw${save.fullscreen ? ' on' : ''}" data-a="fs" aria-label="전체화면">${save.fullscreen ? '자동' : '끔'}</button></div>` : ''}${more}</div>`;
 };
 /** the four kinds of gear, the same row in the shop and the loadout */
 const tabBar = (on: ShopCat) => `<div class="tabs">${([['gun', '총'], ['sword', '검'], ['job', '직업'], ['skin', '스킨']] as const).map(([k, n]) => `<button data-t="${k}" class="${on === k ? 'on' : ''}">${ic(k)}${n}</button>`).join('')}</div>`;
@@ -368,9 +370,9 @@ export class UI {
         }).join('')}</div>
         <div class="menu">
           <button class="btn primary go-btn" data-a="go">출격</button>
-          <button class="btn cyan coop-btn" data-a="coop">${ic('coop')}협동 2인</button>
+          <button class="btn cyan coop-btn" data-a="coop">${ic('coop')}협동 2~4인</button>
           <nav class="dock">
-            ${dock('shop', 'shop', '상점')}${dock('loadout', 'sword', '장비')}${dock('rank', 'rank', '랭킹')}${dock('tut', 'help', '튜토리얼', newbie ? 'fresh' : '')}${dock('opt', 'opt', '설정')}
+            ${dock('shop', 'shop', '상점')}${dock('loadout', 'sword', '장비')}${dock('auto', 'up', '자동업글', save.auto.on ? 'on' : '')}${dock('rank', 'rank', '랭킹')}${dock('tut', 'help', '튜토리얼', newbie ? 'fresh' : '')}${dock('opt', 'opt', '설정')}
           </nav>
         </div>
         <div class="deck-foot">
@@ -397,6 +399,10 @@ export class UI {
     });
     w.querySelector<HTMLElement>('[data-a=shop]')!.onclick = () => { sfx.cue('ui_open'); this.shop(); };
     w.querySelector<HTMLElement>('[data-a=loadout]')!.onclick = () => { sfx.cue('ui_open'); this.loadout(); };
+    w.querySelector<HTMLElement>('[data-a=auto]')!.onclick = () => {
+      sfx.cue('ui_open');
+      this.autoUp(() => w.querySelector('[data-a=auto]')?.classList.toggle('on', save.auto.on));
+    };
     w.querySelector<HTMLElement>('[data-a=opt]')!.onclick = () => { sfx.cue('ui_open'); this.options(); };
     root().appendChild(w);
     mountLogo(w.querySelector<HTMLElement>('.logo h1')!);
@@ -825,12 +831,12 @@ export class UI {
   }
 
   // ---------------- in-run overlays ----------------
-  levelUp(choices: Upgrade[], upLv: Record<string, number>, pick: (u: Upgrade) => void, live = false) {
+  levelUp(choices: Upgrade[], upLv: Record<string, number>, pick: (u: Upgrade, byList?: boolean) => void, live = false, auto = false) {
     this.clear();
     this.current = 'none';
     // in co-op the world keeps going: the choice sits low on the screen and lets the game through
     const m = el('div', `modal lv${live ? ' live' : ''}`);
-    m.innerHTML = `<div class="box wide"><h2 class="headline win">레벨 업!</h2><p class="sub">${live ? '레벨 업! 게임은 계속된다 · ' : ''}강화 하나 선택 (1 · 2 · 3)</p><div class="choices"></div></div>`;
+    m.innerHTML = `<div class="box wide"><h2 class="headline win">레벨 업!</h2><p class="sub">${live ? '레벨 업! 게임은 계속된다 · ' : ''}강화 하나 선택 (1 · 2 · 3)${auto ? '<button type="button" class="lv-auto" data-a="auto">자동으로 고르기</button>' : ''}</p><div class="choices"></div></div>`;
     const box = m.querySelector('.choices')!;
     const choose = (u: Upgrade) => {
       sfx.cue('pick_up');
@@ -845,12 +851,22 @@ export class UI {
       c.onclick = () => choose(u);
       box.appendChild(c);
     });
+    // set up the list here and now; it takes over from this very choice
+    m.querySelector<HTMLElement>('[data-a=auto]')?.addEventListener('click', () => {
+      sfx.cue('ui_open');
+      this.autoUp(() => {
+        const u = m.isConnected ? autoPick(choices) : null;
+        if (!u) return;
+        this.clear();
+        pick(u, true);
+      });
+    });
     // brief input lock so a held slash key doesn't pick by accident
     m.style.pointerEvents = 'none';
     if (!live) setTimeout(() => (m.style.pointerEvents = ''), 250);
     const keys = (e: KeyboardEvent) => {
       const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
-      if (n >= 0 && choices[n]) choose(choices[n]);
+      if (n >= 0 && choices[n] && !document.querySelector('.modal.auto')) choose(choices[n]);
     };
     setTimeout(() => {
       if (m.isConnected) {
@@ -859,7 +875,69 @@ export class UI {
       }
     }, 250);
     root().appendChild(m);
-    void UPGRADES;
+  }
+
+  /** rank the upgrades to be taken automatically; opens over whatever is there and leaves it as it was */
+  autoUp(done: () => void) {
+    document.querySelector('.modal.auto')?.remove();
+    let list = save.auto.list.filter((id) => UPGRADES.some((u) => u.id === id)), rest = save.auto.rest;
+    const m = el('div', 'modal auto');
+    const tags = [['총', 'gun'], ['검', 'sword'], ['몸', 'body'], ['술', 'job']] as const;
+    m.innerHTML = `<div class="box wide auto-box">
+      ${head('자동 업그레이드', 'close')}
+      <p class="sub">원하는 순서대로 누르자. 레벨이 오르면 나온 셋 중 순위가 가장 높은 것을 대신 고른다.</p>
+      <div class="au-presets">${AUTO_PRESETS.map((p, i) => `<button type="button" class="btn small" data-p="${i}">${p.name}</button>`).join('')}<button type="button" class="btn small ghost" data-p="-1">비우기</button></div>
+      <div class="au-list">${tags.map(([tag, cls]) => UPGRADES.filter((u) => u.tag === tag).map((u) => `<button type="button" class="au t-${cls}" data-u="${u.id}"><i></i><b>${u.name}</b><small>${u.desc}</small></button>`).join('')).join('')}</div>
+      <div class="au-foot"><button type="button" class="btn small" data-a="rest"></button><button type="button" class="btn small ghost" data-a="off">자동 끄기</button><button type="button" class="btn primary" data-a="ok"></button></div>
+    </div>`;
+    const q = (a: string) => m.querySelector<HTMLButtonElement>(`[data-a=${a}]`)!;
+    const paint = () => {
+      m.querySelectorAll<HTMLElement>('.au').forEach((b) => {
+        const n = list.indexOf(b.dataset.u!);
+        b.classList.toggle('on', n >= 0);
+        b.setAttribute('aria-pressed', String(n >= 0));
+        b.querySelector('i')!.textContent = n >= 0 ? String(n + 1) : '';
+      });
+      q('rest').innerHTML = `<small>순위에 없는 것만 나오면</small>${rest === 'ask' ? '내가 고르기' : '비슷한 걸로 자동'}`;
+      q('ok').disabled = !list.length;
+      q('ok').textContent = list.length ? `설정 완료 · ${list.length}개` : '하나 이상 고르자';
+    };
+    m.querySelectorAll<HTMLElement>('.au').forEach((b) => {
+      b.onclick = () => {
+        const id = b.dataset.u!;
+        sfx.cue('ui_toggle');
+        list = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+        paint();
+      };
+    });
+    m.querySelectorAll<HTMLElement>('[data-p]').forEach((b) => {
+      b.onclick = () => {
+        sfx.cue('ui_toggle');
+        list = [...(AUTO_PRESETS[Number(b.dataset.p)]?.list ?? [])];
+        paint();
+      };
+    });
+    q('rest').onclick = () => {
+      sfx.cue('ui_toggle');
+      rest = rest === 'ask' ? 'any' : 'ask';
+      paint();
+    };
+    const end = (on: boolean | null) => {
+      if (on !== null) {
+        save.auto = { on, list, rest };
+        persist();
+        this.toast(on ? '자동 업그레이드 켜짐' : '자동 업그레이드 꺼짐');
+      }
+      sfx.cue('ui_close');
+      m.remove();
+      done();
+    };
+    q('ok').onclick = () => end(true);
+    q('off').onclick = () => end(false);
+    q('off').hidden = !save.auto.on;
+    q('close').onclick = () => end(null);
+    paint();
+    root().appendChild(m);
   }
 
   pause() {
@@ -868,16 +946,21 @@ export class UI {
     m.innerHTML = `<div class="box small set-box">
       ${head('일시정지')}
       <button class="btn primary" data-a="resume">계속하기</button>
-      ${soundRows()}
+      ${soundRows(`<div class="set">${ic('up')}<span>자동 업그레이드</span><button type="button" class="btn small" data-a="auto">${save.auto.on ? '켜짐 · 바꾸기' : '설정'}</button></div>`)}
       <button class="btn small danger" data-a="quit">포기하고 로비로 (주운 골드는 남는다)</button>
     </div>`;
     m.querySelector<HTMLElement>('[data-a=resume]')!.onclick = () => this.app.resume();
     bindSound(m);
     m.querySelector<HTMLElement>('[data-a=quit]')!.onclick = () => this.app.quitRun();
+    const au = m.querySelector<HTMLElement>('[data-a=auto]')!;
+    au.onclick = () => {
+      sfx.cue('ui_open');
+      this.autoUp(() => (au.textContent = save.auto.on ? '켜짐 · 바꾸기' : '설정'));
+    };
     root().appendChild(m);
   }
 
-  result(r: RunResult, bonus: number, note: string, spoils: Spoil[], learned: Learned, restocked: boolean, onDone: () => void, coop?: { again: () => void; votes: () => boolean[]; seat: number; alone: () => boolean }) {
+  result(r: RunResult, bonus: number, note: string, spoils: Spoil[], learned: Learned, restocked: boolean, onDone: () => void, coop?: { again: () => void; votes: () => boolean[]; seat: number; here: () => number; alone: () => boolean }) {
     this.clear();
     const m = el('div', 'modal');
     this.current = coop ? 'coop-result' : 'result';
@@ -935,7 +1018,7 @@ export class UI {
         }
         const v = coop.votes();
         const n = v.filter(Boolean).length;
-        votes.textContent = n ? `한 판 더 ${n} / 2${v[coop.seat] ? '' : ' · 동료가 원한다'}` : '';
+        votes.textContent = n ? `한 판 더 ${n} / ${coop.here()}${v[coop.seat] ? '' : ' · 동료가 원한다'}` : '';
       };
       this.coopVotes();
     }
@@ -949,15 +1032,15 @@ export class UI {
     this.current = 'coop';
     const m = el('div', 'modal coop');
     m.innerHTML = `<div class="box">
-      ${head('협동 2인', 'close')}
-      <p class="sub">둘이 같은 경기장에서 끝까지 버틴다. 쓰러진 동료는 곁에 3초 서 있으면 일으킬 수 있다.</p>
+      ${head('협동 2~4인', 'close')}
+      <p class="sub">최대 넷이 같은 경기장에서 싸운다. 사람이 많을수록 적도 많고 단단하다. 쓰러진 동료는 곁에 3초 서 있으면 일으킬 수 있다.</p>
       <div class="coop-opts">
-        <button class="btn primary" data-a="quick"><b>빠른 매칭</b><small>아무나와 바로</small></button>
+        <button class="btn primary" data-a="quick"><b>빠른 매칭</b><small>2~4명이 모이면 출발</small></button>
         <button class="btn" data-a="create"><b>방 만들기</b><small>코드로 친구 초대</small></button>
         <button class="btn" data-a="bot"><b>봇과 연습</b><small>인터넷 없이 내 기기에서</small></button>
       </div>
       <form class="coop-join"><input name="code" maxlength="5" placeholder="방 코드" autocomplete="off" spellcheck="false" value="${escapeHtml(prefill)}"><button class="btn" type="submit">참가</button></form>
-      <p class="coop-note">빠른 매칭은 월드 1에서 한다. 방을 만든 사람이 고른 월드로 시작한다 (지금 로비에서 고른 월드).<br>서버는 미국 서부를 거쳐서 핑이 100ms를 넘는다. 패리는 내 화면 기준으로 판정한다.</p>
+      <p class="coop-note">빠른 매칭은 월드 1에서 한다. 방은 둘부터 방장이 시작할 수 있고, 넷이 차면 저절로 시작한다. 방을 만든 사람이 고른 월드로 시작한다 (지금 로비에서 고른 월드).<br>서버는 미국 서부를 거쳐서 핑이 100ms를 넘는다. 패리는 내 화면 기준으로 판정한다.</p>
     </div>`;
     m.querySelector<HTMLElement>('[data-a=quick]')!.onclick = () => { sfx.cue('ui_go'); this.app.coopQuick(); };
     m.querySelector<HTMLElement>('[data-a=create]')!.onclick = () => { sfx.cue('ui_open'); this.app.coopCreate(); };
@@ -979,7 +1062,7 @@ export class UI {
   }
 
   /** the waiting room: the code to share, who is in, and a way out */
-  coopWait(v: { title: string; code: string; sub: string; seats: (string | null)[]; status: string; share: boolean }) {
+  coopWait(v: { title: string; code: string; sub: string; seats: ({ name: string; me?: boolean; host?: boolean; off?: boolean } | null)[]; status: string; share: boolean; start?: number }) {
     let m = document.querySelector<HTMLElement>('.modal.coop-wait');
     if (!m || this.current !== 'coop-wait') {
       this.clear();
@@ -987,16 +1070,28 @@ export class UI {
       m = el('div', 'modal coop-wait');
       root().appendChild(m);
     }
+    // only the words changed: leave the buttons alone, so a press on one is not lost under a redraw
+    const key = JSON.stringify([v.title, v.code, v.seats, v.share, v.start]);
+    if (m.dataset.key === key) {
+      m.querySelector('.sub')!.textContent = v.sub;
+      m.querySelector('.coop-status')!.textContent = v.status;
+      return;
+    }
+    m.dataset.key = key;
     const link = `${location.origin}${location.pathname}?room=${v.code}`;
     m.innerHTML = `<div class="box">
       ${head(v.title)}
       ${v.code ? `<div class="room-code">${v.code}</div>` : '<div class="spinner"></div>'}
       <p class="sub">${v.sub}</p>
       ${v.share ? `<div class="btnrow"><button class="btn small cyan" data-a="copy">${ic('copy')}초대 링크 복사</button><button class="btn small" data-a="copycode">${ic('copy')}코드 복사</button></div>` : ''}
-      <div class="seats">${v.seats.map((n, i) => `<div class="seat ${n ? 'in' : ''}"><i>${i + 1}P</i><b>${n ? escapeHtml(n) : '기다리는 중'}</b></div>`).join('')}</div>
+      <div class="seats ${v.seats.length < 3 ? 'two' : ''}">${v.seats.map((n, i) => `<div class="seat ${n ? 'in' : ''} ${n?.off ? 'off' : ''}" style="--pc:${hex(SEAT_COLORS[i])}"><i>${i + 1}P${n?.host ? ' · 방장' : ''}${n?.me ? ' · 나' : ''}</i><b>${n ? (n.off ? '연결 끊김' : n.name === GUEST_NAME || n.name === `${i + 1}P` ? '게스트' : escapeHtml(n.name)) : '빈자리'}</b></div>`).join('')}</div>
       <p class="coop-status">${v.status}</p>
-      <button class="btn ghost" data-a="cancel">나가기</button>
+      <div class="btnrow">${v.start ? `<button class="btn primary" data-a="start" ${v.start < 2 ? 'disabled' : ''}>${v.start < 2 ? '둘부터 시작' : `${v.start}명이서 시작`}</button>` : ''}<button class="btn ghost" data-a="cancel">나가기</button></div>
     </div>`;
+    m.querySelector<HTMLElement>('[data-a=start]')?.addEventListener('click', () => {
+      sfx.cue('ui_go');
+      this.app.coopStart();
+    });
     const copy = (text: string, msg: string) => {
       navigator.clipboard?.writeText(text).then(() => this.toast(msg), () => this.toast(text));
     };
@@ -1109,7 +1204,7 @@ export class UI {
     m.innerHTML = `<div class="box rank-box">
       ${head('랭킹', 'close')}
       <div class="rank-tabs-wrap" style="display:grid;gap:4px"><div class="tabs rank-tabs">${WORLDS.map((w) => tab(`${w.id}${coop ? 'c' : 's'}` as Board, w.name, String(w.id) === world)).join('')}</div>
-      <div class="tabs rank-tabs mode">${tab(`${world}s` as Board, '혼자', !coop)}${tab(`${world}c` as Board, '협동 2인', coop)}</div></div>
+      <div class="tabs rank-tabs mode">${tab(`${world}s` as Board, '혼자', !coop)}${tab(`${world}c` as Board, '협동', coop)}</div></div>
       <div class="rank-list"><div class="spinner"></div></div>
       <div class="rank-me"></div>
       <p class="form-note rank-formula">점수 = 생존 초×10 + 처치×3 + 퍼펙트×20 + 레벨×15 + 클리어 5,000 · 계정마다 최고 기록 하나</p>

@@ -1,6 +1,6 @@
 // Entry: routes WebSocket upgrades to the matchmaker or to a room, and hands out room codes.
-//   GET  /ws/match?world=1                  quick match: answers with a room code once paired
-//   GET  /ws/room/CODE?token=..&load=..     sit in (or return to) a room
+//   GET  /ws/match?world=1                  quick match: answers with a room code once two to four are gathered
+//   GET  /ws/room/CODE?v=..&token=..&load=..&n=..     sit in (or return to) a room
 //   POST /room                               a fresh room code
 export { Room } from './room';
 export { Matchmaker } from './matchmaker';

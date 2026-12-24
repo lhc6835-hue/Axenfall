@@ -14,6 +14,7 @@ import { BROKEN_T, OPENED } from './kings';
 import { drawZones, updateZones, type Zone } from './zones';
 import type { Tutorial } from './tutorial';
 import type { CoopDriver } from './coop';
+import { SEAT_COLORS } from '../net/coop/protocol';
 import { JobCtl } from './jobs';
 import { Player } from './player';
 import { UPGRADES, baseMods, gunLook, type GunDef, type JobDef, type Mods, type SkinDef, type SwordDef, type Upgrade } from './data';
@@ -151,6 +152,8 @@ export class Run {
   xp = 0;
   xpNeed = 6;
   pending = 0;
+  /** upgrades taken automatically, newest first, for the HUD to announce */
+  taken: { u: Upgrade; lv: number; at: number }[] = [];
   choosing = false;
   freeze = 0;
   /** set while a skill lands a heavy blow: its number is written large */
@@ -210,6 +213,8 @@ export class Run {
 
   // ---------------- juice ----------------
   hitstop(t: number) {
+    // in co-op the others' world runs on meanwhile: the further behind this screen is, the shorter the beat
+    if (this.coop) t *= this.coop.leisure();
     this.freeze = Math.min(0.28, Math.max(this.freeze, t));
   }
   shake(a: number) {
@@ -226,6 +231,7 @@ export class Run {
     this.g.flashColor = c;
   }
   slowmo(t: number, scale: number) {
+    if (this.coop) t *= this.coop.leisure();
     this.slow = Math.max(this.slow, t);
     this.slowScale = scale;
   }
@@ -835,6 +841,14 @@ export class Run {
     this.pending--;
   }
 
+  /** the player's own list chose this one */
+  autoUpgrade(u: Upgrade) {
+    this.applyUpgrade(u);
+    this.taken.unshift({ u, lv: this.upLv[u.id], at: this.clock });
+    this.taken.length = Math.min(this.taken.length, 3);
+    sfx.cue('pick_up');
+  }
+
   // ---------------- spawning ----------------
   private spawnPos(): [number, number] {
     const a = rand(0, TAU);
@@ -1371,7 +1385,7 @@ export class Run {
       const { x, y, ca, sa } = hit;
       const down = info.down || !info.online;
       const pulse = down ? 0.5 + 0.5 * Math.sin(t * 10) : 0;
-      const col = down ? 0xff8a9a : 0x6ac8ff;
+      const col = down ? 0xff8a9a : SEAT_COLORS[s];
       // nub pointing at the teammate
       const nx = x + ca * 4, ny = y + sa * 4;
       const nub = (grow: number) => [

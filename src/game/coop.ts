@@ -1,4 +1,4 @@
-// Co-op on the screen: turns the room's snapshots into puppet enemies and a teammate drawn ~110ms in
+// Co-op on the screen: turns the room's snapshots into puppet enemies and teammates drawn a moment in
 // the past, replays the room's events (blows, shots, kills, level-ups) on that same timeline so every
 // telegraph lines up with what lands, and reports what this player's cube did: hits, parries,
 // reflections, shots taken, going down. In practice mode it also plays the bot in the second seat.
@@ -12,7 +12,7 @@ import { jobByRef } from './advance';
 import { gunById, skinById, swordById } from './data';
 import type { Run, Shot } from './run';
 import { CoopLink, Local } from '../net/coop/link';
-import { ESTATES, ETYPES, type Ev, type ESnap, type Loadout, type PSnap } from '../net/coop/protocol';
+import { ESTATES, ETYPES, MAX_PLAYERS, SPOTS, type Ev, type ESnap, type Loadout, type PSnap } from '../net/coop/protocol';
 
 const SEND_HZ = 15;
 /** how far a blow reaches on this screen around the point the room aimed it at */
@@ -30,10 +30,19 @@ export class CoopDriver {
   /** the server time this screen is showing */
   private view = 0;
   private puppets = new Map<number, Enemy>();
-  /** enemies this screen already saw die (id → clock), waiting for the room to agree */
-  private predicted = new Map<number, number>();
-  mates: (Player | null)[] = [null, null];
-  mateInfo: (MateInfo | null)[] = [null, null];
+  /** enemies this screen already saw die (id → the blow that did it), waiting for the room to agree */
+  private predicted = new Map<number, { n: number; until: number }>();
+  /** enemies the room has said are dead: an older picture of them must not bring them back */
+  private slain = new Set<number>();
+  /** what this screen has dealt that the room's numbers cannot include yet, by enemy */
+  private pending = new Map<number, { n: number; until: number; d: number }[]>();
+  /** my blows are numbered; it goes on upwards after a reload too */
+  private blowN = Math.floor(Date.now() / 100) % 1e9;
+  /** how far off its true place each enemy is drawn after the line has stalled; fades at once */
+  private slip = new Map<number, { x: number; y: number }>();
+  private starved = false;
+  mates: (Player | null)[] = Array.from({ length: MAX_PLAYERS }, () => null);
+  mateInfo: (MateInfo | null)[] = Array.from({ length: MAX_PLAYERS }, () => null);
   /** my own revive progress while down */
   myRevive = 0;
   private sendT = 0;
@@ -44,9 +53,8 @@ export class CoopDriver {
   private botT = 0;
 
   constructor(public run: Run, public link: CoopLink) {
-    // the two cubes start side by side, where the room puts them
-    run.player.x = link.seat ? 24 : -24;
-    run.player.y = 0;
+    // the cubes start side by side, where the room puts them
+    [run.player.x, run.player.y] = SPOTS[link.seat] ?? SPOTS[0];
     run.camX = run.player.x;
   }
 
@@ -56,9 +64,14 @@ export class CoopDriver {
   get latency() {
     return Math.round(this.link.rtt);
   }
-  /** what a player feels: half the round trip plus the interpolation delay */
+  /** what a player feels: how old the world on the screen is, and the way back for what they do to it */
   get feltDelay() {
-    return Math.round(this.link.rtt / 2 + (this.link.targetTime() - this.view) + 110);
+    return Math.round(this.link.rtt / 2 + (this.link.serverNow() - this.view));
+  }
+
+  /** how much of a hit-stop there is time for (1 = all of it, 0 = none) */
+  leisure() {
+    return this.view ? Math.max(0, Math.min(1, 1.25 - (this.link.targetTime() - this.view) / 240)) : 1;
   }
 
   // ---------------- per step ----------------
@@ -67,12 +80,14 @@ export class CoopDriver {
     // the view runs on game time (so hit-stop and slow motion hold it) and then catches up
     if (!this.view) this.view = target;
     this.view += dt * 1000;
+    // it catches up (or eases off) by running a little fast or slow, never by leaping; only a screen that
+    // was away altogether goes straight to the present
     const lag = target - this.view;
-    if (lag > 700) this.view = target - 700;
-    else if (lag > 0) this.view += lag * Math.min(1, dt * 1.6);
-    else this.view = target;
+    if (lag > 1600 || lag < -600) this.view = target;
+    else if (lag > 0) this.view += Math.min(lag, dt * 1000 * Math.min(1.6, lag / 260));
+    else this.view += Math.max(lag, dt * 1000 * Math.max(-0.35, lag / 260));
     for (const ev of this.link.takeDue(this.view)) this.event(ev);
-    this.applySnap();
+    this.applySnap(dt);
     if (this.link instanceof Local) this.botStep(dt, this.link);
     this.sendT -= dt;
     if (this.sendT <= 0) {
@@ -83,39 +98,62 @@ export class CoopDriver {
   }
 
   // ---------------- snapshots ----------------
-  private applySnap() {
+  private applySnap(dt: number) {
     const br = this.link.bracket(this.view);
     if (!br) return;
     const { a, b, f } = br;
     const run = this.run;
-    run.time = lerp(a.mt, b.mt, f);
+    // coming out of a stall: from where things were drawn to where they are, in a glide
+    const over = f > 1, resumed = this.starved && !over;
+    this.starved = over;
+    const fade = Math.exp(-dt * 9);
+    run.time = lerp(a.mt, b.mt, Math.min(1, f));
     run.xp = b.xp;
     run.xpNeed = b.xn;
     // after a reconnect the team's level comes from the room
     if (b.lv > run.level && !run.pending) run.level = b.lv;
+    const heard = b.p.find((q) => q.s === this.seat)?.n ?? 0;
     const prev = new Map<number, ESnap>();
     for (const row of a.e) prev.set(row[0], row);
     const seen = new Set<number>();
-    const now = run.clock;
     for (const row of b.e) {
       const id = row[0];
+      if (this.slain.has(id)) continue;
       seen.add(id);
       const pd = this.predicted.get(id);
       if (pd !== undefined) {
-        // this screen killed it first; if the room still has it a second later, it was wrong
-        if (now - pd < 1) continue;
+        // this screen killed it first; wrong only if the room has heard of that very blow and it still lives
+        if (heard < pd.n && b.t < pd.until) continue;
         this.predicted.delete(id);
       }
       const ra = prev.get(id) ?? row;
       let e = this.puppets.get(id);
+      const fresh = !e;
       if (!e) {
         e = new Enemy(ETYPES[row[1]], row[2] / 10, row[3] / 10, 1, !!(row[10] & 1), !!run.world.toTheEnd);
         e.id = id;
+        e.jumps = ra[13];
         this.puppets.set(id, e);
       }
       e.dead = false;
-      e.x = lerp(ra[2], row[2], f) / 10;
-      e.y = lerp(ra[3], row[3], f) / 10;
+      const jumped = ra[13] !== row[13];
+      const nx = (jumped ? (f < 0.5 ? ra : row)[2] : lerp(ra[2], row[2], f)) / 10;
+      const ny = (jumped ? (f < 0.5 ? ra : row)[3] : lerp(ra[3], row[3], f)) / 10;
+      const shown = jumped && f < 0.5 ? ra[13] : row[13];
+      if (e.jumps !== shown) {
+        // it really did go there in no time: show it leave and arrive
+        e.jumps = shown;
+        this.slip.delete(id);
+        this.blinked(e, nx, ny);
+      } else if (resumed && !fresh && Math.hypot(e.x - nx, e.y - ny) > 1) this.slip.set(id, { x: e.x - nx, y: e.y - ny });
+      const off = this.slip.get(id);
+      e.x = nx + (off?.x ?? 0);
+      e.y = ny + (off?.y ?? 0);
+      if (off) {
+        off.x *= fade;
+        off.y *= fade;
+        if (Math.abs(off.x) + Math.abs(off.y) < 0.3) this.slip.delete(id);
+      }
       // a state change happens at the midpoint; time in the state keeps counting
       const sa = ra[4], sb = row[4];
       if (sa === sb) {
@@ -128,30 +166,43 @@ export class CoopDriver {
         e.state = ESTATES[sb];
         e.t = Math.max(0, row[5] / 1000 - (b.t - this.view) / 1000);
       }
+      // (a turn is never carried on past the newest picture)
       e.atk = lerpAng(ra[6] / 1000, row[6] / 1000, f);
       e.face = lerpAng(ra[7] / 1000, row[7] / 1000, f);
-      // keep a locally predicted hit until the room's number catches up
-      e.hp = Math.min(e.hp > 0 && e.max === row[9] ? e.hp : row[8], row[8]);
-      e.max = row[9];
       e.elite = !!(row[10] & 1);
       e.sawOut = row[10] & 2 ? 1 : 0;
       e.phase = (row[10] >> 2) & 3;
       e.poise = row[10] >> 4;
-      e.z = lerp(ra[11], row[11], f);
+      // the room's number, less what this screen has dealt since and the room had not heard of then
+      e.hp = row[8];
+      e.max = row[9];
+      const own = this.pending.get(id);
+      if (own) {
+        const still = own.filter((h) => h.n > heard && h.until > b.t);
+        if (still.length) this.pending.set(id, still);
+        else this.pending.delete(id);
+        for (const h of still) e.lose(h.d);
+        e.hp = Math.max(1, e.hp);
+      }
+      e.z = lerp(ra[11], row[11], Math.min(1, f));
       e.spawnT = row[12] / 100;
-      if (row.length > 13) {
-        e.pattern = row[13];
-        e.sub = row[14] / 100;
-        e.tx = row[15];
-        e.ty = row[16];
-        e.guardCd = row[17] / 100;
-        e.marks = row.slice(18);
+      if (row.length > 14) {
+        e.pattern = row[14];
+        e.sub = row[15] / 100;
+        e.tx = row[16];
+        e.ty = row[17];
+        e.guardCd = row[18] / 100;
+        e.marks = row.slice(19);
       }
     }
     for (const [id, e] of this.puppets) {
-      if (!seen.has(id)) {
+      // gone from the newer picture but not the older: it dies somewhere in between, and its death
+      // (with everything that shows it) is an event about to come up. Until then it is still there
+      if (!seen.has(id) && !prev.has(id)) {
         e.dead = true;
         this.puppets.delete(id);
+        this.pending.delete(id);
+        this.slip.delete(id);
       }
     }
     run.enemies = [...this.puppets.values()].filter((e) => !e.dead && !this.predicted.has(e.id));
@@ -162,6 +213,8 @@ export class CoopDriver {
     // teammates
     const pa = new Map<number, PSnap>();
     for (const q of a.p) pa.set(q.s, q);
+    for (let s = 0; s < this.mates.length; s++)
+      if (this.mates[s] && !b.p.some((q) => q.s === s)) this.mates[s] = this.mateInfo[s] = null; // left for good
     for (const q of b.p) {
       if (q.s === this.seat) {
         this.myRevive = q.rv;
@@ -172,15 +225,37 @@ export class CoopDriver {
       if (!m) continue;
       const bot = this.link instanceof Local && q.s === this.link.botSeat;
       if (!bot) {
-        m.x = lerp(qa.x, q.x, f);
-        m.y = lerp(qa.y, q.y, f);
-        m.vx = lerp(qa.vx, q.vx, f);
-        m.vy = lerp(qa.vy, q.vy, f);
+        const nx = lerp(qa.x, q.x, f), ny = lerp(qa.y, q.y, f), key = -1 - q.s;
+        if (resumed && Math.hypot(m.x - nx, m.y - ny) > 1) this.slip.set(key, { x: m.x - nx, y: m.y - ny });
+        const off = this.slip.get(key);
+        m.x = nx + (off?.x ?? 0);
+        m.y = ny + (off?.y ?? 0);
+        if (off) {
+          off.x *= fade;
+          off.y *= fade;
+          if (Math.abs(off.x) + Math.abs(off.y) < 0.3) this.slip.delete(key);
+        }
+        m.vx = lerp(qa.vx, q.vx, Math.min(1, f));
+        m.vy = lerp(qa.vy, q.vy, Math.min(1, f));
         m.swordAim = lerpAng(qa.w, q.w, f);
         m.dead = !!q.dn;
       }
       this.mateInfo[q.s] = { hp: q.hp, mx: q.mx, down: !!q.dn, rv: q.rv, online: !!q.on };
     }
+  }
+
+  /** the room moved this enemy from one place to another in an instant */
+  private blinked(e: Enemy, x: number, y: number) {
+    const fx = this.run.fx, c = e.spec.color;
+    fx.sparks(e.x, e.y, 0, Math.PI, 7, 90, c, 0xffffff, 0.22);
+    fx.ring(e.x, e.y, e.r + 3, 1, 0.14, c, 1);
+    // the risen kings have a show of their own for this (kings.ts)
+    if (e.risen && e.boss) return;
+    fx.ring(x, y, 2, e.r + 10, 0.18, 0xe0ffff, 2);
+    fx.flare(x, y, 6, 0xe0ffff, 0.08);
+    if (!e.boss) sfx.cue('foe_blink');
+    else if (e.type === 'crown') sfx.cue('blink_crown');
+    else if (e.type === 'crystal') sfx.cue('slam_crystal');
   }
 
   /** the teammate in seat s, built from the roster the first time */
@@ -192,8 +267,7 @@ export class CoopDriver {
     m.gun.puppet = true;
     m.sword.puppet = true;
     m.job.puppet = true;
-    m.x = this.run.player.x + (s ? 24 : -24);
-    m.y = this.run.player.y;
+    [m.x, m.y] = SPOTS[s];
     this.mates[s] = m;
     return m;
   }
@@ -291,6 +365,9 @@ export class CoopDriver {
           e.dead = true;
           this.puppets.delete(ev.id);
         }
+        this.slain.add(ev.id);
+        this.pending.delete(ev.id);
+        this.slip.delete(ev.id);
         this.predicted.delete(ev.id);
         // the whole team is paid for every kill
         if (ev.g > 0) {
@@ -376,17 +453,24 @@ export class CoopDriver {
   }
 
   // ---------------- what this screen reports ----------------
+  /** number a blow, and remember it until the room's picture has it (or it was lost with the line) */
+  private owe(id: number, d: number) {
+    const own = this.pending.get(id), h = { n: ++this.blowN, until: this.link.serverNow() + 2500, d };
+    if (own) own.push(h);
+    else this.pending.set(id, [h]);
+    return h.n;
+  }
   hit(e: Enemy, dmg: number, kx: number, ky: number, stun: number) {
-    this.link.send({ k: 'hit', id: e.id, d: r1(dmg), kx: r1(kx), ky: r1(ky), st: stun || undefined });
+    this.link.send({ k: 'hit', n: this.owe(e.id, dmg), id: e.id, d: r1(dmg), kx: r1(kx), ky: r1(ky), st: stun || undefined });
   }
   predictKill(e: Enemy, kx: number, ky: number) {
     if (this.predicted.has(e.id)) return;
-    this.predicted.set(e.id, this.run.clock);
+    this.predicted.set(e.id, { n: this.blowN, until: this.link.serverNow() + 4000 });
     this.run.kill(e, kx, ky);
     e.dead = true;
   }
   parry(e: Enemy, perfect: boolean, dmg: number, a: number, chip = 0) {
-    this.link.send({ k: 'parry', id: e.id, pf: perfect, d: r1(dmg), a: r3(a), x: chip || undefined });
+    this.link.send({ k: 'parry', n: this.owe(e.id, dmg), id: e.id, pf: perfect, d: r1(dmg), a: r3(a), x: chip || undefined });
   }
   reflect(sid: number, perfect: boolean) {
     this.link.send({ k: 'refl', sid, pf: perfect });
@@ -464,7 +548,7 @@ export class CoopDriver {
       if (this.botFire <= 0) {
         this.botFire = 0.3;
         const t = this.run.nearestEnemy(m.x, m.y, m.gun.def.range * 0.9);
-        if (t) L.sendAs(s, { k: 'hit', id: t.id, d: r1(m.gun.dmg() * m.gun.def.pellets * m.gun.def.rate * 0.3 * 0.7), kx: 0, ky: 0 });
+        if (t) L.sendAs(s, { k: 'hit', n: 0, id: t.id, d: r1(m.gun.dmg() * m.gun.def.pellets * m.gun.def.rate * 0.3 * 0.7), kx: 0, ky: 0 });
       }
       // and a cut at anything that comes close
       this.botCut -= dt;
@@ -473,7 +557,7 @@ export class CoopDriver {
         this.botCut = m.sword.def.cooldown + 0.4;
         const a = Math.atan2(near.y - m.y, near.x - m.x);
         m.sword.attack(a);
-        L.sendAs(s, { k: 'hit', id: near.id, d: r1(m.sword.dmg()), kx: Math.cos(a) * 80, ky: Math.sin(a) * 80 });
+        L.sendAs(s, { k: 'hit', n: 0, id: near.id, d: r1(m.sword.dmg()), kx: Math.cos(a) * 80, ky: Math.sin(a) * 80 });
       }
       // its job skills, whenever there is something worth using them on
       const prey = this.run.nearestEnemy(m.x, m.y, 90);
@@ -481,7 +565,7 @@ export class CoopDriver {
         if (!m.job.ready(i)) continue;
         m.job.cast(i, Math.atan2(prey.y - m.y, prey.x - m.x));
         const close = this.run.enemies.filter((e) => !e.dead && Math.hypot(e.x - m.x, e.y - m.y) < 100).slice(0, 6);
-        for (const e of close) L.sendAs(s, { k: 'hit', id: e.id, d: r1(26 * (1 + 0.16 * (this.run.level - 1))), kx: 0, ky: 0 });
+        for (const e of close) L.sendAs(s, { k: 'hit', n: 0, id: e.id, d: r1(26 * (1 + 0.16 * (this.run.level - 1))), kx: 0, ky: 0 });
         break;
       }
     } else {
@@ -506,7 +590,7 @@ export class CoopDriver {
       this.run.fx.flare(cx, cy, pf ? 10 : 7, 0xfff0b0, 0.08);
       this.run.fx.sparks(cx, cy, a, 1, 10, 200, 0xffd04a, 0xffffff, 0.25);
       sfx.parry(pf, true);
-      L.sendAs(L.botSeat, { k: 'parry', id: e.id, pf, d: r1(m.sword.dmg() * (pf ? 3 : 1.6)), a: r3(a) });
+      L.sendAs(L.botSeat, { k: 'parry', n: 0, id: e.id, pf, d: r1(m.sword.dmg() * (pf ? 3 : 1.6)), a: r3(a) });
     } else {
       this.botHp -= dmg;
       m.hurtFlash = 0.3;

@@ -3,7 +3,7 @@ import { Input, isTyping } from './engine/input';
 import { askAgain, cloud, initCloud, submitScore } from './net/cloud';
 import { sfx } from './engine/audio';
 import { clamp, hex } from './engine/math';
-import { GUNS, SWORDS, gunById, skinById, swordById, type GunDef, type JobDef, type SkinDef, type SwordDef } from './game/data';
+import { GUNS, SWORDS, gunById, skinById, swordById, type GunDef, type JobDef, type SkinDef, type Upgrade, type SwordDef } from './game/data';
 import { claimRelics, masteryLv, myJob, persist, restockAfter, save } from './game/save';
 import { jobRef } from './game/advance';
 import { masteryGain, masteryOf } from './game/mastery';
@@ -12,9 +12,10 @@ import { drawHud, type Banner } from './ui/hud';
 import { installIcons } from './ui/icons';
 import { bossInfo, LAST_WORLD, WORLDS, worldById } from './game/worlds';
 import { Tutorial } from './game/tutorial';
+import { autoPick } from './game/auto';
 import { CoopDriver } from './game/coop';
 import { Local, Online, newRoomCode, quickMatch, readResume, type CoopLink } from './net/coop/link';
-import type { Loadout as NetLoadout } from './net/coop/protocol';
+import { GUEST_NAME, MAX_PLAYERS, type Loadout as NetLoadout } from './net/coop/protocol';
 import { UI, tickPreviews } from './ui/ui';
 import { openFromBlack, slash, wiping } from './ui/transition';
 import { enterFullscreen, onFullscreenChange } from './ui/fullscreen';
@@ -111,13 +112,22 @@ const ui = new UI({
   },
   coopQuick() {
     coopReset();
-    ui.coopWait({ title: '빠른 매칭', code: '', sub: '함께할 사람을 찾는 중', seats: [myLoad().name, null], status: '', share: false });
-    const q = quickMatch(1, (n) => ui.coopWait({ title: '빠른 매칭', code: '', sub: `함께할 사람을 찾는 중 · 대기 ${n}명`, seats: [myLoad().name, null], status: '', share: false }));
+    const view = (names: string[], me: number, left: number) =>
+      ui.coopWait({
+        title: '빠른 매칭',
+        code: '',
+        sub: left ? `${left}초 뒤 출발 · 더 모이면 함께 간다` : '함께할 사람을 찾는 중',
+        seats: Array.from({ length: MAX_PLAYERS }, (_, i) => (i < names.length ? { name: names[i], me: i === me } : null)),
+        status: '',
+        share: false,
+      });
+    view([myLoad().name], 0, 0);
+    const q = quickMatch(1, myLoad().name, (w) => view(w.names, w.me, w.left));
     matching = q;
     q.promise.then(
       (r) => {
         matching = null;
-        coopConnect(new Online(r.room, myLoad(), r.world));
+        coopConnect(new Online(r.room, myLoad(), r.world, null, r.n));
       },
       (e: Error) => {
         matching = null;
@@ -152,8 +162,8 @@ const ui = new UI({
     history.replaceState(null, '', location.pathname);
     ui.coopMenu();
   },
-  coopAgain() {
-    link?.send({ k: 'again' });
+  coopStart() {
+    link?.send({ k: 'start' });
   },
   preview(o) {
     previewOv = o;
@@ -178,6 +188,7 @@ const ui = new UI({
   resume() {
     paused = false;
     ui.clear();
+    showOffer();
   },
   playAsGuest() {
     try {
@@ -207,7 +218,7 @@ function myLoad(): NetLoadout {
     swordLvl: save.swords[save.eq.sword] ?? 0,
     skin: save.eq.skin,
     job: jobRef(myJob(save.eq.job)),
-    name: (cloud.user || '플레이어').slice(0, 16),
+    name: (cloud.user || GUEST_NAME).slice(0, 16),
   };
 }
 
@@ -223,31 +234,38 @@ function coopReset() {
 }
 
 function coopWaitView(l: CoopLink, status = '') {
-  const names = l.roster.map((r, i) => (r ? r.name + (i === l.seat ? ' (나)' : '') : null));
   const bot = l instanceof Local;
+  const host = l.online.indexOf(true);
   ui.coopWait({
     title: bot ? '봇과 연습' : '협동 대기실',
     code: bot ? '' : l.room,
-    sub: bot ? '준비 중' : l.roster.filter(Boolean).length < 2 ? '코드나 초대 링크를 보내 친구를 기다리자' : '곧 시작한다',
-    seats: names,
+    sub: bot ? '준비 중' : l.here < 2 ? '코드나 초대 링크를 보내 친구를 기다리자' : l.host ? '더 기다리거나 지금 출발하자' : '방장이 시작하기를 기다리는 중',
+    seats: (bot ? l.roster.slice(0, 2) : l.roster).map((r, i) => (r ? { name: r.name, me: i === l.seat, host: !bot && i === host, off: !l.online[i] } : null)),
     status,
     share: !bot,
+    start: !bot && l.host ? l.here : 0,
   });
 }
 
 function coopConnect(l: CoopLink) {
   link = l;
+  const names: (string | null)[] = [];
   l.handlers = {
     phase(p, _again, reason) {
       if (p === 'play') {
         if (mode !== 'play' || !run.coop || run.over) slash(() => beginRun(false, l));
       } else if (p === 'over') ui.coopVotes?.();
       else if (p === 'waiting') {
-        if (reason === 'left') ui.toast('동료가 나갔다');
+        if (reason === 'noshow') ui.toast('상대가 들어오지 않았다 · 방에서 더 기다린다');
         if (mode === 'lobby') coopWaitView(l);
       }
     },
     roster() {
+      // say who has gone
+      l.roster.forEach((r, i) => {
+        if (!r && names[i] && i !== l.seat) ui.toast(`${names[i]} 나감`);
+        names[i] = r?.name ?? null;
+      });
       if (mode === 'lobby' && ui.current === 'coop-wait') coopWaitView(l);
       ui.coopVotes?.();
     },
@@ -298,27 +316,50 @@ function toLobby() {
   askAgain();
 }
 
+/** the upgrades on offer right now */
+let offer: Upgrade[] | null = null;
+function showOffer() {
+  if (!offer || !run.choosing || run.over) return;
+  const choices = offer;
+  // the list may have been set up in the pause menu meanwhile
+  const auto = run.tutorial ? null : autoPick(choices);
+  if (auto) {
+    offer = null;
+    return run.autoUpgrade(auto);
+  }
+  input.clearPresses();
+  ui.levelUp(
+    choices,
+    run.upLv,
+    (u, byList) => {
+      offer = null;
+      if (byList) run.autoUpgrade(u);
+      else run.applyUpgrade(u);
+      input.clearPresses();
+    },
+    !!run.coop,
+    !run.tutorial,
+  );
+}
+
 function beginRun(tutorial = false, coop: CoopLink | null = null) {
   previewOv = null;
   mode = 'play';
   paused = false;
   tutEnding = false;
+  offer = null;
   ui.clear();
   input.clearPresses();
   // the tutorial always takes place in the first world; co-op in the room's world
   const load = tutorial ? { ...loadout(), world: 1 } : coop ? { ...loadout(), world: coop.world } : loadout();
   run = new Run(g, load, input, {
     levelUp(choices) {
-      input.clearPresses();
-      ui.levelUp(
-        choices,
-        run.upLv,
-        (u) => {
-          run.applyUpgrade(u);
-          input.clearPresses();
-        },
-        !!run.coop,
-      );
+      const lesson = !!run.tutorial;
+      const auto = lesson ? null : autoPick(choices);
+      if (auto) return run.autoUpgrade(auto);
+      offer = choices;
+      // (a co-op world levels up behind the pause menu too: the choice waits until it is closed)
+      if (!paused) showOffer();
     },
     over: tutorial ? () => finishTutorial(false) : finishRun,
     banner(text, sub = '', color = '#ffffff') {
@@ -421,7 +462,8 @@ function finishRun(r: RunResult) {
           again: () => coop.send({ k: 'again' }),
           votes: () => coop.again,
           seat: coop.seat,
-          alone: () => coop.roster.filter(Boolean).length < 2 || coop.phase === 'waiting',
+          here: () => coop.here,
+          alone: () => coop.here < 2 || coop.phase === 'waiting',
         }
       : undefined,
   );
@@ -491,10 +533,13 @@ function step(now: number) {
   last = now;
 
   if (mode === 'play') {
-    if (input.take('pause') && !run.choosing && !run.over) {
+    if (input.take('pause') && (!run.choosing || run.coop) && !run.over) {
       paused = !paused;
       if (paused) ui.pause();
-      else ui.clear();
+      else {
+        ui.clear();
+        showOffer();
+      }
     }
     // a co-op world can't be paused: the menu opens over a game that keeps going
     if (!paused || run.coop) run.update(dt);

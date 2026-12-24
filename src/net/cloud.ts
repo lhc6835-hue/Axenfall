@@ -169,7 +169,7 @@ function markDirty() {
 /** what a player would miss: the shelves restock by themselves, and what is worn can be put on again */
 function substance(s: Partial<Save>) {
   // a copy saved before job mastery existed lacks its fields, which is the same as having learned nothing
-  const { shop: _shop, eq: _eq, world: _world, ...rest } = progressOf({ mastery: {}, adv: {}, ...s } as Save);
+  const { shop: _shop, eq: _eq, world: _world, auto: _auto, ...rest } = progressOf({ mastery: {}, adv: {}, ...s } as Save);
   const sorted = (v: unknown): unknown =>
     Array.isArray(v) ? [...v].sort() : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sorted(x)])) : v;
   return JSON.stringify(sorted(rest));

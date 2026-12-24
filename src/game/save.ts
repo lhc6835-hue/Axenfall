@@ -3,6 +3,7 @@ import { ADVANCES, jobAt, type Path } from './advance';
 import { ADVANCE_LV, advanceCost, masteryOf } from './mastery';
 import { GUNS, JOBS, jobById, type JobDef, SKINS, SWORDS, RARITY, RARITY_ORDER, ENHANCE_MAX, type Rarity } from './data';
 import { LAST_WORLD } from './worlds';
+import type { AutoUp } from './auto';
 
 export type ShopCat = 'sword' | 'gun' | 'skin' | 'job';
 export interface Slot {
@@ -30,6 +31,8 @@ export interface Save {
   cleared: number;
   /** the world picked in the lobby */
   world: number;
+  /** automatic upgrades (auto.ts) */
+  auto: AutoUp;
   /** the tutorial has been finished or skipped */
   tutorial: boolean;
   sound: boolean;
@@ -62,6 +65,7 @@ function fresh(): Save {
     runs: 0,
     cleared: 0,
     world: 1,
+    auto: { on: false, list: [], rest: 'ask' },
     tutorial: false,
     sound: true,
     music: true,
@@ -85,7 +89,7 @@ function load(): Save {
     if (raw) {
       const s = JSON.parse(raw) as Save;
       const f = fresh();
-      return { ...f, ...s, eq: { ...f.eq, ...s.eq }, shop: { ...f.shop, ...s.shop }, best: { ...f.best, ...s.best } };
+      return { ...f, ...s, auto: { ...f.auto, ...s.auto }, eq: { ...f.eq, ...s.eq }, shop: { ...f.shop, ...s.shop }, best: { ...f.best, ...s.best } };
     }
   } catch {
     /* storage unavailable */
@@ -105,7 +109,7 @@ export function replaceProgress(p: Partial<Save>) {
   const f = fresh();
   const keep: Record<string, unknown> = {};
   for (const k of DEVICE_KEYS) keep[k] = save[k];
-  save = { ...f, ...p, eq: { ...f.eq, ...p.eq }, shop: { ...f.shop, ...p.shop }, best: { ...f.best, ...p.best }, ...keep } as Save;
+  save = { ...f, ...p, auto: { ...(p.auto ?? save.auto) }, eq: { ...f.eq, ...p.eq }, shop: { ...f.shop, ...p.shop }, best: { ...f.best, ...p.best }, ...keep } as Save;
   persist();
 }
 

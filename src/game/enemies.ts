@@ -112,6 +112,8 @@ export class Enemy {
   spin = rand(0, TAU);
   bob = rand(0, TAU);
   spawnT = 0.35;
+  /** co-op: how often it has gone somewhere in no time (blinks), see protocol.ts */
+  jumps = 0;
   /** boss target marks (x,y pairs) */
   marks: number[] = [];
   /** shield / guard reaction cooldown */
