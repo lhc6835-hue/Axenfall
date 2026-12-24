@@ -2,15 +2,16 @@
 // circles, curved blades instead of straight strokes, one body instead of many blobs.
 import type { Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, hash2, mix, rand } from '../engine/math';
-import { tileNoise } from './fire';
+import { Fuel, flameTongue, flowNoise, tileNoise } from './fire';
 import type { Ent, JobCtl } from './jobs';
+import { scorched } from './skillArt';
 
 const { cos, sin, PI } = Math;
 export const INK = 0x0c0a14;
 type Pt = [number, number];
 
 /** visible pixels of a box round (x, y) */
-function span(g: Gfx, x: number, y: number, rx: number, ry: number) {
+export function span(g: Gfx, x: number, y: number, rx: number, ry: number) {
   return [Math.max(Math.floor(x - rx), Math.ceil(-g.ox)), Math.min(Math.ceil(x + rx), Math.floor(g.w - g.ox) - 1), Math.max(Math.floor(y - ry), Math.ceil(-g.oy)), Math.min(Math.ceil(y + ry), Math.floor(g.h - g.oy) - 1)];
 }
 
@@ -228,4 +229,46 @@ export function strike(c: JobCtl, x: number, y: number, r: number, col: number, 
       if (q < 1 && spikes) rays(g, x, y, r * (0.7 + 0.5 * ease.outCubic(q)), spikes, seed, col, (1 - q) * 0.95, 0.09 * (1 - q * 0.6));
     },
   });
+}
+
+/** a river of light or fire pouring out of (x, y) along `a`; cols run from its torn edge to its heart */
+export function torrent(g: Gfx, x: number, y: number, a: number, L: number, w: number, t: number, k: number, cols: [number, number, number, number], tear = 0.6) {
+  if (w < 0.8 || k <= 0.01) return;
+  const ca = cos(a), sa = sin(a), m = w * 1.4, mx = x + (ca * L) / 2, my = y + (sa * L) / 2, [x0, x1, y0, y1] = span(g, mx, my, Math.abs((ca * L) / 2) + m, Math.abs((sa * L) / 2) + m);
+  for (let iy = y0; iy <= y1; iy++)
+    for (let ix = x0; ix <= x1; ix++) {
+      const dx = ix + 0.5 - x, dy = iy + 0.5 - y, v = -dx * sa + dy * ca;
+      if (Math.abs(v) > m) continue;
+      const u = dx * ca + dy * sa;
+      if (u < -w * 0.5 || u > L) continue;
+      // it swells out of the mouth, pulses on its way and frays at the far end
+      const half = w * (u < 0 ? Math.sqrt(1 - ((u / w) * 2) ** 2) * 0.55 : Math.min(1, 0.55 + u / 46)) * (1 + 0.09 * sin(u * 0.13 - t * 34)), end = Math.min(1, (L - u) / 26);
+      const n = flowNoise(u * 0.2 - t * 62, v * 0.55 + 40), f = flowNoise(u * 0.42 - t * 96, v * 1.1 + 90), s = 1 - Math.abs(v) / half + (n - 0.5) * tear - (1 - end) * (0.5 + f * 0.6);
+      if (s < 0.03) continue;
+      const q = s + (f - 0.5) * 0.24, c = q > 0.7 ? cols[3] : q > 0.44 ? cols[2] : q > 0.2 ? cols[1] : cols[0];
+      g.blend(ix, iy, c, (s < 0.1 ? 0.6 : 1) * k);
+      g.lit(ix, iy, cols[1], (0.06 + Math.min(1, s) * 0.16) * k);
+    }
+}
+
+// ---------------- berserker → inferno ----------------
+/** fire standing straight up out of the ground */
+export function firePillar(c: JobCtl, x: number, y: number, H: number) {
+  const fx = c.run.fx, seed = rand(0, 99);
+  fx.light(x, y, 60, 0xff6a1e, 0.9, 0.35);
+  fx.sparks(x, y, -PI / 2, 0.6, 9, 260, 0xff9a3a, 0xffffff, 0.45);
+  for (let i = 0; i < 9; i++) fx.flame(x + rand(-7, 7), y + rand(-3, 3), rand(-24, 24), rand(-190, -70), rand(0.35, 0.65), rand(3.5, 6), Fuel.Fire, { heat: 1.2, drag: 2.4 });
+  c.add(0.65, {
+    floor: (g, e) => scorched(g, x, y + 2, 18, (1 - e.t / e.dur) * 1.5, inOut(e, 0.05, 0.3), e.t, 0xff5a1a),
+    over: (g, e) => {
+      const k = e.t < 0.1 ? ease.outCubic(e.t / 0.1) : 1 - ease.inQuad(clamp((e.t - 0.25) / 0.4, 0, 1));
+      for (const [dx, w, h] of [[-7, 11, 0.6], [7, 11, 0.66], [0, 19, 1]]) flameTongue(g, x + dx, y + 4, w * (0.4 + 0.6 * k), H * h * k, e.t, seed + dx, Fuel.Fire);
+      g.glow(x, y - H * 0.4 * k, H * 0.7, 0xff6a1e, 0.45 * k);
+    },
+  });
+}
+
+/** night falls on the floor, but only for the one whose skill it is: a teammate must still see what is coming */
+export function dusk(c: JobCtl, g: Gfx, col: number, k: number) {
+  if (!c.puppet) g.rectBlend(-g.ox, -g.oy, g.w, g.h, col, k);
 }

@@ -1,9 +1,11 @@
 // The skills of the advanced classes. Each is a function on the job's controller, two per class, and stands beside
 // the base skill it grew out of rather than changing it. Same rule as in jobs.ts: damage only through hit / area.
 import type { Gfx } from '../engine/gfx';
+import { CHRONO, DRAGOON } from './advSkills4';
+import { BLOOD, STAR } from './advSkills5';
 import { sfx } from '../engine/audio';
 import { TAU, clamp, ease, hash2, mix, rand } from '../engine/math';
-import { INK, arrow, brackets, crag, cracks, crescent, front, horn, inOut, lava, rays, strike, zone } from './advArt';
+import { INK, arrow, brackets, crag, cracks, crescent, firePillar, front, horn, inOut, lava, rays, strike, zone } from './advArt';
 import { ALCHEMIST, PALADIN } from './advSkills2';
 import { NECRO, STORM } from './advSkills3';
 import { HALF, type Stem, briar, even, runner, tendril } from './briar';
@@ -1111,23 +1113,6 @@ const twister: Cast = (c) => {
   });
 };
 
-// ---------------- berserker → inferno ----------------
-/** fire standing straight up out of the ground */
-export function firePillar(c: JobCtl, x: number, y: number, H: number) {
-  const fx = c.run.fx, seed = rand(0, 99);
-  fx.light(x, y, 60, 0xff6a1e, 0.9, 0.35);
-  fx.sparks(x, y, -PI / 2, 0.6, 9, 260, 0xff9a3a, 0xffffff, 0.45);
-  for (let i = 0; i < 9; i++) fx.flame(x + rand(-7, 7), y + rand(-3, 3), rand(-24, 24), rand(-190, -70), rand(0.35, 0.65), rand(3.5, 6), Fuel.Fire, { heat: 1.2, drag: 2.4 });
-  c.add(0.65, {
-    floor: (g, e) => scorched(g, x, y + 2, 18, (1 - e.t / e.dur) * 1.5, inOut(e, 0.05, 0.3), e.t, 0xff5a1a),
-    over: (g, e) => {
-      const k = e.t < 0.1 ? ease.outCubic(e.t / 0.1) : 1 - ease.inQuad(clamp((e.t - 0.25) / 0.4, 0, 1));
-      for (const [dx, w, h] of [[-7, 11, 0.6], [7, 11, 0.66], [0, 19, 1]]) flameTongue(g, x + dx, y + 4, w * (0.4 + 0.6 * k), H * h * k, e.t, seed + dx, Fuel.Fire);
-      g.glow(x, y - H * 0.4 * k, H * 0.7, 0xff6a1e, 0.45 * k);
-    },
-  });
-}
-
 const hellWhirl: Cast = (c) => {
   const p = c.p, run = c.run, fx = run.fx, R = 50, D = 2.8, SPIN = 13;
   let tk = 0, snd = 0, fire = 0;
@@ -1444,4 +1429,8 @@ export const ADV_SKILLS: Record<string, [[Cast, Cast], [Cast, Cast]]> = {
   j_paladin: PALADIN,
   j_storm: STORM,
   j_necro: NECRO,
+  j_dragoon: DRAGOON,
+  j_chrono: CHRONO,
+  j_blood: BLOOD,
+  j_star: STAR,
 };

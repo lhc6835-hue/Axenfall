@@ -15,10 +15,12 @@ import { PK } from './fx';
 import { Fuel, flameTongue, fuelOf, tileNoise } from './fire';
 import { boltLine, gon, liquid, scorched, slash, starLines, starPts, wake } from './skillArt';
 import { masteryBonus } from './mastery';
-import { front, rays } from './advArt';
+import { front, rays, firePillar } from './advArt';
 import { BLOW_CUE, blowOf, burst, drawBlow, type Hit } from './impact';
-import { ADV_SKILLS, firePillar, husk } from './advSkills';
+import { ADV_SKILLS, husk } from './advSkills';
 import { midas, verdict } from './advSkills2';
+import { fang, undone } from './advSkills4';
+import { collapse, wisps } from './advSkills5';
 
 export interface Ent {
   t: number;
@@ -132,6 +134,11 @@ export class JobCtl {
   private venoms = new Map<Enemy, { left: number; tk: number }>();
   /** lord of magnetism: until the field can throw shots down again */
   private fieldT = 0;
+  /** lord of eternity: while time stands still, what each foe has been dealt; and until death can be undone again */
+  tally: Map<Enemy, number> | null = null;
+  private saveT = 0;
+  /** the dragon king's own burning must not light itself again */
+  private biting = false;
   /** judge: until the next answer to a parry; lord of the dead: how many the trait has raised */
   private verdictT = 0;
   private raised = 0;
@@ -147,6 +154,10 @@ export class JobCtl {
   bow: Pose['bow'] = null;
   private chainCd = 0;
   private drain = 6;
+  /** how much a blood lord may drink in a second */
+  private get thirst() {
+    return this.def.id === 'j_blood' && this.def.adv === 1 ? 10 : 6;
+  }
   private hist: { x: number; y: number; hp: number }[] = [];
   private histT = 0;
   private castT = 0;
@@ -163,7 +174,7 @@ export class JobCtl {
     m.skillDmg += up.dmg;
     if (def.id === 'j_paladin') m.maxHp += def.adv === 2 ? 60 : 30;
     if (def.id === 'j_ninja') m.dashCd -= def.adv === 2 ? 0.45 : 0.3;
-    if (def.id === 'j_star') m.skillCd -= 0.2;
+    if (def.id === 'j_star') m.skillCd -= def.adv === 1 ? 0.25 : 0.2;
   }
 
   cdOf(i: number) {
@@ -185,7 +196,11 @@ export class JobCtl {
       case 'j_berserker': return dmg * (1 + (adv === 1 ? 0.7 : 0.6) * (1 - clamp(this.p.hp / this.run.mods.maxHp, 0, 1)));
       case 'j_alchemist': return adv === 2 && (e.elite || e.boss) ? dmg * 1.25 : dmg;
       case 'j_necro': return dmg * (1 + this.souls * 0.015);
-      case 'j_star': return dmg * 1.15;
+      case 'j_star': return dmg * (adv === 1 ? 1.2 : 1.15);
+      case 'j_chrono': return adv === 2 && this.rallyT > 0 ? dmg * (1 + 0.04 * this.rally) : dmg;
+      case 'j_blood':
+        if (adv === 1) return this.p.hp >= this.run.mods.maxHp * 0.9 ? dmg * 1.15 : dmg;
+        return adv === 2 && e.hp < e.max * 0.4 ? dmg * 1.35 : dmg;
     }
     return dmg;
   }
@@ -193,12 +208,18 @@ export class JobCtl {
   dealt(e: Enemy, dmg: number, src: Src) {
     const id = this.def.id;
     if (id === 'j_blood' && this.drain > 0) {
-      const h = Math.min(this.drain, dmg * 0.03);
+      const h = Math.min(this.drain, dmg * (this.def.adv === 1 ? 0.05 : 0.03));
       this.drain -= h;
       this.heal(h);
     }
     const adv = this.def.adv, struck = src === 'gun' || src === 'sword';
     if (id === 'j_alchemist' && adv === 1 && struck) this.venom(e, 3);
+    if (id === 'j_dragoon' && adv === 1 && src === 'skill' && !this.biting) this.venom(e, 3);
+    if (id === 'j_dragoon' && adv === 2 && src === 'sword' && this.chainCd <= 0 && Math.random() < 0.3) {
+      this.chainCd = 0.35;
+      fang(this, e);
+    }
+    if (this.tally) this.tally.set(e, (this.tally.get(e) ?? 0) + dmg);
     if (id === 'j_storm' && struck && this.chainCd <= 0 && Math.random() < (adv === 1 ? 0.3 : 0.18)) {
       this.chainCd = 0.3;
       let from = e;
@@ -259,6 +280,10 @@ export class JobCtl {
           if (adv === 2 && this.souls % 4 === 0) this.heal(1);
         },
       });
+    } else if (id === 'j_star' && adv === 2) {
+      if (Math.random() < 0.18) collapse(this, e.x, e.y);
+    } else if (id === 'j_blood' && adv === 2) {
+      if (Math.random() < 0.25) this.heal(1);
     } else if (id === 'j_alchemist' && adv === 2) {
       if (Math.random() < 0.15) midas(this, e);
     } else if (id === 'j_alchemist' && Math.random() < (adv === 1 && this.venoms.has(e) ? 0.35 : 0.2)) {
@@ -293,12 +318,17 @@ export class JobCtl {
         this.venoms.delete(e);
         continue;
       }
-      if (Math.random() < dt * 7) run.fx.spawn(PK.Mote, e.x + rand(-e.r, e.r), e.y - e.z - rand(0, e.r), 0, rand(-30, -14), rand(0.35, 0.6), 0x9ae83a, { c2: 0xeaffb0 });
+      if (this.def.id === 'j_dragoon') {
+        if (Math.random() < dt * 14) run.fx.flame(e.x + rand(-e.r, e.r) * 0.7, e.y - e.z - rand(0, e.r), rand(-10, 10), rand(-44, -18), rand(0.25, 0.45), rand(2, 3.6), Fuel.Fire, { heat: 0.9 });
+      } else if (Math.random() < dt * 7) run.fx.spawn(PK.Mote, e.x + rand(-e.r, e.r), e.y - e.z - rand(0, e.r), 0, rand(-30, -14), rand(0.35, 0.6), 0x9ae83a, { c2: 0xeaffb0 });
       if (v.tk > 0) continue;
       v.tk = run.coop ? 1 : 0.5;
+      this.biting = true;
       this.hit(e, 0.35 * (v.tk / 0.5), 0, 0, { crit: false, quiet: true });
+      this.biting = false;
     }
     this.verdictT -= dt;
+    this.saveT -= dt;
     if (this.def.id !== 'j_storm' || this.def.adv !== 2 || this.puppet) return;
     this.fieldT -= dt;
     if (this.fieldT > 0 || !run.shots.some((s) => !s.friendly && !s.lob && s.life > 0 && Math.hypot(s.x - p.x, s.y - p.y) < 36)) return;
@@ -319,7 +349,8 @@ export class JobCtl {
       }
     }
     if (this.def.id === 'j_chrono') {
-      const d = perfect ? 2.5 : 1;
+      const far = this.def.adv === 1, d = perfect ? (far ? 3.5 : 2.5) : far ? 1.5 : 1;
+      if (this.def.adv === 2) this.wind();
       this.cds[0] -= d;
       this.cds[1] -= d;
       this.run.fx.pop(this.p.x, this.p.y - 18, `쿨타임 -${d}초`, hex(this.def.a), 0.9);
@@ -330,6 +361,16 @@ export class JobCtl {
     if (this.def.id !== 'j_ninja') return;
     this.edge = this.def.adv === 2 ? 1.5 : 1;
     if (this.def.adv === 1) husk(this);
+  }
+
+  /** clockwright: a parry winds the spring one turn tighter; it runs down after eight seconds */
+  private wind() {
+    const m = this.run.mods, was = this.rallyT > 0 ? this.rally : 0;
+    this.rally = Math.min(5, was + 1);
+    this.rallyT = 8;
+    m.fireRate += 0.07 * (this.rally - was);
+    this.run.fx.pop(this.p.x, this.p.y - 27, `태엽 ×${this.rally}`, hex(this.def.a), 1);
+    sfx.cue('j_wind_up', 1, 0.9 + this.rally * 0.07);
   }
 
   /** a pillar of fire bursts out of the ground (the inferno berserker's trait) */
@@ -347,8 +388,21 @@ export class JobCtl {
     if (this.def.id === 'j_dragoon') {
       dmg *= 0.85;
       const { x, y } = this.p;
-      this.fireRing(x, y, 34);
+      if (this.def.adv !== 2) this.fireRing(x, y, 34);
+      else this.add(0.3, { floor: (g, q) => front(g, x, y, 10 + 28 * ease.outCubic(q.t / 0.3), 12, this.def.a, 1 - q.t / 0.3) });
       this.area(x, y, 34, 1.2, 160);
+    }
+    if (this.def.id === 'j_chrono' && this.def.adv === 1 && this.saveT <= 0 && dmg >= this.p.hp && !this.puppet) {
+      // once a minute the moment of death is taken back
+      const p = this.p, past = this.hist[0] ?? { x: p.x, y: p.y, hp: p.hp }, x0 = p.x, y0 = p.y;
+      this.saveT = 60;
+      p.x = past.x;
+      p.y = past.y;
+      p.hp = Math.max(past.hp, this.run.mods.maxHp * 0.4);
+      p.inv = 1.5;
+      this.hist = [];
+      undone(this, x0, y0);
+      return 0;
     }
     return dmg;
   }
@@ -590,6 +644,7 @@ export class JobCtl {
         },
       });
     }
+    if (d.id === 'j_star' && d.adv === 1) wisps(this);
     const own = d.adv && ADV_SKILLS[d.id]?.[d.adv - 1][i];
     if (own) return own(this, aim);
     switch (d.id) {
@@ -2227,10 +2282,13 @@ export class JobCtl {
     }
     this.edge -= dt;
     this.rallyT -= dt;
-    if (this.rallyT <= 0) this.rally = 0;
+    if (this.rallyT <= 0 && this.rally) {
+      if (this.def.id === 'j_chrono') this.run.mods.fireRate -= 0.07 * this.rally;
+      this.rally = 0;
+    }
     this.chainCd -= dt;
     this.castT -= dt;
-    this.drain = Math.min(6, Math.max(this.drain, Math.min(this.drain + dt * 6, 6)));
+    this.drain = Math.min(this.thirst, this.drain + dt * this.thirst);
     if (this.def.id === 'j_chrono') {
       this.histT -= dt;
       if (this.histT <= 0) {
@@ -2269,7 +2327,7 @@ export class JobCtl {
     w.sy = sy;
     w.bow = this.bow;
     w.rage = 1 - clamp(this.p.hp / this.run.mods.maxHp, 0, 1);
-    drawWorn(g, this.def, x, y, time, back, w, this.def.id === 'j_merc' ? this.rally : this.souls);
+    drawWorn(g, this.def, x, y, time, back, w, this.def.id === 'j_merc' || this.def.id === 'j_chrono' ? this.rally : this.souls);
     if (back && hot > 0) g.glow(x, y, 20, this.def.a, hot * 0.45);
     if (back && this.edge > 0 && this.def.id === 'j_ninja') g.glow(x, y, 18, this.def.a, Math.min(1, this.edge) * 0.6);
   }

@@ -21,10 +21,10 @@ const BLOWS: Record<string, [Blow, Blow, Blow]> = {
   j_paladin: ['blunt', 'cut', 'blunt'],
   j_storm: ['arc', 'arc', 'arc'],
   j_necro: ['arc', 'blunt', 'cut'],
-  j_dragoon: ['burn', 'burn', 'burn'],
-  j_chrono: ['arc', 'arc', 'arc'],
-  j_blood: ['pierce', 'pierce', 'pierce'],
-  j_star: ['blunt', 'blunt', 'blunt'],
+  j_dragoon: ['burn', 'burn', 'pierce'],
+  j_chrono: ['arc', 'cut', 'blunt'],
+  j_blood: ['pierce', 'pierce', 'cut'],
+  j_star: ['blunt', 'arc', 'blunt'],
 };
 export const blowOf = (id: string, adv = 0): Blow => BLOWS[id]?.[adv] ?? 'blunt';
 export const BLOW_CUE: Record<Blow, Cue> = { cut: 'sk_cut', blunt: 'sk_blunt', burn: 'sk_burn', pierce: 'sk_pierce', arc: 'sk_arc' };

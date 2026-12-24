@@ -778,6 +778,7 @@ export class Run {
     if (this.demo || p.inv > 0 || p.dead || this.over) return;
     this.hitsTaken++;
     dmg = p.job.onHurt(dmg);
+    if (dmg <= 0) return;
     // nobody dies in the tutorial
     if (this.tutorial) dmg = Math.min(dmg, Math.max(0, p.hp - 1));
     p.hp -= dmg;

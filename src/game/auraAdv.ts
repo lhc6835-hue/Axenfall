@@ -5,10 +5,13 @@ import { TAU, clamp, ease, hash2, mix } from '../engine/math';
 import { horn } from './advArt';
 import { type Pose, type Tones, arcBolt, field, mantle, off, plume, scarf, spark4 } from './aura';
 import { lightSword } from './advSkills2';
+import { cog, dragonBody, dragonHead } from './advSkills4';
+import { bat, eclipse, planet, tear } from './advSkills5';
 import type { JobDef } from './data';
 import { Fuel, flameTongue, tileNoise } from './fire';
 
 const { sin, cos, PI } = Math;
+type At2 = [number, number];
 type At = (u: number, v: number) => [number, number];
 
 /** paints it and says so; false when this class has no aura of its own yet */
@@ -504,6 +507,172 @@ export function drawAdvanced(g: Gfx, def: JobDef, x: number, y: number, t: numbe
       g.glow(cx + cos(a + 1.1) * L, cy + sin(a + 1.1) * L, 18, 0x9aa8ff, 0.4);
       for (let i = 0; i < 3; i++) flameTongue(g, x + (i - 1) * 11, y + 9 - (i === 1 ? 0 : 1), 8, 17 + 6 * (i === 1 ? 1 : 0) + 3 * sin(t * 2 + i), t * 0.6, i + 21, Fuel.Star, -w.vx * 0.05, 0.35);
       souled(g, cx, cy + 1, t, souls, 16, 0x3a3ac0, 0x9aa8ff, 0xffffff);
+      return true;
+    }
+    case 'j_dragoon.1': {
+      // the dragon king: the fire has a body now, and lies coiled round him
+      mantle(g, x, y, t, w, [0x8a1a0a, 0xe04812, 0xff9a30, 0xffecb0], 9, 25, 62, 0.62, 1.1);
+      const cx = x + wx, cy = y - 1 + wy, tr: At2[] = [], b0 = t * 1.15;
+      for (let i = 0; i <= 44; i++) {
+        const u = 1 - i / 44, a = b0 - u * 6.1, r = 21 + 1.8 * sin(a * 3 - t * 2.4) + 6 * (1 - u) ** 3 - 2.5 * u;
+        tr.push([cx + cos(a) * r, cy + sin(a) * r]);
+      }
+      g.glow(cx, cy, 44, 0xff6a1e, 0.26);
+      dragonBody(g, tr, 5, 134, 1, 0.54, -1);
+      const [hx, hy] = tr[44], [bx, by] = tr[42];
+      dragonHead(g, hx, hy, Math.atan2(hy - by, hx - bx), 0.82);
+      for (let i = 0; i < 6; i++) {
+        const [k, n] = life(i, 1.1), a = hash2(i, n) * TAU, r = 20 + hash2(n, i) * 9;
+        g.px(cx + cos(a) * r + sin(t * 5 + i) * 2, cy + sin(a) * r - k * 22, k < 0.4 ? 0xffecb0 : 0xff7a1e, 1 - k);
+      }
+      return true;
+    }
+    case 'j_dragoon.2': {
+      // the azure lancer: two wings of blue blades, closed when he runs and open when he stands
+      const fold = clamp(spd / 130, 0, 1), beat = sin(t * 2.6) * 0.09;
+      g.glow(x + wx, y - 4 + wy, 46, 0x3aa0ff, 0.26);
+      field(g, x, y + 8, 24, 8, 5, [0x0c2a6a, 0x1e62d0, 0x5ac0ff, 0xf0faff], (dx, dy) => (1 - Math.hypot(dx / 24, dy / 7)) * (0.3 + 0.85 * tileNoise(dx * 0.7 - w.vx * t * 0.01, dy * 2 + t * 16)), 1, 0.08);
+      for (const d of [-1, 1])
+        for (let i = 5; i >= 0; i--) {
+          // roots step out along the arm; the first blade is the longest and the last hangs almost straight down
+          const u = i / 5, rx = x + wx * 0.6 + d * (6 + 9 * (1 - u) * (1 - fold * 0.4)), ry = y - 3 - 8 * (1 - u) + wy * 0.6, up = 0.95 - u * 1.75 + beat * (1 - u) + 0.05 * sin(t * 2.6 - i * 0.5) - fold * 0.5, a = d > 0 ? -up : PI + up, L = (31 - 15 * u) * (1 - 0.12 * fold), W = 3.5 - u * 0.9;
+          const P = (q: number, v: number): [number, number] => [rx + wx * q * 0.8 + cos(a) * L * q - sin(a) * v, ry + wy * q * 0.8 + sin(a) * L * q + cos(a) * v];
+          g.poly([...P(-0.1, 0), ...P(0.34, W + 1.3), ...P(1.07, 0), ...P(0.34, -W - 1.3)], 0x0a1838);
+          g.poly([...P(-0.04, 0), ...P(0.34, W), ...P(1, 0), ...P(0.34, -W)], 0x2a78e0);
+          g.poly([...P(-0.04, 0), ...P(0.34, -W * d), ...P(1, 0)], 0x7accff);
+          g.beam(...P(0.1, 0), ...P(0.86, 0), 1, 0xf0faff, 0.9);
+          const s = (t * 0.45 + i * 0.13) % 1;
+          if (s < 0.3) g.glow(...P(s / 0.3, 0), 6, 0xbfe8ff, 0.8);
+        }
+      return true;
+    }
+    case 'j_chrono.1': {
+      // the lord of eternity: the whole clock stands behind him, and it keeps his time
+      const cx = x + wx * 0.8, cy = y - 1 + wy * 0.8, R = 29, h = (t * 0.5) % 12;
+      g.glow(cx, cy, 52, 0x4aeedd, 0.24);
+      for (let iy = -R; iy <= R; iy++)
+        for (let ix = -R; ix <= R; ix++) {
+          const q = R - Math.hypot(ix, iy);
+          if (q < 0) continue;
+          const c = q < 1 ? 0xeafffb : q < 2.6 ? 0x4aeedd : q < 3.8 ? 0x0a2a34 : q > 9.4 && q < 10.4 ? 0x1c7a80 : 0;
+          g.blend(Math.round(cx) + ix, Math.round(cy) + iy, c || 0x08222c, c ? 1 : 0.62);
+        }
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * TAU - PI / 2, on = i <= Math.floor(h), big = i % 3 === 0, s = big ? 2.4 : 1.5, px = cx + cos(a) * (R - 6.6), py = cy + sin(a) * (R - 6.6);
+        g.quad(px, py, a, -s, -s * (big ? 0.6 : 1), s * 2, s * (big ? 1.2 : 2), on ? 0xffe9a8 : 0x2a9a9c);
+        if (on) g.glow(px, py, 7, 0xffd060, 0.5);
+      }
+      const hand = (a: number, L: number, W: number, c: number, c2: number) => {
+        const P = (u: number, v: number): [number, number] => [cx + cos(a) * u - sin(a) * v, cy + sin(a) * u + cos(a) * v];
+        g.poly([...P(-6, 0), ...P(L * 0.3, W + 1), ...P(L + 1.4, 0), ...P(L * 0.3, -W - 1)], 0x061418);
+        g.poly([...P(-5, 0), ...P(L * 0.3, W), ...P(L, 0), ...P(L * 0.3, -W)], c);
+        g.poly([...P(-5, 0), ...P(L * 0.3, -W), ...P(L, 0)], c2);
+      };
+      // the long hand steps, as a real one does, and settles
+      const m = t * 2, mi = Math.floor(m), step = ((mi + ease.outBack(clamp((m - mi) * 3, 0, 1))) / 24) * TAU - PI / 2;
+      for (let i = 3; i > 0; i--) {
+        const a = step - i * 0.13;
+        g.beam(cx, cy, cx + cos(a) * 26, cy + sin(a) * 26, 2, 0x4aeedd, 0.3 - i * 0.07);
+      }
+      hand((h / 12) * TAU - PI / 2, 17, 2.4, 0xc89030, 0xffe08a);
+      hand(step, 27, 2, 0x4aeedd, 0xf0fffc);
+      for (let i = 0; i < 7; i++) {
+        const [k, n] = life(i, 1.8), a = hash2(i, n) * TAU;
+        g.px(cx + cos(a) * (R + 3 + hash2(n, i) * 5), cy + sin(a) * (R + 3) + k * 10, i % 2 ? 0xffe08a : 0x9af6ec, sin(k * PI));
+      }
+      return true;
+    }
+    case 'j_chrono.2': {
+      // the clockwright: a train of gears he stands in the middle of; every parry wound in lights another tooth of it
+      const cx = x + wx * 0.8, cy = y - 1 + wy * 0.8, rot = t * 0.9, BR = [0x4a2408, 0x9a5a18, 0xe0962a, 0xffe49a], ST = [0x1a2230, 0x46546c, 0x8a9ab4, 0xe4eefc];
+      g.glow(cx, cy, 48, 0xffa83a, 0.24);
+      const R = 23, n = 16;
+      for (const [b, r, m, c] of [[-2.35, 12, 8, ST], [0.55, 14, 10, ST], [-0.75, 8.5, 6, BR]] as const) {
+        const D = R + r - 3.4;
+        cog(g, cx + cos(b) * D, cy + sin(b) * D, r, m, -rot * (n / m) + b * (1 + n / m) + PI + PI / m, c as unknown as number[], 1, 4);
+      }
+      cog(g, cx, cy, R, n, rot, BR, 1, 6);
+      for (let i = 0; i < 5; i++) {
+        const a = -PI / 2 + (i - 2) * 0.42, on = i < souls, px = cx + cos(a) * 17.6, py = cy + sin(a) * 17.6;
+        g.disc(px, py, 2.1, 0x2a1406);
+        g.disc(px, py, 1.4, on ? 0xffffff : 0x7a4a18);
+        if (on) g.glow(px, py, 8, 0xffd070, 0.9);
+      }
+      for (const b of [-2.35, 0.55]) {
+        // now and then the teeth strike a spark
+        const q = (t * 1.7 + b) % 1;
+        if (q < 0.25) spark4(g, cx + cos(b) * R, cy + sin(b) * R, 3.4 * (1 - q * 3), 0xffe49a, 1);
+      }
+      return true;
+    }
+    case 'j_blood.1': {
+      // the first vampire: blood that will not lie still runs round him, and what it sheds has wings
+      const cx = x + wx, cy = y - 1 + wy;
+      g.glow(cx, cy, 44, 0xe01a34, 0.26);
+      for (let iy = -30; iy <= 30; iy++)
+        for (let ix = -30; ix <= 30; ix++) {
+          const d = Math.hypot(ix, iy);
+          if (d < 9 || d > 30) continue;
+          const a = Math.atan2(iy, ix);
+          // two arms, each thick at its head and drawn out thin behind
+          for (let k = 0; k < 2; k++) {
+            const u = ((((a - t * 1.7 - k * PI) / TAU) % 1) + 1) % 1, q = u * 1.22;
+            if (q > 1) continue;
+            const s = 1 - q, mid = 23 - 8 * s + 1.8 * sin(a * 3 + t * 2.6 + k * 2), wob = tileNoise(cos(a) * 12 + 50 + t * 7, sin(a) * 12 + 50 + k * 20), h = (0.7 + 4.6 * Math.pow(q, 1.6)) * (q > 0.88 ? Math.sqrt((1 - q) / 0.12) : 1) * (0.45 + 1.1 * wob), e = h - Math.abs(d - mid);
+            if (e < 0) continue;
+            const n = tileNoise(ix * 0.8 + t * 8, iy * 0.8 - t * 6), px = Math.round(cx + ix), py = Math.round(cy + iy);
+            g.blend(px, py, e < 0.9 ? 0x5a0818 : e < 2 && d < mid && iy < 0 && ix < 6 ? 0xffc0c4 : n > 0.66 ? 0xf03a4c : n > 0.36 ? 0xd01a34 : 0x940e22, 1);
+            g.lit(px, py, 0xe01a34, 0.08);
+          }
+        }
+      for (let i = 0; i < 5; i++) {
+        const a = -t * (0.9 + 0.12 * i) + i * 1.26, r = 28 + 4 * sin(t * 1.7 + i * 2), bx = cx + cos(a) * r, by = cy + sin(a) * r * 0.94;
+        bat(g, bx, by, 0.62 + 0.08 * (i % 3), sin(t * 15 + i * 1.7), sin(a) > 0 ? 1 : -1);
+      }
+      return true;
+    }
+    case 'j_blood.2': {
+      // the eclipse: the moon behind him has gone out, and burns at the edge
+      const cx = x + wx * 0.7, cy = y - 3 + wy * 0.7;
+      eclipse(g, cx, cy, 20, t * 0.7, 1, 1.1 + 0.2 * sin(t * 1.3));
+      // the one point where the light still gets past it
+      const a = t * 0.35 - 2.4, lx = cx + cos(a) * 20, ly = cy + sin(a) * 20, b = 0.75 + 0.25 * sin(t * 4);
+      g.glow(lx, ly, 16, 0xffc0c0, 0.7 * b);
+      g.disc(lx, ly, 2.2, 0xffffff);
+      spark4(g, lx, ly, 8 * b, 0xffffff, 1);
+      return true;
+    }
+    case 'j_star.1': {
+      // the lord of constellations: a small sky turns behind him, its stars joined, its planets on their rounds
+      const cx = x + wx * 0.8, cy = y - 1 + wy * 0.8, N = 9;
+      g.ellipse(cx, cy, 33, 33, 0x070b26, 0.55, true);
+      g.glow(cx, cy, 52, 0x2a6ad8, 0.3);
+      for (let i = 0; i < 26; i++) {
+        const a = hash2(i, 3) * TAU + t * 0.08, r = 32 * Math.sqrt(hash2(3, i));
+        g.px(cx + cos(a) * r, cy + sin(a) * r, i % 4 ? 0xffffff : 0xffe08a, 0.35 + 0.35 * sin(t * 3 + i * 2));
+      }
+      for (const r of [17, 25, 33]) g.ring(cx, cy, r, 1, 0x3a7ae8, r === 33 ? 0.9 : 0.45);
+      const st = Array.from({ length: N }, (_, i): [number, number] => {
+        const a = (i / N) * TAU + t * 0.16 + (hash2(i, 9) - 0.5) * 0.3, r = 29 - 9 * hash2(9, i);
+        return [cx + cos(a) * r, cy + sin(a) * r];
+      });
+      for (let i = 0; i < N; i++) if (i % 3 !== 2) g.beam(...st[i], ...st[(i + 1) % N], 1, 0x9ad4ff, 0.75);
+      st.forEach(([sx, sy], i) => spark4(g, sx, sy, 3.4 + 1.3 * sin(t * 2.4 + i * 1.9), i % 3 ? 0xbfe4ff : 0xffe08a, 1));
+      planet(g, cx + cos(t * 1.1) * 17, cy + sin(t * 1.1) * 17, 0, 0.42, t);
+      planet(g, cx + cos(t * 0.7 + 2) * 25, cy + sin(t * 0.7 + 2) * 25, 2, 0.46, t);
+      planet(g, cx + cos(t * 0.45 + 4) * 33, cy + sin(t * 0.45 + 4) * 33, 4, 0.42, t);
+      return true;
+    }
+    case 'j_star.2': {
+      // the last star: space has split behind him, and small pieces of the floor are already leaving through it
+      const cx = x + wx * 0.7, cy = y - 3 + wy * 0.7, a = -PI / 2 + 0.22 + 0.03 * sin(t * 0.9);
+      g.glow(cx, cy, 50, 0xa050ff, 0.34);
+      for (let i = 0; i < 12; i++) {
+        const [k, n] = life(i, 1.9 + hash2(i, 1)), q = k * k, b = hash2(i, n) * TAU + q * 1.6, r = 36 * (1 - q), s = 2.6 * (1 - 0.6 * q) * Math.min(1, k * 6);
+        g.quad(cx + cos(b) * r, cy + sin(b) * r, t * 2 + i, -s / 2 - 1, -s / 2 - 1, s + 2, s + 2, 0x0c0618);
+        g.quad(cx + cos(b) * r, cy + sin(b) * r, t * 2 + i, -s / 2, -s / 2, s, s, mix(0x6a4aa8, 0xffd6ff, q));
+      }
+      tear(g, cx, cy, a, 80 + 3 * sin(t * 2), 17, 1 + 0.07 * sin(t * 5), t, 11);
       return true;
     }
   }
