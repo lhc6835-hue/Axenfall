@@ -4,6 +4,7 @@
 import type { Gfx } from '../engine/gfx';
 import { TAU, clamp, mix } from '../engine/math';
 import { block, crack, fD, fK, fold, inDiamond, ngonRing, paint, pulse, rhomb, shown, sliver, solid, type Body, type Look } from './boss';
+import { BERRY, HOLLY, SNOW, XMAS, bulb, candy } from './costume';
 import type { Enemy } from './enemies';
 import { AWAKE, comboTimes, cutStep, hueOf, kingWind, poiseOf } from './kings';
 
@@ -62,7 +63,7 @@ const overlord: Body = (g, e, { x, y, r, time }, look, hurt) => {
     if (d < F) {
       // awake, only the corners of the frame still hold
       if (woke && side < r - 11) return d < 1.4 ? paint(look.outline) : paint(mix(0xb02418, 0xffb048, beat * 0.5 + k * 0.5), 0.12 + k * 0.2, 0xff6a30);
-      return paint(d < 1 ? PALE : d < 2.2 ? GOLD : DEEP);
+      return paint(XMAS && d < 2.4 ? candy(u + v + 90) : d < 1 ? PALE : d < 2.2 ? GOLD : DEEP);
     }
     const cu = Math.round(u / cell), cv = Math.round(v / cell), pu = Math.abs(u - cu * cell), pv = Math.abs(v - cv * cell);
     const far = Math.max(Math.abs(cu), Math.abs(cv));
@@ -76,8 +77,9 @@ const overlord: Body = (g, e, { x, y, r, time }, look, hurt) => {
     if (pd < 0) return paint(woke ? mix(0xd84018, 0xffd060, beat * 0.4 + k * 0.6) : mix(0x4a0a1c, 0xff7a70, k), woke ? 0.14 + k * 0.2 : k * 0.2, 0xff5a30);
     if (crack(u + 9, v - 5, hurt * 0.8)) return paint(woke ? 0xffd870 : 0x4a0a1c, woke ? 0.15 : 0, 0xff8030);
     const corner = Math.abs(cu) === 2 && Math.abs(cv) === 2, turn = Math.max(0, Math.cos(Math.atan2(cv, cu) - time * 2.6)) ** 6;
-    if (corner) return paint(pu + pv < 1.6 ? 0xffffff : pu + pv < 3 ? PALE : 0x8a1428);
+    if (corner) return paint(pu + pv < 1.6 ? 0xffffff : pu + pv < 3 ? PALE : XMAS ? 0x1f9a58 : 0x8a1428);
     if (!cu || !cv) return paint(Math.max(pu, pv) < 1 ? PALE : mix(0xf05468, 0xffb0a0, turn * 0.6));
+    if (XMAS && !((cu + cv) & 1) && Math.max(pu, pv) < 1) return paint(SNOW);
     return paint(mix((cu + cv + far) & 1 ? 0xc42a48 : 0xa01c38, 0xff8a94, turn * 0.6));
   });
   const n = woke ? 8 : 6, R = r * 1.42 + 14 + (busy ? 3 : 0) - k * 3;
@@ -135,6 +137,7 @@ const duelist: Body = (g, e, { x, y, r, time }, look, hurt) => {
     if (av < 0.9 + beat * 0.3 + k * 0.8) return paint(0xffffff, 0.12 + k * 0.4, hue);
     const run = (u + av * 1.5) * 0.115 - time * (1.1 + k * 2), on = run - Math.floor(run);
     if (on < 0.16) return paint(GOLD);
+    if (XMAS && on < 0.5) return paint(on < 0.33 ? SNOW : BERRY);
     return paint(on < 0.55 ? (woke ? 0xd04a80 : 0x9470ea) : woke ? 0x6a2058 : 0x4a34a0, k * 0.1, hue);
   });
   const q = woke ? 6 : 4;
@@ -205,6 +208,7 @@ const crown: Body = (g, e, { x, y, r, time }, look, hurt) => {
     if (in2 < 0) return paint(woke ? 0x5a1c50 : 0x2a3a78);
     if (far < 0) return paint(woke ? 0x34123c : 0x1c2450);
     const on = Math.max(0, Math.cos((id * TAU) / 8 - time * 3.4)) ** 8;
+    if (XMAS) return paint(bulb(id, Math.min(1, on + k * 0.4)), on * 0.15);
     return paint(mix(woke ? 0x8a3a74 : 0x5064a8, 0xffffff, on * 0.6 + k * 0.3), on * 0.08, hue);
   });
   if (r > 12 && !near) {
@@ -212,7 +216,7 @@ const crown: Body = (g, e, { x, y, r, time }, look, hurt) => {
     const n = woke ? 8 : 6, out = e.state === 'strike' && e.pattern === 0 && e.t < 1.4 ? n / 2 : 0;
     for (let i = out; i < n; i++) {
       const oa = time * (woke ? 1.6 : 1.05) + (i * TAU) / n, cx = x + Math.cos(oa) * D, cy = y + Math.sin(oa) * D;
-      block(g, cx, cy, 3, woke ? 0xe070b0 : 0x7a98e8, i & 1 ? PALE : ice, look);
+      block(g, cx, cy, 3, XMAS ? (i & 1 ? HOLLY : BERRY) : woke ? 0xe070b0 : 0x7a98e8, i & 1 ? PALE : ice, look);
       g.glow(cx, cy, 9, hue, 0.18 + k * 0.3);
     }
     for (let i = 0; i < 4; i++) {

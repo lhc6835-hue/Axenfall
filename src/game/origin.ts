@@ -4,6 +4,7 @@
 import type { Gfx } from '../engine/gfx';
 import { TAU, angDiff, clamp, ease, mix, rand } from '../engine/math';
 import { crack, inDiamond, rhomb, shown, wear, type Look } from './boss';
+import { SNOW, STAR, XMAS, bulb } from './costume';
 import type { Enemy } from './enemies';
 import type { Run } from './run';
 import { DROP, LINE, SWEEP } from './zones';
@@ -86,6 +87,8 @@ const PALE = [0xff8a98, 0xc4a4ff, 0xa4e4ff];
 const DEEPC = [0x7e1c34, 0x46308e, 0x255a8c];
 /** the colours of piece i: fill, edge, inset */
 export function paletteOf(phase: number, i: number, lit: number): [number, number, number] {
+  // at Christmas the dark ones come wrapped: red, green
+  if (phase === 0 && XMAS) return [mix(i & 1 ? 0x176a44 : 0x96203a, 0xffe0a0, lit * 0.6), mix(i & 1 ? 0x44b07c : 0xe0566c, 0xffffff, lit), STAR];
   if (phase === 0) return [mix(i & 1 ? 0x231c38 : 0x1a1530, 0xd89a34, lit * 0.8), mix(0x5a4a80, 0xffe6a0, lit), mix(0x342a52, 0xfff0c0, lit)];
   if (phase === 1) {
     const q = i % 3;
@@ -110,7 +113,12 @@ export function drawPiece(g: Gfx, i: number, x: number, y: number, pal: [number,
         const edge = (u === 0 && at(cx - 1, cy) !== id) || (v === 0 && at(cx, cy - 1) !== id) || (u === C - 1 && at(cx + 1, cy) !== id) || (v === C - 1 && at(cx, cy + 1) !== id);
         const m = Math.max(Math.abs(u - 4), Math.abs(v - 4));
         if (!edge && hurt && crack(cx * C + u - 27, cy * C + v - 27, hurt)) dot(g, px, py, 0xffd878, 0.1);
-        else dot(g, px, py, shown(edge ? pal[1] : m === 2 ? pal[2] : pal[0], look), light);
+        else if (XMAS && !edge) {
+          // a ribbon along the piece, knotted where it turns
+          const lr = at(cx - 1, cy) === id || at(cx + 1, cy) === id, ud = at(cx, cy - 1) === id || at(cx, cy + 1) === id, a = Math.abs(v - 4), b = Math.abs(u - 4), wrapped = pal[2] === STAR, tie = wrapped ? STAR : SNOW, w = wrapped ? 2 : 1;
+          const on = (lr && a < w) || (ud && b < w), knot = lr && ud && m < w + 1;
+          dot(g, px, py, shown(knot ? (m < w ? SNOW : mix(pal[0], 0x000000, 0.35)) : on ? tie : pal[0], look), light);
+        } else dot(g, px, py, shown(edge ? pal[1] : m === 2 ? pal[2] : pal[0], look), light);
       }
 }
 
@@ -165,7 +173,7 @@ export function drawOrigin(g: Gfx, e: Enemy, k: number, time: number, outline: n
     for (let i = 0; i < m * ring; i++) {
       const a = rot + (i / m) * TAU, c = Math.cos(a), s = Math.sin(a);
       dot(g, Math.round(x + c * (R + 1)), Math.round(y + s * (R + 1)), shown(GOLD, look), 0.06);
-      dot(g, Math.round(x + c * R), Math.round(y + s * R), shown(i % 12 < 6 ? 0xffe2a0 : 0xa87830, look));
+      dot(g, Math.round(x + c * R), Math.round(y + s * R), shown(XMAS ? (i % 12 < 4 ? bulb(Math.floor(i / 12), Math.max(0, Math.sin(time * 3 + Math.floor(i / 12) * 1.7))) : 0x1f7a4a) : i % 12 < 6 ? 0xffe2a0 : 0xa87830, look));
     }
     // three emblems on the ring
     if (ring > 0.6)

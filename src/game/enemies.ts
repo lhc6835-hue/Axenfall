@@ -1,4 +1,5 @@
 import { drawBoss, rhomb, sector } from './boss';
+import { BULBS, XMAS, dress, hoop, mint, stick } from './costume';
 import { Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, mix, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
@@ -1466,6 +1467,8 @@ export class Enemy {
     const lite = flash ? 0xffffff : mix(c, 0xffffff, 0.4);
     const outline = this.elite ? 0xffd24a : 0x0c0a14;
     const f = this.face;
+    // a printed colour goes white, bright or dull together with the body
+    const tone = (q: number) => (flash ? 0xffffff : this.state === 'stun' ? mix(q, 0x6a6a7a, 0.5) : body !== c ? mix(q, 0xffffff, 0.45) : q);
     if (this.risen && !this.boss) risenBack(g, this, x, y, r, k, time);
     if (this.boss) drawBoss(g, this, { x, y, r, k, time, outline });
     else if (yule) drawYule(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
@@ -1490,7 +1493,8 @@ export class Enemy {
         g.quad(x, y, 0, -1, -1, 2, 2, dark);
         // bow
         const a = wind ? this.atk : f;
-        g.arc(x, y, r + 3, 1.2, a - 0.9, a + 0.9, 0xd8c8a8);
+        if (XMAS) hoop(g, x, y, r + 3, 1.4, a - 0.9, a + 0.9, tone);
+        else g.arc(x, y, r + 3, 1.2, a - 0.9, a + 0.9, 0xd8c8a8);
         if (wind) {
           const px = x + Math.cos(a) * (r + 2), py = y + Math.sin(a) * (r + 2);
           g.disc(px, py, 1 + k * 2, 0xffffff);
@@ -1529,7 +1533,8 @@ export class Enemy {
         const ca = Math.cos(a), sa = Math.sin(a);
         const bx = x + ca * (pull - 6), by = y + sa * (pull - 6);
         const tx2 = x + ca * (pull + 16), ty2 = y + sa * (pull + 16);
-        g.beam(bx, by, tx2, ty2, 1.2, 0x6a4a30);
+        if (XMAS) stick(g, bx, by, tx2, ty2, 1.4, tone);
+        else g.beam(bx, by, tx2, ty2, 1.2, 0x6a4a30);
         g.tri(tx2 + ca * 5, ty2 + sa * 5, tx2 - sa * 2.2, ty2 + ca * 2.2, tx2 + sa * 2.2, ty2 - ca * 2.2, flash ? 0xffffff : 0xe8e0d0);
         g.quad(x, y, a, -r - 1.2, -r - 1.2, (r + 1.2) * 2, (r + 1.2) * 2, outline);
         g.quad(x, y, a, -r, -r, r * 2, r * 2, lite);
@@ -1546,7 +1551,8 @@ export class Enemy {
         hex(g, x, y, r * 0.36, dark, a);
         const sc = flash ? 0xffffff : this.state === 'stun' ? 0x6a6a7a : 0xd8e4f4;
         g.arc(x, y, r + 3, 4, a - 1.05, a + 1.05, outline);
-        g.arc(x, y, r + 3, 3, a - 1, a + 1, sc);
+        if (XMAS) hoop(g, x, y, r + 3, 3, a - 1, a + 1, tone);
+        else g.arc(x, y, r + 3, 3, a - 1, a + 1, sc);
         if (this.guardCd > 0.05) g.glow(x + Math.cos(a) * (r + 3), y + Math.sin(a) * (r + 3), 10, 0xcfe0ff, this.guardCd * 3);
         if (this.state === 'strike') g.glow(x, y, 14, 0xa0c0ff, 0.5);
         break;
@@ -1554,7 +1560,8 @@ export class Enemy {
       case 'sniper': {
         const a = wind ? this.atk : f;
         const ca = Math.cos(a), sa = Math.sin(a);
-        g.beam(x, y, x + ca * 11, y + sa * 11, 1, 0x2a3a34);
+        if (XMAS) stick(g, x, y, x + ca * 11, y + sa * 11, 1.2, tone);
+        else g.beam(x, y, x + ca * 11, y + sa * 11, 1, 0x2a3a34);
         tri(g, x, y, r + 1.5, a, outline);
         tri(g, x, y, r, a, body);
         g.disc(x, y, 1.4, flash ? 0xffffff : 0xeafff4);
@@ -1647,7 +1654,7 @@ export class Enemy {
           const sz = 1.6 * (this.state === 'recover' ? grow : 1) + (wind ? k * 0.6 : 0);
           if (sz < 0.4) continue;
           g.rect(ox - sz - 0.6, oy - sz - 0.6, sz * 2 + 1.2, sz * 2 + 1.2, outline);
-          g.rect(ox - sz, oy - sz, sz * 2, sz * 2, wind ? mix(lite, 0xffffff, k) : lite);
+          g.rect(ox - sz, oy - sz, sz * 2, sz * 2, wind ? mix(XMAS ? tone(BULBS[i % 4]) : lite, 0xffffff, k) : XMAS ? tone(BULBS[i % 4]) : lite);
         }
         break;
       }
@@ -1678,6 +1685,7 @@ export class Enemy {
         break;
       }
     }
+    if (XMAS && !this.boss && !yule && !flash) dress(g, this.type, x, y, r, { body: this.type === 'dummy' ? 0xc8a870 : body, lite, dark, a: wind || (this.state === 'strike' && this.type !== 'sniper') ? this.atk : f, spin: this.spin, tone });
     // the duelist flags each cut of its combo
     if (this.type === 'duelist' && !this.risen && this.state === 'strike' && this.pattern === 0) {
       const rem = this.comboAt(this.sub) - this.t;
@@ -1731,6 +1739,7 @@ export function drawSaw(g: Gfx, x: number, y: number, r: number, rot: number, c:
   }
   g.disc(x, y, r + 0.6, 0x0c0a14);
   g.disc(x, y, r, c);
+  if (XMAS && c === 0xd8dce4) mint(g, x, y, r, rot, c);
   g.disc(x, y, r * 0.45, hub);
   g.disc(x, y, r * 0.18, 0x0c0a14);
 }

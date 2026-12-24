@@ -7,6 +7,7 @@ import { sfx } from '../engine/audio';
 import type { Input } from '../engine/input';
 import { FX, PK } from './fx';
 import { Fuel, fuelOf } from './fire';
+import { setXmas } from './costume';
 import { Enemy, drawSaw, type EType } from './enemies';
 import { EVENT_ON, EVENT_WORLD, candyOf, isOpen } from './xmas';
 import { yuleShow } from './yule';
@@ -1332,6 +1333,8 @@ export class Run {
     g.ox = Math.round(g.w / 2 - this.camX + this.shakeX + this.kickX);
     g.oy = Math.round(g.h / 2 - this.camY + this.shakeY + this.kickY);
     g.clear(this.world.id === EVENT_WORLD ? 0x1c2438 : this.world.id === 4 ? 0x08070d : this.world.id === 3 ? 0x0c111c : this.world.id === 2 ? 0x120d0b : 0x14121f);
+    // from the event's hour on the foes of the other worlds dress up too (its own already are)
+    setXmas(isOpen() && this.world.id !== EVENT_WORLD);
     this.drawFloor();
     this.fx.drawBack(g);
     this.tutorial?.drawFloor(g, this.clock);

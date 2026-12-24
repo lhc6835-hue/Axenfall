@@ -3,6 +3,7 @@
 // What moves is colour: seams that light up, tiles that blink in turn, cracks that open as the body takes damage.
 import type { Gfx } from '../engine/gfx';
 import { TAU, clamp, mix } from '../engine/math';
+import { BERRY, BULBS, HOLLY, SNOW, STAR, XMAS, bulb, candy } from './costume';
 import type { Enemy } from './enemies';
 import { eD, eId, noise, plate } from './floor/common';
 import { RISEN } from './kingsArt';
@@ -118,7 +119,7 @@ export function block(g: Gfx, x: number, y: number, half: number, fill: number, 
   for (let v = -half - 1; v <= half + 1; v++)
     for (let u = -half - 1; u <= half + 1; u++) {
       const m = Math.max(Math.abs(u), Math.abs(v));
-      g.px(x0 + u, y0 + v, m > half ? look.outline : shown(m === half || m === 0 ? frame : fill, look));
+      g.px(x0 + u, y0 + v, m > half ? look.outline : shown(m === half || m === 0 || (XMAS && (!u || !v)) ? frame : fill, look));
     }
 }
 /** a flat sliver */
@@ -169,8 +170,10 @@ const warden: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
     if (d < 2) return paint(0xa8d0ff);
     // a small square set in each corner
     const m = Math.max(Math.abs(P - r + 5.6), Math.abs(Q - r + 5.6));
-    if (m < 1.6) return paint(0xd8ecff);
-    if (m < 2.6) return paint(0x2450a0);
+    if (m < 1.6) return paint(XMAS ? BERRY : 0xd8ecff);
+    if (m < 2.6) return paint(XMAS ? SNOW : 0x2450a0);
+    // at Christmas each block is a present, tied both ways
+    if (XMAS && Math.min(Math.abs(P - r + 5.6), Math.abs(Q - r + 5.6)) < 1.2) return paint(SNOW);
     return paint(lit4 ? 0x4a88e8 : 0x3a72d0);
   });
 };
@@ -183,6 +186,7 @@ const overlord: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
   solid(g, x, y, (r + 2) * 1.45, rot, look, (u, v) => {
     const au = Math.abs(u), av = Math.abs(v), d = r - Math.max(au, av);
     if (d < 0) return d < -2 ? false : paint(look.outline);
+    if (d < 2.4 && XMAS) return paint(candy(u + v + 60));
     if (d < 2.4) return paint(Math.abs((au > av ? av : au) - cell / 2) < 0.7 ? 0x9a5c1c : 0xf0b848);
     const cu = Math.round(u / cell), cv = Math.round(v / cell), pu = Math.abs(u - cu * cell), pv = Math.abs(v - cv * cell);
     const pd = cell / 2 - Math.max(pu, pv) - 0.5 - open;
@@ -195,8 +199,8 @@ const overlord: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
     // the tiles take turns to brighten, once round the heart
     const corner = !!(cu && cv), turn = Math.max(0, Math.cos(Math.atan2(cv, cu) - time * 2.4)) ** 6;
     if (corner && pu + pv < 2.6) return paint(0xffd878);
-    if (!corner && Math.max(pu, pv) < 1.3) return paint(0x8a1830);
-    return paint(mix(corner ? 0xc42a48 : 0xe84460, 0xff8a94, turn * 0.5));
+    if (!corner && Math.max(pu, pv) < 1.3) return paint(XMAS ? SNOW : 0x8a1830);
+    return paint(mix(corner ? (XMAS ? 0x1f9a58 : 0xc42a48) : 0xe84460, 0xff8a94, turn * 0.5));
   });
   for (let i = 0; i < 4; i++) {
     const a = rot * 2 + (i * TAU) / 4 + time * 0.35, R = r + 14 - (wind ? k * 2 : 0), cx = x + Math.cos(a) * R, cy = y + Math.sin(a) * R;
@@ -237,6 +241,14 @@ const golem: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
     const seam = ((rho - out) * tan - Math.abs(fT)) * cos8;
     if (seam < 0.6 + charge * 0.9 + (enr ? 0.3 : 0)) return d < 1.6 && !charge ? paint(0x2a1c1a) : paint(lava, 0.05 + charge * 0.12, 0xff7a20);
     if (d > 0.8 && crack(u - 4, v + 7, hurt * 1.1)) return paint(lava, 0.08, 0xff6a18);
+    if (XMAS) {
+      // icing run along the edge, a sweet pressed into each plate
+      if (d < 2.2 + Math.abs(Math.sin(fT * 0.75)) * 1.5) return paint(SNOW);
+      const q = Math.hypot(fT, d - 6.2);
+      if (q < 2.1) return paint(BULBS[id & 3]);
+      if (q < 2.9) return paint(0x2a1c1a);
+      return paint(id & 1 ? 0x6c6078 : 0x585068);
+    }
     if (d < 1.8) return paint(0xa08872);
     if (Math.max(Math.abs(fT), Math.abs(d - 4.8)) < 1.2) return paint(0xc8b090);
     return paint(id & 1 ? 0x6a564c : 0x594840);
@@ -258,7 +270,7 @@ const duelist: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
   const F = r * 2, W = r * 0.92, B = r * 1.3;
   if (swing) for (let i = 3; i > 0; i--) g.poly(rhomb(x, y, F, W, B, a + swing * i * 0.3), hue, 0.34 - i * 0.08, true);
   g.glow(x, y, r * 2.4, hue, 0.13 + (wind ? k * 0.35 : 0) + Math.abs(swing) * 0.3);
-  const lf = Math.hypot(F, W), lb = Math.hypot(B, W), beat = pulse(time, 4), frame = enr ? 0xff8aa4 : 0xc8acff;
+  const lf = Math.hypot(F, W), lb = Math.hypot(B, W), beat = pulse(time, 4), frame = XMAS ? STAR : enr ? 0xff8aa4 : 0xc8acff;
   solid(g, x, y, F + 4, a, look, (u, v) => {
     const av = Math.abs(v), fore = u > 0, d = fore ? (W * F - W * u - F * av) / lf : (W * B + W * u - B * av) / lb;
     if (d < 0) return d < -1.7 ? false : paint(look.outline);
@@ -269,6 +281,7 @@ const duelist: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
     if (m < 0.42) return paint(0x241844);
     // the same shape again and again, a brighter one growing outward
     const band = m * 1.6 - time * 0.7;
+    if (XMAS) return paint(band - Math.floor(band) < 0.36 ? (Math.floor(band) & 1 ? BERRY : SNOW) : enr ? 0x8a3a78 : 0x6248b4);
     return paint(band - Math.floor(band) < 0.3 ? (enr ? 0xb84878 : 0x8a68d8) : 0x5640a0);
   });
   const n = enr ? 3 : 2, D = F + 5;
@@ -319,7 +332,7 @@ const crystal: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
     const P = (p + 1) * 2, Q = (q + 1) * 2, ip = Math.floor(P), iq = Math.floor(Q);
     if (Math.min(P - ip, Q - iq) * side * 0.5 < 0.8 || heart < 0.33) return paint(0x1c5a80);
     const wave = Math.max(0, Math.sin((ip - iq) * 0.8 - time * 3.2)) ** 4;
-    return paint(mix((ip + iq) & 1 ? 0x3a9cc4 : 0x5cc4e4, 0xd8fbff, wave * 0.5 + (wind ? k * 0.3 : 0)));
+    return paint(mix((ip + iq) & 1 ? 0x3a9cc4 : XMAS ? (ip & 1 ? BERRY : 0xf0faff) : 0x5cc4e4, 0xd8fbff, wave * 0.5 + (wind ? k * 0.3 : 0)));
   });
   const n = enr ? 6 : 4, D = H + 8 - (wind ? k * 2 : 0);
   for (let i = 0; i < n; i++) {
@@ -343,10 +356,11 @@ const crown: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
     if (crack(u - 17, v + 13, hurt)) return paint(hue, 0.14);
     // an eight-pointed star: two squares, one turned by an eighth
     const far = Math.min(Math.max(Math.abs(u), Math.abs(v)), (Math.abs(u) + Math.abs(v)) * Math.SQRT1_2) - star;
-    if (Math.abs(far) < 0.6) return paint(enr ? 0xffa8d4 : 0xb8c8f8, k * 0.25, hue);
+    if (Math.abs(far) < (XMAS ? 0.9 : 0.6)) return paint(XMAS ? STAR : enr ? 0xffa8d4 : 0xb8c8f8, k * 0.25, hue);
     if (far < 0) return paint(enr ? 0x3c1c48 : 0x232a54);
     // the points of the star blink one after another
     const on = Math.max(0, Math.cos((id * TAU) / 8 - time * 3)) ** 8;
+    if (XMAS) return paint(bulb(id, Math.min(1, on + k * 0.4)), on * 0.15);
     return paint(mix(enr ? 0x7a3468 : 0x46528e, hue, on * 0.6 + k * 0.3));
   });
   const n = 40, spin = time * (enr ? 1.5 : 1);
@@ -354,7 +368,7 @@ const crown: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
   // fewer blocks while they are out as saws
   for (let i = e.state === 'strike' && e.pattern === 0 && e.t < 1.4 ? (enr ? 5 : 3) : 0; i < 6; i++) {
     const oa = spin + (i * TAU) / 6, cx = x + Math.cos(oa) * D, cy = y + Math.sin(oa) * D;
-    block(g, cx, cy, 2, enr ? 0xf08cc4 : 0x93a4e0, enr ? 0xffd0e8 : 0xe0e8ff, look);
+    block(g, cx, cy, XMAS ? 3 : 2, XMAS ? (i & 1 ? HOLLY : BERRY) : enr ? 0xf08cc4 : 0x93a4e0, XMAS ? SNOW : enr ? 0xffd0e8 : 0xe0e8ff, look);
     g.glow(cx, cy, 7, hue, 0.12 + (wind ? k * 0.3 : 0));
   }
   if (e.state === 'strike' && e.pattern === 2 && e.struck) g.glowLine(x, y, x + Math.cos(e.atk) * r * 2, y + Math.sin(e.atk) * r * 2, 3, hue, 0.4);
