@@ -713,3 +713,65 @@ def ui():
         r(f'sk_pierce{i}', lambda a=a, b=b, i=i: [S(a, .7, .9), S(b, .9, 1.05, d=.22), S('wm/wood_hit_01', .4, 1.2, d=.14), T(220, 62, .15, .8, dec=.045)], .19, snap=.006)
     for i in (1, 2):
         r(f'sk_arc{i}', lambda i=i: [crackle(.2, 1, rate_=260, dec=.07, seed=620 + i), S('k/impactPunch_heavy_001', .7, 1.05, d=.25), T(1500 + 300 * i, 240, .12, .5, wave='sq', dec=.03), T(160, 50, .18, .8, dec=.06)], .18, snap=.006)
+    christmas()
+
+
+def jingle(at=0, n=4, gap=.09, g=.5, seed=900):
+    """sleigh bells: handfuls of small bright bells shaken together"""
+    return [B([3520 + 37 * i, 4186 - 29 * i, 5274, 6272 + 41 * i], .16, g * (1 if i % 2 == 0 else .6), at=at + i * gap, dec=.05, seed=seed + i) for i in range(n)] + \
+           [N(.05, g * .5, at=at + i * gap, hp=5200, dec=.018, seed=seed + 20 + i) for i in range(n)]
+
+
+def christmas():
+    r('candy', lambda: [B([1568, 3136], .22, .7, dec=.07, seed=950), B([2093, 4186], .3, .7, at=.06, dec=.1, seed=951), S('k/chipLay1', .25, 1.6, d=.08)], .1)
+    r('start_5', lambda: [*jingle(0, 8, .13, .45), S('bell/bell1', .7, .9, d=2.4), B([392, 494, 587, 784], 2.4, .7, at=.02, dec=.9, seed=952), S('kit/cinematic-drum-massive', .6, 1.1, d=1.4), S('amb/eerie_wind', .25, 1.3, ss=3, d=2.4, fi=.4, fo=.8)], .19, room=(.4, 1.3), fo=.5)
+    r('xmas_open', lambda: [S('sfx1/bell_01', .7, .8, d=2.2), *[B([f, f * 2, f * 3], 1.3, .6, at=.18 * i, dec=.5, seed=960 + i) for i, f in enumerate([392, 494, 587, 784, 988, 1175])], *jingle(.2, 12, .11, .3), S('kit/celebration-fireworks', .4, 1.0, at=1.0, d=1.6), S('kit/shimmer-long-sparkle', .5, 1.0, at=.9)], .2, room=(.4, 1.2), fo=.7)
+    r('xmas_tick', lambda: [S('kit/time-clock', .5, 1.1, d=.12), B([1175], .3, .5, dec=.1, seed=970)], .1)
+    # ---- foes
+    r('foe_snow', lambda: [N(.3, .8, lp=1700, hp=200, a=.03, dec=.12, seed=971), S('mud/mud_03', .3, 1.5, d=.2), S('kit/whoosh-fast-soft', .5, 1.1)], .11)
+    r('foe_sled', lambda: [*jingle(0, 5, .07, .5, 972), S('knife/Big Knife - Scrape 3', .3, .7, d=.4), S('kit/whoosh-medium-medium', .7, 1.0)], .14)
+    r('foe_cookie', lambda: [S('bfh/hit_09', .8, .7, d=.3), S('rpg/stones_01', .5, 1.5, d=.3), N(.16, .7, hp=900, lp=4200, dec=.05, seed=973), T(130, 44, .25, .9, dec=.08)], .16)
+    r('foe_cane', lambda: [S('woosh/Twirl 3', .9, 1.0, d=.4), S('k/impactGlass_light_001', .35, 1.8, d=.12), B([1319, 1976], .25, .35, dec=.08, seed=974)], .12)
+    r('foe_bell', lambda: [S('sfx1/bell_02', .7, 1.1, d=.9), B([587, 1175, 1760], .9, .6, dec=.3, seed=975)], .14, room=(.25, .6))
+    r('foe_bulb', lambda: [S('sfx1/glass_01', .4, 1.7, d=.12), S('misc/Electric2', .3, 1.4, d=.18), B([1568], .25, .5, dec=.07, seed=976)], .11)
+    r('foe_hop', lambda: [S('oga/cloth', .7, 1.3, d=.2), T(180, 420, .16, .6, dec=.09)], .11)
+    r('foe_box', lambda: [S('k/impactWood_medium_002', .8, .9, d=.2), S('wm/wood_hit_04', .6, .8, d=.2), *jingle(.02, 2, .06, .35, 977)], .14)
+    # ---- the present
+    r('in_bigbox', lambda: [S('sk/cinematic-braam', .7, .95, d=2.4), *[S('k/impactWood_heavy_001', .8, .7, at=t, d=.4) for t in (0, .28, .56)], *jingle(.9, 9, .1, .4, 978), S('kit/riser-1s-strong', .4, .9, at=.7)], .23, room=(.35, 1.1))
+    r('warn_bigbox', lambda: [S('wm/wood_misc_03', .7, .8, d=.3), S('k/impactWood_medium_002', .7, .6, at=.1, d=.3), B([392, 494], .5, .5, dec=.2, seed=979)], .13)
+    r('dash_bigbox', lambda: [S('kit/whoosh-medium-hard', .9, .8), S('oga/cloth', .7, .7, d=.35), T(80, 210, .25, .7, dec=.12)], .16)
+    r('slam_bigbox', lambda: [S('kit/cinematic-slam-big', .9, 1.0, d=1.2), S('k/impactWood_heavy_001', .8, .6, d=.5), *jingle(.05, 5, .05, .35, 980), T(84, 28, .6, 1, dec=.18)], .23, room=(.2, .6))
+    r('shot_bigbox', lambda: [S('sk/pop-lip-cork', .8, .8, d=.12), S('kit/shimmer-short-sparkle', .5, 1.2, d=.4), S('k/impactWood_medium_002', .4, 1.1, d=.12)], .13)
+    r('wake_bigbox', lambda: [S('sk/paper-rip', .9, .7, d=.6), S('kit/cinematic-slam-massive', .8, 1.0, d=2.0), S('kit/celebration-fireworks', .5, .9, at=.1, d=1.6), B([392, 587, 784, 988, 1175], 1.8, .6, at=.05, dec=.6, seed=981), *jingle(.1, 12, .08, .35, 982)], .25, room=(.35, 1.1), fo=.4)
+    # ---- the bell
+    r('in_bigbell', lambda: [S('sfx1/bell_01', .9, .42, d=3.2), S('sfx1/gong_01', .8, .6, d=3.0), S('bell/bell1', .6, .4, at=.9, d=2.4), S('kit/cinematic-drum-massive', .5, .8)], .24, room=(.5, 1.6), fo=.5)
+    r('warn_bigbell', lambda: [S('sfx1/bell_03', .5, .8, d=.7), S('kit/time-clock', .7, .9, d=.7)], .13, room=(.2, .5))
+    r('slam_bigbell', lambda: [S('sfx1/bell_01', .9, .55, d=1.8), S('sfx1/gong_02', .7, .7, d=1.4), T(98, 40, .5, .9, dec=.16)], .22, room=(.35, 1.0), fo=.4)
+    r('cut_bigbell', lambda: [S('kit/whoosh-medium-hard', .8, .9), S('k/impactBell_heavy_002', .6, .8, d=.6), S('rpg/chain_01', .4, .9)], .17)
+    r('shot_bigbell', lambda: [B([784, 1568, 2352], .8, 1, dec=.26, seed=983), S('sfx1/bell_02', .2, 1.3, d=.5)], .13, room=(.25, .6))
+    r('wake_bigbell', lambda: [S('sfx1/bell_01', 1, .48, d=3.0), S('kit/cinematic-slam-massive', .8, .9, d=2.0), *[S('sfx1/bell_03', .45, .7 + .08 * i, at=.16 * i, d=1.0) for i in range(6)], S('sk/aggressive-braam', .4, .9, d=2.0)], .25, room=(.45, 1.4), fo=.5)
+    # ---- the tree
+    r('in_xtree', lambda: [S('sk/cinematic-braam', .9, .8, d=3.2), S('wm/wood_squeak_01', .6, .45), S('bfh/rock_breaking_01', .5, .6), B([196, 294, 392, 494, 587], 3.0, .7, at=.5, dec=1.1, seed=984), *jingle(1.0, 12, .1, .3, 985), S('kit/shimmer-long-soft', .5, .8, at=.8)], .26, room=(.45, 1.6), fo=.6)
+    r('warn_xtree', lambda: [S('wm/wood_squeak_01', .5, .7, d=.5), S('oga/cloth', .8, .6, d=.5), B([587, 784, 1175], .7, .5, dec=.25, seed=986)], .13)
+    r('slam_xtree', lambda: [S('kit/boom-hit-medium', .9, .9, d=.7), B([392, 784, 1175, 1568], 1.2, .7, dec=.4, seed=987), S('kit/shimmer-medium-bright', .5, 1.0, d=.8)], .2, room=(.25, .7))
+    r('cut_xtree', lambda: [S('kit/whoosh-medium-hard', .9, .75), S('oga/cloth', .8, .7, d=.35), *jingle(.02, 3, .05, .5, 988)], .17)
+    r('shot_xtree', lambda: [B([1175, 1760, 2349], .5, .8, dec=.16, seed=989), S('sfx1/glass_01', .3, 1.4, d=.15), S('kit/shimmer-short-soft', .4, 1.2, d=.4)], .13, room=(.2, .5))
+    r('wake_xtree', lambda: [S('kit/cinematic-slam-massive', .9, .85, d=2.4), S('sfx1/bell_01', .6, .6, d=2.4), *[B([f, 2 * f], 1.6, .55, at=.1 * i, dec=.6, seed=990 + i) for i, f in enumerate([392, 494, 587, 784, 988, 1175, 1568])], S('kit/shimmer-long-bright', .6, .9, at=.3), S('sk/warm-crash-cymbal', .4, .9, d=1.8)], .26, room=(.45, 1.5), fo=.6)
+    # ---- what it gives
+    r('shot_gift', lambda: [S('sk/pop-lip-cork', .8, .65, d=.14), S('bang/fw_01', .5, 1.0, d=.3), T(240, 80, .16, .9, dec=.05), *jingle(.02, 2, .06, .3, 1001)], .19)
+    for i, f in enumerate([1175, 1319, 1568], 1):
+        r(f'boom_gift{i}', lambda f=f, i=i: [S('ex/Explosion4', .6, 1.3 + .06 * i, d=.35), S('sk/paper-rip', .4, 1.4, d=.18), B([f, f * 1.5, f * 2], .7, .7, dec=.22, seed=1010 + i), S('kit/shimmer-short-sparkle', .4, 1.1, d=.5)], .16, fo=.2)
+    r('sw_carol1', lambda: [S('kit/whoosh-medium-soft', .9, 1.2), B([784, 1568], .7, .6, at=.02, dec=.22, seed=1021)], .15, room=(.2, .4))
+    r('sw_carol2', lambda: [S('kit/whoosh-medium-soft', .9, 1.3), B([988, 1976], .7, .6, at=.02, dec=.22, seed=1022)], .15, room=(.2, .4))
+    r('sw_carol3', lambda: [S('kit/whoosh-medium-soft', .9, 1.4), B([1175, 2349], .7, .6, at=.02, dec=.22, seed=1023)], .15, room=(.2, .4))
+    r('carol_toll', lambda: [S('sfx1/bell_01', .8, .9, d=1.5), B([392, 784, 1175, 1568], 1.3, .7, dec=.4, seed=1024), S('kit/impact-deep-firm', .7, 1.0, d=.5), T(120, 46, .3, .8, dec=.1)], .2, room=(.3, .8), fo=.3)
+    r('aw_sleigh', lambda: [*jingle(0, 13, .085, .6, 1030), S('kit/whoosh-slow-medium', .6, 1.0), S('kit/shimmer-long-sparkle', .4, 1.1, d=1.2)], .15, room=(.25, .7), fo=.3)
+    r('aw_hour', lambda: [S('kit/time-clock', .6, 1.0, d=.12), B([1568, 3136], .4, .5, dec=.12, seed=1040)], .1)
+    r('aw_midnight', lambda: [S('sfx1/bell_01', 1, .5, d=2.6), S('sfx1/gong_01', .7, .7, d=2.2), S('kit/cinematic-slam-massive', .7, 1.1, d=1.4), B([392, 587, 784, 1175, 1568], 2.0, .6, dec=.7, seed=1041), T(90, 26, .7, 1, dec=.2)], .25, room=(.4, 1.2), fo=.5)
+    r('j_xmas_sack', lambda: [*jingle(0, 6, .08, .5, 1050), S('oga/cloth', .8, .8, d=.4), B([784, 988, 1175, 1568], 1.0, .5, dec=.35, seed=1051)], .15, room=(.25, .6))
+    r('j_xmas_ride', lambda: [*jingle(0, 9, .06, .6, 1060), S('kit/whoosh-medium-hard', .9, .9), S('knife/Big Knife - Scrape 3', .25, .8, d=.4), S('kit/shimmer-medium-bright', .4, 1.1, d=.8)], .17)
+    r('j_xmas_bonus', lambda: [B([1175, 1568, 2349], .6, .7, dec=.2, seed=1070), S('sk/pop-lip-cork', .6, 1.1, d=.1), S('kit/shimmer-short-bright', .4, 1.1, d=.4)], .13)
+    r('j_eve_grow', lambda: [S('wm/wood_squeak_01', .4, .7, d=.6), S('kit/riser-1s-strong', .5, 1.0, d=1.0), *[B([f, 2 * f], .9, .5, at=.13 * i, dec=.3, seed=1080 + i) for i, f in enumerate([392, 494, 587, 784])], S('bfh/rock_breaking_01', .5, .8, d=.8)], .19, room=(.3, .8))
+    r('j_eve_star', lambda: [S('kit/cinematic-slam-big', .9, 1.1, d=1.4), B([784, 1175, 1568, 2349], 1.8, .8, dec=.6, seed=1090), S('kit/shimmer-long-bright', .7, 1.0, d=1.6), *jingle(.05, 8, .07, .3, 1091)], .23, room=(.35, 1.0), snap=.012, fo=.4)
+    r('j_eve_hush', lambda: [S('sk/power-down-sweep', .5, .8, d=.8), B([392, 587, 784], 2.4, .7, a=.2, dec=1.1, seed=1095), S('amb/eerie_wind', .35, 1.2, ss=3, d=2.2, fi=.3, fo=.8), S('pl/ice-1', .5, .8, d=.6)], .17, room=(.5, 1.4), fo=.5)
+    r('j_eve_toll', lambda: [S('sfx1/bell_01', 1, .6, d=2.4), S('bfh/glass_breaking_03', .6, .9), S('kit/cinematic-slam-big', .8, 1.0, d=1.4), B([392, 784, 1175], 1.6, .6, dec=.5, seed=1096)], .24, room=(.4, 1.1), snap=.012, fo=.4)

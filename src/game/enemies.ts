@@ -8,12 +8,15 @@ import { Fuel } from './fire';
 import { BIRTH, drawOrigin, FALL, originFloor, originScene, originUpdate, radiusOf, windOf } from './origin';
 import { AWAKE, kingFloor, kingScene, kingUpdate, kingWind, PARRY_GUARD, poiseOf } from './kings';
 import { risenBack } from './risenArt';
+import { isYule, YULE_BOSSES, yuleFloor, yuleUpdate, yuleWind } from './yule';
+import { drawYule } from './yuleArt';
 
 export type EType =
   | 'grunt' | 'runner' | 'archer' | 'dasher' | 'brute' | 'caster' | 'warden' | 'overlord' | 'dummy'
   | 'lancer' | 'shield' | 'sniper' | 'mortar' | 'splitter' | 'shard' | 'sawyer' | 'golem' | 'duelist'
   | 'blinker' | 'orbiter' | 'prism' | 'frost' | 'crystal' | 'crown'
-  | 'origin';
+  | 'origin'
+  | 'snow' | 'cookie' | 'cane' | 'box' | 'bell' | 'bulb' | 'sled' | 'bigbox' | 'bigbell' | 'xtree';
 type EState = 'chase' | 'windup' | 'strike' | 'recover' | 'stun' | 'air';
 
 interface Spec {
@@ -58,9 +61,20 @@ export const SPECS: Record<EType, Spec> = {
   crown: { r: 16, hp: 9600, spd: 32, dmg: 30, range: 44, windup: 0.6, color: 0xe0e8ff, xp: 180, gold: 700, mass: 40 },
   // ---- world 4 ----
   origin: { r: 30, hp: 15000, spd: 30, dmg: 62, range: 60, windup: 0.6, color: 0xf0b848, xp: 0, gold: 1000, mass: 90 },
+  // ---- the Christmas world (yule.ts) ----
+  snow: { r: 5.5, hp: 16, spd: 46, dmg: 9, range: 74, windup: 0.55, color: 0xcfe6fa, xp: 1, gold: 0.25, mass: 1 },
+  cookie: { r: 9, hp: 88, spd: 27, dmg: 16, range: 22, windup: 0.72, color: 0xc8843c, xp: 5, gold: 1, mass: 3.6 },
+  cane: { r: 6, hp: 28, spd: 32, dmg: 10, range: 150, windup: 0.6, color: 0xff5a64, xp: 3, gold: 0.5, mass: 1.2 },
+  box: { r: 6.5, hp: 34, spd: 30, dmg: 13, range: 100, windup: 0.55, color: 0xe84a5a, xp: 3, gold: 0.55, mass: 1.6 },
+  bell: { r: 6.5, hp: 34, spd: 28, dmg: 11, range: 88, windup: 0.8, color: 0xffc83c, xp: 3, gold: 0.55, mass: 1.6 },
+  bulb: { r: 5.5, hp: 24, spd: 30, dmg: 8, range: 185, windup: 0.85, color: 0x6ae08a, xp: 3, gold: 0.5, mass: 1 },
+  sled: { r: 8, hp: 64, spd: 38, dmg: 17, range: 165, windup: 0.78, color: 0xe03040, xp: 5, gold: 0.9, mass: 3 },
+  bigbox: { r: 21, hp: 55000, spd: 32, dmg: 70, range: 60, windup: 0.6, color: 0xff6a5a, xp: 120, gold: 420, mass: 40 },
+  bigbell: { r: 20, hp: 80000, spd: 34, dmg: 80, range: 60, windup: 0.6, color: 0xffc83c, xp: 180, gold: 640, mass: 40 },
+  xtree: { r: 24, hp: 130000, spd: 28, dmg: 78, range: 60, windup: 0.6, color: 0x5ae07a, xp: 0, gold: 1100, mass: 60 },
 };
 
-const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin'];
+const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin', ...YULE_BOSSES];
 /** blows grow with the foes' toughness but level off, so that late ones hurt without felling a fresh cube at once */
 const blowScale = (s: number) => 1 + ((s - 1) * 0.35) / (1 + (s - 1) * 0.035);
 /** how much more the risen can take */
@@ -157,6 +171,7 @@ export class Enemy {
       if (this.boss) this.poise = poiseOf(0);
       else this.wuMul = 0.8;
     }
+    else if (this.stanced) this.poise = poiseOf(0);
     if (type === 'origin') {
       // it arrives by being born
       this.state = 'recover';
@@ -165,9 +180,14 @@ export class Enemy {
     }
   }
 
+  /** a boss that keeps its feet through a parry until its stance is broken, and wakes at half its strength */
+  get stanced() {
+    return this.boss && (this.risen || YULE_BOSSES.includes(this.type));
+  }
+
   /** the scene being played by the last boss, or by a king as it wakes; else 0 */
   scene() {
-    if (this.risen) return this.boss && this.state === 'recover' && this.pattern === AWAKE ? AWAKE : 0;
+    if (this.risen || this.stanced) return this.boss && this.state === 'recover' && this.pattern === AWAKE ? AWAKE : 0;
     return this.type === 'origin' && this.state === 'recover' && this.pattern >= BIRTH && this.pattern <= FALL ? this.pattern : 0;
   }
   /** nothing can harm it now, and nothing should aim at it */
@@ -176,7 +196,7 @@ export class Enemy {
   }
   /** life it cannot be taken below in one go: each of its changes has to be seen */
   least() {
-    if (this.risen && this.boss) return this.phase ? -Infinity : this.max * 0.5;
+    if (this.stanced) return this.phase ? -Infinity : this.max * 0.5;
     return this.type !== 'origin' ? -Infinity : this.phase === 0 ? this.max * 0.67 : this.phase === 1 ? this.max * 0.34 : 1;
   }
   lose(d: number) {
@@ -241,7 +261,7 @@ export class Enemy {
     this.guardCd -= dt;
 
     if (this.type === 'origin' && originScene(this, run)) return;
-    if (this.risen && this.boss && kingScene(this)) return;
+    if (this.stanced && kingScene(this)) return;
     // a boss left far behind hurries after
     if (this.boss && d > 240 && this.stun <= 0) {
       this.x += Math.cos(toP) * 90 * dt;
@@ -258,6 +278,7 @@ export class Enemy {
       return;
     }
     if (this.type === 'origin') return originUpdate(this, run, dt, d, toP);
+    if (isYule(this.type)) return yuleUpdate(this, run, dt, d, toP);
     if (this.risen && this.boss) return kingUpdate(this, run, dt, d, toP);
     if (this.type === 'golem') return this.golemUpdate(run, dt, d, toP);
     if (this.type === 'crystal') return this.crystalUpdate(run, dt, d, toP);
@@ -1297,6 +1318,7 @@ export class Enemy {
     const sh = this.boss ? 0.4 : 0.3;
     g.ellipse(this.x, this.y + this.r * 0.7, this.r * (this.z > 0 ? 1 - this.z / 140 : 1), this.r * 0.35, 0x000000, sh, true);
     if (this.type === 'origin') return originFloor(g, this, time);
+    if (isYule(this.type)) return yuleFloor(g, this, time);
     if (this.risen && this.boss) return kingFloor(g, this, time);
     const blink = Math.sin(time * 40) > 0;
     // the duelist's next cut is shown just before it lands
@@ -1429,7 +1451,8 @@ export class Enemy {
     const s = this.spec;
     const wind = this.state === 'windup';
     const king = this.risen && this.boss;
-    const k = king ? kingWind(this) : wind ? clamp(this.t / (s.windup * this.wuMul), 0, 1) : 0;
+    const yule = isYule(this.type);
+    const k = king ? kingWind(this) : yule ? yuleWind(this) : wind ? clamp(this.t / (s.windup * this.wuMul), 0, 1) : 0;
     let c = s.color;
     if (this.state === 'stun') c = mix(c, 0x6a6a7a, 0.5);
     const flash = this.flash > 0;
@@ -1445,6 +1468,7 @@ export class Enemy {
     const f = this.face;
     if (this.risen && !this.boss) risenBack(g, this, x, y, r, k, time);
     if (this.boss) drawBoss(g, this, { x, y, r, k, time, outline });
+    else if (yule) drawYule(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else switch (this.type) {
       case 'grunt': {
         const a = this.state === 'windup' || this.state === 'strike' ? this.atk : f;
@@ -1678,7 +1702,7 @@ export class Enemy {
         g.px(x + Math.cos(a) * (r + 2), y - r - 3 + Math.sin(a) * 1.5, 0xffe46a);
       }
     }
-    if ((this.elite || this.type === 'brute') && this.hp < this.max && !this.boss) {
+    if ((this.elite || this.type === 'brute' || this.type === 'cookie' || this.type === 'sled') && this.hp < this.max && !this.boss) {
       const w = r * 2 + 2;
       g.rect(x - w / 2, y - r - 4, w, 1, 0x200a10);
       g.rect(x - w / 2, y - r - 4, w * (this.hp / this.max), 1, 0xff4a5a);

@@ -1,6 +1,7 @@
 // Worlds: each one has its own floor (floor/), enemy mix, bosses and music. The last boss in the list is the final one.
 import type { EType } from './enemies';
 import type { Track } from '../engine/audio';
+import { EVENT_WORLD } from './event';
 
 export interface BossDef {
   /** match time (s) at which it may appear; it waits for the one before it to fall */
@@ -29,6 +30,8 @@ export interface WorldDef {
   battle: Track;
   /** surviving the clock is not enough here: the final boss has to fall */
   toTheEnd?: boolean;
+  /** foes come at you this many more at a time than elsewhere, with elites close behind each other */
+  busy?: number;
   /** quiet seconds between a boss falling and the next one */
   rest?: number;
   /** when the ring of foes closes in */
@@ -142,7 +145,32 @@ export const WORLDS: WorldDef[] = [
   },
 ];
 
-export const worldById = (id: number) => WORLDS.find((w) => w.id === id) ?? WORLDS[0];
+/** open only during the Christmas event, and no step on the way to the last world */
+export const YULE: WorldDef = {
+  id: EVENT_WORLD,
+  name: '성탄 전야',
+  sub: '눈 덮인 장난감 마을의 밤',
+  hp: 4.2,
+  gold: 3,
+  bosses: [
+    { at: 150, type: 'bigbox', name: '열리지 않은 선물', color: '#ffb0a4', bar: '#ff6a5a', hp: 55000, music: 'boss8', dmg: 70 },
+    { at: 300, type: 'bigbell', name: '자정의 종', color: '#ffe0a0', bar: '#ffc83c', hp: 80000, music: 'boss9', dmg: 80 },
+    { at: 450, type: 'xtree', name: '성탄의 거목', color: '#b0ffc0', bar: '#4ad870', hp: 130000, music: 'boss10', dmg: 78 },
+  ],
+  battle: 'battle5',
+  busy: 2,
+  rest: 12,
+  swarms: [100, 250, 400],
+  pools: [
+    [['snow', 0, 9, 0], ['box', 0, 4, 0], ['cane', 20, 3, 0], ['cookie', 50, 1.6, 0], ['bulb', 80, 2, 0]],
+    [['snow', 0, 6, 0], ['box', 0, 4, 0], ['cane', 0, 2.5, 0], ['bell', 0, 3, 0], ['cookie', 0, 1.6, 0], ['bulb', 0, 2, 0], ['sled', 210, 2, 0]],
+    [['snow', 0, 5, 0], ['box', 0, 4, 0], ['cane', 0, 2.5, 0], ['bell', 0, 2.5, 0], ['cookie', 0, 2, 0], ['bulb', 0, 2.5, 0], ['sled', 0, 3, 0]],
+  ],
+  elites: (_t, n) => ([['snow', 'box', 'cookie'], ['cane', 'bell', 'box', 'cookie']] as EType[][])[n] ?? ['sled', 'cookie', 'bulb', 'bell', 'cane'],
+  swarm: [['snow', 'box'], ['snow', 'bell'], ['box', 'sled']],
+};
+
+export const worldById = (id: number) => (id === EVENT_WORLD ? YULE : WORLDS.find((w) => w.id === id) ?? WORLDS[0]);
 export const LAST_WORLD = WORLDS[WORLDS.length - 1].id;
 
 // ---------------- shared by the solo run and the co-op room ----------------
@@ -162,6 +190,6 @@ export function pickFoe(W: WorldDef, t: number, n: number): EType {
 }
 export const swarmOf = (W: WorldDef, n: number) => upTo(W.swarm, n);
 /** how many lesser foes may be about at once: in the last world they are fewer and meaner, so blows can still be read */
-export const crowdCap = (W: WorldDef, t: number, boss: EType | undefined) => (!W.toTheEnd ? 22 + t * 0.11 : boss ? 24 : 24 + t * 0.045);
+export const crowdCap = (W: WorldDef, t: number, boss: EType | undefined) => (W.busy ? (boss ? 22 : 26 + t * 0.06) : !W.toTheEnd ? 22 + t * 0.11 : boss ? 24 : 24 + t * 0.045);
 /** how much the stream of lesser foes thins out while a boss stands */
 export const thin = (W: WorldDef, boss: EType | undefined) => (!boss ? 1 : boss === 'origin' ? 0.16 : 0.35);

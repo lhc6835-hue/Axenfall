@@ -296,5 +296,5 @@ export function swordAt(def: SwordDef, lvl: number): SwordDef {
 /** damage multiplier of a level; awakening changes the weapon itself, not this */
 export const levelMul = (lvl: number) => 1 + Math.min(lvl, ENHANCE_MAX) * ENHANCE_BONUS;
 
-const COST: Record<Rarity, number> = { common: 9000, uncommon: 12000, rare: 16000, epic: 22000, legendary: 28000, mythic: 38000, transcendent: 50000, relic: 60000, admin: 0 };
+const COST: Record<Rarity, number> = { common: 9000, uncommon: 12000, rare: 16000, epic: 22000, legendary: 28000, mythic: 38000, transcendent: 50000, relic: 60000, limited: 0, admin: 0 };
 export const awakenCost = (r: Rarity) => COST[r];

@@ -1,0 +1,96 @@
+// The Christmas event: when it opens, what the candy is worth, and what clearing its world gives.
+import { AWAKEN_LV } from './awaken';
+import { ENHANCE_MAX } from './data';
+import { EVENT_ON, OPENS } from './event';
+import { persist, save } from './save';
+
+/** candy that opens the way to its world, once and for all */
+export const TICKET = 100;
+
+export { EVENT_ON, EVENT_WORLD, OPENS } from './event';
+
+// ---------------- the clock ----------------
+let skew = 0;
+/** the time by the game server, once it has been asked: a device's own clock may be wrong, or set wrong */
+export const now = () => Date.now() + skew;
+export const isOpen = () => EVENT_ON && now() >= OPENS;
+/** ms until it opens */
+export const untilOpen = () => Math.max(0, OPENS - now());
+
+export async function syncClock(url: string) {
+  if (!EVENT_ON) return;
+  try {
+    const t0 = Date.now(), r = await fetch(url, { cache: 'no-store' }), t1 = Date.now();
+    const t = Number((await r.json()).t);
+    // (a slow answer says little about seconds)
+    if (r.ok && Number.isFinite(t) && t1 - t0 < 4000) skew = t - (t0 + t1) / 2;
+  } catch {
+    /* the device's clock has to do */
+  }
+}
+if (import.meta.env?.DEV && typeof location !== 'undefined') {
+  // rehearsal: ?xmas=-10 starts ten seconds before it opens, ?xmas=5 five seconds after
+  const q = new URLSearchParams(location.search).get('xmas');
+  if (q !== null) skew = OPENS + Number(q) * 1000 - Date.now();
+}
+export const rehearsing = () => !!import.meta.env?.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('xmas');
+
+/** "3일 04:12:09" */
+export function clockText(ms: number) {
+  const s = Math.ceil(ms / 1000), d = Math.floor(s / 86400), p = (n: number) => String(n).padStart(2, '0');
+  return `${d ? d + '일 ' : ''}${p(Math.floor(s / 3600) % 24)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
+}
+
+// ---------------- candy ----------------
+/** how much candy a foe leaves behind: a few in a hundred of the ordinary ones, all elites and bosses */
+export function candyOf(elite: boolean, boss: boolean) {
+  if (boss) return 10;
+  if (elite) return 2;
+  return Math.random() < 0.045 ? 1 : 0;
+}
+
+export function openTicket() {
+  if (!isOpen() || save.xmas.open || save.xmas.candy < TICKET) return false;
+  save.xmas.candy -= TICKET;
+  save.xmas.open = true;
+  persist();
+  return true;
+}
+/** candy to spare, once the way is open */
+export const SWAP = { candy: 50, gold: 1500 };
+export function swapCandy() {
+  if (save.xmas.candy < SWAP.candy) return false;
+  save.xmas.candy -= SWAP.candy;
+  save.gold += SWAP.gold;
+  persist();
+  return true;
+}
+export const mayEnter = () => isOpen() && save.xmas.open;
+
+// ---------------- the reward ----------------
+export const PRIZE = { gun: 'g_xmas', sword: 's_xmas', job: 'j_xmas' } as const;
+export type PrizeCat = keyof typeof PRIZE;
+/** 0: not owned, 1: owned, 2: awakened (the job: advanced) */
+export function prizeStage(cat: PrizeCat): 0 | 1 | 2 {
+  if (cat === 'job') return !save.jobs.includes(PRIZE.job) ? 0 : save.adv[PRIZE.job]?.own ? 2 : 1;
+  const lv = (cat === 'gun' ? save.guns : save.swords)[PRIZE[cat]];
+  return lv === undefined ? 0 : lv >= AWAKEN_LV ? 2 : 1;
+}
+export interface Prize { cat?: PrizeCat; id?: string; /** the second one of its kind wakes it */ woke: boolean; gold: number }
+export const PRIZE_GOLD = 5000;
+
+/** a clear brings one of the three at random: first the thing itself, then its awakening; gold once all is had */
+export function claimPrize(): Prize {
+  save.xmas.wins++;
+  const left = (Object.keys(PRIZE) as PrizeCat[]).filter((c) => prizeStage(c) < 2);
+  if (!left.length) {
+    save.gold += PRIZE_GOLD;
+    return { woke: false, gold: PRIZE_GOLD };
+  }
+  const cat = left[Math.floor(Math.random() * left.length)], id = PRIZE[cat], woke = prizeStage(cat) === 1;
+  if (cat === 'job') {
+    if (woke) save.adv[id] = { own: 1, on: 1 };
+    else save.jobs.push(id);
+  } else (cat === 'gun' ? save.guns : save.swords)[id] = woke ? AWAKEN_LV : ENHANCE_MAX;
+  return { cat, id, woke, gold: 0 };
+}

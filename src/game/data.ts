@@ -1,6 +1,6 @@
 import type { Awaken } from './awaken';
 
-export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic' | 'transcendent' | 'relic' | 'admin';
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic' | 'transcendent' | 'relic' | 'limited' | 'admin';
 
 export const RARITY: Record<Rarity, { name: string; color: string; weight: number; stock: [number, number] }> = {
   common: { name: '일반', color: '#c9cbd6', weight: 51, stock: [2, 3] },
@@ -12,12 +12,14 @@ export const RARITY: Record<Rarity, { name: string; color: string; weight: numbe
   transcendent: { name: '초월', color: '#7af6ff', weight: 0.25, stock: [1, 1] },
   // never sold: only the kings of the last world leave these behind
   relic: { name: '유물', color: '#ffe9b0', weight: 0, stock: [1, 1] },
+  // the prizes of an event, won in its own world while it lasts
+  limited: { name: '한정', color: '#ff8f8f', weight: 0, stock: [1, 1] },
   // handed out by name only (GIFTS in net/cloud.ts)
   admin: { name: '어드민', color: '#ffffff', weight: 0, stock: [1, 1] },
 };
-export const RARITY_ORDER: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic', 'transcendent', 'relic', 'admin'];
+export const RARITY_ORDER: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic', 'transcendent', 'relic', 'limited', 'admin'];
 /** never on a shelf: relics are won, admin pieces are given */
-export const UNSOLD = (r: Rarity) => r === 'relic' || r === 'admin';
+export const UNSOLD = (r: Rarity) => r === 'relic' || r === 'limited' || r === 'admin';
 
 /** what weapons made for the last world bring to it */
 export interface Edge {

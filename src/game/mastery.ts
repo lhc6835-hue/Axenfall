@@ -23,5 +23,5 @@ export const masteryBonus = (lv: number) => ({ dmg: 0.02 * (lv - 1), cd: 0.02 * 
 export const masteryGain = (r: { time: number; won: boolean; world: number }, bosses: number) =>
   Math.round((Math.max(0, r.time - 10) + bosses * 100 + (r.won ? 250 : 0)) * (0.85 + 0.15 * r.world));
 
-const COST: Record<Rarity, number> = { common: 5000, uncommon: 8000, rare: 12000, epic: 18000, legendary: 26000, mythic: 36000, transcendent: 48000, relic: 0, admin: 0 };
+const COST: Record<Rarity, number> = { common: 5000, uncommon: 8000, rare: 12000, epic: 18000, legendary: 26000, mythic: 36000, transcendent: 48000, relic: 0, limited: 0, admin: 0 };
 export const advanceCost = (r: Rarity) => COST[r];

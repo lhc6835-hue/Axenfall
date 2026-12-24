@@ -36,6 +36,8 @@ export interface Save {
   auto: AutoUp;
   /** saved characters (builds.ts) */
   builds: Build[];
+  /** the Christmas event (xmas.ts): candy gathered, whether the way to its world is open, clears of it */
+  xmas: { candy: number; open: boolean; wins: number };
   /** the tutorial has been finished or skipped */
   tutorial: boolean;
   sound: boolean;
@@ -70,6 +72,7 @@ function fresh(): Save {
     world: 1,
     auto: { on: false, list: [], rest: 'ask' },
     builds: [],
+    xmas: { candy: 0, open: false, wins: 0 },
     tutorial: false,
     sound: true,
     music: true,
@@ -93,7 +96,7 @@ function load(): Save {
     if (raw) {
       const s = JSON.parse(raw) as Save;
       const f = fresh();
-      return { ...f, ...s, auto: { ...f.auto, ...s.auto }, eq: { ...f.eq, ...s.eq }, shop: { ...f.shop, ...s.shop }, best: { ...f.best, ...s.best } };
+      return { ...f, ...s, auto: { ...f.auto, ...s.auto }, eq: { ...f.eq, ...s.eq }, xmas: { ...f.xmas, ...s.xmas }, shop: { ...f.shop, ...s.shop }, best: { ...f.best, ...s.best } };
     }
   } catch {
     /* storage unavailable */
@@ -113,7 +116,7 @@ export function replaceProgress(p: Partial<Save>) {
   const f = fresh();
   const keep: Record<string, unknown> = {};
   for (const k of DEVICE_KEYS) keep[k] = save[k];
-  save = { ...f, ...p, auto: { ...(p.auto ?? save.auto) }, eq: { ...f.eq, ...p.eq }, shop: { ...f.shop, ...p.shop }, best: { ...f.best, ...p.best }, ...keep } as Save;
+  save = { ...f, ...p, auto: { ...(p.auto ?? save.auto) }, eq: { ...f.eq, ...p.eq }, xmas: { ...f.xmas, ...p.xmas }, shop: { ...f.shop, ...p.shop }, best: { ...f.best, ...p.best }, ...keep } as Save;
   persist();
 }
 

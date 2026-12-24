@@ -10,7 +10,7 @@ import { AWAKE, comboTimes, cutStep, hueOf, kingWind, poiseOf } from './kings';
 const GOLD = 0xf0b848, DEEP = 0x9a5c1c, PALE = 0xffe8a8;
 
 /** a fan of flat rays round (x, y): long and short in turn */
-function rays(g: Gfx, x: number, y: number, n: number, rot: number, R: number, long: number, short: number, half: number, ca: number, cb: number, look: Look) {
+export function rays(g: Gfx, x: number, y: number, n: number, rot: number, R: number, long: number, short: number, half: number, ca: number, cb: number, look: Look) {
   for (const odd of [1, 0])
     for (let i = odd; i < n; i += 2) {
       const a = rot + (i * TAU) / n, len = odd ? short : long, bx = x + Math.cos(a) * R, by = y + Math.sin(a) * R, h = odd ? half * 0.75 : half;
@@ -20,7 +20,7 @@ function rays(g: Gfx, x: number, y: number, n: number, rot: number, R: number, l
     }
 }
 /** a thin ring set with ticks */
-function halo(g: Gfx, x: number, y: number, R: number, rot: number, n: number, c: number, look: Look, a = 1) {
+export function halo(g: Gfx, x: number, y: number, R: number, rot: number, n: number, c: number, look: Look, a = 1) {
   const m = Math.ceil(R * TAU);
   for (let i = 0; i < m; i++) {
     const q = (i / m) * TAU;
@@ -32,7 +32,7 @@ function halo(g: Gfx, x: number, y: number, R: number, rot: number, n: number, c
   }
 }
 /** what is left of its stance, over its head */
-function stance(g: Gfx, e: Enemy, x: number, y: number, up: number) {
+export function stance(g: Gfx, e: Enemy, x: number, y: number, up: number) {
   if (e.scene()) return;
   const n = poiseOf(e.phase), w = n * 6 - 1, x0 = Math.round(x - w / 2), y0 = Math.round(y - up);
   for (let i = 0; i < n; i++) {

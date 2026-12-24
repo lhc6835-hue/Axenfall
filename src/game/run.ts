@@ -8,6 +8,9 @@ import type { Input } from '../engine/input';
 import { FX, PK } from './fx';
 import { Fuel, fuelOf } from './fire';
 import { Enemy, drawSaw, type EType } from './enemies';
+import { EVENT_WORLD, candyOf, isOpen } from './xmas';
+import { yuleShow } from './yule';
+import { drawCane } from './yuleArt';
 import { crowdCap, bossInfo, fallen, pickFoe, swarmOf, thin, worldById, type WorldDef } from './worlds';
 import { Finale } from './finale';
 import { BROKEN_T, OPENED } from './kings';
@@ -80,7 +83,7 @@ interface Drop {
   y: number;
   vx: number;
   vy: number;
-  kind: 'xp' | 'gold' | 'heal';
+  kind: 'xp' | 'gold' | 'heal' | 'candy';
   v: number;
   t: number;
   pull: boolean;
@@ -107,6 +110,8 @@ export interface RunResult {
   parries: number;
   perfects: number;
   world: number;
+  /** Christmas candy picked up */
+  candy: number;
 }
 
 export interface Hooks {
@@ -148,6 +153,7 @@ export class Run {
   clock = 0;
   kills = 0;
   gold = 0;
+  candy = 0;
   level = 1;
   xp = 0;
   xpNeed = 6;
@@ -311,11 +317,11 @@ export class Run {
     if (arm?.boss && e.boss) dmg *= arm.boss;
     if (arm?.drain && this.drainLeft > 0 && e.type !== 'dummy') this.drink(Math.min(this.drainLeft, dmg * arm.drain), e.x, e.y);
     // a broken stance is the time to hit a king
-    if (e.risen && e.boss && e.state === 'stun') dmg *= OPENED;
+    if (e.stanced && e.state === 'stun') dmg *= OPENED;
     let stunned = 0;
     // bosses shrug most of a stun off, and only fall for it now and then
     if (stun > 0 && e.z <= 0 && e.type !== 'dummy' && (!e.boss || this.clock > this.bossStunAt)) {
-      if (e.boss) this.bossStunAt = this.clock + (e.risen ? 9 : 5);
+      if (e.boss) this.bossStunAt = this.clock + (e.stanced ? 9 : 5);
       stunned = e.boss ? Math.min(0.9, stun * 0.35) : stun;
       e.stun = Math.max(e.stun, stunned);
       e.state = 'stun';
@@ -413,6 +419,10 @@ export class Run {
     sfx.kill(e.type, e.boss);
     this.player.job.onKill(e);
     if (e.boss) this.finale?.fell(e);
+    if (isOpen() && this.world.id !== EVENT_WORLD && !this.demo && !this.tutorial) {
+      const n = candyOf(e.elite, e.boss);
+      for (let i = 0; i < Math.min(n, 5); i++) this.drop(e.x, e.y, 'candy', n / Math.min(n, 5));
+    }
     if (this.coop) {
       // drops, shards and boss results are the room's business
       if (e.boss) {
@@ -498,7 +508,7 @@ export class Run {
     void hx; void hy;
     const dmg = s.dmg() * (perfect ? 3 : 1.6) * (e.boss ? PARRY_BOSS : 1);
     // a risen king keeps its feet until its stance is broken; a perfect parry counts twice
-    const king = e.risen && e.boss, holds = king && (e.poise -= (perfect ? 2 : 1) + (s.def.poise ?? 0)) > 0;
+    const king = e.stanced, holds = king && (e.poise -= (perfect ? 2 : 1) + (s.def.poise ?? 0)) > 0;
     if (this.coop) {
       // the room stuns and damages it; show it reel here straight away
       if (!holds) {
@@ -646,7 +656,7 @@ export class Run {
   }
   /** how many enemy bullets may be in the air at once */
   shotCap() {
-    return (this.boss ? 30 : 8 + Math.floor(this.time / 60)) + (this.world.toTheEnd ? 14 : 0);
+    return (this.boss ? 30 : 8 + Math.floor(this.time / 60)) + (this.world.toTheEnd ? 14 : this.world.busy ? 10 : 0);
   }
   /** enemies currently winding up or striking: limits the pile-on so every attack is readable */
   attackers() {
@@ -655,7 +665,7 @@ export class Run {
     return n;
   }
   attackCap() {
-    return 2 + Math.floor(this.time / 150) + (this.world.toTheEnd ? 2 : 0);
+    return 2 + Math.floor(this.time / 150) + (this.world.toTheEnd ? 2 : this.world.busy ?? 0);
   }
 
   enemyShot(x: number, y: number, vx: number, vy: number, dmg: number, r: number, c: number, kind?: Shot['kind'], force = false) {
@@ -1002,7 +1012,7 @@ export class Run {
       this.overT -= realDt;
       if (this.overT <= 0 && !this.resultSent) {
         this.resultSent = true;
-        this.hooks?.over({ won: this.won, time: this.time, kills: this.kills, level: this.level, gold: this.gold, parries: this.parries, perfects: this.perfects, world: this.world.id });
+        this.hooks?.over({ won: this.won, time: this.time, kills: this.kills, level: this.level, gold: this.gold, parries: this.parries, perfects: this.perfects, world: this.world.id, candy: this.candy });
       }
     }
   }
@@ -1018,6 +1028,7 @@ export class Run {
     const held = this.timeStop > 0;
     // the staging of the last world: while it holds the stage nobody moves and nobody is hurt
     this.finale?.update(dt);
+    if (this.world.id === EVENT_WORLD) for (const e of this.enemies) if (!e.dead) yuleShow(this, e);
     const still = this.finale?.holding() ?? false;
     if (this.finale?.scene()) p.inv = Math.max(p.inv, 0.3);
     if (still) this.input?.clearPresses();
@@ -1160,7 +1171,7 @@ export class Run {
     for (const d of this.drops) {
       d.t += dt;
       const dx = p.x - d.x, dy = p.y - d.y, dist = Math.hypot(dx, dy);
-      if (!d.pull && (dist < mag || (this.over && this.won))) d.pull = true;
+      if (!d.pull && (dist < mag || (d.kind === 'candy' && d.t > 0.7) || (this.over && this.won))) d.pull = true;
       if (d.pull && d.t > 0.25) {
         const sp = 140 + d.t * 120;
         d.vx += ((dx / dist) * sp - d.vx) * Math.min(1, dt * 10);
@@ -1179,6 +1190,11 @@ export class Run {
         } else if (d.kind === 'gold') {
           this.gold += Math.max(1, Math.round(d.v * this.mods.goldMul));
           sfx.coin();
+        } else if (d.kind === 'candy') {
+          this.candy += d.v;
+          this.fx.pop(p.x, p.y - 14, `사탕 +${d.v}`, '#ff9a9a', 1);
+          this.fx.sparks(p.x, p.y - 4, -Math.PI / 2, 1.2, 5, 90, 0xff5a5a, 0xffffff, 0.3);
+          sfx.cue('candy');
         } else {
           p.hp = Math.min(this.mods.maxHp, p.hp + d.v);
           this.fx.pop(p.x, p.y - 12, '+' + d.v, '#6aff9a', 1.2);
@@ -1313,7 +1329,7 @@ export class Run {
     const g = this.g;
     g.ox = Math.round(g.w / 2 - this.camX + this.shakeX + this.kickX);
     g.oy = Math.round(g.h / 2 - this.camY + this.shakeY + this.kickY);
-    g.clear(this.world.id === 4 ? 0x08070d : this.world.id === 3 ? 0x0c111c : this.world.id === 2 ? 0x120d0b : 0x14121f);
+    g.clear(this.world.id === EVENT_WORLD ? 0x1c2438 : this.world.id === 4 ? 0x08070d : this.world.id === 3 ? 0x0c111c : this.world.id === 2 ? 0x120d0b : 0x14121f);
     this.drawFloor();
     this.fx.drawBack(g);
     this.tutorial?.drawFloor(g, this.clock);
@@ -1331,7 +1347,7 @@ export class Run {
     for (const e of this.enemies) e.drawFloor(g, this.clock);
     const p = this.player;
     // draw back-to-front so overlaps read right; a risen king is so wide that everyone else stands on top of it
-    const depth = (e: Enemy) => (e.risen && e.boss && e.z < 12 ? -1e9 : e.y);
+    const depth = (e: Enemy) => (e.stanced && e.z < 12 ? -1e9 : e.y);
     const list = this.enemies.slice().sort((a, b) => depth(a) - depth(b));
     let drawnPlayer = false;
     for (const e of list) {
@@ -1502,7 +1518,7 @@ export class Run {
   private drawFloor() {
     const g = this.g;
     const hot = this.world.id === 2;
-    const ice = this.world.id === 3, gold = this.world.id === 4;
+    const ice = this.world.id === 3 || this.world.id === EVENT_WORLD, gold = this.world.id === 4;
     drawGround(g, this.world.id, this.clock, this.finale?.mood);
     if (this.demo) {
       // a soft spotlight under the showcase cube
@@ -1528,7 +1544,8 @@ export class Run {
         g.ellipse(d.x, d.y - bob, w, 2.2, 0xffc23a);
         g.px(d.x, d.y - bob - 1, 0xfff2b0);
         g.glow(d.x, d.y - bob, 6, 0xffc23a, 0.25);
-      } else {
+      } else if (d.kind === 'candy') drawCane(g, d.x, d.y - bob, 1, Math.sin(this.clock * 2 + d.x) * 0.25);
+      else {
         g.rect(d.x - 1, d.y - 3 - bob, 2, 6, 0xff5a7a);
         g.rect(d.x - 3, d.y - 1 - bob, 6, 2, 0xff5a7a);
         g.glow(d.x, d.y - bob, 9, 0xff5a7a, 0.4);
@@ -1569,7 +1586,8 @@ export class Run {
         // a motion streak behind, then the toothed disc
         const sp = Math.hypot(s.vx, s.vy) || 1;
         g.line(s.x - (s.vx / sp) * 7, s.y - (s.vy / sp) * 7, s.x, s.y, s.c, 0.5);
-        drawSaw(g, s.x, s.y, 4.4, s.boom ? s.boom.spin : this.clock * 24, s.friendly ? 0xffe46a : 0xd8dce4, s.c);
+        if (s.owner?.type === 'cane') drawCane(g, s.x, s.y, 0.95, s.boom ? s.boom.spin * 0.7 : this.clock * 16);
+        else drawSaw(g, s.x, s.y, 4.4, s.boom ? s.boom.spin : this.clock * 24, s.friendly ? 0xffe46a : 0xd8dce4, s.c);
         g.glow(s.x, s.y, 9, s.c, 0.25);
         continue;
       }

@@ -14,7 +14,7 @@ const asked = new Set<number>();
 const keyOf = (world: number, cx: number, cy: number) => ((cx + 32768) * 65536 + (cy + 32768)) * 8 + world;
 /** bare ground, shown for the moment before a square is ready */
 const bare = (c: number): Chunk => ({ px: new Uint32Array(S * S).fill(c >>> 0), vein: new Uint16Array(0), phase: new Float32Array(0), grain: [] });
-const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d) };
+const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x2c3650) };
 
 function keep(k: number, c: Chunk) {
   asked.delete(k);
@@ -260,7 +260,7 @@ function drawIce(g: Gfx, clock: number) {
 }
 
 /** snow in the air: three depths of flakes, and powder the wind drags over the floor */
-function drawSnow(g: Gfx, clock: number) {
+export function drawSnow(g: Gfx, clock: number) {
   const W = g.w + 60, H = g.h + 40;
   const gust = 0.5 + 0.5 * Math.sin(clock * 0.31) * Math.sin(clock * 0.17 + 1);
   for (let i = 0; i < 8; i++) {
@@ -282,6 +282,41 @@ function drawSnow(g: Gfx, clock: number) {
       g.blend(x, y + 1, 0xc4e2f2, 0.4);
     } else g.blend(x, y, z ? 0xc8e4f4 : 0x7fa8c4, z ? 0.6 : 0.42);
   }
+}
+
+// ---------------- the Christmas world: lamplight on snow ----------------
+const LAMPS = [0xff4a4a, 0xffd04a, 0x5ae07a, 0x5ab8ff, 0xff8ad8];
+function drawSquare(g: Gfx, clock: number) {
+  const { w, ox, oy, col, L } = g;
+  squares(g, 5, (c, bx, by, ax, ay, ex, ey) => {
+    // a fire burns somewhere behind each window
+    const at = 0.86 + 0.09 * Math.sin(clock * 2.3 + (bx - ox) * 0.004) + 0.05 * Math.sin(clock * 7.1 + (by - oy) * 0.01);
+    for (let y = ay; y < ey; y++) {
+      const src = (y - by) * S - bx, row = y * w;
+      for (let x = ax; x < ex; x++) {
+        const p = c.px[src + x], i = row + x, gl = p >>> 24;
+        col[i] = p & 0xffffff;
+        if (gl) {
+          const k = gl * at * 0.000019, i3 = i * 3;
+          L[i3] += (((p >> 16) & 255) + 14) * k * 1.7;
+          L[i3 + 1] += (((p >> 8) & 255) + 8) * k * 1.0;
+          L[i3 + 2] += (p & 255) * k * 0.34;
+        }
+      }
+    }
+  });
+  squares(g, 5, (c) => {
+    for (let q = 0; q < c.grain.length; q += 3) {
+      const n = c.grain[q + 2], x = c.grain[q], y = c.grain[q + 1], sx = x + ox, sy = y + oy;
+      if (sx < -6 || sy < -6 || sx > w + 6 || sy > g.h + 6) continue;
+      const on = (Math.floor(clock * 1.3) + n) % 4 !== 0, lamp = LAMPS[n % 5];
+      g.px(x, y, on ? 0xffffff : 0x40404c);
+      g.px(x + 1, y, on ? lamp : 0x30303a);
+      g.px(x, y + 1, on ? lamp : 0x30303a);
+      g.px(x + 1, y + 1, on ? lamp : 0x24242c);
+      if (on) g.glow(x + 1, y + 1, 7, lamp, 0.24);
+    }
+  });
 }
 
 // ---------------- world 4: an eclipse in black marble ----------------
@@ -356,10 +391,11 @@ function drawRise(g: Gfx, clock: number, mood: Mood = CALM) {
 
 export function drawGround(g: Gfx, world: number, clock: number, mood?: Mood) {
   if (world === 4) return drawThrone(g, clock, mood);
+  if (world === 5) return drawSquare(g, clock);
   (world === 2 ? drawForge : world === 3 ? drawIce : drawStone)(g, clock);
 }
 /** what floats in the air just above it */
 export function drawAir(g: Gfx, world: number, clock: number, mood?: Mood) {
   if (world === 4) return drawRise(g, clock, mood);
-  (world === 2 ? drawEmbers : world === 3 ? drawSnow : drawDust)(g, clock);
+  (world === 2 ? drawEmbers : world === 3 || world === 5 ? drawSnow : drawDust)(g, clock);
 }

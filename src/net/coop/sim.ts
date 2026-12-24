@@ -124,9 +124,9 @@ export class CoopSim {
       player: null as unknown as Seat,
       fx: NO_FX,
       attackers: () => this.enemies.filter((e) => !e.dead && !e.boss && (e.state === 'windup' || e.state === 'strike')).length,
-      attackCap: () => 3 + Math.floor(this.time / 150) + (this.world.toTheEnd ? 2 : 0) + this.team('attackers'),
+      attackCap: () => 3 + Math.floor(this.time / 150) + (this.world.toTheEnd ? 2 : this.world.busy ?? 0) + this.team('attackers'),
       hostileShots: () => this.shots.length,
-      shotCap: () => ((this.boss ? 34 : 11 + Math.floor(this.time / 60)) + (this.world.toTheEnd ? 14 : 0)) * this.team('shots'),
+      shotCap: () => ((this.boss ? 34 : 11 + Math.floor(this.time / 60)) + (this.world.toTheEnd ? 14 : this.world.busy ? 10 : 0)) * this.team('shots'),
       enemyShot(x, y, vx, vy, dmg, r, c, kind, force) {
         if (!force && sim.shots.length >= this.shotCap()) return;
         const sid = sim.sid++;
@@ -235,7 +235,7 @@ export class CoopSim {
       case 'parry': {
         const e = this.find(m.id);
         if (!e || e.untouchable()) break;
-        if (e.risen && e.boss) {
+        if (e.stanced) {
           // a risen king keeps its feet until its stance is broken
           e.poise -= (m.pf ? 2 : 1) + (m.x ? 1 : 0);
           if (e.poise <= 0) {
@@ -424,7 +424,7 @@ export class CoopSim {
     }
     this.eliteT -= dt;
     if (this.eliteT <= 0 && this.boss?.type !== 'origin') {
-      this.eliteT = W.toTheEnd ? rand(22, 30) : rand(40, 55);
+      this.eliteT = W.toTheEnd || W.busy ? rand(22, 30) : rand(40, 55);
       const types = W.elites(t, n);
       this.spawn(types[Math.floor(Math.random() * types.length)], true);
     }
@@ -571,7 +571,7 @@ export class CoopSim {
         Math.round(n.t * 1000), Math.round(n.atk * 1000), Math.round(n.face * 1000), Math.ceil(n.hp), Math.round(n.max),
         (n.elite ? 1 : 0) | (n.sawOut > 0 ? 2 : 0) | (n.phase << 2) | (Math.max(0, n.poise) << 4), Math.round(n.z), Math.round(n.spawnT * 100), n.jumps,
       ];
-      if (n.boss) row.push(n.pattern, Math.round(n.sub * 100), Math.round(n.tx), Math.round(n.ty), Math.round(n.guardCd * 100), ...n.marks.map((v) => Math.round(v)));
+      if (n.boss || n.type === 'box') row.push(n.pattern, Math.round(n.sub * 100), Math.round(n.tx), Math.round(n.ty), Math.round(n.guardCd * 100), ...n.marks.map((v) => Math.round(v)));
       e.push(row);
     }
     const p: PSnap[] = [];

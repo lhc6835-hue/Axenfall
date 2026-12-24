@@ -250,7 +250,7 @@ export class CoopDriver {
     fx.sparks(e.x, e.y, 0, Math.PI, 7, 90, c, 0xffffff, 0.22);
     fx.ring(e.x, e.y, e.r + 3, 1, 0.14, c, 1);
     // the risen kings have a show of their own for this (kings.ts)
-    if (e.risen && e.boss) return;
+    if (e.stanced) return;
     fx.ring(x, y, 2, e.r + 10, 0.18, 0xe0ffff, 2);
     fx.flare(x, y, 6, 0xe0ffff, 0.08);
     if (!e.boss) sfx.cue('foe_blink');
@@ -387,7 +387,7 @@ export class CoopDriver {
         run.fx.ring(cx, cy, 2, ev.pf ? 28 : 18, 0.25, ev.pf ? 0xffe46a : 0xffffff, 2);
         run.fx.sparks(cx, cy, a, 1, ev.pf ? 18 : 10, 220, 0xffd04a, 0xffffff, 0.3);
         run.fx.pop(cx, cy - 10, ev.pf ? 'PERFECT!' : 'PARRY!', ev.pf ? '#ffe46a' : '#ffffff', ev.pf ? 1.3 : 1, true);
-        if (!(e.risen && e.boss)) {
+        if (!e.stanced) {
           e.state = 'stun';
           e.t = 0;
         }

@@ -15,7 +15,7 @@ const FILES = [
 /** more than this at once is noise, not sound */
 const VOICES = 22;
 
-export type Track = 'lobby' | 'battle' | 'boss1' | 'boss2' | 'battle2' | 'boss3' | 'boss4' | 'battle3' | 'boss5' | 'boss6' | 'battle4' | 'boss7';
+export type Track = 'lobby' | 'lobby_xmas' | 'battle5' | 'boss8' | 'boss9' | 'boss10' | 'battle' | 'boss1' | 'boss2' | 'battle2' | 'boss3' | 'boss4' | 'battle3' | 'boss5' | 'boss6' | 'battle4' | 'boss7';
 
 interface PlayOpts {
   vol?: number;
@@ -306,7 +306,7 @@ class Sfx {
     this.duckMusic(0.75, 2.4);
   }
   runStart(world: number) {
-    this.cue(world === 4 ? 'start_4' : world === 3 ? 'start_3' : world === 2 ? 'start_2' : 'start_1');
+    this.cue(world === 5 ? 'start_5' : world === 4 ? 'start_4' : world === 3 ? 'start_3' : world === 2 ? 'start_2' : 'start_1');
   }
   ui() {
     this.cue('ui_tap');

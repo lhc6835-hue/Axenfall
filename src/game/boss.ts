@@ -6,6 +6,7 @@ import { TAU, clamp, mix } from '../engine/math';
 import type { Enemy } from './enemies';
 import { eD, eId, noise, plate } from './floor/common';
 import { RISEN } from './kingsArt';
+import { bigbell, bigbox, xtree } from './yuleArt';
 
 // ---------------- shapes shared with the lesser foes ----------------
 export function ngonRing(g: Gfx, x: number, y: number, r: number, n: number, rot: number, c: number, a = 1) {
@@ -139,7 +140,7 @@ export interface Pose {
 
 export function drawBoss(g: Gfx, e: Enemy, p: Pose) {
   wear();
-  const body = (e.risen && RISEN[e.type]) || BODY[e.type]!;
+  const body = (e.risen && RISEN[e.type]) || BODY[e.type] || YULE_BODY[e.type]!;
   const look: Look = { flash: e.flash > 0, stun: e.state === 'stun', outline: p.outline };
   body(g, e, p, look, clamp(1 - e.hp / e.max, 0, 1));
 }
@@ -360,3 +361,8 @@ const crown: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
 };
 
 const BODY: Partial<Record<Enemy['type'], Body>> = { warden, overlord, golem, duelist, crystal, crown };
+const YULE_BODY: Partial<Record<Enemy['type'], Body>> = {
+  get bigbox() { return bigbox; },
+  get bigbell() { return bigbell; },
+  get xtree() { return xtree; },
+};

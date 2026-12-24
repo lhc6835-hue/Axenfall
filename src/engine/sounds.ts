@@ -524,6 +524,51 @@ export const CUES = rows({
   start_1: ['start_1', 1, 'big', 0.8, 300, 1, 0],
   start_2: ['start_2', 1, 'big', 0.8, 300, 1, 0],
   start_3: ['start_3', 1, 'big', 0.8, 300, 1, 0],
+// ---- the Christmas event
+  candy: ['candy', 1, 'ui', 0.6, 40, 3, 0.06],
+  start_5: ['start_5', 1, 'big', 0.85, 300, 1, 0],
+  xmas_open: ['xmas_open', 1, 'ui', 0.8, 200, 1, 0],
+  xmas_tick: ['xmas_tick', 1, 'ui', 0.8, 200, 1, 0],
+  foe_snow: ['foe_snow', 1, 'foe', 0.55, 80, 2, 0.06],
+  foe_sled: ['foe_sled', 1, 'foe', 0.55, 80, 2, 0.06],
+  foe_cookie: ['foe_cookie', 1, 'foe', 0.55, 80, 2, 0.06],
+  foe_cane: ['foe_cane', 1, 'foe', 0.55, 80, 2, 0.06],
+  foe_bell: ['foe_bell', 1, 'foe', 0.55, 80, 2, 0.06],
+  foe_bulb: ['foe_bulb', 1, 'foe', 0.55, 80, 2, 0.06],
+  foe_hop: ['foe_hop', 1, 'foe', 0.55, 80, 2, 0.06],
+  foe_box: ['foe_box', 1, 'foe', 0.55, 80, 2, 0.06],
+  in_bigbox: ['in_bigbox', 1, 'big', 0.95, 500, 1, 0],
+  warn_bigbox: ['warn_bigbox', 1, 'big', 0.8, 220, 1, 0.02],
+  dash_bigbox: ['dash_bigbox', 1, 'big', 0.8, 80, 2, 0.03],
+  slam_bigbox: ['slam_bigbox', 1, 'big', 0.8, 80, 2, 0.03],
+  shot_bigbox: ['shot_bigbox', 1, 'foe', 0.6, 70, 3, 0.04],
+  wake_bigbox: ['wake_bigbox', 1, 'big', 0.95, 500, 1, 0],
+  in_bigbell: ['in_bigbell', 1, 'big', 0.95, 500, 1, 0],
+  warn_bigbell: ['warn_bigbell', 1, 'big', 0.8, 220, 1, 0.02],
+  slam_bigbell: ['slam_bigbell', 1, 'big', 0.8, 80, 2, 0.03],
+  cut_bigbell: ['cut_bigbell', 1, 'foe', 0.75, 60, 2, 0.04],
+  shot_bigbell: ['shot_bigbell', 1, 'foe', 0.6, 70, 3, 0.04],
+  wake_bigbell: ['wake_bigbell', 1, 'big', 0.95, 500, 1, 0],
+  in_xtree: ['in_xtree', 1, 'big', 0.95, 500, 1, 0],
+  warn_xtree: ['warn_xtree', 1, 'big', 0.8, 220, 1, 0.02],
+  slam_xtree: ['slam_xtree', 1, 'big', 0.8, 80, 2, 0.03],
+  cut_xtree: ['cut_xtree', 1, 'foe', 0.75, 60, 2, 0.04],
+  shot_xtree: ['shot_xtree', 1, 'foe', 0.6, 70, 3, 0.04],
+  wake_xtree: ['wake_xtree', 1, 'big', 0.95, 500, 1, 0],
+  shot_gift: ['shot_gift', 1, 'gun', 0.75, 50, 3, 0.04],
+  boom_gift: ['boom_gift', 3, 'boom', 0.7, 45, 3, 0.05],
+  sw_carolblade: ['sw_carol', 3, 'sword', 0.85, 30, 3, 0.0],
+  carol_toll: ['carol_toll', 1, 'boom', 0.75, 80, 2, 0.02],
+  aw_sleigh: ['aw_sleigh', 1, 'boom', 0.75, 80, 2, 0.02],
+  aw_hour: ['aw_hour', 1, 'boom', 0.75, 80, 2, 0.02],
+  aw_midnight: ['aw_midnight', 1, 'boom', 0.75, 80, 2, 0.02],
+  j_xmas_sack: ['j_xmas_sack', 1, 'self', 0.85, 80, 2, 0.02],
+  j_xmas_ride: ['j_xmas_ride', 1, 'self', 0.85, 80, 2, 0.02],
+  j_xmas_bonus: ['j_xmas_bonus', 1, 'self', 0.85, 80, 2, 0.02],
+  j_eve_grow: ['j_eve_grow', 1, 'self', 0.85, 80, 2, 0.02],
+  j_eve_star: ['j_eve_star', 1, 'self', 0.85, 80, 2, 0.02],
+  j_eve_hush: ['j_eve_hush', 1, 'self', 0.85, 80, 2, 0.02],
+  j_eve_toll: ['j_eve_toll', 1, 'self', 0.85, 80, 2, 0.02],
   start_4: ['start_4', 1, 'big', 0.85, 300, 1, 0],
 });
 export type Cue = keyof typeof CUES;
@@ -539,7 +584,7 @@ const GUN_LOOKS: Record<string, Cue> = {
   derringer: 'gun_derringer', lever: 'gun_lever', rifle: 'gun_rifle', laser: 'gun_laser', dbarrel: 'gun_dbarrel', cannon: 'gun_cannon', musket: 'gun_musket',
   launcher: 'shot_launcher', mpistol: 'shot_mpistol', flare: 'shot_flare', nailgun: 'shot_nail', crossbow: 'shot_crossbow', harpoon: 'shot_harpoon',
   blunder: 'shot_blunder', tesla: 'shot_tesla', drum: 'shot_drum', dragon: 'shot_dragon', nova: 'shot_nova', void: 'shot_void',
-  slayer: 'shot_slayer', leech: 'shot_leech', meteor: 'shot_meteor', lord: 'shot_lord', dusk: 'shot_dusk', rime: 'shot_rime', origin: 'shot_origin_gun', hyeon: 'shot_hyeon',
+  slayer: 'shot_slayer', leech: 'shot_leech', meteor: 'shot_meteor', lord: 'shot_lord', dusk: 'shot_dusk', rime: 'shot_rime', origin: 'shot_origin_gun', hyeon: 'shot_hyeon', gift: 'shot_gift',
 };
 export const gunCue = (look: string): Cue => GUN_LOOKS[look] ?? 'gun_pistol';
 
@@ -557,7 +602,7 @@ const CUTS: Record<string, Cue> = {
   greatsword: 'cut_heavy', halberd: 'cut_heavy', hammer: 'cut_blunt', axe: 'cut_chop', cleaver: 'cut_chop',
   rapier: 'cut_stab', katar: 'cut_stab', spear: 'cut_stab', chainsword: 'cut_saw', whip: 'cut_whip',
   flamberge: 'cut_burn', plasma: 'cut_burn', voidblade: 'cut_void', starblade: 'cut_star',
-  mace: 'cut_blunt', fang: 'cut_stab', thunder: 'cut_light', lordblade: 'cut_heavy', duskblade: 'cut_long', rimespear: 'cut_stab', originblade: 'cut_star',
+  mace: 'cut_blunt', fang: 'cut_stab', thunder: 'cut_light', lordblade: 'cut_heavy', duskblade: 'cut_long', rimespear: 'cut_stab', originblade: 'cut_star', carolblade: 'cut_star',
 };
 export const cutCue = (look: string): Cue => CUTS[look] ?? 'cut_long';
 
@@ -566,6 +611,7 @@ const STUFF: Record<string, Stuff> = {
   shield: 'iron', lancer: 'iron', sniper: 'iron', sawyer: 'iron', warden: 'iron', overlord: 'iron', duelist: 'iron',
   brute: 'rock', mortar: 'rock', golem: 'rock', splitter: 'gel', shard: 'gel', caster: 'arc', orbiter: 'arc',
   blinker: 'ice', prism: 'ice', frost: 'ice', crystal: 'ice', crown: 'ice', origin: 'rock',
+  snow: 'ice', cookie: 'rock', bell: 'iron', sled: 'iron', bulb: 'ice', bigbox: 'rock', bigbell: 'iron', xtree: 'rock',
 };
 const BODY: Record<Stuff, Cue> = { cube: 'body_cube', iron: 'body_iron', rock: 'body_cube', ice: 'body_ice', gel: 'body_gel', arc: 'body_cube' };
 const DIE: Record<Stuff, Cue> = { cube: 'die_cube', iron: 'die_iron', rock: 'die_rock', ice: 'die_ice', gel: 'die_gel', arc: 'die_arc' };
