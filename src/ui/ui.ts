@@ -418,6 +418,7 @@ export class UI {
       </button>
       <button class="chline" data-a="chars">${ic('chars')}<span>${worn ? escapeHtml(worn.name) : '내 캐릭터'}</span><em>${save.builds.length ? '바꾸기' : '저장'}</em></button>
       <button class="chline frline" data-a="friends"></button>
+      <button data-a="realms"></button>
       </div>
       ${EVENT_ON ? `<div class="xlights" aria-hidden="true">${garland()}</div>` : ''}
       <div class="topbar"><span class="acct-slot"></span>${this.goldChip()}</div>
@@ -451,6 +452,7 @@ export class UI {
     w.querySelector<HTMLElement>('[data-a=coop]')!.onclick = () => { sfx.cue('ui_open'); this.coopMenu(); };
     w.querySelector<HTMLElement>('[data-a=rank]')!.onclick = () => { sfx.cue('ui_open'); this.ranking(); };
     this.stageRow(w.querySelector<HTMLElement>('.worlds')!);
+    this.realmLine(w.querySelector<HTMLElement>('[data-a=realms]')!);
     w.querySelector<HTMLElement>('[data-a=shop]')!.onclick = () => { sfx.cue('ui_open'); this.shop(); };
     w.querySelector<HTMLElement>('[data-a=tree]')!.onclick = () => { sfx.cue('ui_open'); this.skillTree(); };
     w.querySelector<HTMLElement>('[data-a=loadout]')!.onclick = () => { sfx.cue('ui_open'); this.loadout(); };
@@ -480,12 +482,16 @@ export class UI {
   private picked() {
     return save.world === EVENT_WORLD ? (mayEnter() ? 0 : 1) : stageOpen(save, save.world) ? save.world : 1;
   }
-  /** the deck's row: the planet of the world that is picked, and its four stages */
+  /** the world whose lobby this is */
+  private realm() {
+    return realmOf(this.picked() || this.lastStage);
+  }
+  private lastStage = 1;
+  /** the deck's row: the four stages of the world the player is in */
   private stageRow(box: HTMLElement) {
-    const at = this.picked(), realm = realmOf(at || 1), news = REALMS.some((r) => r.after && isBuilt(r.stages[0].id) && realmOpen(save, r) && !r.stages.some((s) => hasBeaten(save, s.id)));
-    box.innerHTML = `<button class="realm-btn r-${realm.key}" data-a="realms" aria-label="월드 선택"><span class="rp"></span><span class="rt"><b>${realm.name}</b><small>월드 선택 ${ic('right')}</small></span>${news ? '<em>NEW</em>' : ''}</button>${stageCards(realm, at)}`;
-    box.querySelector('.rp')!.appendChild(miniPlanet(realm.key, 34));
-    box.querySelector<HTMLElement>('[data-a=realms]')!.onclick = () => { sfx.cue('ui_open'); this.realms(); };
+    const at = this.picked();
+    if (at) this.lastStage = at;
+    box.innerHTML = stageCards(this.realm(), at);
     onStage(box, (id) => {
       if (id === at) return;
       sfx.cue('ui_world');
@@ -494,50 +500,77 @@ export class UI {
       this.eventCard();
     });
   }
+  /** the planet this lobby stands on; a click leaves it for the others */
+  private realmLine(b: HTMLElement) {
+    const r = this.realm(), news = REALMS.some((x) => x !== r && x.after && isBuilt(x.stages[0].id) && realmOpen(save, x) && !x.stages.some((s) => hasBeaten(save, s.id)));
+    b.className = `realm-btn r-${r.key}`;
+    b.innerHTML = `<span class="rp"></span><span class="rt"><b>${r.name}</b><small>월드 선택 ${ic('right')}</small></span>${news ? '<em>NEW</em>' : ''}`;
+    b.querySelector('.rp')!.appendChild(miniPlanet(r.key, 34));
+    b.onclick = () => { sfx.cue('ui_open'); this.realms(); };
+  }
+  /** land on a world: its lobby, at the stage played there last or the furthest one open */
+  private enter(r: Realm, stage = 0) {
+    if (!stage && !r.stages.some((s) => s.id === this.picked())) stage = [...r.stages].reverse().find((s) => stageOpen(save, s.id))?.id ?? 0;
+    if (stage && stage !== this.picked()) this.app.pickWorld(stage);
+    this.lobby();
+  }
 
-  /** the way between the worlds: a planet at a time, or all of them in one list */
-  realms(start: Realm = realmOf(this.picked() || 1)) {
+  /** the worlds from outside: one planet at a time, or all of them in one list */
+  realms(start: Realm = this.realm()) {
     document.querySelector('.modal.realms')?.remove();
     const m = el('div', 'modal realms');
-    let i = REALMS.indexOf(start);
+    let i = REALMS.indexOf(start), landing = false;
     m.innerHTML = `<canvas class="sky"></canvas>
       <div class="rtop"><button class="btn back xbtn" data-a="close">${ic('left')}로비</button><h2>월드 선택</h2><button class="btn small" data-a="all">${ic('list')}전체 보기</button></div>
       <button class="rgo prev" data-a="prev" aria-label="이전 월드">${ic('left')}</button><button class="rgo next" data-a="next" aria-label="다음 월드">${ic('right')}</button>
-      <div class="rbot"><div class="rname"></div><div class="worlds"></div><button class="btn primary" data-a="go">출격</button></div>`;
+      <div class="rbot"><div class="rname"></div><button class="btn primary" data-a="go"></button></div>`;
     root().appendChild(m);
     const view = mountPlanets(m.querySelector('canvas')!, i, (n) => !realmOpen(save, REALMS[n]));
+    const go = m.querySelector<HTMLButtonElement>('[data-a=go]')!;
     const paint = () => {
-      const r = REALMS[i], at = this.picked(), open = realmOpen(save, r), n = r.stages.filter((s) => hasBeaten(save, s.id)).length;
+      const r = REALMS[i], at = this.picked(), open = realmOpen(save, r), built = isBuilt(r.stages[0].id), n = r.stages.filter((s) => hasBeaten(save, s.id)).length;
       m.className = `modal realms r-${r.key}`;
-      m.querySelector('.rname')!.innerHTML = `<h3>${open ? '' : ic('lock')}${r.name}</h3><p>${open ? r.sub : `${stageLabel(r.after!)} · ${stageName(r.after!)} 클리어 시 열린다`}</p><span class="rdots">${REALMS.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</span><small>${n} / ${r.stages.length} 클리어</small>`;
-      m.querySelector('.worlds')!.innerHTML = stageCards(r, at);
-      m.querySelector<HTMLButtonElement>('[data-a=go]')!.disabled = !r.stages.some((s) => s.id === at);
-      onStage(m.querySelector<HTMLElement>('.worlds')!, (id) => {
-        if (id === this.picked()) return;
-        sfx.cue('ui_world');
-        this.app.pickWorld(id);
-        paint();
-      });
+      m.querySelector('.rname')!.innerHTML = `<h3>${open ? '' : ic('lock')}${r.name}</h3><p>${open ? r.sub : `${stageLabel(r.after!)} · ${stageName(r.after!)} 클리어 시 열린다`}</p><span class="rdots">${REALMS.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</span><small>스테이지 ${n} / ${r.stages.length} 클리어</small>`;
+      go.disabled = !open || !built;
+      go.textContent = !built ? '준비 중' : open ? '입장' : '잠김';
       view.pins(r.stages.map((s, k) => ({ ...spotOf(k), color: PIN[r.key][k], state: s.id === at ? 'on' : hasBeaten(save, s.id) ? 'done' : stageOpen(save, s.id) ? 'open' : 'shut' })), r.stages.findIndex((s) => s.id === at));
     };
     const step = (way: number) => {
+      if (landing) return;
       sfx.cue('ui_tab');
       i = (i + way + REALMS.length) % REALMS.length;
       view.go(i, way);
       paint();
     };
+    // down to the ground: the planet fills the screen, then the lobby stands there
+    const land = (stage = 0) => {
+      if (landing) return;
+      landing = true;
+      sfx.cue('ui_go');
+      m.classList.add('landing');
+      window.setTimeout(() => { if (m.isConnected) this.enter(REALMS[i], stage); }, 520);
+    };
     const on = (a: string, f: () => void) => { m.querySelector<HTMLElement>(`[data-a=${a}]`)!.onclick = f; };
     on('close', () => { sfx.cue('ui_close'); this.lobby(); });
     on('prev', () => step(-1));
     on('next', () => step(1));
-    on('go', () => { sfx.cue('ui_go'); this.lobby(); this.app.startRun(); });
-    on('all', () => { sfx.cue('ui_open'); this.allStages((r) => { if (r === REALMS[i]) return paint(); const to = REALMS.indexOf(r), way = to > i ? 1 : -1; i = to; view.go(i, way); paint(); }); });
+    on('go', () => land());
+    on('all', () => {
+      sfx.cue('ui_open');
+      this.allStages((r, stage) => {
+        const to = REALMS.indexOf(r), way = to > i ? 1 : -1;
+        if (to !== i) view.go((i = to), way);
+        paint();
+        if (stage) land(stage);
+      });
+    });
     // arrow keys, and a swipe over the sky
     const key = (e: KeyboardEvent) => {
       if (!m.isConnected) return removeEventListener('keydown', key);
       if (document.querySelector('.modal.all-stages')) return;
       if (e.code === 'ArrowLeft') step(-1);
       if (e.code === 'ArrowRight') step(1);
+      if (e.code === 'Enter' && !go.disabled && document.activeElement !== go) land();
     };
     addEventListener('keydown', key);
     let from: number | null = null;
@@ -550,8 +583,8 @@ export class UI {
     paint();
   }
 
-  /** every world with every stage, on one page */
-  private allStages(show: (r: Realm) => void) {
+  /** every world with every stage, on one page: a world's name shows its planet, a stage goes straight there */
+  private allStages(show: (r: Realm, stage: number) => void) {
     const m = el('div', 'modal all-stages');
     m.innerHTML = `<div class="box wide">${head('모든 월드', 'close')}<div class="rlist"></div></div>`;
     const list = m.querySelector('.rlist')!, at = this.picked();
@@ -559,8 +592,8 @@ export class UI {
       const open = realmOpen(save, r), row = el('section', `rrow r-${r.key}`);
       row.innerHTML = `<button class="rhead"><span class="rp"></span><span><b>${r.name}</b><small>${open ? r.sub : `${stageLabel(r.after!)} 클리어 시 열린다`}</small></span><em>${r.stages.filter((s) => hasBeaten(save, s.id)).length} / ${r.stages.length}</em></button><div class="worlds">${stageCards(r, at)}</div>`;
       row.querySelector('.rp')!.appendChild(miniPlanet(r.key, 40, open ? 0 : 0.7));
-      row.querySelector<HTMLElement>('.rhead')!.onclick = () => { sfx.cue('ui_tab'); m.remove(); show(r); };
-      onStage(row, (id) => { sfx.cue('ui_world'); this.app.pickWorld(id); m.remove(); show(r); });
+      row.querySelector<HTMLElement>('.rhead')!.onclick = () => { sfx.cue('ui_tab'); m.remove(); show(r, 0); };
+      onStage(row, (id) => { m.remove(); show(r, id); });
       list.appendChild(row);
     }
     m.querySelector<HTMLElement>('[data-a=close]')!.onclick = () => { sfx.cue('ui_close'); m.remove(); };
