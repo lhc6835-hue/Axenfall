@@ -5,6 +5,7 @@ import { GUNS, JOBS, jobById, type JobDef, SKINS, SWORDS, RARITY, RARITY_ORDER, 
 import { LAST_WORLD } from './worlds';
 import type { AutoUp } from './auto';
 import type { Build } from './builds';
+import { TREE, levelIn, lockOf, treeCost, treeSpent, type Grown } from './tree';
 
 export type ShopCat = 'sword' | 'gun' | 'skin' | 'job';
 export interface Slot {
@@ -40,6 +41,8 @@ export interface Save {
   xmas: { candy: number; open: boolean; wins: number; /** the difficulty last chosen (event.ts) */ tier: number };
   /** gold given to this account by hand that has already arrived (net/cloud.ts) */
   purses?: string[];
+  /** the skill tree: skill id -> level (tree.ts) */
+  tree: Grown;
   /** the tutorial has been finished or skipped */
   tutorial: boolean;
   sound: boolean;
@@ -75,6 +78,7 @@ function fresh(): Save {
     auto: { on: false, list: [], rest: 'ask' },
     builds: [],
     xmas: { candy: 0, open: false, wins: 0, tier: 1 },
+    tree: {},
     tutorial: false,
     sound: true,
     music: true,
@@ -276,6 +280,27 @@ export function awaken(cat: 'gun' | 'sword', id: string): 'ok' | 'gold' | 'no' {
   book[id] = AWAKEN_LV;
   persist();
   return 'ok';
+}
+
+// ---------------- the skill tree ----------------
+export function growSkill(id: string): 'ok' | 'gold' | 'no' {
+  const n = TREE.find((o) => o.id === id), lv = n ? levelIn(save.tree, n) : 0;
+  if (!n || lv >= n.max || lockOf(save.tree, n)) return 'no';
+  if (save.gold < treeCost(n, lv)) return 'gold';
+  save.gold -= treeCost(n, lv);
+  save.tree = { ...save.tree, [id]: lv + 1 };
+  persist();
+  return 'ok';
+}
+/** something in the tree can be had with the gold in hand */
+export const treeReady = () => TREE.some((n) => levelIn(save.tree, n) < n.max && !lockOf(save.tree, n) && save.gold >= treeCost(n, levelIn(save.tree, n)));
+/** unlearn everything: every coin comes back */
+export function regrow() {
+  const back = treeSpent(save.tree);
+  save.gold += back;
+  save.tree = {};
+  persist();
+  return back;
 }
 
 // ---------------- job mastery ----------------

@@ -21,6 +21,7 @@ import type { CoopDriver } from './coop';
 import { SEAT_COLORS } from '../net/coop/protocol';
 import { JobCtl } from './jobs';
 import { Player } from './player';
+import { growInto, type Grown } from './tree';
 import { UPGRADES, baseMods, gunLook, type GunDef, type JobDef, type Mods, type SkinDef, type SwordDef, type Upgrade } from './data';
 import type { SwordCtl } from './weapons';
 
@@ -100,6 +101,8 @@ export interface Loadout {
   /** mastery level of that job */
   jobLv?: number;
   world?: number;
+  /** the skill tree (tree.ts) */
+  tree?: Grown;
 }
 
 export interface RunResult {
@@ -216,6 +219,7 @@ export class Run {
     this.swarms = this.world.swarms.slice();
     if (this.world.toTheEnd && !demo) this.finale = new Finale(this);
     if (load.job) JobCtl.mods(load.job, this.mods, load.jobLv);
+    if (load.tree && !demo) growInto(load.tree, this.mods);
     this.player = new Player(this, load.gun, load.gunLvl, load.sword, load.swordLvl, load.skin, load.job);
     if (demo) this.setupDemo();
   }
@@ -563,7 +567,7 @@ export class Run {
 
   afterParry(perfect: boolean, x: number, y: number) {
     const p = this.player;
-    const mend = p.sword.def.mend;
+    const mend = (p.sword.def.mend ?? 0) + (perfect ? this.mods.balm : 0);
     // a storm of parries mends once, not a dozen times over
     if (mend && !p.dead && p.hp < this.mods.maxHp && this.clock > this.mendAt) {
       this.mendAt = this.clock + 0.6;
@@ -794,7 +798,7 @@ export class Run {
     const p = this.player;
     if (this.demo || p.inv > 0 || p.dead || this.over) return;
     this.hitsTaken++;
-    dmg = p.job.onHurt(dmg);
+    dmg = p.job.onHurt(dmg * (1 - this.mods.armor));
     if (dmg <= 0) return;
     // nobody dies in the tutorial
     if (this.tutorial) dmg = Math.min(dmg, Math.max(0, p.hp - 1));
@@ -809,6 +813,18 @@ export class Run {
     sfx.hurt();
     this.fx.pop(p.x, p.y - 12, '-' + Math.round(dmg), '#ff5a6a', 1.3);
     this.fx.sparks(p.x, p.y, fromAng + Math.PI, 1, 8, 150, 0xff5a6a, 0xffffff, 0.25);
+    if (p.hp <= 0 && this.mods.grit > 0) {
+      this.mods.grit--;
+      p.hp = Math.round(this.mods.maxHp * 0.3);
+      p.inv = 1.8;
+      this.slowmo(0.5, 0.3);
+      this.flash(0.4, 0xffe0a0);
+      this.fx.ring(p.x, p.y, 6, 54, 0.45, 0xffd86a, 3);
+      this.fx.sparks(p.x, p.y, -Math.PI / 2, Math.PI, 26, 210, 0xffb03a, 0xffffff, 0.45);
+      this.fx.light(p.x, p.y, 110, 0xffc85a, 1.4, 0.4);
+      this.fx.pop(p.x, p.y - 22, '불굴!', '#ffd86a', 1.6);
+      sfx.heal();
+    }
     if (p.hp <= 0) {
       p.hp = 0;
       p.dead = true;
@@ -1222,6 +1238,10 @@ export class Run {
       this.camY = 13;
     }
 
+    if (this.mods.head > 0 && this.clock > 1.4) {
+      this.mods.head--;
+      this.pending++;
+    }
     if (this.pending > 0 && !this.choosing && !this.over && !this.demo && !this.finale?.scene()) {
       this.choosing = true;
       sfx.levelUp();

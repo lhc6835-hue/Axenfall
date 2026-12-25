@@ -93,6 +93,7 @@ function loadout(): Loadout {
     job: previewOv?.job ?? myJob(save.eq.job),
     jobLv: masteryLv(save.eq.job),
     world: playCode(unlockedWorld(save.world)),
+    tree: save.tree,
   };
 }
 
@@ -366,7 +367,7 @@ function beginRun(tutorial = false, coop: CoopLink | null = null) {
   ui.clear();
   input.clearPresses();
   // the tutorial always takes place in the first world; co-op in the room's world
-  const load = tutorial ? { ...loadout(), world: 1 } : coop ? { ...loadout(), world: coop.world } : loadout();
+  const load = tutorial ? { ...loadout(), world: 1, tree: undefined } : coop ? { ...loadout(), world: coop.world } : loadout();
   run = new Run(g, load, input, {
     levelUp(choices) {
       const lesson = !!run.tutorial;

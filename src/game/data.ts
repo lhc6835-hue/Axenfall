@@ -677,12 +677,18 @@ export interface Mods {
   goldMul: number;
   skillCd: number;
   skillDmg: number;
+  /** the skill tree's own (tree.ts): share of a blow turned away, falls survived, health per perfect parry, upgrades to start with */
+  armor: number;
+  grit: number;
+  balm: number;
+  head: number;
 }
 
 export const baseMods = (): Mods => ({
   gunDmg: 1, fireRate: 1, reloadSpd: 1, mag: 1, pierce: 0, crit: 0, extra: 0, ricochet: 0,
   swordDmg: 1, reach: 1, swordCd: 1, parryWin: 0, parryWave: 0, parryReload: 0,
   speed: 1, maxHp: 100, regen: 0, magnet: 38, dashCd: 1, goldMul: 1, skillCd: 1, skillDmg: 1,
+  armor: 0, grit: 0, balm: 0, head: 0,
 });
 
 export interface Upgrade {

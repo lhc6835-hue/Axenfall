@@ -10,12 +10,13 @@ import {
   ENHANCE_MAX, GUNS, JOBS, RARITY, RARITY_ORDER, SKINS, SWORDS, UNSOLD, UPGRADES,
   gunById, gunLook, jobById, skinById, swordById, swordLook, type GunDef, type JobDef, type SkinDef, type SwordDef, type Upgrade, type Edge,
 } from '../game/data';
-import { advance, awaken, buy, canAdvance, catalog, checkTimedRestock, hasPath, masteryLv, myJob, persist, priceOf, purchasable, rerollCost, reroll, resetSave, RESTOCK_FIGHT, save, type ShopCat, type Slot, type Spoil } from '../game/save';
+import { advance, awaken, buy, canAdvance, catalog, checkTimedRestock, growSkill, hasPath, masteryLv, myJob, persist, priceOf, purchasable, rerollCost, reroll, resetSave, RESTOCK_FIGHT, save, type ShopCat, type Slot, type Spoil, treeReady, regrow } from '../game/save';
 import type { RunResult } from '../game/run';
 import { drawWorn } from '../game/aura';
 import { AWAKEN_COUNT, AWAKEN_LV, awakenCost, awakenOf, gunAt, levelMul, swordAt } from '../game/awaken';
 import { drawGunOf, drawSwordOf } from '../game/awakenArt';
 import { ADVANCES, jobAt, type Path } from '../game/advance';
+import { BRANCHES, TREE, levelIn, lockOf, treeCost, treeSpent, type Branch, type TreeNode } from '../game/tree';
 import { ADVANCE_LV, MASTERY_MAX, advanceCost, masteryBonus, masteryOf } from '../game/mastery';
 import { hex } from '../engine/math';
 import { GUEST_NAME, SEAT_COLORS } from '../net/coop/protocol';
@@ -413,7 +414,7 @@ export class UI {
           <button class="btn primary go-btn" data-a="go">출격</button>
           <button class="btn cyan coop-btn" data-a="coop">${ic('coop')}협동 2~4인</button>
           <nav class="dock">
-            ${dock('shop', 'shop', '상점')}${dock('loadout', 'sword', '장비')}${dock('auto', 'up', '자동업글', save.auto.on ? 'on' : '')}${dock('rank', 'rank', '랭킹')}${dock('tut', 'help', '튜토리얼', newbie ? 'fresh' : '')}${dock('opt', 'opt', '설정')}
+            ${dock('shop', 'shop', '상점')}${dock('loadout', 'sword', '장비')}${dock('tree', 't_tree', '스킬트리', treeReady() ? 'can' : '')}${dock('auto', 'up', '자동업글', save.auto.on ? 'on' : '')}${dock('rank', 'rank', '랭킹')}${dock('tut', 'help', '튜토리얼', newbie ? 'fresh' : '')}${dock('opt', 'opt', '설정')}
           </nav>
         </div>
         <div class="deck-foot">
@@ -441,6 +442,7 @@ export class UI {
       };
     });
     w.querySelector<HTMLElement>('[data-a=shop]')!.onclick = () => { sfx.cue('ui_open'); this.shop(); };
+    w.querySelector<HTMLElement>('[data-a=tree]')!.onclick = () => { sfx.cue('ui_open'); this.skillTree(); };
     w.querySelector<HTMLElement>('[data-a=loadout]')!.onclick = () => { sfx.cue('ui_open'); this.loadout(); };
     w.querySelector<HTMLElement>('[data-a=auto]')!.onclick = () => {
       sfx.cue('ui_open');
@@ -1129,6 +1131,86 @@ export class UI {
   }
 
   /** rank the upgrades to be taken automatically; opens over whatever is there and leaves it as it was. `own`: for a saved character rather than for now */
+  /** permanent growth: four branches that climb from the bottom up */
+  skillTree() {
+    document.querySelector('.modal.tree')?.remove();
+    const m = el('div', 'modal tree'), at = (b: Branch, s: number) => TREE.find((n) => n.branch === b && n.spot === s)!;
+    const nd = (n: TreeNode) => `<button type="button" class="tn s${n.spot}" data-n="${n.id}">${ic(n.icon)}<b>${n.name}</b><em></em></button>`;
+    const link = (cls: string, a: string, b: string) => `<div class="tl ${cls}"><i data-l="${a}"></i><i data-l="${b}"></i></div>`;
+    m.innerHTML = `<div class="box wide tree-box">
+      <header class="wh"><h2>스킬트리</h2><span class="tree-gold"></span><button class="xbtn" type="button" data-a="close" aria-label="닫기">${ic('close')}</button></header>
+      <div class="tree-grid">${BRANCHES.map(({ id, name }) => {
+        const [a, b, c, d, e] = [0, 1, 2, 3, 4].map((s) => at(id, s));
+        return `<section class="tb t-${id}">${nd(e)}${link('up', e.id, e.id)}${nd(d)}${link('join', d.id, d.id)}<div class="tw">${nd(b)}${nd(c)}</div>${link('fork', b.id, c.id)}${nd(a)}<h3>${name}</h3></section>`;
+      }).join('')}</div>
+      <div class="tree-foot"><div class="tree-info" aria-live="polite"></div><button type="button" class="btn small ghost" data-a="reset"></button><button type="button" class="btn primary" data-a="grow"></button></div>
+    </div>`;
+    const q = (a: string) => m.querySelector<HTMLButtonElement>(`[data-a=${a}]`)!;
+    let sel = TREE.find((n) => levelIn(save.tree, n) < n.max && !lockOf(save.tree, n)) ?? TREE[0], sure = false;
+    const paint = () => {
+      const t = save.tree;
+      for (const n of TREE) {
+        const lv = levelIn(t, n), b = m.querySelector<HTMLElement>(`[data-n=${n.id}]`)!, lock = lockOf(t, n);
+        b.classList.toggle('locked', !!lock);
+        b.classList.toggle('own', lv > 0);
+        b.classList.toggle('full', lv >= n.max);
+        b.classList.toggle('can', !lock && lv < n.max && save.gold >= treeCost(n, lv));
+        b.classList.toggle('sel', n === sel);
+        b.setAttribute('aria-label', `${n.name} ${lv}/${n.max}단계`);
+        b.querySelector('em')!.innerHTML = lock ? ic('lock') : lv >= n.max ? 'MAX' : `${lv}/${n.max}`;
+        m.querySelectorAll(`[data-l=${n.id}]`).forEach((l) => l.classList.toggle('on', !lock));
+      }
+      const lv = levelIn(t, sel), lock = lockOf(t, sel), full = lv >= sel.max, cost = treeCost(sel, lv), spent = treeSpent(t);
+      m.querySelector('.tree-gold')!.innerHTML = this.goldChip();
+      m.querySelector('.tree-info')!.innerHTML = `<b>${sel.name}${sel.max > 1 ? ` <small>${lv}/${sel.max}단계</small>` : ''}</b><p>${full || !lv ? sel.text(full ? lv : 1) : `${sel.text(lv)} <i>→</i> <u>${sel.text(lv + 1).replace(/^[^+-]*(?=[+-])/, '')}</u>`}</p>`;
+      const g = q('grow');
+      g.disabled = full || !!lock || save.gold < cost;
+      g.innerHTML = full ? '다 익혔다' : lock ? `<small>${lock}</small>` : `${lv ? '올리기' : '익히기'}<span class="cost"><b class="coin"></b>${fmt(cost)}</span>`;
+      const r = q('reset');
+      r.hidden = !spent;
+      r.innerHTML = sure ? `<small>골드 ${fmt(spent)} 돌려받기</small>정말 되돌리기` : '<small>쓴 골드를 돌려받고</small>처음부터';
+      r.classList.toggle('danger', sure);
+    };
+    m.querySelectorAll<HTMLElement>('.tn').forEach((b) => {
+      b.onclick = () => {
+        sel = TREE.find((n) => n.id === b.dataset.n)!;
+        sure = false;
+        sfx.cue('ui_toggle');
+        paint();
+      };
+    });
+    q('grow').onclick = () => {
+      const open = TREE.filter((n) => !lockOf(save.tree, n)).length;
+      sure = false;
+      if (growSkill(sel.id) !== 'ok') return void sfx.deny();
+      if (levelIn(save.tree, sel) >= sel.max || TREE.filter((n) => !lockOf(save.tree, n)).length > open) sfx.cue('mastery_up');
+      else sfx.buy();
+      const b = m.querySelector<HTMLElement>(`[data-n=${sel.id}]`)!;
+      b.classList.remove('hit');
+      void b.offsetWidth;
+      b.classList.add('hit');
+      paint();
+    };
+    q('reset').onclick = () => {
+      if (!sure) {
+        sure = true;
+        sfx.cue('ui_toggle');
+        return paint();
+      }
+      sure = false;
+      this.toast(`골드 ${fmt(regrow())}을 돌려받았다`);
+      sfx.cue('ui_close');
+      paint();
+    };
+    q('close').onclick = () => {
+      sfx.cue('ui_close');
+      m.remove();
+      this.lobby();
+    };
+    paint();
+    root().appendChild(m);
+  }
+
   autoUp(done: () => void, own?: { auto: AutoUp }) {
     document.querySelector('.modal.auto')?.remove();
     const from = own?.auto ?? save.auto;
