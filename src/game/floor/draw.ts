@@ -3,6 +3,7 @@ import type { Gfx } from '../../engine/gfx';
 import type { Mood } from '../finale';
 import { bakers, YULE } from './bakers';
 import { DEEP, rnd, S, type Chunk } from './common';
+import { bakeCity, CITY } from './factory';
 import { bakeMelt, MOLTEN } from './forge';
 import { bakeDeep } from './ice';
 
@@ -443,31 +444,67 @@ function drawRise(g: Gfx, clock: number, mood: Mood = CALM) {
 /** which ground a stage lies on; the numbers from 9 to 12 are the classic four at Christmas */
 export const floorOf = (stage: number) => ({ 11: 6 } as Record<number, number>)[stage] ?? stage;
 const PIPES = [0x3ad8f4, 0xc06aff, 0x5a8cff, 0xff5a9a];
+let city: Uint32Array | null = null;
+/** where the glass is this frame and how clear, so that what falls beneath it can be drawn after it */
+let clear = new Uint8Array(0);
+/** traffic: a soft line with bright spots that run along it */
+const CARS = Uint8Array.from({ length: 256 }, (_, i) => (i === 0 ? 255 : 74 + 181 * Math.max(0, 1 - Math.min(i, 256 - i) / 26)));
+const FALL = [[0, 0, 1, 0, 2, 0, 3, 0], [0, 0, 1, 0, 0, 1, 1, 1], [0, 0, 1, 0, 2, 0, 1, 1], [1, 0, 2, 0, 0, 1, 1, 1], [0, 0, 1, 0, 1, 1, 2, 1], [0, 0, 0, 1, 1, 1, 2, 1], [2, 0, 0, 1, 1, 1, 2, 1]];
+const FALL_HUE = [0x38dcff, 0xffcc3c, 0xb45cff, 0x54ec80, 0xff4c6c, 0x5c84ff, 0xff9636];
 function drawFactory(g: Gfx, clock: number) {
-  const { w, ox, oy, col, L } = g;
+  const { w, h, ox, oy, col, L } = g, under = (city ??= bakeCity()), M = CITY - 1;
+  if (clear.length < w * h) clear = new Uint8Array(w * h);
+  // the city lies far down, so it moves less than the floor
+  const dx = Math.round(ox * 0.62), dy = Math.round(oy * 0.62), t = Math.floor(clock * 46);
   squares(g, 6, (c, bx, by, ax, ay, ex, ey) => {
     for (let y = ay; y < ey; y++) {
-      const src = (y - by) * S - bx, row = y * w;
+      const src = (y - by) * S - bx, row = y * w, dr = ((y - dy) & M) * CITY;
       for (let x = ax; x < ex; x++) {
-        const p = c.px[src + x], i = row + x, gl = p >>> 24;
-        col[i] = p & 0xffffff;
-        if (!gl) continue;
-        // lit seams breathe in broad waves that cross the hall
-        const k = gl * 0.0000135 * (0.75 + 0.25 * Math.sin((x - ox) * 0.021 + (y - oy) * 0.015 - clock * 1.1));
-        L[i * 3] += ((p >> 16) & 255) * k;
-        L[i * 3 + 1] += ((p >> 8) & 255) * k;
-        L[i * 3 + 2] += (p & 255) * k;
+        const p = c.px[src + x], i = row + x, a = p >>> 24;
+        if (a === 0) {
+          col[i] = p;
+          clear[i] = 0;
+        } else if (a < 128) {
+          const d = under[dr + ((x - dx) & M)], ph = d >>> 24, k = (a * (ph ? CARS[(ph - t) & 255] : 255)) >> 7;
+          clear[i] = a;
+          // the city stops at 220 and the glass itself at 26: no channel can run over
+          col[i] = (p & 0xffffff) + (((((d & 0xff00ff) * k) >>> 8) & 0xff00ff) | ((((d & 0xff00) * k) >>> 8) & 0xff00));
+        } else {
+          col[i] = p & 0xffffff;
+          clear[i] = 0;
+          // tubes and coloured glass breathe in broad waves that cross the hall
+          const k = (a - 128) * 0.000027 * (0.8 + 0.3 * Math.sin((x - ox) * 0.021 + (y - oy) * 0.015 - clock * 1.3));
+          L[i * 3] += ((p >> 16) & 255) * k;
+          L[i * 3 + 1] += ((p >> 8) & 255) * k;
+          L[i * 3 + 2] += (p & 255) * k;
+        }
       }
     }
-    runLight(g, c, bx, by, clock * 4.2, 0.16, 0.52, 0.74);
+    runLight(g, c, bx, by, clock * 4.2, 0.3, 0.5, 0.78);
   });
+  // pieces dropped from the hall sink towards the city and are lost in its haze
+  for (let n = 0; n < 16; n++) {
+    const life = clock * (0.07 + rnd(n, 1, 735) * 0.05) + rnd(n, 2, 735), at = life % 1, turn = Math.floor(life), q = Math.floor(rnd(n, turn, 736) * 7), cell = Math.round(15 - at * 11), k = Math.min(1, at * 6) * (1 - at) * 0.62;
+    const par = 0.96 - at * 0.32, W = w + 120, H = h + 120, x0 = Math.round(wrap(rnd(n, turn, 737) * W + ox * par, W)) - 60, y0 = Math.round(wrap(rnd(n, turn, 738) * H + oy * par, H)) - 60;
+    const hue = FALL_HUE[q], r = (hue >> 16) * k, gr = ((hue >> 8) & 255) * k, b = (hue & 255) * k, f = FALL[q], flip = rnd(n, turn, 739) > 0.5;
+    for (let e = 0; e < 8; e += 2) {
+      const X = x0 + f[e + (flip ? 1 : 0)] * cell, Y = y0 + f[e + (flip ? 0 : 1)] * cell;
+      for (let y = Math.max(0, Y); y < Math.min(h, Y + cell - 1); y++)
+        for (let x = Math.max(0, X); x < Math.min(w, X + cell - 1); x++) {
+          const i = y * w + x, a = clear[i];
+          if (!a) continue;
+          const rim = x === X || y === Y || x === X + cell - 2 || y === Y + cell - 2, m = (a / 127) * (rim ? 0.8 : 0.42), o = col[i], z = 1 - (a / 127) * (1 - at) * 0.8;
+          col[i] = (Math.min(255, ((o >> 16) & 255) * z + r * m) << 16) | (Math.min(255, ((o >> 8) & 255) * z + gr * m) << 8) | Math.min(255, (o & 255) * z + b * m);
+        }
+    }
+  }
   // wide pools of coloured light from signs somewhere above
-  const C = 190, R = 120;
-  for (let j = Math.floor((-oy - R) / C); j <= Math.floor((g.h - oy + R) / C); j++)
-    for (let i = Math.floor((-ox - R) / C); i <= Math.floor((g.w - ox + R) / C); i++) {
+  const C = 180, R = 130;
+  for (let j = Math.floor((-oy - R) / C); j <= Math.floor((h - oy + R) / C); j++)
+    for (let i = Math.floor((-ox - R) / C); i <= Math.floor((w - ox + R) / C); i++) {
       const q = rnd(i, j, 720);
-      if (q > 0.75) continue;
-      g.glow((i + 0.2 + rnd(i, j, 721) * 0.6) * C, (j + 0.2 + rnd(i, j, 722) * 0.6) * C, R * (0.75 + q * 0.35), PIPES[Math.floor(q * 97) % 4], 0.13 + 0.025 * Math.sin(clock * (0.7 + q) + q * 40));
+      if (q > 0.8) continue;
+      g.glow((i + 0.2 + rnd(i, j, 721) * 0.6) * C, (j + 0.2 + rnd(i, j, 722) * 0.6) * C, R * (0.75 + q * 0.35), PIPES[Math.floor(q * 97) % 4], 0.2 + 0.04 * Math.sin(clock * (0.7 + q) + q * 40));
     }
 }
 /** single lost pixels drifting up in steps, never bright */
