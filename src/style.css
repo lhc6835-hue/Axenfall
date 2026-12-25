@@ -671,7 +671,6 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 24px; border: 0; bord
 .realm-btn .rp { flex: none; margin: 0 -4px 0 -2px; }
 .realm-btn .rt { min-width: 0; display: grid; }
 .realm-btn b { font: var(--t1b); white-space: nowrap; }
-.realm-btn:has(em) small { font-size: 0; gap: 0; }
 .realm-btn small { display: flex; align-items: center; gap: 6px; color: var(--rc); white-space: nowrap; --ip: 1.5px; }
 .realm-btn em { align-self: start; flex: none; margin-left: auto; padding: 0 5px; font: var(--t0); font-style: normal; color: #1a1020; background: var(--accent); }
 .modal.realms { padding: 0; display: block; background: var(--bg0); overflow: hidden; }
