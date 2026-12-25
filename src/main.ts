@@ -129,7 +129,7 @@ const ui = new UI({
       ui.coopWait({
         title: '빠른 매칭',
         code: '',
-        sub: left ? `${left}초 뒤 출발 · 더 모이면 함께 간다` : '함께할 사람을 찾는 중',
+        sub: left ? `${left}초 뒤 출발 · 더 모이면 함께 갑니다` : '함께할 사람을 찾는 중',
         seats: Array.from({ length: MAX_PLAYERS }, (_, i) => (i < names.length ? { name: names[i], me: i === me } : null)),
         status: '',
         share: false,
@@ -145,7 +145,7 @@ const ui = new UI({
       (e: Error) => {
         matching = null;
         if (e.message !== 'cancelled') {
-          ui.toast('매칭 서버에 연결할 수 없다');
+          ui.toast('매칭 서버에 연결할 수 없습니다');
           ui.coopMenu();
         }
       },
@@ -158,7 +158,7 @@ const ui = new UI({
       coopConnect(new Online(code, myLoad(), playCode(unlockedWorld(save.world))));
     } catch {
       callOver.length = 0;
-      ui.toast('서버에 연결할 수 없다');
+      ui.toast('서버에 연결할 수 없습니다');
       ui.coopMenu();
     }
   },
@@ -281,7 +281,7 @@ function coopWaitView(l: CoopLink, status = '') {
   ui.coopWait({
     title: bot ? '봇과 연습' : status ? '협동 대기실' : `협동 대기실 · ${worldById(l.world).name}`,
     code: bot ? '' : l.room,
-    sub: bot ? '준비 중' : l.here < 2 ? '코드나 초대 링크를 보내 친구를 기다리자' : l.host ? '더 기다리거나 지금 출발하자' : '방장이 시작하기를 기다리는 중',
+    sub: bot ? '준비 중' : l.here < 2 ? '코드나 초대 링크를 보내 친구를 기다리세요' : l.host ? '더 기다리거나 지금 출발하세요' : '방장이 시작하기를 기다리는 중',
     seats: (bot ? l.roster.slice(0, 2) : l.roster).map((r, i) => (r ? { name: r.name, me: i === l.seat, host: !bot && i === host, off: !l.online[i] } : null)),
     status,
     share: !bot,
@@ -298,7 +298,7 @@ function coopConnect(l: CoopLink) {
         if (mode !== 'play' || !run.coop || run.over) slash(() => beginRun(false, l));
       } else if (p === 'over') ui.coopVotes?.();
       else if (p === 'waiting') {
-        if (reason === 'noshow') ui.toast('상대가 들어오지 않았다 · 방에서 더 기다린다');
+        if (reason === 'noshow') ui.toast('상대가 들어오지 않았습니다 · 방에서 더 기다립니다');
         if (mode === 'lobby') coopWaitView(l);
         if (l.seat >= 0) for (const n of callOver.splice(0)) social.invite(n, l.room, l.world);
       }
@@ -414,7 +414,7 @@ function beginRun(tutorial = false, coop: CoopLink | null = null) {
   if (coop) {
     run.coop = new CoopDriver(run, coop);
     const wd = run.world;
-    banner = { text: wd.id === EVENT_WORLD ? `협동 · ${wd.name}` : `협동 · ${stageLabel(wd.id)}`, sub: wd.id === EVENT_WORLD ? '세 보스를 모두 쓰러뜨려라 · 쓰러진 동료는 곁에서 일으킨다' : wd.toTheEnd ? '세 왕을 넘어 최종 보스까지 · 쓰러진 동료는 곁에서 일으킨다' : '8분에 나오는 최종 보스까지 · 쓰러진 동료는 곁에서 일으킨다', color: '#8ff3ff', t: 2.4 };
+    banner = { text: wd.id === EVENT_WORLD ? `협동 · ${wd.name}` : `협동 · ${stageLabel(wd.id)}`, sub: wd.id === EVENT_WORLD ? '세 보스를 모두 쓰러뜨리세요 · 쓰러진 동료는 곁에서 일으킵니다' : wd.toTheEnd ? '세 왕을 넘어 최종 보스까지 · 쓰러진 동료는 곁에서 일으킵니다' : '8분에 나오는 최종 보스까지 · 쓰러진 동료는 곁에서 일으킵니다', color: '#8ff3ff', t: 2.4 };
     sfx.music(tuneNow(wd.battle));
     sfx.runStart(wd.id);
     return;
@@ -427,7 +427,7 @@ function beginRun(tutorial = false, coop: CoopLink | null = null) {
     return;
   }
   const wd = run.world;
-  banner = { text: wd.id === EVENT_WORLD ? wd.name : `${stageLabel(wd.id)} · ${wd.name}`, sub: wd.id === EVENT_WORLD ? '선물, 종, 거목 · 세 보스를 모두 쓰러뜨려라' : wd.toTheEnd ? '세 왕이 다시 일어선다 · 모두 쓰러뜨려라' : '8분에 나오는 최종 보스를 쓰러뜨려라', color: wd.id === EVENT_WORLD ? '#ffb0a4' : wd.id === 4 ? '#ffd98a' : wd.id === 3 ? '#bff4ff' : wd.id === 2 ? '#ffb070' : wd.id > 10 ? '#7ff0ff' : '#ffe46a', t: 2.4 };
+  banner = { text: wd.id === EVENT_WORLD ? wd.name : `${stageLabel(wd.id)} · ${wd.name}`, sub: wd.id === EVENT_WORLD ? '선물, 종, 거목 · 세 보스를 모두 쓰러뜨리세요' : wd.toTheEnd ? '세 왕이 다시 일어섭니다 · 모두 쓰러뜨리세요' : '8분에 나오는 최종 보스를 쓰러뜨리세요', color: wd.id === EVENT_WORLD ? '#ffb0a4' : wd.id === 4 ? '#ffd98a' : wd.id === 3 ? '#bff4ff' : wd.id === 2 ? '#ffb070' : wd.id > 10 ? '#7ff0ff' : '#ffe46a', t: 2.4 };
   touchLayer.classList.toggle('on', isTouch);
   sfx.music(tuneNow(wd.battle));
   sfx.runStart(wd.id);
@@ -465,9 +465,9 @@ function finishRun(r: RunResult) {
     if (r.world <= LAST_WORLD) save.cleared = r.world;
     else save.beaten.push(r.world);
     const next = nextStage(r.world), fresh = shut.filter((x) => realmOpen(save, x));
-    const said = next ? [`${stageLabel(next)} · ${worldById(next).name} 해금`] : r.world === LAST_WORLD ? ['클래식 완주 · 네 왕의 이야기가 끝났다'] : [];
+    const said = next ? [`${stageLabel(next)} · ${worldById(next).name} 해금`] : r.world === LAST_WORLD ? ['클래식 완주 · 네 왕의 이야기가 끝났습니다'] : [];
     if (next) save.world = next;
-    note = [...said, ...fresh.map((x) => `새로운 ${x.name}가 열렸다`)].join(' · ');
+    note = [...said, ...fresh.map((x) => `새로운 ${x.name}가 열렸습니다`)].join(' · ');
   }
   save.gold += r.gold + bonus;
   // the kings of the last world leave their relics behind, even when the run is lost afterwards
@@ -477,7 +477,7 @@ function finishRun(r: RunResult) {
   let prize: Prize | null = null;
   if (r.world === EVENT_WORLD && r.won) {
     if (save.xmas.open) prize = claimPrize(r.tier ?? 0);
-    else note = '사탕을 모아 맵을 열면 클리어할 때마다 한정 보상을 받는다';
+    else note = '사탕을 모아 맵을 열면 클리어할 때마다 한정 보상을 받습니다';
   }
   if (spoils.length || prize) sfx.cue('relic_get', 1, 1, 0.5);
   save.runs++;
@@ -556,7 +556,7 @@ function frame(now: number) {
     if (++broken === 45 && mode === 'play') {
       if (run.coop) coopReset();
       toLobby();
-      ui.toast('오류가 나서 로비로 돌아왔다');
+      ui.toast('오류가 나서 로비로 돌아왔습니다');
     }
   }
 }
@@ -665,7 +665,7 @@ function eventClock() {
   if (left > 0) return;
   eventOpen = true;
   sfx.cue('xmas_open');
-  if (mode === 'play') banner = { text: '메리 크리스마스', sub: '이벤트가 열렸다 · 적들이 사탕을 떨어뜨린다', color: '#ffb0a4', t: 3.6 };
+  if (mode === 'play') banner = { text: '메리 크리스마스', sub: '이벤트가 열렸습니다 · 적들이 사탕을 떨어뜨립니다', color: '#ffb0a4', t: 3.6 };
   ui.eventOpened(mode === 'lobby');
 }
 
@@ -743,7 +743,7 @@ addEventListener('parrycube:mail', (e) => {
   stale = true;
   for (const o of (e as CustomEvent<Opened[]>).detail) {
     if (o.kind === 'gift' || o.kind === 'trade') gifts.push(o);
-    else if (o.kind === 'back') ui.toast(o.note === '2' ? `${o.from}님이 거래를 거절했다 · 맡긴 것이 돌아왔다` : o.note === '4' ? '거래 제안이 끝났다 · 맡긴 것이 돌아왔다' : '제안을 거두고 맡긴 것을 돌려받았다');
+    else if (o.kind === 'back') ui.toast(o.note === '2' ? `${o.from}님이 거래를 거절했습니다 · 맡긴 것이 돌아왔습니다` : o.note === '4' ? '거래 제안이 끝났습니다 · 맡긴 것이 돌아왔습니다' : '제안을 거두고 맡긴 것을 돌려받았습니다');
   }
   setTimeout(unwrap, 300);
 });
@@ -789,7 +789,7 @@ boot.then(() => {
       if (link instanceof Online && link.room === v.room) return;
       calls = [...calls.filter((c) => c.from !== v.from), v];
       sfx.cue('login_ok');
-      if (mode === 'play') ui.toast(`${v.from}님의 협동 초대 · 로비로 돌아오면 참가할 수 있다`);
+      if (mode === 'play') ui.toast(`${v.from}님의 협동 초대 · 로비로 돌아오면 참가할 수 있습니다`);
       tickCalls();
     },
     notice(text) {

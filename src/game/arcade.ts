@@ -472,8 +472,8 @@ export function arcadeFloor(g: Gfx, e: Enemy, time: number) {
 
 // ---------------- seen and heard ----------------
 const WAKE: Record<Boss, [string, string, string]> = {
-  press: ['과부하', '네 방향의 철판이 모두 달아오른다', '#ffc080'],
-  tetra: ['레벨 업', '일곱 모양이 한꺼번에 빛난다', '#8ff0ff'],
+  press: ['과부하', '네 방향의 철판이 모두 달아오릅니다', '#ffc080'],
+  tetra: ['레벨 업', '일곱 모양이 한꺼번에 빛납니다', '#8ff0ff'],
 };
 const HUES: Record<Boss, number> = { press: 0xff9a3a, tetra: 0x5ae0ff };
 

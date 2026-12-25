@@ -244,18 +244,18 @@ export class Online extends CoopLink {
     ws.onclose = (e) => {
       if (this.ws !== ws || this.closed) return;
       if (e.code === 4000) {
-        this.handlers?.error('접속할 수 없다');
+        this.handlers?.error('접속할 수 없습니다');
         this.close();
         return;
       }
       // dropped: keep trying for as long as the room keeps the seat
       if (!this.retryUntil) this.retryUntil = Date.now() + 44_000;
       if (Date.now() > this.retryUntil) {
-        this.handlers?.error('연결이 끊겼다');
+        this.handlers?.error('연결이 끊겼습니다');
         this.close();
         return;
       }
-      this.handlers?.status('연결이 끊겼다 · 다시 연결하는 중');
+      this.handlers?.status('연결이 끊겼습니다 · 다시 연결하는 중');
       setTimeout(() => !this.closed && this.connect(), 1500);
     };
   }

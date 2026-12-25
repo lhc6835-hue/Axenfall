@@ -24,7 +24,7 @@ export interface Tier {
 export const TIERS: Tier[] = [
   { name: '쉬움', foe: 0.25, boss: 0.2, blow: 0.5, drop: { job: 0.3, sword: 0, gun: 0 }, miss: 800, gold: 1500, mul: 1.6, note: '클래식 3 정도' },
   { name: '보통', foe: 0.6, boss: 0.6, blow: 0.78, drop: { job: 0.4, sword: 0.2, gun: 0 }, miss: 1500, gold: 3000, mul: 2.3, note: '클래식 4 정도' },
-  { name: '어려움', foe: 1, boss: 1, blow: 1, drop: { job: 0.5, sword: 0.3, gun: 0.2 }, miss: 0, gold: 5000, mul: 3, note: '가장 어렵다' },
+  { name: '어려움', foe: 1, boss: 1, blow: 1, drop: { job: 0.5, sword: 0.3, gun: 0.2 }, miss: 0, gold: 5000, mul: 3, note: '가장 어려움' },
 ];
 const TOP = TIERS.length - 1;
 /** what goes over the wire for a tier: 5 is the hardest, 6 and 7 the easier ones */

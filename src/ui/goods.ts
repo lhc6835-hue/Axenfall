@@ -51,7 +51,7 @@ export function pick(title: string, things: Thing[], not: (t: Thing) => string, 
     list.innerHTML = rows.map((t) => {
       const why = not(t);
       return `<button type="button" data-i="${things.indexOf(t)}"${why ? ' disabled' : ''}>${chip(at(t))}<em>${why || RARITY[defOf(t[0], t[1]).rarity].name}</em></button>`;
-    }).join('') || '<p class="fr-none">여기에는 고를 것이 없다</p>';
+    }).join('') || '<p class="fr-none">여기에는 고를 것이 없습니다</p>';
   };
   m.onclick = (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('button');

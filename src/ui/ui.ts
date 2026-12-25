@@ -256,7 +256,7 @@ function masteryHtml(id: string) {
   const m = masteryOf(save.mastery[id]), b = masteryBonus(m.lv), max = m.lv >= MASTERY_MAX;
   const gains = [b.dmg ? `스킬 피해 +${Math.round(b.dmg * 100)}%` : '', b.cd ? `스킬 쿨타임 -${Math.round(b.cd * 100)}%` : '', b.hp ? `체력 +${b.hp}` : ''].filter(Boolean).join(' · ');
   const n = 20, full = max ? n : Math.floor((m.into / m.need) * n);
-  return `<div class="mastery"><b>숙련도 ${m.lv}</b><span class="mbar">${Array.from({ length: n }, (_, i) => `<i${i < full ? ' class="on"' : ''}></i>`).join('')}</span><em>${max ? '최고 단계' : `${fmt(Math.floor(m.into))} / ${fmt(m.need)}`}</em><small>${gains || '전투에 데려가면 오른다'}${ADVANCES[id] ? '' : ' · 전직은 준비 중'}</small></div>`;
+  return `<div class="mastery"><b>숙련도 ${m.lv}</b><span class="mbar">${Array.from({ length: n }, (_, i) => `<i${i < full ? ' class="on"' : ''}></i>`).join('')}</span><em>${max ? '최고 단계' : `${fmt(Math.floor(m.into))} / ${fmt(m.need)}`}</em><small>${gains || '전투에 데려가면 오릅니다'}${ADVANCES[id] ? '' : ' · 전직은 준비 중'}</small></div>`;
 }
 
 /** who holds a relic: a king of the last world */
@@ -356,7 +356,7 @@ const stageName = (id: number) => realmOf(id).stages[stageNo(id) - 1].name;
 function stageCards(r: Realm, at: number) {
   return r.stages.map((s, i) => {
     const built = isBuilt(s.id), open = stageOpen(save, s.id), done = hasBeaten(save, s.id);
-    const why = !built ? '곧 열린다' : done ? '클리어' : open ? worldById(s.id).sub : !realmOpen(save, r) ? '월드 잠김' : `${i}스테이지 클리어 시 해금`;
+    const why = !built ? '곧 열립니다' : done ? '클리어' : open ? worldById(s.id).sub : !realmOpen(save, r) ? '월드 잠김' : `${i}스테이지 클리어 시 해금`;
     return `<button class="world w${s.id}${s.id === at ? ' sel' : ''}${open ? '' : ' locked'}" data-w="${s.id}"${open ? '' : ' disabled'}><i class="wn">STAGE ${i + 1}${built ? '' : ' · 준비 중'}</i><b>${s.name}</b><small>${why}</small>${!open ? (built ? ic('lock') : '') : done ? ic('check') : ''}</button>`;
   }).join('');
 }
@@ -427,7 +427,7 @@ export class UI {
         <h1 aria-label="PARRY CUBE"></h1>
       </div>
       <div class="deck">
-        ${newbie ? '<p class="tut-nudge">처음이라면 <b>튜토리얼</b>부터. 3분이면 패리까지 익힌다 · 완료 보상 <b class="coin"></b> 300</p>' : ''}
+        ${newbie ? '<p class="tut-nudge">처음이라면 <b>튜토리얼</b>부터 해 보세요. 3분이면 패리까지 익힙니다 · 완료 보상 <b class="coin"></b> 300</p>' : ''}
         <div class="worlds"></div>
         <div class="menu">
           <button class="btn primary go-btn" data-a="go">출격</button>
@@ -530,7 +530,7 @@ export class UI {
     const paint = () => {
       const r = REALMS[i], at = this.picked(), open = realmOpen(save, r), built = isBuilt(r.stages[0].id), n = r.stages.filter((s) => hasBeaten(save, s.id)).length;
       m.className = `modal realms r-${r.key}`;
-      m.querySelector('.rname')!.innerHTML = `<h3>${open ? '' : ic('lock')}${r.name}</h3><p>${open ? r.sub : `${stageLabel(r.after!)} · ${stageName(r.after!)} 클리어 시 열린다`}</p><span class="rdots">${REALMS.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</span><small>스테이지 ${n} / ${r.stages.length} 클리어</small>`;
+      m.querySelector('.rname')!.innerHTML = `<h3>${open ? '' : ic('lock')}${r.name}</h3><p>${open ? r.sub : `${stageLabel(r.after!)} · ${stageName(r.after!)} 클리어 시 열립니다`}</p><span class="rdots">${REALMS.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</span><small>스테이지 ${n} / ${r.stages.length} 클리어</small>`;
       go.disabled = !open || !built;
       go.textContent = !built ? '준비 중' : open ? '입장' : '잠김';
       view.pins(r.stages.map((s, k) => ({ ...spotOf(k), color: PIN[r.key][k], state: s.id === at ? 'on' : hasBeaten(save, s.id) ? 'done' : stageOpen(save, s.id) ? 'open' : 'shut' })), r.stages.findIndex((s) => s.id === at));
@@ -590,7 +590,7 @@ export class UI {
     const list = m.querySelector('.rlist')!, at = this.picked();
     for (const r of REALMS) {
       const open = realmOpen(save, r), row = el('section', `rrow r-${r.key}`);
-      row.innerHTML = `<button class="rhead"><span class="rp"></span><span><b>${r.name}</b><small>${open ? r.sub : `${stageLabel(r.after!)} 클리어 시 열린다`}</small></span><em>${r.stages.filter((s) => hasBeaten(save, s.id)).length} / ${r.stages.length}</em></button><div class="worlds">${stageCards(r, at)}</div>`;
+      row.innerHTML = `<button class="rhead"><span class="rp"></span><span><b>${r.name}</b><small>${open ? r.sub : `${stageLabel(r.after!)} 클리어 시 열립니다`}</small></span><em>${r.stages.filter((s) => hasBeaten(save, s.id)).length} / ${r.stages.length}</em></button><div class="worlds">${stageCards(r, at)}</div>`;
       row.querySelector('.rp')!.appendChild(miniPlanet(r.key, 40, open ? 0 : 0.7));
       row.querySelector<HTMLElement>('.rhead')!.onclick = () => { sfx.cue('ui_tab'); m.remove(); show(r, 0); };
       onStage(row, (id) => { m.remove(); show(r, id); });
@@ -612,7 +612,7 @@ export class UI {
     bindSound(m);
     m.querySelector<HTMLElement>('[data-a=reset]')!.onclick = () => {
       sfx.cue('ui_open');
-      this.ask('초기화', '골드, 무기, 스킨, 직업, 캐릭터, 기록이 모두 사라진다. 되돌릴 수 없다.', '모두 지우기', () => {
+      this.ask('초기화', '골드, 무기, 스킨, 직업, 캐릭터, 기록이 모두 사라지고 되돌릴 수 없습니다. 정말 지울까요?', '모두 지우기', () => {
         resetSave();
         this.app.refreshDemo();
         this.lobby();
@@ -657,7 +657,7 @@ export class UI {
       </div>
       <div class="grid"></div>
       <div class="odds"><span>입고 확률</span>${odds}</div>
-      <div class="hint">${tab === 'job' ? '카드나 스킬을 누르면 큐브가 시연 · 등급이 높은 직업일수록 드물게 입고된다' : `카드를 선택하면 큐브가 시연 · 보유한 무기를 다시 구매하면 강화(+${Math.round(levelMul(1) * 100 - 100)}% 피해, 최대 +${ENHANCE_MAX})`}</div>`;
+      <div class="hint">${tab === 'job' ? '카드나 스킬을 누르면 큐브가 시연 · 등급이 높은 직업일수록 드물게 입고됩니다' : `카드를 선택하면 큐브가 시연 · 보유한 무기를 다시 구매하면 강화(+${Math.round(levelMul(1) * 100 - 100)}% 피해, 최대 +${ENHANCE_MAX})`}</div>`;
     const grid = p.querySelector('.grid')!;
     grid.classList.toggle('jobs', tab === 'job');
     const slots: Slot[] = save.shop[tab];
@@ -771,11 +771,11 @@ export class UI {
         <div class="phead"><button class="btn back" data-a="back">${ic('left')}로비</button><h2>장비</h2>${this.goldChip()}</div>
         ${tabBar(tab)}
       </div>
-      ${tab === 'gun' || tab === 'sword' ? `<div class="aw-hint"><b>무기 각성</b><span>+5까지 강화하면 새 모습과 힘을 얻는다. ${AWAKEN_COUNT}종 모두 다르다</span></div>` : ''}
-      ${tab === 'job' ? `<div class="aw-hint"><b>직업 숙련도</b><span>전투에 데려간 직업이 자란다. 숙련도 ${ADVANCE_LV}에 두 갈래 중 하나로 전직한다</span></div>` : ''}
+      ${tab === 'gun' || tab === 'sword' ? `<div class="aw-hint"><b>무기 각성</b><span>+5까지 강화하면 새 모습과 힘을 얻습니다. ${AWAKEN_COUNT}종 모두 다릅니다</span></div>` : ''}
+      ${tab === 'job' ? `<div class="aw-hint"><b>직업 숙련도</b><span>전투에 데려간 직업이 자랍니다. 숙련도 ${ADVANCE_LV}에 두 갈래 중 하나로 전직합니다</span></div>` : ''}
       <div class="count"><span>보유 <b data-n="${tab}"></b></span><button class="tochar" data-a="tochar">${ic('chars')}캐릭터로 저장</button></div>
       <div class="list" data-c="${tab}"></div><div class="locked-strip" data-l="${tab}"></div>
-      <div class="hint">아직 없는 장비는 상점에 입고될 때 살 수 있다</div>`;
+      <div class="hint">아직 없는 장비는 상점에 입고될 때 살 수 있습니다</div>`;
     p.querySelectorAll<HTMLElement>('[data-t]').forEach((b) => (b.onclick = () => {
       if (b.dataset.t === tab) return;
       sfx.cue('ui_tab');
@@ -800,15 +800,15 @@ export class UI {
       } else strip.remove();
       // relics aren't sold: say who holds each one
       if (relics.length) {
-        const box = el('div', 'relic-strip', `<b>유물</b><small>상점에 없다. ${stageLabel(LAST_WORLD)} ${worldById(LAST_WORLD).name}의 왕을 쓰러뜨리면 하나씩 얻는다</small>${relics.map((d) => `<span>${d.name}<em>${kingName(d.king!)}</em></span>`).join('')}`);
+        const box = el('div', 'relic-strip', `<b>유물</b><small>상점에 없습니다. ${stageLabel(LAST_WORLD)} ${worldById(LAST_WORLD).name}의 왕을 쓰러뜨리면 하나씩 얻습니다</small>${relics.map((d) => `<span>${d.name}<em>${kingName(d.king!)}</em></span>`).join('')}`);
         list.after(box);
       }
       // the event's three: where they come from, until they are here
       if (EVENT_ON && cat !== 'skin') {
         const st = prizeStage(cat as PrizeCat);
-        if (!st) list.after(el('div', 'relic-strip xstrip', `<b>한정</b><small>크리스마스 맵 '성탄 전야' ${cat === 'job' ? '모든 난이도' : cat === 'sword' ? '보통과 어려움' : '어려움'}에서 확률로 얻는다</small><span>${(cat === 'gun' ? gunById : cat === 'sword' ? swordById : jobById)(PRIZE[cat as PrizeCat]).name}<em>크리스마스</em></span>`));
+        if (!st) list.after(el('div', 'relic-strip xstrip', `<b>한정</b><small>크리스마스 맵 '성탄 전야' ${cat === 'job' ? '모든 난이도' : cat === 'sword' ? '보통과 어려움' : '어려움'}에서 확률로 얻습니다</small><span>${(cat === 'gun' ? gunById : cat === 'sword' ? swordById : jobById)(PRIZE[cat as PrizeCat]).name}<em>크리스마스</em></span>`));
       }
-      if (EVENT_ON && cat === 'skin' && !hasWrap()) list.after(el('div', 'relic-strip xstrip', `<b>한정</b><small>크리스마스 이벤트 창에서 사탕 ${WRAP.candy}개로 바꾼다</small><span>${skinById(WRAP.id).name}<em>크리스마스</em></span>`));
+      if (EVENT_ON && cat === 'skin' && !hasWrap()) list.after(el('div', 'relic-strip xstrip', `<b>한정</b><small>크리스마스 이벤트 창에서 사탕 ${WRAP.candy}개로 바꿉니다</small><span>${skinById(WRAP.id).name}<em>크리스마스</em></span>`));
       for (const d of all) {
         const has = ownedIds.includes(d.id);
         if (!has) continue;
@@ -860,7 +860,7 @@ export class UI {
     p.querySelector<HTMLElement>('[data-a=tochar]')!.onclick = () => {
       if (save.builds.length >= BUILD_MAX) {
         sfx.deny();
-        return this.toast(`${BUILD_MAX}칸이 모두 찼다`);
+        return this.toast(`${BUILD_MAX}칸이 모두 찼습니다`);
       }
       sfx.cue('ui_open');
       this.charEdit(wornBuild(freeName()), -1);
@@ -892,9 +892,9 @@ export class UI {
     const w = el('div', 'panel-wrap'), p = el('div', 'panel chars'), now = wornBuild(), full = save.builds.length >= BUILD_MAX;
     p.innerHTML = `
       <div class="ptop"><div class="phead"><button class="btn back" data-a="back">${ic('left')}로비</button><h2>내 캐릭터</h2><span class="ch-n"><b>${save.builds.length}</b> / ${BUILD_MAX}</span></div></div>
-      <button class="btn primary ch-new" data-a="new"${full ? ' disabled' : ''}>${full ? `${BUILD_MAX}칸이 모두 찼다` : '지금 장비로 새 캐릭터 만들기'}</button>
+      <button class="btn primary ch-new" data-a="new"${full ? ' disabled' : ''}>${full ? `${BUILD_MAX}칸이 모두 찼습니다` : '지금 장비로 새 캐릭터 만들기'}</button>
       <div class="list"></div>
-      ${save.builds.length ? '' : '<div class="ch-empty"><b>아직 저장한 캐릭터가 없다</b><p>총, 검, 직업, 스킨, 자동 업그레이드를 한 묶음으로 저장해 두고 한 번에 갈아입을 수 있다</p></div>'}`;
+      ${save.builds.length ? '' : '<div class="ch-empty"><b>아직 저장한 캐릭터가 없습니다</b><p>총, 검, 직업, 스킨, 자동 업그레이드를 한 묶음으로 저장해 두고 한 번에 갈아입을 수 있습니다</p></div>'}`;
     const list = p.querySelector('.list')!;
     let marked = false;
     save.builds.forEach((b, i) => {
@@ -928,7 +928,7 @@ export class UI {
     sfx.cue('eq_job');
     this.app.refreshDemo();
     then();
-    this.toast(no.length ? '없는 장비는 빼고 갈아입었다' : `${escapeHtml(b.name)} 준비 완료`);
+    this.toast(no.length ? '없는 장비는 빼고 갈아입었습니다' : `${escapeHtml(b.name)} 준비 완료`);
   }
 
   /** make a character or change one (at: its place, -1 for a new one). Nothing is kept until it is saved */
@@ -957,7 +957,7 @@ export class UI {
       slots.innerHTML = '';
       const jd = jobAt(jobById(b.job), pathOf(b)), no = missing(b);
       const row = (cat: ShopCat, label: string, id: string, title: string, sub: string) => {
-        const r = el('button', 'row slot', `<div class="pvbox"></div><div class="rinfo"><i>${label}</i><div class="nm">${title}</div><div class="hold">${no.includes(cat) ? '지금은 갖고 있지 않다' : sub}</div></div><div class="eqmark">바꾸기</div>`);
+        const r = el('button', 'row slot', `<div class="pvbox"></div><div class="rinfo"><i>${label}</i><div class="nm">${title}</div><div class="hold">${no.includes(cat) ? '지금은 갖고 있지 않습니다' : sub}</div></div><div class="eqmark">바꾸기</div>`);
         r.querySelector('.pvbox')!.appendChild(previewCanvas({ cat, id, awake: lvOf(cat, id) >= AWAKEN_LV, path: cat === 'job' ? pathOf(b) : 0, skin: b.skin }));
         r.onclick = () => { sfx.cue('ui_open'); this.pickPart(cat, b, show); };
         slots.appendChild(r);
@@ -967,7 +967,7 @@ export class UI {
       row('sword', '검', b.sword, s.name + this.levelTag('sword', b.sword), few(swordStats(s, lvOf('sword', b.sword))));
       row('job', '직업', b.job, jd.name, jd.skills.map((k) => k.name).join(' · '));
       row('skin', '스킨', b.skin, skinById(b.skin).name, skinById(b.skin).desc);
-      const a = el('button', `row slot au-row${b.auto.on ? ' on' : ''}`, `<div class="pvbox">${ic('up')}</div><div class="rinfo"><i>자동 업그레이드</i><div class="nm">${b.auto.on ? '켜짐' : '꺼짐'}</div><div class="hold">${b.auto.on ? this.autoText(b.auto) : '레벨이 오르면 직접 고른다'}</div></div><div class="eqmark">바꾸기</div>`);
+      const a = el('button', `row slot au-row${b.auto.on ? ' on' : ''}`, `<div class="pvbox">${ic('up')}</div><div class="rinfo"><i>자동 업그레이드</i><div class="nm">${b.auto.on ? '켜짐' : '꺼짐'}</div><div class="hold">${b.auto.on ? this.autoText(b.auto) : '레벨이 오르면 직접 고릅니다'}</div></div><div class="eqmark">바꾸기</div>`);
       a.onclick = () => { sfx.cue('ui_open'); this.autoUp(show, b); };
       slots.appendChild(a);
     };
@@ -1000,7 +1000,7 @@ export class UI {
     };
     p.querySelector<HTMLElement>('[data-a=del]')?.addEventListener('click', () => {
       sfx.cue('ui_open');
-      this.ask('캐릭터 삭제', `'${escapeHtml(save.builds[at].name)}'을(를) 지운다. 무기와 스킨, 직업은 그대로 남는다.`, '삭제', () => {
+      this.ask('캐릭터 삭제', `'${escapeHtml(save.builds[at].name)}'을(를) 지울까요? 무기와 스킨, 직업은 그대로 남습니다.`, '삭제', () => {
         save.builds.splice(at, 1);
         persist();
         back();
@@ -1009,7 +1009,7 @@ export class UI {
     p.querySelector<HTMLElement>('[data-a=back]')!.onclick = () => {
       sfx.cue('ui_close');
       if (JSON.stringify(b) === was) return back();
-      this.ask('저장하지 않음', '바꾼 내용을 저장하지 않고 나간다.', '나가기', back);
+      this.ask('저장하지 않음', '바꾼 내용을 저장하지 않고 나갈까요?', '나가기', back);
     };
     show();
     w.appendChild(p);
@@ -1084,7 +1084,7 @@ export class UI {
       <div class="aw-power"><small>각성 능력</small><b>${aw.power}</b><p>${aw.desc}</p></div>
       <table class="aw-stats">${rows.join('')}</table>
       <div class="aw-foot"><button class="btn primary aw-go" data-a="go" ${poor ? 'disabled' : ''}><b class="coin"></b>${fmt(cost)} · ${poor ? '골드 부족' : '각성'}</button></div>
-      <div class="hint">각성하면 원래 모습으로 되돌릴 수 없다. 왼쪽 큐브가 각성한 무기를 미리 휘두르고 있다</div>`;
+      <div class="hint">각성하면 원래 모습으로 되돌릴 수 없습니다. 왼쪽 큐브가 각성한 무기를 미리 휘두르고 있습니다</div>`;
     p.querySelector('[data-p="0"]')!.appendChild(previewCanvas({ cat, id }));
     p.querySelector('[data-p="1"]')!.appendChild(previewCanvas({ cat, id, awake: true }));
     p.querySelector<HTMLElement>('[data-a=back]')!.onclick = () => {
@@ -1167,7 +1167,7 @@ export class UI {
           <div class="pvbox"></div><h3>${d.name}</h3><p class="role">${ADVANCES[id][q - 1].role}</p><p class="say">${d.desc}</p>
           ${jobHtml(d)}${state(q)}</section>`;
       }).join('')}</div>
-      <div class="hint">카드를 누르면 왼쪽 큐브가 그 길을 보여 준다. 한 길을 연 뒤에도 다른 길을 따로 열 수 있고, 연 길끼리는 언제든 무료로 바꾼다</div>`;
+      <div class="hint">카드를 누르면 왼쪽 큐브가 그 길을 보여 줍니다. 한 길을 연 뒤에도 다른 길을 따로 열 수 있고, 연 길끼리는 언제든 무료로 바꿉니다</div>`;
     p.querySelectorAll<HTMLElement>('.way').forEach((c) => {
       const q = Number(c.dataset.q) as Path;
       c.querySelector('.pvbox')!.appendChild(previewCanvas({ cat: 'job', id, path: q }));
@@ -1224,7 +1224,7 @@ export class UI {
     this.current = 'none';
     // in co-op the world keeps going: the choice sits low on the screen and lets the game through
     const m = el('div', `modal lv${live ? ' live' : ''}`);
-    m.innerHTML = `<div class="box wide"><h2 class="headline win">레벨 업!</h2><p class="sub">${live ? '레벨 업! 게임은 계속된다 · ' : ''}강화 하나 선택 (1 · 2 · 3)${auto ? '<button type="button" class="lv-auto" data-a="auto">자동으로 고르기</button>' : ''}</p><div class="choices"></div></div>`;
+    m.innerHTML = `<div class="box wide"><h2 class="headline win">레벨 업!</h2><p class="sub">${live ? '레벨 업! 게임은 계속됩니다 · ' : ''}강화 하나 선택 (1 · 2 · 3)${auto ? '<button type="button" class="lv-auto" data-a="auto">자동으로 고르기</button>' : ''}</p><div class="choices"></div></div>`;
     const box = m.querySelector('.choices')!;
     const choose = (u: Upgrade) => {
       sfx.cue('pick_up');
@@ -1300,7 +1300,7 @@ export class UI {
       m.querySelector('.tree-info')!.innerHTML = `<b>${sel.name}${sel.max > 1 ? ` <small>${lv}/${sel.max}단계</small>` : ''}</b><p>${full || !lv ? sel.text(full ? lv : 1) : `${sel.text(lv)} <i>→</i> <u>${sel.text(lv + 1).replace(/^[^+-]*(?=[+-])/, '')}</u>`}</p>`;
       const g = q('grow');
       g.disabled = full || !!lock || save.gold < cost;
-      g.innerHTML = full ? '다 익혔다' : lock ? `<small>${lock}</small>` : `${lv ? '올리기' : '익히기'}<span class="cost"><b class="coin"></b>${fmt(cost)}</span>`;
+      g.innerHTML = full ? '다 익혔습니다' : lock ? `<small>${lock}</small>` : `${lv ? '올리기' : '익히기'}<span class="cost"><b class="coin"></b>${fmt(cost)}</span>`;
       const r = q('reset');
       r.hidden = !spent;
       r.innerHTML = sure ? `<small>골드 ${fmt(spent)} 돌려받기</small>정말 되돌리기` : '<small>쓴 골드를 돌려받고</small>처음부터';
@@ -1333,7 +1333,7 @@ export class UI {
         return paint();
       }
       sure = false;
-      this.toast(`골드 ${fmt(regrow())}을 돌려받았다`);
+      this.toast(`골드 ${fmt(regrow())}을 돌려받았습니다`);
       sfx.cue('ui_close');
       paint();
     };
@@ -1354,7 +1354,7 @@ export class UI {
     const tags = [['총', 'gun'], ['검', 'sword'], ['몸', 'body'], ['술', 'job']] as const;
     m.innerHTML = `<div class="box wide auto-box">
       ${head('자동 업그레이드', 'close')}
-      <p class="sub">원하는 순서대로 누르자. 레벨이 오르면 나온 셋 중 순위가 가장 높은 것을 대신 고른다.</p>
+      <p class="sub">원하는 순서대로 누르세요. 레벨이 오르면 나온 셋 중 순위가 가장 높은 것을 대신 고릅니다.</p>
       <div class="au-presets">${AUTO_PRESETS.map((p, i) => `<button type="button" class="btn small" data-p="${i}">${p.name}</button>`).join('')}<button type="button" class="btn small ghost" data-p="-1">비우기</button></div>
       <div class="au-list">${tags.map(([tag, cls]) => UPGRADES.filter((u) => u.tag === tag).map((u) => `<button type="button" class="au t-${cls}" data-u="${u.id}"><i></i><b>${u.name}</b><small>${u.desc}</small></button>`).join('')).join('')}</div>
       <div class="au-foot"><button type="button" class="btn small" data-a="rest"></button><button type="button" class="btn small ghost" data-a="off">자동 끄기</button><button type="button" class="btn primary" data-a="ok"></button></div>
@@ -1369,7 +1369,7 @@ export class UI {
       });
       q('rest').innerHTML = `<small>순위에 없는 것만 나오면</small>${rest === 'ask' ? '내가 고르기' : '비슷한 걸로 자동'}`;
       q('ok').disabled = !list.length;
-      q('ok').textContent = list.length ? `설정 완료 · ${list.length}개` : '하나 이상 고르자';
+      q('ok').textContent = list.length ? `설정 완료 · ${list.length}개` : '하나 이상 고르세요';
     };
     m.querySelectorAll<HTMLElement>('.au').forEach((b) => {
       b.onclick = () => {
@@ -1419,7 +1419,7 @@ export class UI {
       ${head('일시정지')}
       <button class="btn primary" data-a="resume">계속하기</button>
       ${soundRows(`<div class="set">${ic('up')}<span>자동 업그레이드</span><button type="button" class="btn small" data-a="auto">${save.auto.on ? '켜짐 · 바꾸기' : '설정'}</button></div>`)}
-      <button class="btn small danger" data-a="quit">포기하고 로비로 (주운 골드는 남는다)</button>
+      <button class="btn small danger" data-a="quit">포기하고 로비로 (주운 골드는 남습니다)</button>
     </div>`;
     m.querySelector<HTMLElement>('[data-a=resume]')!.onclick = () => this.app.resume();
     bindSound(m);
@@ -1457,8 +1457,8 @@ export class UI {
         <span class="mbar">${Array.from({ length: 20 }, (_, i) => {
           const at = (q: Learned['before']) => (q.need <= 1 ? 20 : Math.floor((q.into / q.need) * 20)), up = learned.after.lv > learned.before.lv, a = up ? 0 : at(learned.before), b = at(learned.after);
           return `<i class="${i < a ? 'on' : i < b ? 'on new' : ''}"></i>`;
-        }).join('')}</span><span>+${fmt(learned.xp)}</span>${learned.before.lv < ADVANCE_LV && learned.after.lv >= ADVANCE_LV && ADVANCES[learned.id]?.length === 2 ? '<strong>전직할 수 있다 · 장비의 직업 탭으로</strong>' : ''}</div>
-      ${restocked ? '<p class="sub">상점에 새 물품이 들어왔다</p>' : ''}
+        }).join('')}</span><span>+${fmt(learned.xp)}</span>${learned.before.lv < ADVANCE_LV && learned.after.lv >= ADVANCE_LV && ADVANCES[learned.id]?.length === 2 ? '<strong>전직할 수 있습니다 · 장비의 직업 탭으로</strong>' : ''}</div>
+      ${restocked ? '<p class="sub">상점에 새 물품이 들어왔습니다</p>' : ''}
       ${coop?.mates.length ? `<p class="mates"><span>같이 싸운 동료</span>${coop.mates.map((n) => `<button type="button" class="btn small" data-u="${escapeHtml(n)}">${ic('user')}${escapeHtml(n)}</button>`).join('')}</p>` : ''}
       ${coop ? '<p class="votes"></p>' : ''}
       <div class="btnrow">${coop ? '<button class="btn primary" data-a="again">한 판 더</button>' : ''}<button class="btn ${coop ? '' : 'primary'}" data-a="ok">로비로</button></div>
@@ -1489,13 +1489,13 @@ export class UI {
       this.coopVotes = () => {
         if (!m.isConnected) return;
         if (coop.alone()) {
-          votes.textContent = '동료가 나갔다';
+          votes.textContent = '동료가 나갔습니다';
           btn.disabled = true;
           return;
         }
         const v = coop.votes();
         const n = v.filter(Boolean).length;
-        votes.textContent = n ? `한 판 더 ${n} / ${coop.here()}${v[coop.seat] ? '' : ' · 동료가 원한다'}` : '';
+        votes.textContent = n ? `한 판 더 ${n} / ${coop.here()}${v[coop.seat] ? '' : ' · 동료가 원합니다'}` : '';
       };
       this.coopVotes();
     }
@@ -1510,14 +1510,14 @@ export class UI {
     const m = el('div', 'modal coop');
     m.innerHTML = `<div class="box">
       ${head('협동 2~4인', 'close')}
-      <p class="sub">최대 넷이 같은 경기장에서 싸운다. 사람이 많을수록 적도 많고 단단하다. 쓰러진 동료는 곁에 3초 서 있으면 일으킬 수 있다.</p>
+      <p class="sub">최대 넷이 같은 경기장에서 싸웁니다. 사람이 많을수록 적도 많고 단단합니다. 쓰러진 동료는 곁에 3초 서 있으면 일으킬 수 있습니다.</p>
       <div class="coop-opts">
         <button class="btn primary" data-a="quick"><b>빠른 매칭</b><small>2~4명이 모이면 출발</small></button>
         <button class="btn" data-a="create"><b>방 만들기</b><small>코드로 친구 초대</small></button>
         <button class="btn" data-a="bot"><b>봇과 연습</b><small>인터넷 없이 내 기기에서</small></button>
       </div>
       <form class="coop-join"><input name="code" maxlength="5" placeholder="방 코드" autocomplete="off" spellcheck="false" value="${escapeHtml(prefill)}"><button class="btn" type="submit">참가</button></form>
-      <p class="coop-note">빠른 매칭은 클래식 1에서 한다. 방은 둘부터 방장이 시작할 수 있고, 넷이 차면 저절로 시작한다. 방을 만든 사람이 고른 스테이지로 시작한다 (지금 로비에서 고른 스테이지).<br>서버는 미국 서부를 거쳐서 핑이 100ms를 넘는다. 패리는 내 화면 기준으로 판정한다.</p>
+      <p class="coop-note">빠른 매칭은 클래식 1에서 합니다. 방은 둘부터 방장이 시작할 수 있고, 넷이 차면 저절로 시작합니다. 방을 만든 사람이 고른 스테이지로 시작합니다 (지금 로비에서 고른 스테이지).<br>서버는 미국 서부를 거쳐서 핑이 100ms를 넘습니다. 패리는 내 화면 기준으로 판정합니다.</p>
     </div>`;
     m.querySelector<HTMLElement>('[data-a=quick]')!.onclick = () => { sfx.cue('ui_go'); this.app.coopQuick(); };
     m.querySelector<HTMLElement>('[data-a=create]')!.onclick = () => { sfx.cue('ui_open'); this.app.coopCreate(); };
@@ -1529,7 +1529,7 @@ export class UI {
       const code = String(new FormData(form).get('code') ?? '').trim().toUpperCase();
       if (!/^[A-Z2-9]{5}$/.test(code)) {
         sfx.deny();
-        this.toast('방 코드는 다섯 글자');
+        this.toast('방 코드는 다섯 글자입니다');
         return;
       }
       sfx.ui();
@@ -1630,7 +1630,7 @@ export class UI {
     const fresh = isFresh(save);
     m.innerHTML = `<form class="box small acct-form" autocomplete="on">
       ${first ? '' : head('계정', 'close')}
-      ${first ? `<div class="welcome-head"><b>PARRY CUBE</b><span>${signup ? '계정을 만들면 진행이 저장되고 랭킹에 이름이 오른다' : '로그인하면 진행이 저장되고 랭킹에 이름이 오른다'}</span></div>` : ''}
+      ${first ? `<div class="welcome-head"><b>PARRY CUBE</b><span>${signup ? '계정을 만들면 진행이 저장되고 랭킹에 이름이 오릅니다' : '로그인하면 진행이 저장되고 랭킹에 이름이 오릅니다'}</span></div>` : ''}
       <div class="tabs acct-tabs">
         <button type="button" data-m="login" class="${signup ? '' : 'on'}">로그인</button>
         <button type="button" data-m="signup" class="${signup ? 'on' : ''}">회원가입</button>
@@ -1638,8 +1638,8 @@ export class UI {
       <label class="field"><span>아이디</span><input name="id" maxlength="16" autocomplete="username" spellcheck="false" autocapitalize="off" required></label>
       <label class="field"><span>비밀번호</span><input name="pw" type="password" maxlength="64" autocomplete="${signup ? 'new-password' : 'current-password'}" required></label>
       ${signup ? '<label class="field"><span>비밀번호 확인</span><input name="pw2" type="password" maxlength="64" autocomplete="new-password" required></label>' : ''}
-      ${signup ? '<p class="form-note">아이디: 영문·숫자·밑줄 3~16자 (대소문자 구분 없음) · 비밀번호: 6자 이상</p>' : first ? '' : '<p class="form-note">로그인하면 진행 상황이 클라우드에 저장된다</p>'}
-      ${fresh ? '' : `<p class="form-warn">${signup ? '새 계정은 <b>처음부터</b> 시작한다. 이 기기에 쌓인 골드·무기·스킨·기록은 사라진다.' : '로그인하면 이 기기의 진행이 <b>계정에 저장된 진행</b>으로 바뀐다. 이 기기에만 있던 골드·무기·기록은 사라진다.'}</p>`}
+      ${signup ? '<p class="form-note">아이디: 영문·숫자·밑줄 3~16자 (대소문자 구분 없음) · 비밀번호: 6자 이상</p>' : first ? '' : '<p class="form-note">로그인하면 진행 상황이 클라우드에 저장됩니다</p>'}
+      ${fresh ? '' : `<p class="form-warn">${signup ? '새 계정은 <b>처음부터</b> 시작합니다. 이 기기에 쌓인 골드·무기·스킨·기록은 사라집니다.' : '로그인하면 이 기기의 진행이 <b>계정에 저장된 진행</b>으로 바뀝니다. 이 기기에만 있던 골드·무기·기록은 사라집니다.'}</p>`}
       <p class="form-err" role="alert"></p>
       <button class="btn primary" type="submit">${signup ? '가입하기' : '로그인'}</button>
       <p class="acct-switch">${signup ? '이미 계정이 있나요? <button type="button" data-m="login">로그인</button>' : '처음이신가요? <button type="button" data-m="signup">회원가입</button>'}</p>
@@ -1717,11 +1717,11 @@ export class UI {
     const mine = m.querySelector<HTMLElement>('.rank-me')!;
     const guestNote = () => {
       if (cloud.user) return;
-      mine.innerHTML = `<p class="rank-guest">로그인하면 내 기록이 랭킹에 오른다</p><button class="btn small" data-a="login">로그인 · 회원가입</button>`;
+      mine.innerHTML = `<p class="rank-guest">로그인하면 내 기록이 랭킹에 오릅니다</p><button class="btn small" data-a="login">로그인 · 회원가입</button>`;
       mine.querySelector<HTMLElement>('[data-a=login]')!.onclick = () => { sfx.cue('ui_open'); m.remove(); this.loginPanel('login'); };
     };
     if (!rankingUsable()) {
-      list.innerHTML = '<p class="rank-empty">랭킹 서버에 연결할 수 없다</p>';
+      list.innerHTML = '<p class="rank-empty">랭킹 서버에 연결할 수 없습니다</p>';
       return;
     }
     fetchRanking(board).then(
@@ -1730,10 +1730,10 @@ export class UI {
         const meName = cloud.user.toLowerCase();
         list.innerHTML = r.top.length
           ? r.top.map((row) => this.rankRow(row, row.name.toLowerCase() === meName)).join('')
-          : `<p class="rank-empty">아직 기록이 없다. 첫 번째 이름을 올리자</p>`;
+          : `<p class="rank-empty">아직 기록이 없습니다. 첫 번째 주인공이 되어 보세요</p>`;
         this.namesOpen(list);
         if (r.me && r.me.rank > r.top.length) mine.innerHTML = `<p class="rank-mine-h">내 순위 · 전체 ${fmt(r.total)}명 중</p>${this.rankRow(r.me, true)}`;
-        else if (cloud.user && !r.me) mine.innerHTML = `<p class="rank-guest">${escapeHtml(cloud.user)} · 아직 이 랭킹에 기록이 없다</p>`;
+        else if (cloud.user && !r.me) mine.innerHTML = `<p class="rank-guest">${escapeHtml(cloud.user)} · 아직 이 랭킹에 기록이 없습니다</p>`;
         else if (r.me) mine.innerHTML = `<p class="rank-guest">전체 ${fmt(r.total)}명 중 <b>${r.me.rank}위</b></p>`;
         guestNote();
         list.querySelector('.me')?.scrollIntoView({ block: 'nearest' });
@@ -1763,7 +1763,7 @@ export class UI {
     const n = document.querySelector<HTMLElement>('.modal .rank-note');
     if (!n) return;
     if (guest) {
-      n.innerHTML = '로그인하면 이 기록이 랭킹에 오른다';
+      n.innerHTML = '로그인하면 이 기록이 랭킹에 오릅니다';
       n.className = 'rank-note dim';
       return;
     }
@@ -1802,7 +1802,7 @@ export class UI {
       <div class="tut-top"><span class="tut-step">튜토리얼 ${v.idx + 1} / ${v.total}</span><b class="tut-title">${v.title}</b>
         ${v.progress ? `<span class="tut-prog">${v.progress}</span>` : ''}<button class="tut-skip" type="button">건너뛰기</button></div>
       <p class="tut-body">${v.body}</p>
-      ${v.cleared ? '<p class="tut-ok">좋아! 다음 단계로</p>' : v.hint ? `<p class="tut-hint">${v.hint}</p>` : ''}
+      ${v.cleared ? '<p class="tut-ok">좋습니다! 다음 단계로 넘어갑니다</p>' : v.hint ? `<p class="tut-hint">${v.hint}</p>` : ''}
       <div class="tut-dots">${dots}</div>`;
     card.querySelector<HTMLElement>('.tut-skip')!.onclick = () => {
       sfx.cue('ui_close');
@@ -1817,7 +1817,7 @@ export class UI {
       <h2 class="headline win">튜토리얼 완료</h2>
       <p class="sub">이동 · 자동 사격 · 베기 · 패리 · 반사 · PERFECT · 대시 · 레벨업</p>
       ${reward ? `<div class="total"><b class="coin"></b>+${fmt(reward)}<span>보유 ${fmt(save.gold)}</span></div>` : ''}
-      <p class="sub">상점에서 무기를 사고, 출격해서 최종 보스를 쓰러뜨리자. +5까지 강화한 무기는 각성할 수 있다.</p>
+      <p class="sub">상점에서 무기를 사고, 출격해서 최종 보스를 쓰러뜨리세요. +5까지 강화한 무기는 각성할 수 있습니다.</p>
       <button class="btn primary" data-a="ok">로비로</button>
     </div>`;
     m.querySelector<HTMLElement>('[data-a=ok]')!.onclick = () => {
@@ -1836,7 +1836,7 @@ export class UI {
       const signup = info.mode === 'signup';
       m.innerHTML = `<div class="box small">
         ${head('주의')}
-        <p class="warn-big">${signup ? '새 계정은 처음부터 시작한다.' : info.account ? '이 기기의 진행이 계정에 저장된 진행으로 바뀐다.' : '이 계정에는 저장된 진행이 없다. 처음부터 시작한다.'}</p>
+        <p class="warn-big">${signup ? '새 계정은 처음부터 시작합니다.' : info.account ? '이 기기의 진행이 계정에 저장된 진행으로 바뀝니다.' : '이 계정에는 저장된 진행이 없습니다. 처음부터 시작합니다.'}</p>
         <div class="acct-info"><span>사라지는 진행 (이 기기)</span></div>
         <p class="sum lose-sum">${line(info.local)}</p>
         ${info.account ? `<div class="acct-info"><span>불러올 진행 (계정)</span></div><p class="sum">${line(info.account)}</p>` : ''}
@@ -1906,7 +1906,7 @@ export class UI {
       </button>`;
     m.innerHTML = `<div class="box">
       ${head('저장 데이터 선택')}
-      <p class="sub">이 기기와 클라우드의 진행 상황이 다르다. 남길 쪽을 선택하면 다른 쪽은 덮어쓴다.</p>
+      <p class="sub">이 기기와 클라우드의 진행 상황이 다릅니다. 남길 쪽을 선택하면 다른 쪽은 덮어씁니다.</p>
       <div class="picks">${card('이 기기', c.local, 'local')}${card('클라우드', c.cloud, 'cloud')}</div>
     </div>`;
     m.querySelectorAll<HTMLElement>('.pick').forEach(
@@ -1930,7 +1930,7 @@ export class UI {
     if (!c) return;
     const x = save.xmas, on = save.world === EVENT_WORLD && mayEnter();
     const html = !isOpen()
-      ? `<i>${ic('tree')}크리스마스 이벤트</i><b class="xclock">${clockText(untilOpen())}</b><small>12월 25일 0시에 열린다</small>`
+      ? `<i>${ic('tree')}크리스마스 이벤트</i><b class="xclock">${clockText(untilOpen())}</b><small>12월 25일 0시에 열립니다</small>`
       : x.open
         ? `<i>${ic('tree')}성탄 전야</i><b>${on ? '이 맵으로 출격' : '입장 가능'}</b><small>${ic('candy')}${fmt(x.candy)} · ${TIERS[x.tier].name}</small>`
         : `<i>${ic('tree')}크리스마스 이벤트</i><b>${ic('candy')}${fmt(x.candy)} / ${TICKET}</b><span class="xbar"><u style="width:${Math.min(100, (x.candy / TICKET) * 100)}%"></u></span>`;
@@ -1945,7 +1945,7 @@ export class UI {
   /** midnight: the lobby changes where it stands, other screens get a word */
   eventOpened(inLobby: boolean) {
     if (!inLobby) return;
-    const b = el('div', 'xopen', `<b>메리 크리스마스</b><span>크리스마스 이벤트가 열렸다</span><div class="xconf">${Array.from({ length: 44 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${((i * 53) % 90) / 100}s;--c:${XC[i % 5]};--r:${i % 3}"></i>`).join('')}</div>`);
+    const b = el('div', 'xopen', `<b>메리 크리스마스</b><span>크리스마스 이벤트가 열렸습니다</span><div class="xconf">${Array.from({ length: 44 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${((i * 53) % 90) / 100}s;--c:${XC[i % 5]};--r:${i % 3}"></i>`).join('')}</div>`);
     document.body.appendChild(b);
     setTimeout(() => b.remove(), 4600);
     this.eventCard();
@@ -1978,10 +1978,10 @@ export class UI {
     return `${left.map((c) => ({ gun: '총', sword: '검', job: '직업' })[c]).join('·')} ${Math.round(left.reduce((a, c) => a + o[c], 0) * 100)}%`;
   }
   private prizeRow(z: Prize) {
-    if (!z.cat) return el('div', 'spoil', `<div class="pvbox"><b class="coin"></b></div><div><b>골드 ${fmt(z.gold)}</b><small>${z.missed ? '이번에는 한정 보상이 나오지 않았다 · 난이도가 높을수록 잘 나온다' : z.dry ? '이 난이도의 한정 보상은 다 모았다 · 나머지는 더 어려운 곳에서 나온다' : '한정 보상을 모두 모았다'}</small></div>`);
+    if (!z.cat) return el('div', 'spoil', `<div class="pvbox"><b class="coin"></b></div><div><b>골드 ${fmt(z.gold)}</b><small>${z.missed ? '이번에는 한정 보상이 나오지 않았습니다 · 난이도가 높을수록 잘 나옵니다' : z.dry ? '이 난이도의 한정 보상은 다 모았습니다 · 나머지는 더 어려운 곳에서 나옵니다' : '한정 보상을 모두 모았습니다'}</small></div>`);
     const cat = z.cat, id = z.id!;
     const d = cat === 'job' ? jobAt(jobById(id), z.woke ? 1 : 0) : cat === 'gun' ? gunAt(gunById(id), z.woke ? AWAKEN_LV : 0) : swordAt(swordById(id), z.woke ? AWAKEN_LV : 0);
-    const row = el('div', 'spoil', `<div class="pvbox"></div><div><b>${d.name}</b><small>한정 ${{ gun: '총', sword: '검', job: '직업' }[cat]} · ${z.woke ? (cat === 'job' ? '전직했다' : '각성했다') : '새로 얻음 · 장비에서 장착'}</small></div>`);
+    const row = el('div', 'spoil', `<div class="pvbox"></div><div><b>${d.name}</b><small>한정 ${{ gun: '총', sword: '검', job: '직업' }[cat]} · ${z.woke ? (cat === 'job' ? '전직했습니다' : '각성했습니다') : '새로 얻음 · 장비에서 장착'}</small></div>`);
     row.querySelector('.pvbox')!.appendChild(previewCanvas({ cat, id, awake: z.woke && cat !== 'job', path: z.woke ? 1 : 0 }));
     return row;
   }
@@ -1992,11 +1992,11 @@ export class UI {
     m.innerHTML = `<div class="box wide">
       ${head('크리스마스 이벤트', 'close')}
       ${mayGift() ? `<button type="button" class="btn small xgift" data-a="desk">${ic('present')}유저에게 선물 보내기 · 개발자 전용</button>` : ''}
-      ${open ? '' : `<div class="xcount"><small>12월 25일 0시 0분에 열린다</small><b class="xclock">${clockText(untilOpen())}</b></div>`}
+      ${open ? '' : `<div class="xcount"><small>12월 25일 0시 0분에 열립니다</small><b class="xclock">${clockText(untilOpen())}</b></div>`}
       <ol class="xsteps">
-        <li><b>사탕 모으기</b><span>모든 스테이지의 적이 가끔 떨어뜨린다. 정예는 2개, 보스는 10개</span></li>
-        <li><b>맵 열기</b><span>사탕 ${TICKET}개로 '성탄 전야'를 연다. 한 번 열면 계속 들어갈 수 있다</span></li>
-        <li><b>세 보스 잡기</b><span>한정 직업, 검, 총 중 하나를 확률로 얻는다. 어려울수록 강한 것이 나오고, 같은 것이 또 나오면 각성한다</span></li>
+        <li><b>사탕 모으기</b><span>모든 스테이지의 적이 가끔 떨어뜨립니다. 정예는 2개, 보스는 10개</span></li>
+        <li><b>맵 열기</b><span>사탕 ${TICKET}개로 '성탄 전야'를 엽니다. 한 번 열면 계속 들어갈 수 있습니다</span></li>
+        <li><b>세 보스 잡기</b><span>한정 직업, 검, 총 중 하나를 확률로 얻습니다. 어려울수록 강한 것이 나오고, 같은 것이 또 나오면 각성합니다</span></li>
       </ol>
       <div class="xprizes"></div>
       ${open && x.open ? `<div class="xtiers">${TIERS.map((t, i) => `<button class="xt t${i}${i === x.tier ? ' sel' : ''}" data-t="${i}"><b>${t.name}</b><small>${t.note}</small><em>${this.tierLine(i)}</em></button>`).join('')}</div>` : ''}
@@ -2074,7 +2074,7 @@ export class UI {
   gift(id: string, then: () => void) {
     if (id.startsWith('gold:')) {
       const m = el('div', 'modal gift r-legendary');
-      m.innerHTML = `<div class="box">${head('선물 도착')}<div class="gift-name"><b>골드 ${(+id.slice(5)).toLocaleString()}</b></div><p class="sub">지갑에 바로 넣어 뒀어요.</p><div class="gift-foot"><button class="btn primary" data-a="ok">받기</button></div></div>`;
+      m.innerHTML = `<div class="box">${head('선물 도착')}<div class="gift-name"><b>골드 ${(+id.slice(5)).toLocaleString()}</b></div><p class="sub">지갑에 바로 넣어 두었습니다.</p><div class="gift-foot"><button class="btn primary" data-a="ok">받기</button></div></div>`;
       m.querySelector<HTMLElement>('[data-a=ok]')!.onclick = () => (sfx.cue('ui_close'), m.remove(), this.lobby(), then());
       sfx.cue('relic_get');
       return void root().appendChild(m);

@@ -94,7 +94,7 @@ export const social = {
     changed();
   },
   invite(name: string, room: string, world: number) {
-    if (!up()) return hooks?.notice('접속 서버에 연결할 수 없다');
+    if (!up()) return hooks?.notice('접속 서버에 연결할 수 없습니다');
     say({ k: 'inv', to: name, r: room, w: world });
   },
   /** these people have mail */
@@ -128,8 +128,8 @@ function heard(m: LobbyS) {
         lists = m.me;
         // told once, when it happens; what was waiting at launch shows as a mark on the button
         if (old) {
-          for (const n of lists.in) if (!old.in.includes(n) && !old.friends.includes(n)) hooks?.notice(`${n}님이 친구를 신청했다`);
-          for (const n of lists.friends) if (old.out.includes(n)) hooks?.notice(`${n}님과 친구가 되었다`);
+          for (const n of lists.in) if (!old.in.includes(n) && !old.friends.includes(n)) hooks?.notice(`${n}님이 친구를 신청했습니다`);
+          for (const n of lists.friends) if (old.out.includes(n)) hooks?.notice(`${n}님과 친구가 되었습니다`);
         }
       } else if (!m.me) lists = null;
       seen = m.s;
@@ -157,10 +157,10 @@ function heard(m: LobbyS) {
       return hooks?.invited({ from: m.from, room: m.r, world: m.w, until: Date.now() + INVITE_MS });
     case 'sent': {
       const name = lists?.friends.find((n) => low(n) === m.to) ?? m.to;
-      return hooks?.notice(m.ok ? `${name}님에게 초대를 보냈다` : `${name}님은 지금 접속해 있지 않다`);
+      return hooks?.notice(m.ok ? `${name}님에게 초대를 보냈습니다` : `${name}님은 지금 접속해 있지 않습니다`);
     }
     case 'no':
-      return hooks?.notice(`${m.from}님이 초대를 거절했다`);
+      return hooks?.notice(`${m.from}님이 초대를 거절했습니다`);
   }
   changed();
 }

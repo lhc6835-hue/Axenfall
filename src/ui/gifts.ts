@@ -22,7 +22,7 @@ export function giftDesk(ui: UI, to: string[] = []) {
     <div class="desk-two"><section class="desk-who"><div class="desk-find"><input name="find" placeholder="아이디 찾기" aria-label="아이디 찾기" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="btn small" data-a="all"></button></div><div class="desk-list"><div class="spinner"></div></div></section>
       <section class="desk-what"><div class="desk-sum">${amount('gold', '골드', '<b class="coin"></b>')}${amount('candy', '사탕', ic('candy'))}</div>
         <div class="of-items"></div><button type="button" class="btn small" data-a="add">${ic('present')}아이템 넣기</button>
-        <input class="desk-note" name="note" maxlength="${GIFT.note}" placeholder="함께 보낼 말 (없어도 된다)" aria-label="함께 보낼 말" autocomplete="off"></section></div>
+        <input class="desk-note" name="note" maxlength="${GIFT.note}" placeholder="함께 보낼 말 (없어도 됩니다)" aria-label="함께 보낼 말" autocomplete="off"></section></div>
     <div class="desk-log fr-list" hidden></div>
     <button type="button" class="btn primary" data-a="send" disabled></button></div>`;
   const q = <T extends HTMLElement>(s: string) => m.querySelector<T>(s)!;
@@ -32,7 +32,7 @@ export function giftDesk(ui: UI, to: string[] = []) {
   const foot = () => {
     const n = chosen.size, none = nothing(goods());
     send.disabled = !n || none || n > GIFT.people;
-    send.textContent = !n ? '받을 사람을 고르자' : n > GIFT.people ? `한 번에 ${GIFT.people}명까지` : none ? `${n}명 · 선물을 담자` : sure ? `정말 ${n}명에게 보내기` : `${n}명에게 보내기`;
+    send.textContent = !n ? '받을 사람을 고르세요' : n > GIFT.people ? `한 번에 ${GIFT.people}명까지` : none ? `${n}명 · 선물을 담으세요` : sure ? `정말 ${n}명에게 보내기` : `${n}명에게 보내기`;
     const v = visible();
     q('[data-a=all]').textContent = v.length && v.every((p) => chosen.has(p.name.toLowerCase())) ? '모두 빼기' : '모두 고르기';
   };
@@ -41,7 +41,7 @@ export function giftDesk(ui: UI, to: string[] = []) {
     list.innerHTML = visible().map((p) => {
       const id = p.name.toLowerCase(), on = chosen.has(id);
       return `<button type="button" class="${on ? 'on' : ''}" data-p="${escapeHtml(id)}" aria-pressed="${on}"><i class="tick">${on ? ic('check') : ''}</i><b>${escapeHtml(p.name)}</b><small class="${online.has(id) ? 'live' : ''}">${online.has(id) ? '온라인' : p.updated ? new Date(p.updated).toLocaleDateString('ko-KR') : '기록 없음'}</small></button>`;
-    }).join('') || '<p class="fr-none">그런 아이디가 없다</p>';
+    }).join('') || '<p class="fr-none">그런 아이디가 없습니다</p>';
     list.scrollTop = top;
     foot();
   };
@@ -56,7 +56,7 @@ export function giftDesk(ui: UI, to: string[] = []) {
   wireAmount(q('[name=candy]'), () => GIFT.candy, (n) => ((candy = n), unsure(), foot()));
   const book = () => {
     const box = q('.desk-log');
-    box.innerHTML = !log ? '<div class="spinner"></div>' : log.map((g) => `<article class="tr"><header><b>${escapeHtml(g.name)}</b><small class="${g.got ? 'live' : ''}">${g.got ? '받았다' : '아직 안 열었다'} · ${new Date(g.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></header><div class="desk-goods">${goodsHtml(g.goods)}</div>${g.note ? `<p>${escapeHtml(g.note)}</p>` : ''}</article>`).join('') || '<div class="fr-none"><p>아직 보낸 선물이 없다</p></div>';
+    box.innerHTML = !log ? '<div class="spinner"></div>' : log.map((g) => `<article class="tr"><header><b>${escapeHtml(g.name)}</b><small class="${g.got ? 'live' : ''}">${g.got ? '받음' : '아직 열지 않음'} · ${new Date(g.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></header><div class="desk-goods">${goodsHtml(g.goods)}</div>${g.note ? `<p>${escapeHtml(g.note)}</p>` : ''}</article>`).join('') || '<div class="fr-none"><p>아직 보낸 선물이 없습니다</p></div>';
   };
   m.onclick = (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
@@ -85,7 +85,7 @@ export function giftDesk(ui: UI, to: string[] = []) {
       return void mail.gift([...chosen], goods(), q<HTMLInputElement>('[name=note]').value).then(
         (n) => {
           sfx.cue('xmas_open');
-          ui.toast(`${n}명에게 선물을 보냈다`);
+          ui.toast(`${n}명에게 선물을 보냈습니다`);
           chosen.clear();
           unsure();
           who();
@@ -101,7 +101,7 @@ export function giftDesk(ui: UI, to: string[] = []) {
     unsure();
     if (b.dataset.a === 'add') {
       sfx.cue('ui_open');
-      return pick('넣을 아이템', everything(), (t) => (items.some((o) => o[1] === t[1]) ? '담았다' : ''), true, (t) => (items.push(t), what()));
+      return pick('넣을 아이템', everything(), (t) => (items.some((o) => o[1] === t[1]) ? '담았습니다' : ''), true, (t) => (items.push(t), what()));
     }
     sfx.ui();
     if (b.dataset.off) {
@@ -140,7 +140,7 @@ export function unwrapMail(o: Opened, then: () => void) {
     const things = o.give.items ?? [];
     m.innerHTML = `<div class="box parcel-box">${head(gift ? (xmas ? '메리 크리스마스' : '선물 도착') : '거래 완료')}
       <p class="sub"><b>${escapeHtml(o.from)}</b>${gift ? '님이 보낸 선물' : '님에게서 받은 것'}</p>${gift && o.note ? `<p class="say">${escapeHtml(o.note)}</p>` : ''}
-      <div class="parcel-in">${o.give.gold ? `<div class="pc"><b class="coin"></b><b>골드 ${fmt(o.give.gold)}</b></div>` : ''}${o.give.candy ? `<div class="pc">${ic('candy')}<b>사탕 ${fmt(o.give.candy)}개</b></div>` : ''}${things.map((t, i) => `<div class="pc" data-i="${i}"><div class="pvbox"></div>${chip(t)}${o.dup.includes(t[1]) ? '<small>이미 있어서 골드로 바뀌었다</small>' : ''}</div>`).join('')}${nothing(o.give) ? '<div class="pc"><b>없음</b></div>' : ''}</div>
+      <div class="parcel-in">${o.give.gold ? `<div class="pc"><b class="coin"></b><b>골드 ${fmt(o.give.gold)}</b></div>` : ''}${o.give.candy ? `<div class="pc">${ic('candy')}<b>사탕 ${fmt(o.give.candy)}개</b></div>` : ''}${things.map((t, i) => `<div class="pc" data-i="${i}"><div class="pvbox"></div>${chip(t)}${o.dup.includes(t[1]) ? '<small>이미 있어서 골드로 바뀌었습니다</small>' : ''}</div>`).join('')}${nothing(o.give) ? '<div class="pc"><b>없음</b></div>' : ''}</div>
       ${o.paid ? `<p class="sub">대신 받은 골드 <b>${fmt(o.paid)}</b></p>` : ''}${gave ? `<div class="desk-goods gave"><i>내가 준 것</i>${goodsHtml(gave)}</div>` : ''}
       <button type="button" class="btn primary" data-a="ok">확인</button></div>`;
     m.querySelectorAll<HTMLElement>('[data-i]').forEach((p) => {
@@ -150,7 +150,7 @@ export function unwrapMail(o: Opened, then: () => void) {
     m.querySelector<HTMLElement>('[data-a=ok]')!.onclick = () => (sfx.cue('ui_close'), bye());
   };
   if (gift) {
-    m.innerHTML = `<div class="box parcel-box shut">${head('선물 도착')}<button type="button" class="wrapped" aria-label="선물 열기"></button><p class="sub"><b>${escapeHtml(o.from)}</b>님이 선물을 보냈다</p><button type="button" class="btn primary" data-a="open">열어 보기</button></div>`;
+    m.innerHTML = `<div class="box parcel-box shut">${head('선물 도착')}<button type="button" class="wrapped" aria-label="선물 열기"></button><p class="sub"><b>${escapeHtml(o.from)}</b>님이 선물을 보냈습니다</p><button type="button" class="btn primary" data-a="open">열어 보기</button></div>`;
     m.querySelector('.wrapped')!.appendChild(previewCanvas({ cat: 'skin', id: WRAP.id, bare: true }));
     m.querySelectorAll<HTMLElement>('.wrapped, [data-a=open]').forEach((b) => (b.onclick = () => (sfx.cue(xmas ? 'xmas_open' : 'relic_get'), inside())));
     sfx.cue('pick_up');

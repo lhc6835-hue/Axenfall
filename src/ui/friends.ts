@@ -21,7 +21,7 @@ const ago = (at: number) => {
 };
 /** in words, where someone is; undefined: the lobby can't say */
 function whereText(v: { at: Where | null; seen?: number } | undefined) {
-  if (!v) return '접속 여부를 알 수 없다';
+  if (!v) return '접속 여부를 알 수 없습니다';
   if (!v.at) return v.seen ? `오프라인 · ${ago(v.seen)} 접속` : '오프라인';
   const w = v.at.w ? ` · ${worldById(v.at.w).name}` : '';
   return ['온라인 · 로비', `전투 중${w}`, `협동 중${w}`, `협동 대기실${w}`][v.at.s];
@@ -51,7 +51,7 @@ async function act(ui: UI, name: string, what: FriendAct) {
     const { now } = await social.act(name, what);
     const friend = now.friends.some((n) => n.toLowerCase() === name.toLowerCase());
     sfx.cue(what === 'add' || what === 'accept' ? 'pick_up' : 'ui_close');
-    ui.toast({ add: friend ? `${name}님과 친구가 되었다` : `${name}님에게 친구를 신청했다`, accept: `${name}님과 친구가 되었다`, decline: '신청을 거절했다', cancel: '신청을 취소했다', remove: `${name}님과 친구를 끊었다` }[what]);
+    ui.toast({ add: friend ? `${name}님과 친구가 되었습니다` : `${name}님에게 친구를 신청했습니다`, accept: `${name}님과 친구가 되었습니다`, decline: '신청을 거절했습니다', cancel: '신청을 취소했습니다', remove: `${name}님과 친구를 끊었습니다` }[what]);
     return true;
   } catch (e) {
     sfx.deny();
@@ -86,19 +86,19 @@ export function friends(ui: UI) {
     foot.hidden = !cloud.user;
     foot.innerHTML = `<button type="button" class="btn small" data-go="trades">거래함 ${tradeMark()}</button>${mayGift() ? `<button type="button" class="btn small" data-go="gift">${ic('present')}선물 보내기</button>` : ''}`;
     let html = '';
-    if (!cloud.user) html = '<div class="fr-none"><p>로그인하면 친구를 추가하고 같이 할 수 있다</p><button type="button" class="btn primary" data-do="login">로그인 · 회원가입</button></div>';
+    if (!cloud.user) html = '<div class="fr-none"><p>로그인하면 친구를 추가하고 같이 할 수 있습니다</p><button type="button" class="btn primary" data-do="login">로그인 · 회원가입</button></div>';
     else if (!L) html = '<div class="spinner"></div>';
     else {
       const on = (x: string) => (social.at(x)?.at ? 0 : 1);
       const sorted = [...L.friends].sort((a, b) => on(a) - on(b) || a.toLowerCase().localeCompare(b.toLowerCase()));
-      if (L.in.length) html += `<h3>받은 신청 ${L.in.length}</h3>${L.in.map((x) => row(x, dotOf(social.at(x)), '친구가 되고 싶어 한다', btn('accept', x, '수락', 'cyan') + btn('decline', x, '거절', 'ghost'))).join('')}`;
+      if (L.in.length) html += `<h3>받은 신청 ${L.in.length}</h3>${L.in.map((x) => row(x, dotOf(social.at(x)), '친구가 되고 싶어 합니다', btn('accept', x, '수락', 'cyan') + btn('decline', x, '거절', 'ghost'))).join('')}`;
       if (sorted.length || L.in.length || L.out.length) html += `<h3>친구 ${L.friends.length} / 50</h3>`;
       html += sorted.map((x) => {
         const v = social.at(x), at = v?.at, here = ui.app.coopRoom();
         const join = at?.s === 3 && at.r && at.r !== here ? btn('join', x, '참가', 'cyan') : '';
         return row(x, dotOf(v), whereText(v), (at ? (at.s === 3 && at.r && at.r === here ? '<em>같은 방</em>' : join + btn('invite', x, '초대')) : '') + btn('trade', x, '거래', 'ghost'));
       }).join('');
-      if (!sorted.length) html += `<div class="fr-none"><p>아직 친구가 없다. 아이디로 신청하거나, 랭킹에서 이름을 눌러 보자</p></div>`;
+      if (!sorted.length) html += `<div class="fr-none"><p>아직 친구가 없습니다. 아이디로 신청하거나, 랭킹에서 이름을 눌러 보세요</p></div>`;
       if (L.out.length) html += `<h3>보낸 신청 ${L.out.length}</h3>${L.out.map((x) => row(x, '', '수락을 기다리는 중', btn('cancel', x, '취소', 'ghost'))).join('')}`;
     }
     if (html === shown) return;
@@ -131,7 +131,7 @@ export function friends(ui: UI) {
     const inp = form.querySelector('input')!, name = inp.value.trim(), b = form.querySelector('button')!;
     if (!isAccount(name)) {
       sfx.deny();
-      return ui.toast('아이디는 영문·숫자·밑줄 3~16자');
+      return ui.toast('아이디는 영문·숫자·밑줄 3~16자입니다');
     }
     b.disabled = true;
     if (await act(ui, name, 'add')) inp.value = '';
@@ -164,7 +164,7 @@ function join(ui: UI, name: string) {
   const at = social.at(name)?.at;
   if (at?.s !== 3 || !at.r) {
     sfx.deny();
-    return ui.toast('이미 방을 떠났다');
+    return ui.toast('이미 방을 떠났습니다');
   }
   sfx.cue('ui_go');
   ui.app.coopJoin(at.r, at.w);
@@ -278,7 +278,7 @@ export function inviteCard(v: Invite, answer: (yes: boolean) => void) {
   document.querySelector('.call')?.remove();
   const c = el('div', 'call');
   const left = Math.max(1, v.until - Date.now());
-  c.innerHTML = `<p>${ic('coop')}<span><b>${escapeHtml(v.from)}</b>님이 협동에 초대했다<small>${worldById(v.world).name}</small></span></p><div class="btnrow"><button type="button" class="btn small primary" data-a="yes">참가</button><button type="button" class="btn small ghost" data-a="no">거절</button></div><i style="animation-duration:${left}ms"></i>`;
+  c.innerHTML = `<p>${ic('coop')}<span><b>${escapeHtml(v.from)}</b>님이 협동에 초대했습니다<small>${worldById(v.world).name}</small></span></p><div class="btnrow"><button type="button" class="btn small primary" data-a="yes">참가</button><button type="button" class="btn small ghost" data-a="no">거절</button></div><i style="animation-duration:${left}ms"></i>`;
   c.querySelector<HTMLElement>('[data-a=yes]')!.onclick = () => (c.remove(), sfx.cue('ui_go'), answer(true));
   c.querySelector<HTMLElement>('[data-a=no]')!.onclick = () => (c.remove(), sfx.cue('ui_close'), answer(false));
   document.body.appendChild(c);

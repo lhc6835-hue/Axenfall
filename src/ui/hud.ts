@@ -422,7 +422,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
       txt(ctx, name, sx, sy, 4.6, info.down ? '#ff8a9a' : pale, 'center');
       if (info.down) {
         const [rx, ry] = toS(m.x, m.y + 20);
-        txt(ctx, info.rv > 0 ? `부활 중 ${Math.round(info.rv * 100)}%` : '곁에 서서 일으키자', rx, ry, 4.6, '#6affa8', 'center');
+        txt(ctx, info.rv > 0 ? `부활 중 ${Math.round(info.rv * 100)}%` : '곁에 서서 일으키세요', rx, ry, 4.6, '#6affa8', 'center');
       }
     }
     // names beside the edge badges of teammates who are off screen
@@ -436,8 +436,8 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
       txt(ctx, label, bx, ty, 4.6, ptr.down ? '#ff8a9a' : hex(mix(SEAT_COLORS[ptr.s], 0xffffff, 0.55)), align);
     }
     if (p.dead && !run.over) {
-      txt(ctx, '쓰러졌다', mid, H * 0.36, 12, '#ff8a9a', 'center');
-      txt(ctx, co.myRevive > 0 ? `동료가 일으키는 중 ${Math.round(co.myRevive * 100)}%` : '동료가 곁에 3초 서 있으면 일어난다', mid, H * 0.36 + 14, 5, '#ffffff', 'center');
+      txt(ctx, '쓰러졌습니다', mid, H * 0.36, 12, '#ff8a9a', 'center');
+      txt(ctx, co.myRevive > 0 ? `동료가 일으키는 중 ${Math.round(co.myRevive * 100)}%` : '동료가 곁에 3초 서 있으면 일어납니다', mid, H * 0.36 + 14, 5, '#ffffff', 'center');
     }
   }
 

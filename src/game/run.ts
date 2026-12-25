@@ -930,7 +930,7 @@ export class Run {
         const a = (i / m) * TAU;
         this.spawn(kinds[i % 3 === 0 ? 1 : 0], false, this.player.x + Math.cos(a) * R, this.player.y + Math.sin(a) * R);
       }
-      this.hooks?.banner('포위', '사방에서 몰려온다', '#ff8a5a');
+      this.hooks?.banner('포위', '사방에서 몰려옵니다', '#ff8a5a');
     }
     this.eliteT -= dt;
     if (this.eliteT <= 0 && this.boss?.type !== 'origin') {

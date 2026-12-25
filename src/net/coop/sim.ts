@@ -420,7 +420,7 @@ export class CoopSim {
           this.spawn(kinds[i % 3 === 0 ? 1 : 0], false, p.x + Math.cos(a) * 150, p.y + Math.sin(a) * 150);
         }
       }
-      this.emit({ k: 'banner', t: 0, text: '포위', sub: '사방에서 몰려온다', color: '#ff8a5a' });
+      this.emit({ k: 'banner', t: 0, text: '포위', sub: '사방에서 몰려옵니다', color: '#ff8a5a' });
     }
     this.eliteT -= dt;
     if (this.eliteT <= 0 && this.boss?.type !== 'origin') {

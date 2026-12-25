@@ -36,7 +36,7 @@ export interface Title {
 
 const SEAL = 62, FLY = 1.7;
 const SEAL_A = [-Math.PI / 2, Math.PI / 6, (Math.PI * 5) / 6];
-const ACTS = [['제2막 · 분열', '맞물린 조각이 벌어진다'], ['제3막 · 종언', '심장이 드러났다']];
+const ACTS = [['제2막 · 분열', '맞물린 조각이 벌어집니다'], ['제3막 · 종언', '심장이 드러났습니다']];
 
 export class Finale {
   mood: Mood = { act: 0, dark: 0, dawn: 0, heat: 0 };
@@ -156,7 +156,7 @@ export class Finale {
     if (this.ended >= 0) {
       const was = this.ended;
       this.ended += dt;
-      if (was < 1.3 && this.ended >= 1.3) this.say('종언의 끝', '모든 조각이 제자리로 돌아간다', 9, true);
+      if (was < 1.3 && this.ended >= 1.3) this.say('종언의 끝', '모든 조각이 제자리로 돌아갑니다', 9, true);
       if (Math.random() < dt * 40) run.fx.spawn(PK.Mote, run.camX + rand(-220, 220), run.camY + rand(-90, 110), rand(-6, 6), rand(-34, -14), rand(1.2, 2.4), Math.random() < 0.5 ? 0xffe0a0 : 0xffffff);
     }
     const near = (k: 'act' | 'dark' | 'dawn' | 'heat', to: number, v: number) => (m[k] += (to - m[k]) * Math.min(1, dt * v));
@@ -220,7 +220,7 @@ export class Finale {
         fx.sparks(b.x, b.y, 0, Math.PI, 44, 300, 0xffd070, 0xffffff, 0.6);
         fx.light(b.x, b.y, 240, 0xffd890, 1.5, 0.8);
         sfx.bossAppear('origin');
-        this.say('태초의 큐브', '모든 조각은 여기서 떨어져 나왔다', 2.6, true);
+        this.say('태초의 큐브', '모든 조각은 여기서 떨어져 나왔습니다', 2.6, true);
       }
     } else if (sc === SHIFT) {
       if (at(0)) {

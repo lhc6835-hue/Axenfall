@@ -4,7 +4,7 @@ import { RoomCore } from '../../src/net/coop/room';
 import { MAX_PLAYERS, PROTO, RECONNECT_MS, TICK_HZ, type CMsg, type Loadout, type SMsg } from '../../src/net/coop/protocol';
 
 /** what a refused player reads */
-const NO: Record<string, string> = { full: '방이 가득 찼다', playing: '이미 시작한 방이다', old: '게임이 업데이트됐다 · 새로고침해 주세요' };
+const NO: Record<string, string> = { full: '방이 가득 찼습니다', playing: '이미 시작한 방입니다', old: '게임이 업데이트됐습니다 · 새로고침해 주세요' };
 /** quick match: how long the others wait for someone who was matched but never arrives */
 const NOSHOW_MS = 9000;
 
@@ -78,7 +78,7 @@ export class Room {
     server.accept();
     const r = Number(url.searchParams.get('v')) !== PROTO ? { error: 'old' } : core.join(url.searchParams.get('token'), load, Number(url.searchParams.get('world')) || 1, Number(url.searchParams.get('n')) || 0);
     if ('error' in r) {
-      server.send(JSON.stringify({ k: 'error', msg: NO[r.error] ?? '접속할 수 없다' }));
+      server.send(JSON.stringify({ k: 'error', msg: NO[r.error] ?? '접속할 수 없습니다' }));
       server.close(4000, r.error);
       return new Response(null, { status: 101, webSocket: client });
     }

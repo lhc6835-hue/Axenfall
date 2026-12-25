@@ -54,7 +54,7 @@ export class Tutorial {
     this.steps = [
       {
         title: '이동',
-        body: touch ? `화면 왼쪽을 끌어서 움직인다. 빛나는 표식 세 곳을 차례로 밟자.` : `${K('W A S D', '')} 또는 <kbd>방향키</kbd>로 움직인다. 빛나는 표식 세 곳을 차례로 밟자.`,
+        body: touch ? `화면 왼쪽을 끌어서 움직입니다. 빛나는 표식 세 곳을 차례로 밟으세요.` : `${K('W A S D', '')} 또는 <kbd>방향키</kbd>로 움직입니다. 빛나는 표식 세 곳을 차례로 밟으세요.`,
         enter: () => {
           const p = run.player;
           run.noGun = true;
@@ -77,7 +77,7 @@ export class Tutorial {
       },
       {
         title: '자동 사격',
-        body: '총은 직접 쏘지 않는다. <b>가장 가까운 적을 알아서 쏜다.</b> 적에게 다가가 총이 처리하는 걸 보자.',
+        body: '총은 직접 쏘지 않습니다. <b>가장 가까운 적을 알아서 쏩니다.</b> 적에게 다가가 총이 처리하는 걸 지켜보세요.',
         enter: () => {
           run.noGun = false;
           this.group = [0, 1, 2].map((i) => this.spawn('grunt', 70 + i * 18, (i - 1) * 34, { passive: true, hp: 30 }));
@@ -87,7 +87,7 @@ export class Tutorial {
       },
       {
         title: '베기',
-        body: `총은 잠시 쉰다. ${slash}로 칼을 휘둘러 허수아비 적을 베어 쓰러뜨리자. 칼은 ${touch ? '가장 위험한 쪽' : '마우스 쪽'}으로 휘두른다.`,
+        body: `총은 잠시 쉽니다. ${slash}로 칼을 휘둘러 허수아비 적을 베어 쓰러뜨리세요. 칼은 ${touch ? '가장 위험한 쪽' : '마우스 쪽'}으로 휘두릅니다.`,
         enter: () => {
           run.noGun = true;
           this.group = [this.spawn('grunt', 36, 0, { passive: true, hp: 60 })];
@@ -96,7 +96,7 @@ export class Tutorial {
       },
       {
         title: '패리',
-        body: `적 머리 위에 <b class="warn">!</b>가 뜨면 공격이 온다. 공격이 닿기 직전 <b>적 쪽으로 베면 패리</b>. 막힌 적은 기절한다. 두 번 막아 보자.`,
+        body: `적 머리 위에 <b class="warn">!</b>가 뜨면 공격이 옵니다. 공격이 닿기 직전 <b>적 쪽으로 베면 패리</b>. 막힌 적은 기절합니다. 두 번 막아 보세요.`,
         enter: () => {
           run.noGun = true;
           this.assistLeft = 3;
@@ -104,14 +104,14 @@ export class Tutorial {
         },
         update: () => {
           this.assist();
-          if (run.hitsTaken > this.lastHits) this.say('맞았다. <b class="warn">!</b>가 하얗게 깜빡일 때 적 쪽으로 베자.');
+          if (run.hitsTaken > this.lastHits) this.say('맞았습니다. <b class="warn">!</b>가 하얗게 깜빡일 때 적 쪽으로 베세요.');
           return run.parries - this.base.parries >= 2;
         },
         progress: () => `${Math.min(2, run.parries - this.base.parries)} / 2`,
       },
       {
         title: '반사',
-        body: '날아오는 화살도 패리된다. <b>화살 쪽으로 베면</b> 튕겨 나가 <b>쏜 적에게 그대로 돌아간다.</b> 궁수에게 화살을 돌려주자.',
+        body: '날아오는 화살도 패리됩니다. <b>화살 쪽으로 베면</b> 튕겨 나가 <b>쏜 적에게 그대로 돌아갑니다.</b> 궁수에게 화살을 돌려주세요.',
         enter: () => {
           run.noGun = true;
           this.assistLeft = 3;
@@ -119,14 +119,14 @@ export class Tutorial {
         },
         update: () => {
           this.assist();
-          if (run.hitsTaken > this.lastHits) this.say('맞았다. 화살이 칼 길이만큼 다가왔을 때 화살 쪽으로 베자.');
+          if (run.hitsTaken > this.lastHits) this.say('맞았습니다. 화살이 칼 길이만큼 다가왔을 때 화살 쪽으로 베세요.');
           const a = this.group[0];
           return a.hp < a.max;
         },
       },
       {
         title: 'PERFECT',
-        body: '칼날이 공격 방향을 <b>지나가는 바로 그 순간</b>에 막으면 <b class="gold">PERFECT</b>: 피해 3배에 시간이 느려진다. 조금 일찍 휘둘러, 칼이 막 지나갈 때 맞게 하자.',
+        body: '칼날이 공격 방향을 <b>지나가는 바로 그 순간</b>에 막으면 <b class="gold">PERFECT</b>: 피해 3배에 시간이 느려집니다. 조금 일찍 휘둘러, 칼이 막 지나갈 때 맞게 하세요.',
         enter: () => {
           run.noGun = true;
           this.assistLeft = 2;
@@ -136,17 +136,17 @@ export class Tutorial {
           this.assist();
           const tries = run.parries - this.base.parries;
           if (tries >= 6 && run.perfects === this.base.perfects) {
-            this.say('PERFECT는 연습이 필요하다. 실전에서 계속 노려 보자.');
+            this.say('PERFECT는 연습이 필요합니다. 실전에서 계속 노려 보세요.');
             return true;
           }
-          if (tries > 0 && run.perfects === this.base.perfects && this.t > 3) this.say('패리는 됐다. 조금 더 일찍 휘두르면 칼날이 딱 맞는다.');
+          if (tries > 0 && run.perfects === this.base.perfects && this.t > 3) this.say('패리는 됐습니다. 조금 더 일찍 휘두르면 칼날이 딱 맞습니다.');
           return run.perfects > this.base.perfects;
         },
         progress: () => `패리 ${run.parries - this.base.parries} · 퍼펙트 ${run.perfects - this.base.perfects}`,
       },
       {
         title: '대시',
-        body: `${touch ? K('', '대시') : K('Shift', '')}로 대시한다. 대시하는 순간엔 <b>무적</b>이라 퍼져 오는 충격파를 뚫고 지나갈 수 있다. 두 번 뚫어 보자.`,
+        body: `${touch ? K('', '대시') : K('Shift', '')}로 대시합니다. 대시하는 순간엔 <b>무적</b>이라 퍼져 오는 충격파를 뚫고 지나갈 수 있습니다. 두 번 뚫어 보세요.`,
         enter: () => {
           run.noGun = true;
           this.group = [];
@@ -164,14 +164,14 @@ export class Tutorial {
             run.fx.ring(x, y, 4, 22, 0.3, 0xffc090, 2);
             sfx.cue('slam_golem', 0.7, 1.2);
           }
-          if (run.hitsTaken > this.lastHits) this.say('충격파의 고리가 닿기 직전에 대시하자.');
+          if (run.hitsTaken > this.lastHits) this.say('충격파의 고리가 닿기 직전에 대시하세요.');
           return run.dashDodges - this.base.dodges >= 2;
         },
         progress: () => `${Math.min(2, run.dashDodges - this.base.dodges)} / 2`,
       },
       {
         title: '레벨업',
-        body: '쓰러진 적이 떨어뜨린 <b class="blue">파란 보석</b>을 주우면 경험치가 찬다. 레벨이 오르면 <b>강화를 하나 고른다.</b>',
+        body: '쓰러진 적이 떨어뜨린 <b class="blue">파란 보석</b>을 주우면 경험치가 찹니다. 레벨이 오르면 <b>강화를 하나 고릅니다.</b>',
         enter: () => {
           run.noGun = false;
           this.marks = [];
@@ -190,7 +190,7 @@ export class Tutorial {
             const gems = run.drops.filter((d) => d.kind === 'xp');
             gems.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
             this.marks = gems.length ? [{ x: gems[0].x, y: gems[0].y }] : [];
-            if (gems.length) this.say('파란 보석 위로 걸어가면 주워진다.');
+            if (gems.length) this.say('파란 보석 위로 걸어가면 주워집니다.');
             else if (run.level < 2 && !run.choosing && run.pending === 0) {
               // not enough yet: a few more targets
               this.group = [0, 1, 2].map((i) => this.spawn('grunt', 60 * Math.cos(i * 2.1), 50 * Math.sin(i * 2.1), { passive: true, hp: 18 }));
@@ -309,7 +309,7 @@ export class Tutorial {
       this.okT = 1.1;
       this.hint = this.hint && this.idx === 5 && run.perfects === this.base.perfects ? this.hint : '';
       const p = run.player;
-      run.fx.pop(p.x, p.y - 16, '좋아!', '#8ff3ff', 1.6, true);
+      run.fx.pop(p.x, p.y - 16, '좋습니다!', '#8ff3ff', 1.6, true);
       run.fx.ring(p.x, p.y, 4, 30, 0.35, 0x8ff3ff, 2);
       sfx.cue('login_ok');
     }

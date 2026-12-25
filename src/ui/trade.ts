@@ -21,7 +21,7 @@ export function trades(ui: UI) {
     // what leaves is shown as it is owned right now
     const mine = (g: Goods): Goods => ({ ...g, items: g.items?.map(([c, id, lv]): Thing => [c, id, Math.max(lv, ownedAt(save, c, id))]) });
     const get = t.mine ? t.want : t.give, pay = t.mine ? t.give : mine(t.want), left = Math.max(1, Math.ceil((t.at + TRADE_DAYS * 86400_000 - Date.now()) / 86400_000));
-    return `<article class="tr" data-id="${t.id}"><header><b>${escapeHtml(t.who)}</b><small>${t.mine ? '답을 기다리는 중' : '거래를 제안했다'} · ${left}일 남음</small></header>
+    return `<article class="tr" data-id="${t.id}"><header><b>${escapeHtml(t.who)}</b><small>${t.mine ? '답을 기다리는 중' : '거래를 제안했습니다'} · ${left}일 남음</small></header>
       <div class="tr-two"><section><i>내가 주는 것</i>${goodsHtml(pay)}</section>${ic('right')}<section class="get"><i>내가 받는 것</i>${goodsHtml(get)}</section></div>
       <div class="btnrow">${t.mine ? '<button type="button" class="btn small ghost" data-do="cancel">제안 취소 · 돌려받기</button>' : `<button type="button" class="btn small primary" data-do="accept">${sure === t.id ? '정말 거래하기' : '거래하기'}</button><button type="button" class="btn small ghost" data-do="decline">거절</button>`}</div></article>`;
   };
@@ -29,7 +29,7 @@ export function trades(ui: UI) {
     if (!m.isConnected) return off();
     const got = mail.trades.filter((t) => !t.mine), sent = mail.trades.filter((t) => t.mine);
     const html = (got.length ? `<h3>받은 제안 ${got.length}</h3>${got.map(card).join('')}` : '') + (sent.length ? `<h3>보낸 제안 ${sent.length}</h3>${sent.map(card).join('')}` : '')
-      || '<div class="fr-none"><p>열려 있는 거래가 없다</p><p>친구와 골드, 총, 검, 직업, 스킨을 주고받을 수 있다</p></div>';
+      || '<div class="fr-none"><p>열려 있는 거래가 없습니다</p><p>친구와 골드, 총, 검, 직업, 스킨을 주고받을 수 있습니다</p></div>';
     if (html === shown) return;
     shown = html;
     const top = list.scrollTop;
@@ -53,7 +53,7 @@ export function trades(ui: UI) {
     mail.answer(t, act).then(
       () => {
         sfx.cue(act === 'accept' ? 'pick_up' : 'ui_close');
-        if (act === 'decline') ui.toast('거래를 거절했다');
+        if (act === 'decline') ui.toast('거래를 거절했습니다');
         // what came is shown as soon as the windows are out of the way
         if (act === 'accept') document.querySelectorAll('.modal').forEach((x) => x.remove());
       },
@@ -77,7 +77,7 @@ export function trades(ui: UI) {
 function chooseFriend(ui: UI) {
   const names = [...(social.lists?.friends ?? [])].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
   const m = el('div', 'modal picker');
-  m.innerHTML = `<div class="box pick-box">${head('누구와 거래할까', 'close')}<div class="pick-list">${names.map((n) => `<button type="button" data-n="${escapeHtml(n)}"><span class="gd">${ic('user')}<b>${escapeHtml(n)}</b></span></button>`).join('') || '<p class="fr-none">먼저 친구를 추가해야 한다</p>'}</div></div>`;
+  m.innerHTML = `<div class="box pick-box">${head('누구와 거래할까요?', 'close')}<div class="pick-list">${names.map((n) => `<button type="button" data-n="${escapeHtml(n)}"><span class="gd">${ic('user')}<b>${escapeHtml(n)}</b></span></button>`).join('') || '<p class="fr-none">먼저 친구를 추가하세요</p>'}</div></div>`;
   m.onclick = (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('button');
     if (!b) return;
@@ -97,7 +97,7 @@ export function offerTo(ui: UI, name: string) {
   const side = (i: 0 | 1, title: string) => `<section data-s="${i}"><h3>${title}</h3>${amount('g' + i, title + ' 골드', '<b class="coin"></b>')}<div class="of-items"></div><button type="button" class="btn small" data-add="${i}">${ic(i ? 'present' : 'sword')}아이템 고르기</button></section>`;
   m.innerHTML = `<div class="box offer-box">${head('거래 제안', 'close')}<p class="of-to"><b>${escapeHtml(name)}</b>님에게</p>
     <div class="of-two">${side(0, '내가 줄 것')}${side(1, '내가 받을 것')}</div>
-    <p class="of-note">내가 줄 것은 제안하는 동안 맡겨 두고, 거절당하거나 ${TRADE_DAYS}일이 지나면 돌아온다. 무기는 강화된 채로, 직업은 숙련도와 전직 없이 넘어간다</p>
+    <p class="of-note">내가 줄 것은 제안하는 동안 맡겨 두고, 거절당하거나 ${TRADE_DAYS}일이 지나면 돌아옵니다. 무기는 강화된 채로, 직업은 숙련도와 전직 없이 넘어갑니다</p>
     <button type="button" class="btn primary" data-a="send" disabled>제안 보내기</button></div>`;
   const send = m.querySelector<HTMLButtonElement>('[data-a=send]')!;
   const paint = () => {
@@ -125,14 +125,14 @@ export function offerTo(ui: UI, name: string) {
     if (b.dataset.add) {
       sfx.cue('ui_open');
       const mine = b.dataset.add === '0', to = mine ? my : their;
-      return pick(mine ? '줄 아이템' : `${name}님의 아이템`, mine ? thingsOf(save) : theirs!, (t) => (has(to, t) ? '골랐다' : mine ? (has(theirs!, t) ? '상대도 있다' : '') : ownedAt(save, t[0], t[1]) >= 0 ? '이미 있다' : ''), false, (t) => (to.push(t), paint()));
+      return pick(mine ? '줄 아이템' : `${name}님의 아이템`, mine ? thingsOf(save) : theirs!, (t) => (has(to, t) ? '선택함' : mine ? (has(theirs!, t) ? '상대도 보유' : '') : ownedAt(save, t[0], t[1]) >= 0 ? '이미 보유' : ''), false, (t) => (to.push(t), paint()));
     }
     if (b !== send) return;
     send.disabled = true;
     mail.offer(name, { gold: gold[0], items: my }, { gold: gold[1], items: their }).then(
       () => {
         sfx.cue('pick_up');
-        ui.toast(`${name}님에게 거래를 제안했다`);
+        ui.toast(`${name}님에게 거래를 제안했습니다`);
         m.remove();
         trades(ui);
       },

@@ -24,9 +24,9 @@ export const kingName = (e: Enemy) => e.type as King;
 const HUE: Record<King, number> = { overlord: 0xff5a6e, duelist: 0xb08aff, crown: 0x9ac8ff };
 const HOT: Record<King, number> = { overlord: 0xffa040, duelist: 0xff6a9a, crown: 0xffb0d8 };
 const WAKE: Record<King, [string, string]> = {
-  overlord: ['홍염의 군주', '금빛 틀이 부서지고 불길이 드러난다'],
-  duelist: ['황혼의 끝', '그림자가 함께 칼을 든다'],
-  crown: ['영원한 겨울', '여덟 갈래 별이 모두 켜진다'],
+  overlord: ['홍염의 군주', '금빛 틀이 부서지고 불길이 드러납니다'],
+  duelist: ['황혼의 끝', '그림자가 함께 칼을 듭니다'],
+  crown: ['영원한 겨울', '여덟 갈래 별이 모두 켜집니다'],
 };
 export const hueOf = (e: Enemy) => (e.phase ? HOT : HUE)[kingName(e)];
 

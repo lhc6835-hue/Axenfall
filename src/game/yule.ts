@@ -440,9 +440,9 @@ export function yuleFloor(g: Gfx, e: Enemy, time: number) {
 export interface Seen { key: string; last: number; sub: number; broke: number }
 const seen = new WeakMap<Enemy, Seen>();
 const WAKE: Record<Boss, [string, string, string]> = {
-  bigbox: ['선물이 열린다', '안에 든 것이 한꺼번에 쏟아진다', '#ffb0a0'],
-  bigbell: ['열두 번째 종', '자정이 지나도 종은 멈추지 않는다', '#ffe0a0'],
-  xtree: ['모든 불이 켜진다', '거목의 별이 깨어난다', '#b0ffc0'],
+  bigbox: ['선물이 열립니다', '안에 든 것이 한꺼번에 쏟아집니다', '#ffb0a0'],
+  bigbell: ['열두 번째 종', '자정이 지나도 종은 멈추지 않습니다', '#ffe0a0'],
+  xtree: ['모든 불이 켜집니다', '거목의 별이 깨어납니다', '#b0ffc0'],
 };
 const HUES: Record<Boss, number> = { bigbox: 0xff6a5a, bigbell: 0xffc860, xtree: 0x6af08a };
 
