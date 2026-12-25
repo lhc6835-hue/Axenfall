@@ -5,7 +5,7 @@
 import { Gfx } from '../engine/gfx';
 import { TAU, angDiff, clamp, lerp, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
-import { Enemy } from './enemies';
+import { Enemy, SLAM_R } from './enemies';
 import { Player } from './player';
 import { drawCube } from './art';
 import { jobByRef } from './advance';
@@ -292,7 +292,7 @@ export class CoopDriver {
         if (ev.to === this.seat) {
           if (me.dead) break;
           // the blow lands where this screen has things now: stepping out of it is a dodge
-          const near = Math.hypot(me.x - ev.hx, me.y - ev.hy) <= BLOW_REACH || Math.hypot(me.x - e.x, me.y - e.y) <= e.r + BLOW_REACH;
+          const near = e.type === 'crystal' ? Math.hypot(me.x - ev.hx, me.y - ev.hy) <= SLAM_R : Math.hypot(me.x - ev.hx, me.y - ev.hy) <= BLOW_REACH || Math.hypot(me.x - e.x, me.y - e.y) <= e.r + BLOW_REACH;
           if (near) run.meleeStrike(e, ev.dmg, ev.hx, ev.hy);
         } else if (this.link instanceof Local && ev.to === this.link.botSeat) this.botBlow(e, ev.dmg, this.link);
         break;

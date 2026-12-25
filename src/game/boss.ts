@@ -4,7 +4,7 @@
 import type { Gfx } from '../engine/gfx';
 import { TAU, clamp, mix } from '../engine/math';
 import { BERRY, BULBS, HOLLY, SNOW, STAR, XMAS, bulb, candy } from './costume';
-import type { Enemy } from './enemies';
+import { SLAM_AT, type Enemy } from './enemies';
 import { eD, eId, noise, plate } from './floor/common';
 import { RISEN } from './kingsArt';
 import { bigbell, bigbox, xtree } from './yuleArt';
@@ -317,7 +317,7 @@ const crystal: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
   if (e.state === 'strike' && e.pattern === 1) {
     // it shrinks to a glint when it blinks
     const step = e.blinkStep(), ph = (e.t - e.sub * step) / step;
-    rr = ph < 0.55 ? r * Math.max(0.12, 1 - ph / 0.4) : r * Math.min(1, 0.3 + (ph - 0.55) * 4);
+    rr = ph < SLAM_AT ? r * Math.max(0.12, 1 - ph / 0.4) : r * Math.min(1, 0.3 + (ph - SLAM_AT) * 5);
   }
   g.glow(x, y, rr * 2.2, enr ? 0xbff8ff : 0x6adcff, 0.14 + (wind ? k * 0.35 : 0) + (enr ? 0.08 : 0));
   const W = rr * 0.9, H = rr * 1.28, side = (W * H) / Math.hypot(W, H);

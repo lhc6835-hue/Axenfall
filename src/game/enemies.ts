@@ -85,6 +85,9 @@ const CHAIN: Partial<Record<EType, number>> = { grunt: 1, runner: 1, splitter: 1
 const RANGED: EType[] = ['archer', 'caster', 'sniper', 'mortar', 'sawyer', 'orbiter', 'prism'];
 const JABBER: EType[] = ['grunt', 'runner', 'splitter', 'shard'];
 
+/** the frost crystal's blink-slam: how much of a step the landing spot glows for, and how wide it hits */
+export const SLAM_AT = 0.76, SLAM_R = 26;
+
 /** the duelist's guard lasts this long before it answers with a cut */
 export const GUARD_T = 1.9;
 
@@ -935,7 +938,7 @@ export class Enemy {
 
   /** step length of the crystal's blink-slam and the crown's mirror cuts */
   blinkStep() {
-    if (this.type === 'crystal') return this.hp < this.max * 0.5 ? 0.7 : 0.82;
+    if (this.type === 'crystal') return this.hp < this.max * 0.5 ? 1 : 1.12;
     return this.hp < this.max * 0.5 ? 0.5 : 0.62;
   }
   blinkHits() {
@@ -979,9 +982,7 @@ export class Enemy {
           this.t = 0;
           this.sub = 0;
           this.struck = false;
-          if (this.pattern === 1) {
-            this.marks = [p.x + p.vx * 0.15, p.y + p.vy * 0.15];
-          }
+          if (this.pattern === 1) this.marks = [p.x, p.y];
         }
         break;
       }
@@ -1002,23 +1003,23 @@ export class Enemy {
           }
           if (this.sub >= fans && this.t > fans * 0.32 + 0.2) this.toRecover(0.9);
         } else if (this.pattern === 1) {
-          // vanish, the next landing spot glows on the floor, reappear on it with a slam
+          // vanish, the next landing spot glows on the floor long enough to walk out of, reappear on it with a slam
           const step = this.blinkStep();
           const k = this.t - this.sub * step;
-          if (!this.struck && k >= step * 0.55) {
+          if (!this.struck && k >= step * SLAM_AT) {
             this.struck = true;
             run.fx.sparks(this.x, this.y, 0, Math.PI, 10, 120, s.color, 0xffffff, 0.25);
             this.x = this.marks[0] ?? p.x;
             this.y = this.marks[1] ?? p.y;
             this.z = 0;
-            run.fx.ring(this.x, this.y, 6, 44, 0.32, 0xe0ffff, 3, 0.6);
+            run.fx.ring(this.x, this.y, 6, 40, 0.3, 0xe0ffff, 3, 0.6);
             run.fx.shards(this.x, this.y, 12, 0xbfefff, 0x3a6a8a, 1.1);
             run.fx.light(this.x, this.y, 80, s.color, 1, 0.22);
             run.shake(7);
             run.hitstop(0.04);
             sfx.cue('slam_crystal');
-            run.wave(this.x, this.y, this.r, 150, 64, this.dmg * 0.6, 0x9af0ff);
-            if (Math.hypot(p.x - this.x, p.y - this.y) < this.r + 14) run.meleeStrike(this, this.dmg, this.x, this.y);
+            run.wave(this.x, this.y, this.r, 115, 48, this.dmg * 0.3, 0x9af0ff);
+            if (Math.hypot(p.x - this.x, p.y - this.y) < SLAM_R) run.meleeStrike(this, this.dmg * 0.6, this.x, this.y);
             if (this.state !== 'strike') break;
           }
           if (k >= step) {
@@ -1026,10 +1027,10 @@ export class Enemy {
             this.struck = false;
             if (this.sub >= this.blinkHits()) {
               this.marks = [];
-              this.toRecover(1.0);
+              this.toRecover(1.3);
               break;
             }
-            this.marks = [p.x + p.vx * 0.15, p.y + p.vy * 0.15];
+            this.marks = [p.x, p.y];
           }
         } else if (this.pattern === 2) {
           // prism beams: arms of shards that sweep around
@@ -1332,9 +1333,9 @@ export class Enemy {
     // world 3: landing spots that show while the attack is already running
     if (this.state === 'strike' && (this.type === 'crystal' || this.type === 'crown') && this.pattern === (this.type === 'crystal' ? 1 : 2) && this.marks.length >= 2) {
       const step = this.blinkStep();
-      const ph = clamp((this.t - this.sub * step) / (step * (this.type === 'crystal' ? 0.55 : 0.36)), 0, 1);
+      const ph = clamp((this.t - this.sub * step) / (step * (this.type === 'crystal' ? SLAM_AT : 0.36)), 0, 1);
       const mx = this.marks[0], my = this.marks[1];
-      const R = this.type === 'crystal' ? this.r + 14 : 12;
+      const R = this.type === 'crystal' ? SLAM_R : 12;
       g.disc(mx, my, R, this.type === 'crystal' ? 0x40c8ff : 0xb0c0ff, 0.08 + ph * 0.18, true);
       g.ring(mx, my, R * (1 - ph) + 3, 1, 0xe0ffff, 0.9);
       g.ring(mx, my, R, 1, blink && ph > 0.6 ? 0xffffff : 0x4a8ab0, 1);

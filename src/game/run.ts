@@ -493,7 +493,8 @@ export class Run {
   meleeStrike(e: Enemy, dmg: number, hx: number, hy: number) {
     const p = this.player;
     const a = Math.atan2(e.y - p.y, e.x - p.x);
-    if (p.sword.guards(a)) {
+    // the crystal comes down on top of the player: no side to face, so any cut in time turns it
+    if (p.sword.guards(a) || (e.type === 'crystal' && p.sword.guards(p.sword.aim))) {
       this.parry(e, hx, hy);
       return;
     }
