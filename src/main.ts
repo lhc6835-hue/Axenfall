@@ -11,7 +11,8 @@ import { Run, type Loadout, type RunResult } from './game/run';
 import { drawHud, type Banner } from './ui/hud';
 import { installIcons } from './ui/icons';
 import { EVENT_ON, EVENT_WORLD, claimPrize, isOpen, mayEnter, pickTier, playCode, openTicket, syncClock, buyWrap, swapCandy, untilOpen, type Prize } from './game/xmas';
-import { bossInfo, LAST_WORLD, WORLDS, worldById } from './game/worlds';
+import { bossInfo, LAST_WORLD, worldById } from './game/worlds';
+import { hasBeaten, isBuilt, nextStage, REALMS, realmOpen, stageLabel, stageOpen } from './game/realms';
 import { Tutorial } from './game/tutorial';
 import { autoPick } from './game/auto';
 import { CoopDriver } from './game/coop';
@@ -102,10 +103,10 @@ function loadout(): Loadout {
   };
 }
 
-/** a world can be played once the one before it has been beaten */
+/** a stage can be played once its world is open and the one before it has been beaten */
 function unlockedWorld(id: number) {
   if (id === EVENT_WORLD) return mayEnter() ? id : 1;
-  return id <= save.cleared + 1 && WORLDS.some((w) => w.id === id) ? id : 1;
+  return stageOpen(save, id) ? id : 1;
 }
 
 function newDemo() {
@@ -413,7 +414,7 @@ function beginRun(tutorial = false, coop: CoopLink | null = null) {
   if (coop) {
     run.coop = new CoopDriver(run, coop);
     const wd = run.world;
-    banner = { text: wd.id === EVENT_WORLD ? `협동 · ${wd.name}` : `협동 · 월드 ${wd.id}`, sub: wd.id === EVENT_WORLD ? '세 보스를 모두 쓰러뜨려라 · 쓰러진 동료는 곁에서 일으킨다' : wd.toTheEnd ? '세 왕을 넘어 최종 보스까지 · 쓰러진 동료는 곁에서 일으킨다' : '8분에 나오는 최종 보스까지 · 쓰러진 동료는 곁에서 일으킨다', color: '#8ff3ff', t: 2.4 };
+    banner = { text: wd.id === EVENT_WORLD ? `협동 · ${wd.name}` : `협동 · ${stageLabel(wd.id)}`, sub: wd.id === EVENT_WORLD ? '세 보스를 모두 쓰러뜨려라 · 쓰러진 동료는 곁에서 일으킨다' : wd.toTheEnd ? '세 왕을 넘어 최종 보스까지 · 쓰러진 동료는 곁에서 일으킨다' : '8분에 나오는 최종 보스까지 · 쓰러진 동료는 곁에서 일으킨다', color: '#8ff3ff', t: 2.4 };
     sfx.music(tuneNow(wd.battle));
     sfx.runStart(wd.id);
     return;
@@ -426,7 +427,7 @@ function beginRun(tutorial = false, coop: CoopLink | null = null) {
     return;
   }
   const wd = run.world;
-  banner = { text: wd.id === EVENT_WORLD ? wd.name : `월드 ${wd.id} · ${wd.name}`, sub: wd.id === EVENT_WORLD ? '선물, 종, 거목 · 세 보스를 모두 쓰러뜨려라' : wd.toTheEnd ? '세 왕이 다시 일어선다 · 모두 쓰러뜨려라' : '8분에 나오는 최종 보스를 쓰러뜨려라', color: wd.id === EVENT_WORLD ? '#ffb0a4' : wd.id === 4 ? '#ffd98a' : wd.id === 3 ? '#bff4ff' : wd.id === 2 ? '#ffb070' : '#ffe46a', t: 2.4 };
+  banner = { text: wd.id === EVENT_WORLD ? wd.name : `${stageLabel(wd.id)} · ${wd.name}`, sub: wd.id === EVENT_WORLD ? '선물, 종, 거목 · 세 보스를 모두 쓰러뜨려라' : wd.toTheEnd ? '세 왕이 다시 일어선다 · 모두 쓰러뜨려라' : '8분에 나오는 최종 보스를 쓰러뜨려라', color: wd.id === EVENT_WORLD ? '#ffb0a4' : wd.id === 4 ? '#ffd98a' : wd.id === 3 ? '#bff4ff' : wd.id === 2 ? '#ffb070' : wd.id > 10 ? '#7ff0ff' : '#ffe46a', t: 2.4 };
   touchLayer.classList.toggle('on', isTouch);
   sfx.music(tuneNow(wd.battle));
   sfx.runStart(wd.id);
@@ -459,13 +460,14 @@ function finishTutorial(done: boolean) {
 function finishRun(r: RunResult) {
   const bonus = Math.round((Math.floor(r.time / 10) * 2 + (r.won ? 800 : 0) + r.perfects * 3) * run.world.gold);
   let note = '';
-  if (r.won && r.world > save.cleared && r.world <= LAST_WORLD) {
-    save.cleared = r.world;
-    const next = WORLDS.find((w) => w.id === r.world + 1);
-    if (next) {
-      note = `월드 ${next.id} · ${next.name} 해금`;
-      save.world = next.id;
-    } else if (r.world === LAST_WORLD) note = '모든 월드 클리어 · 이야기가 끝났다';
+  if (r.won && r.world !== EVENT_WORLD && !hasBeaten(save, r.world)) {
+    const shut = REALMS.filter((x) => isBuilt(x.stages[0].id) && !realmOpen(save, x));
+    if (r.world <= LAST_WORLD) save.cleared = r.world;
+    else save.beaten.push(r.world);
+    const next = nextStage(r.world), fresh = shut.filter((x) => realmOpen(save, x));
+    const said = next ? [`${stageLabel(next)} · ${worldById(next).name} 해금`] : r.world === LAST_WORLD ? ['클래식 완주 · 네 왕의 이야기가 끝났다'] : [];
+    if (next) save.world = next;
+    note = [...said, ...fresh.map((x) => `새로운 ${x.name}가 열렸다`)].join(' · ');
   }
   save.gold += r.gold + bonus;
   // the kings of the last world leave their relics behind, even when the run is lost afterwards

@@ -1,4 +1,4 @@
-// Worlds: each one has its own floor (floor/), enemy mix, bosses and music. The last boss in the list is the final one.
+// The stages (called worlds in the code; realms.ts groups them into the worlds players see): each one has its own floor (floor/), enemy mix, bosses and music. The last boss in the list is the final one.
 import type { EType } from './enemies';
 import type { Track } from '../engine/audio';
 import { EVENT_WORLD, TIERS, isEventCode, tierOfCode } from './event';
@@ -183,7 +183,8 @@ const YULES = TIERS.map((t, i): WorldDef => ({
   bosses: YULE.bosses.map((b) => ({ ...b, hp: Math.round(b.hp * t.boss), dmg: Math.round(b.dmg! * t.blow) })),
 }));
 export const worldById = (id: number) => (isEventCode(id) ? YULES[tierOfCode(id)] : WORLDS.find((w) => w.id === id) ?? WORLDS[0]);
-export const LAST_WORLD = WORLDS[WORLDS.length - 1].id;
+/** the last of the classic stages: `Save.cleared` counts up to it */
+export const LAST_WORLD = 4;
 
 // ---------------- shared by the solo run and the co-op room ----------------
 export const bossInfo = (W: WorldDef, type: EType) => W.bosses.find((b) => b.type === type) ?? W.bosses[W.bosses.length - 1];

@@ -29,9 +29,11 @@ export interface Save {
   shop: { sword: Slot[]; gun: Slot[]; skin: Slot[]; job: Slot[]; rerolls: number; restockAt: number; gen: number; /** seconds fought since the last delivery */ fought: number };
   best: { time: number; kills: number; level: number };
   runs: number;
-  /** highest world beaten (0 = none) */
+  /** highest classic stage beaten (0 = none) */
   cleared: number;
-  /** the world picked in the lobby */
+  /** the stages of the other worlds that were beaten (realms.ts) */
+  beaten: number[];
+  /** the stage picked in the lobby */
   world: number;
   /** automatic upgrades (auto.ts) */
   auto: AutoUp;
@@ -76,6 +78,7 @@ function fresh(): Save {
     best: { time: 0, kills: 0, level: 0 },
     runs: 0,
     cleared: 0,
+    beaten: [],
     world: 1,
     auto: { on: false, list: [], rest: 'ask' },
     builds: [],

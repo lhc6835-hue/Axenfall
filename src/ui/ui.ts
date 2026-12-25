@@ -22,7 +22,9 @@ import { BRANCHES, TREE, levelIn, lockOf, treeCost, treeSpent, type Branch, type
 import { ADVANCE_LV, MASTERY_MAX, advanceCost, masteryBonus, masteryOf } from '../game/mastery';
 import { hex } from '../engine/math';
 import { GUEST_NAME, SEAT_COLORS } from '../net/coop/protocol';
-import { LAST_WORLD, WORLDS, worldById } from '../game/worlds';
+import { LAST_WORLD, worldById } from '../game/worlds';
+import { hasBeaten, isBuilt, REALMS, realmOf, realmOpen, stageLabel, stageNo, stageOpen, type Realm } from '../game/realms';
+import { miniPlanet, mountPlanets, spotOf } from './planet';
 import type { TutView } from '../game/tutorial';
 import { AUTO_PRESETS, autoPick, type AutoUp } from '../game/auto';
 import { BUILD_MAX, NAME_MAX, type Build, activeBuild, copyBuild, freeName, missing, pathOf, sameBuild, suggest, wear, wornBuild } from '../game/builds';
@@ -347,6 +349,21 @@ function garland() {
   }).join('');
 }
 
+/** the marks of the stages on their planets, in the colours of their cards */
+const PIN: Record<Realm['key'], number[]> = { classic: [0xb8a8ff, 0xff9a50, 0x7fe0ff, 0xffd070], arcade: [0x5ae8ff, 0x7a9aff, 0xff7ac0, 0xff6a6a] };
+const stageName = (id: number) => realmOf(id).stages[stageNo(id) - 1].name;
+/** the four stages of a world as cards */
+function stageCards(r: Realm, at: number) {
+  return r.stages.map((s, i) => {
+    const built = isBuilt(s.id), open = stageOpen(save, s.id), done = hasBeaten(save, s.id);
+    const why = !built ? '곧 열린다' : done ? '클리어' : open ? worldById(s.id).sub : !realmOpen(save, r) ? '월드 잠김' : `${i}스테이지 클리어 시 해금`;
+    return `<button class="world w${s.id}${s.id === at ? ' sel' : ''}${open ? '' : ' locked'}" data-w="${s.id}"${open ? '' : ' disabled'}><i class="wn">STAGE ${i + 1}${built ? '' : ' · 준비 중'}</i><b>${s.name}</b><small>${why}</small>${!open ? (built ? ic('lock') : '') : done ? ic('check') : ''}</button>`;
+  }).join('');
+}
+function onStage(box: HTMLElement, pick: (id: number) => void) {
+  box.querySelectorAll<HTMLButtonElement>('[data-w]').forEach((b) => { b.onclick = () => pick(Number(b.dataset.w)); });
+}
+
 export class UI {
   shopTab: ShopCat = 'gun';
   levelKeys: ((e: KeyboardEvent) => void) | null = null;
@@ -410,13 +427,7 @@ export class UI {
       </div>
       <div class="deck">
         ${newbie ? '<p class="tut-nudge">처음이라면 <b>튜토리얼</b>부터. 3분이면 패리까지 익힌다 · 완료 보상 <b class="coin"></b> 300</p>' : ''}
-        <div class="worlds">${WORLDS.map((wd) => {
-          const locked = wd.id > save.cleared + 1;
-          const sel = !locked && wd.id === (save.world === EVENT_WORLD && mayEnter() ? 0 : save.world <= save.cleared + 1 ? save.world : 1);
-          const done = wd.id <= save.cleared;
-          return `<button class="world w${wd.id}${sel ? ' sel' : ''}${locked ? ' locked' : ''}" data-w="${wd.id}"${locked ? ' disabled' : ''}>
-            <i class="wn">WORLD ${wd.id}</i><b>${wd.name}</b><small>${locked ? `월드 ${wd.id - 1} 클리어 시 해금` : done ? '클리어' : wd.sub}</small>${locked ? ic('lock') : done ? ic('check') : ''}</button>`;
-        }).join('')}</div>
+        <div class="worlds"></div>
         <div class="menu">
           <button class="btn primary go-btn" data-a="go">출격</button>
           <button class="btn cyan coop-btn" data-a="coop">${ic('coop')}협동 2~4인</button>
@@ -439,15 +450,7 @@ export class UI {
     w.querySelector<HTMLElement>('[data-a=tut]')!.onclick = () => { sfx.cue('ui_go'); this.app.startTutorial(); };
     w.querySelector<HTMLElement>('[data-a=coop]')!.onclick = () => { sfx.cue('ui_open'); this.coopMenu(); };
     w.querySelector<HTMLElement>('[data-a=rank]')!.onclick = () => { sfx.cue('ui_open'); this.ranking(); };
-    w.querySelectorAll<HTMLButtonElement>('.world').forEach((b) => {
-      b.onclick = () => {
-        if (b.disabled || b.classList.contains('sel')) return;
-        sfx.cue('ui_world');
-        this.app.pickWorld(Number(b.dataset.w));
-        w.querySelectorAll('.world').forEach((o) => o.classList.toggle('sel', o === b));
-        this.eventCard();
-      };
-    });
+    this.stageRow(w.querySelector<HTMLElement>('.worlds')!);
     w.querySelector<HTMLElement>('[data-a=shop]')!.onclick = () => { sfx.cue('ui_open'); this.shop(); };
     w.querySelector<HTMLElement>('[data-a=tree]')!.onclick = () => { sfx.cue('ui_open'); this.skillTree(); };
     w.querySelector<HTMLElement>('[data-a=loadout]')!.onclick = () => { sfx.cue('ui_open'); this.loadout(); };
@@ -471,6 +474,97 @@ export class UI {
       this.eventCard();
       this.eventTimer = window.setInterval(() => this.eventCard(), 250);
     }
+  }
+
+  /** the stage the next run is for; 0 while that is the event's map */
+  private picked() {
+    return save.world === EVENT_WORLD ? (mayEnter() ? 0 : 1) : stageOpen(save, save.world) ? save.world : 1;
+  }
+  /** the deck's row: the planet of the world that is picked, and its four stages */
+  private stageRow(box: HTMLElement) {
+    const at = this.picked(), realm = realmOf(at || 1), news = REALMS.some((r) => r.after && isBuilt(r.stages[0].id) && realmOpen(save, r) && !r.stages.some((s) => hasBeaten(save, s.id)));
+    box.innerHTML = `<button class="realm-btn r-${realm.key}" data-a="realms" aria-label="월드 선택"><span class="rp"></span><span class="rt"><b>${realm.name}</b><small>월드 선택 ${ic('right')}</small></span>${news ? '<em>NEW</em>' : ''}</button>${stageCards(realm, at)}`;
+    box.querySelector('.rp')!.appendChild(miniPlanet(realm.key, 34));
+    box.querySelector<HTMLElement>('[data-a=realms]')!.onclick = () => { sfx.cue('ui_open'); this.realms(); };
+    onStage(box, (id) => {
+      if (id === at) return;
+      sfx.cue('ui_world');
+      this.app.pickWorld(id);
+      this.stageRow(box);
+      this.eventCard();
+    });
+  }
+
+  /** the way between the worlds: a planet at a time, or all of them in one list */
+  realms(start: Realm = realmOf(this.picked() || 1)) {
+    document.querySelector('.modal.realms')?.remove();
+    const m = el('div', 'modal realms');
+    let i = REALMS.indexOf(start);
+    m.innerHTML = `<canvas class="sky"></canvas>
+      <div class="rtop"><button class="btn back xbtn" data-a="close">${ic('left')}로비</button><h2>월드 선택</h2><button class="btn small" data-a="all">${ic('list')}전체 보기</button></div>
+      <button class="rgo prev" data-a="prev" aria-label="이전 월드">${ic('left')}</button><button class="rgo next" data-a="next" aria-label="다음 월드">${ic('right')}</button>
+      <div class="rbot"><div class="rname"></div><div class="worlds"></div><button class="btn primary" data-a="go">출격</button></div>`;
+    root().appendChild(m);
+    const view = mountPlanets(m.querySelector('canvas')!, i, (n) => !realmOpen(save, REALMS[n]));
+    const paint = () => {
+      const r = REALMS[i], at = this.picked(), open = realmOpen(save, r), n = r.stages.filter((s) => hasBeaten(save, s.id)).length;
+      m.className = `modal realms r-${r.key}`;
+      m.querySelector('.rname')!.innerHTML = `<h3>${open ? '' : ic('lock')}${r.name}</h3><p>${open ? r.sub : `${stageLabel(r.after!)} · ${stageName(r.after!)} 클리어 시 열린다`}</p><span class="rdots">${REALMS.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</span><small>${n} / ${r.stages.length} 클리어</small>`;
+      m.querySelector('.worlds')!.innerHTML = stageCards(r, at);
+      m.querySelector<HTMLButtonElement>('[data-a=go]')!.disabled = !r.stages.some((s) => s.id === at);
+      onStage(m.querySelector<HTMLElement>('.worlds')!, (id) => {
+        if (id === this.picked()) return;
+        sfx.cue('ui_world');
+        this.app.pickWorld(id);
+        paint();
+      });
+      view.pins(r.stages.map((s, k) => ({ ...spotOf(k), color: PIN[r.key][k], state: s.id === at ? 'on' : hasBeaten(save, s.id) ? 'done' : stageOpen(save, s.id) ? 'open' : 'shut' })), r.stages.findIndex((s) => s.id === at));
+    };
+    const step = (way: number) => {
+      sfx.cue('ui_tab');
+      i = (i + way + REALMS.length) % REALMS.length;
+      view.go(i, way);
+      paint();
+    };
+    const on = (a: string, f: () => void) => { m.querySelector<HTMLElement>(`[data-a=${a}]`)!.onclick = f; };
+    on('close', () => { sfx.cue('ui_close'); this.lobby(); });
+    on('prev', () => step(-1));
+    on('next', () => step(1));
+    on('go', () => { sfx.cue('ui_go'); this.lobby(); this.app.startRun(); });
+    on('all', () => { sfx.cue('ui_open'); this.allStages((r) => { if (r === REALMS[i]) return paint(); const to = REALMS.indexOf(r), way = to > i ? 1 : -1; i = to; view.go(i, way); paint(); }); });
+    // arrow keys, and a swipe over the sky
+    const key = (e: KeyboardEvent) => {
+      if (!m.isConnected) return removeEventListener('keydown', key);
+      if (document.querySelector('.modal.all-stages')) return;
+      if (e.code === 'ArrowLeft') step(-1);
+      if (e.code === 'ArrowRight') step(1);
+    };
+    addEventListener('keydown', key);
+    let from: number | null = null;
+    const sky = m.querySelector('canvas')!;
+    sky.onpointerdown = (e) => { from = e.clientX; };
+    sky.onpointerup = (e) => {
+      if (from !== null && Math.abs(e.clientX - from) > 40) step(e.clientX < from ? 1 : -1);
+      from = null;
+    };
+    paint();
+  }
+
+  /** every world with every stage, on one page */
+  private allStages(show: (r: Realm) => void) {
+    const m = el('div', 'modal all-stages');
+    m.innerHTML = `<div class="box wide">${head('모든 월드', 'close')}<div class="rlist"></div></div>`;
+    const list = m.querySelector('.rlist')!, at = this.picked();
+    for (const r of REALMS) {
+      const open = realmOpen(save, r), row = el('section', `rrow r-${r.key}`);
+      row.innerHTML = `<button class="rhead"><span class="rp"></span><span><b>${r.name}</b><small>${open ? r.sub : `${stageLabel(r.after!)} 클리어 시 열린다`}</small></span><em>${r.stages.filter((s) => hasBeaten(save, s.id)).length} / ${r.stages.length}</em></button><div class="worlds">${stageCards(r, at)}</div>`;
+      row.querySelector('.rp')!.appendChild(miniPlanet(r.key, 40, open ? 0 : 0.7));
+      row.querySelector<HTMLElement>('.rhead')!.onclick = () => { sfx.cue('ui_tab'); m.remove(); show(r); };
+      onStage(row, (id) => { sfx.cue('ui_world'); this.app.pickWorld(id); m.remove(); show(r); });
+      list.appendChild(row);
+    }
+    m.querySelector<HTMLElement>('[data-a=close]')!.onclick = () => { sfx.cue('ui_close'); m.remove(); };
+    root().appendChild(m);
   }
 
   options() {
@@ -673,7 +767,7 @@ export class UI {
       } else strip.remove();
       // relics aren't sold: say who holds each one
       if (relics.length) {
-        const box = el('div', 'relic-strip', `<b>유물</b><small>상점에 없다. 월드 ${LAST_WORLD}의 왕을 쓰러뜨리면 하나씩 얻는다</small>${relics.map((d) => `<span>${d.name}<em>${kingName(d.king!)}</em></span>`).join('')}`);
+        const box = el('div', 'relic-strip', `<b>유물</b><small>상점에 없다. ${stageLabel(LAST_WORLD)} ${worldById(LAST_WORLD).name}의 왕을 쓰러뜨리면 하나씩 얻는다</small>${relics.map((d) => `<span>${d.name}<em>${kingName(d.king!)}</em></span>`).join('')}`);
         list.after(box);
       }
       // the event's three: where they come from, until they are here
@@ -1390,7 +1484,7 @@ export class UI {
         <button class="btn" data-a="bot"><b>봇과 연습</b><small>인터넷 없이 내 기기에서</small></button>
       </div>
       <form class="coop-join"><input name="code" maxlength="5" placeholder="방 코드" autocomplete="off" spellcheck="false" value="${escapeHtml(prefill)}"><button class="btn" type="submit">참가</button></form>
-      <p class="coop-note">빠른 매칭은 월드 1에서 한다. 방은 둘부터 방장이 시작할 수 있고, 넷이 차면 저절로 시작한다. 방을 만든 사람이 고른 월드로 시작한다 (지금 로비에서 고른 월드).<br>서버는 미국 서부를 거쳐서 핑이 100ms를 넘는다. 패리는 내 화면 기준으로 판정한다.</p>
+      <p class="coop-note">빠른 매칭은 클래식 1에서 한다. 방은 둘부터 방장이 시작할 수 있고, 넷이 차면 저절로 시작한다. 방을 만든 사람이 고른 스테이지로 시작한다 (지금 로비에서 고른 스테이지).<br>서버는 미국 서부를 거쳐서 핑이 100ms를 넘는다. 패리는 내 화면 기준으로 판정한다.</p>
     </div>`;
     m.querySelector<HTMLElement>('[data-a=quick]')!.onclick = () => { sfx.cue('ui_go'); this.app.coopQuick(); };
     m.querySelector<HTMLElement>('[data-a=create]')!.onclick = () => { sfx.cue('ui_open'); this.app.coopCreate(); };
@@ -1566,12 +1660,13 @@ export class UI {
     this.rankBoard = board;
     document.querySelector('.modal.rank-modal')?.remove();
     const m = el('div', 'modal rank-modal');
-    const world = board[0], coop = board[1] === 'c';
+    const world = parseInt(board), coop = board.endsWith('c'), realm = realmOf(world);
     const tab = (b: Board, label: string, on: boolean) => `<button type="button" data-b="${b}" class="${on ? 'on' : ''}">${label}</button>`;
     m.innerHTML = `<div class="box rank-box">
       ${head('랭킹', 'close')}
-      <div class="rank-tabs-wrap" style="display:grid;gap:4px"><div class="tabs rank-tabs">${WORLDS.map((w) => tab(`${w.id}${coop ? 'c' : 's'}` as Board, w.name, String(w.id) === world)).join('')}</div>
-      <div class="tabs rank-tabs mode">${tab(`${world}s` as Board, '혼자', !coop)}${tab(`${world}c` as Board, '협동', coop)}</div></div>
+      <div class="rank-tabs-wrap" style="display:grid;gap:4px">${REALMS.filter((x) => isBuilt(x.stages[0].id)).length > 1 ? `<div class="tabs rank-tabs">${REALMS.filter((x) => isBuilt(x.stages[0].id)).map((x) => tab(`${x === realm ? world : x.stages[0].id}${coop ? 'c' : 's'}`, x.name, x === realm)).join('')}</div>` : ''}
+      <div class="tabs rank-tabs">${realm.stages.filter((s) => isBuilt(s.id)).map((s) => tab(`${s.id}${coop ? 'c' : 's'}`, s.name, s.id === world)).join('')}</div>
+      <div class="tabs rank-tabs mode">${tab(`${world}s`, '혼자', !coop)}${tab(`${world}c`, '협동', coop)}</div></div>
       <div class="rank-list"><div class="spinner"></div></div>
       <div class="rank-me"></div>
       <p class="form-note rank-formula">점수 = 생존 초×10 + 처치×3 + 퍼펙트×20 + 레벨×15 + 클리어 5,000 · 계정마다 최고 기록 하나</p>
@@ -1866,7 +1961,7 @@ export class UI {
       ${mayGift() ? `<button type="button" class="btn small xgift" data-a="desk">${ic('present')}유저에게 선물 보내기 · 개발자 전용</button>` : ''}
       ${open ? '' : `<div class="xcount"><small>12월 25일 0시 0분에 열린다</small><b class="xclock">${clockText(untilOpen())}</b></div>`}
       <ol class="xsteps">
-        <li><b>사탕 모으기</b><span>모든 월드의 적이 가끔 떨어뜨린다. 정예는 2개, 보스는 10개</span></li>
+        <li><b>사탕 모으기</b><span>모든 스테이지의 적이 가끔 떨어뜨린다. 정예는 2개, 보스는 10개</span></li>
         <li><b>맵 열기</b><span>사탕 ${TICKET}개로 '성탄 전야'를 연다. 한 번 열면 계속 들어갈 수 있다</span></li>
         <li><b>세 보스 잡기</b><span>한정 직업, 검, 총 중 하나를 확률로 얻는다. 어려울수록 강한 것이 나오고, 같은 것이 또 나오면 각성한다</span></li>
       </ol>

@@ -60,7 +60,7 @@ const SCHEMA = [
 ];
 
 // ---------------- ranking ----------------
-const BOARDS = new Set(['1s', '2s', '3s', '4s', '1c', '2c', '3c', '4c']);
+const BOARDS = new Set([1, 2, 3, 4, 11, 12, 13, 14].flatMap((n) => [`${n}s`, `${n}c`]));
 const TOP_N = 50;
 const SUBMIT_GAP_MS = 15_000;
 /** one number to sort by: surviving long matters most, then kills and clean parries, and clearing the world */
@@ -380,7 +380,7 @@ export async function onRequest(ctx: Ctx): Promise<Response> {
     if (route === 'score' && req.method === 'POST') {
       const b = await body<Record<string, unknown>>(req);
       if (!b) return fail(req, env, 400, 'bad_input');
-      const world = int(b.world, 0, 9);
+      const world = int(b.world, 0, 99);
       const board = `${world}${b.coop ? 'c' : 's'}`;
       if (!BOARDS.has(board)) return fail(req, env, 400, 'bad_board');
       // sanity limits: a run is at most ~10 minutes, so nothing can be outlandish

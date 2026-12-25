@@ -1,0 +1,396 @@
+// The worlds as planets: a turning globe in the middle of its own sky, all of it in whole pixels.
+// The surface is painted once per world on a flat map, then wrapped round the ball every frame.
+import { REALMS, type Realm } from '../game/realms';
+
+type Key = Realm['key'];
+const TAU = Math.PI * 2;
+const rgb = (c: number) => (0xff000000 | ((c & 255) << 16) | (c & 0xff00) | (c >> 16)) >>> 0;
+const mix = (a: number, b: number, t: number) => {
+  const f = (s: number) => Math.round(((a >> s) & 255) + (((b >> s) & 255) - ((a >> s) & 255)) * t);
+  return (f(16) << 16) | (f(8) << 8) | f(0);
+};
+/** ordered dither, 0..1 */
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+const dith = (x: number, y: number) => BAYER[(y & 3) * 4 + (x & 3)];
+const hash = (x: number, y: number, z = 0) => {
+  let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 2147483647 ^ 0x5bd1e995);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+const smooth = (t: number) => t * t * (3 - 2 * t);
+function noise(x: number, y: number, z: number) {
+  const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), u = smooth(x - X), v = smooth(y - Y), w = smooth(z - Z);
+  const l = (a: number, b: number, t: number) => a + (b - a) * t;
+  const at = (i: number, j: number, k: number) => hash(X + i, Y + j, Z + k);
+  return l(l(l(at(0, 0, 0), at(1, 0, 0), u), l(at(0, 1, 0), at(1, 1, 0), u), v), l(l(at(0, 0, 1), at(1, 0, 1), u), l(at(0, 1, 1), at(1, 1, 1), u), v), w);
+}
+const fbm = (x: number, y: number, z: number) => noise(x, y, z) * 0.55 + noise(x * 2.1, y * 2.1, z * 2.1) * 0.29 + noise(x * 4.3, y * 4.3, z * 4.3) * 0.16;
+
+// ---------------- the surfaces ----------------
+const TW = 320, TH = 160;
+interface Skin {
+  /** colour, and how much of it shines by itself (0..255) */
+  c: Uint32Array;
+  lit: Uint8Array;
+  cloud: Uint8Array | null;
+}
+const skins: Partial<Record<Key, Skin>> = {};
+
+const paint: Record<Key, (u: number, v: number, x: number, y: number, z: number) => [number, number]> = {
+  // four lands under one night: violet stone, a furnace, ice, and gold on black
+  classic(u, v, x, y, z) {
+    const h = fbm(x * 2.3 + 9, y * 2.3 + 4, z * 2.3 + 7), pole = Math.abs(y) + (h - 0.5) * 0.3;
+    if (pole > 0.9) return [h > 0.52 ? 0xe4eeff : 0xb4c8f0, 0];
+    const far = (u / TW) * 4 + (noise(x * 3 + 40, y * 3, z * 3) - 0.5) * 0.7, land = ((Math.floor(far) % 4) + 4) % 4;
+    if (h < 0.49) return [h < 0.4 ? 0x1a1a4e : h < 0.455 ? 0x242668 : 0x35388c, 0];
+    const up = h > 0.6 ? 2 : h > 0.53 ? 1 : 0, spark = hash(u >> 1, v >> 1, 3);
+    if (land === 0) return spark > 0.93 && up < 2 ? [0xffe6a0, 255] : [[0x4c3f8c, 0x6654b0, 0x8f7cdc][up], 0];
+    if (land === 1) {
+      const vein = Math.abs(noise(x * 7, y * 7, z * 7) - 0.5);
+      return vein < 0.045 ? [vein < 0.02 ? 0xffd070 : 0xff7a2a, 255] : [[0x4a2c28, 0x6a3a2c, 0x8c5038][up], 0];
+    }
+    if (land === 2) return [[0x6aa4d8, 0x9ad0f0, 0xe2f6ff][up], up === 2 ? 40 : 0];
+    return spark > 0.9 ? [0xffd070, 255] : [[0x3c3040, 0x57455a, 0xc09a50][up], 0];
+  },
+  // everything here is laid from blocks: a factory, a maze, a pinball table and a dead screen
+  arcade(u, v, x, y, z) {
+    const S = 8, cu = Math.floor(u / S), cv = Math.floor(v / S), iu = u % S, iv = v % S;
+    // (the noise is read once per block, on the ball, so the coast is square and the seam is closed)
+    const a = ((cu + 0.5) * S / TW) * TAU, b = ((cv + 0.5) * S / TH - 0.5) * Math.PI;
+    const h = fbm(Math.cos(a) * Math.cos(b) * 2 + 21, Math.sin(b) * 2 + 5, Math.sin(a) * Math.cos(b) * 2 + 3);
+    const line = iu === 0 || iv === 0;
+    if (h < 0.47) return line ? [0x3a3cc0, 150] : [h < 0.4 ? 0x120c38 : 0x1a124c, 0];
+    const land = Math.floor((u / TW) * 4), r = hash(cu, cv, 8);
+    const hi = iu <= 1 || iv <= 1, lo = iu >= 6 || iv >= 6;
+    if (land === 0) {
+      const c = [0x38d8f0, 0xffc83a, 0xb45cf0, 0x4ae07a, 0xff5a6e, 0xff9a3a, 0x4a7aff][Math.floor(hash(cu >> 1, cv, 2) * 7)];
+      return [hi ? mix(c, 0xffffff, 0.45) : lo ? mix(c, 0x100828, 0.45) : c, 50];
+    }
+    if (land === 1) {
+      // walls of light round dark corridors
+      const wall = r < 0.5 ? iv >= 3 && iv <= 4 : iu >= 3 && iu <= 4;
+      const dot = iu >= 3 && iu <= 4 && iv >= 3 && iv <= 4;
+      return wall ? [0x3aa8ff, 230] : dot ? [0xffe08a, 230] : [0x101848, 0];
+    }
+    if (land === 2) {
+      const d = Math.hypot(iu - 3.5, iv - 3.5);
+      return r > 0.4 ? (d < 1.6 ? [0xffffff, 200] : d < 3.1 ? [r > 0.7 ? 0xff4a8a : 0xffc83a, 120] : [0x5a1c56, 0]) : [(iu + iv) % 4 < 2 ? 0x7a2a6e : 0x5a1c56, 0];
+    }
+    return hash(u >> 1, v >> 1, 5) > 0.86 ? [0xff4a4a, 230] : line ? [0x0c0a14, 0] : [r > 0.6 ? 0x3c3846 : 0x2a2734, 0];
+  },
+};
+
+function skinOf(k: Key): Skin {
+  const had = skins[k];
+  if (had) return had;
+  const c = new Uint32Array(TW * TH), lit = new Uint8Array(TW * TH), cloud = k === 'classic' ? new Uint8Array(TW * TH) : null;
+  for (let v = 0; v < TH; v++) {
+    const la = ((v + 0.5) / TH - 0.5) * Math.PI, y = Math.sin(la), cl = Math.cos(la);
+    for (let u = 0; u < TW; u++) {
+      const lo = (u / TW) * TAU, x = Math.cos(lo) * cl, z = Math.sin(lo) * cl, i = v * TW + u;
+      const [col, l] = paint[k](u, v, x, y, z);
+      c[i] = col;
+      lit[i] = l;
+      if (cloud) cloud[i] = Math.max(0, Math.min(255, (fbm(x * 2.6 + 60, y * 5 + 2, z * 2.6 + 30) - 0.56) * 1900));
+    }
+  }
+  return (skins[k] = { c, lit, cloud });
+}
+
+// ---------------- the ball ----------------
+interface Ball {
+  r: number;
+  /** per pixel of the square round it: row of the map, longitude (in map columns), light 0..1; -1 outside */
+  row: Int16Array;
+  lon: Float32Array;
+  sun: Float32Array;
+}
+const balls = new Map<number, Ball>();
+const TILT = -0.36, LX = -0.52, LY = -0.5, LZ = 0.69;
+function ballOf(r: number): Ball {
+  const had = balls.get(r);
+  if (had) return had;
+  const n = r * 2, row = new Int16Array(n * n).fill(-1), lon = new Float32Array(n * n), sun = new Float32Array(n * n);
+  const ct = Math.cos(TILT), st = Math.sin(TILT);
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const x = (i + 0.5 - r) / r, y = (j + 0.5 - r) / r, q = 1 - x * x - y * y;
+      if (q < 0) continue;
+      const z = Math.sqrt(q), X = x * ct - y * st, Y = x * st + y * ct, k = j * n + i;
+      row[k] = Math.max(0, Math.min(TH - 1, Math.floor((Math.asin(Y) / Math.PI + 0.5) * TH)));
+      lon[k] = (Math.atan2(X, z) / TAU) * TW;
+      sun[k] = x * LX + y * LY + z * LZ;
+    }
+  const b = { r, row, lon, sun };
+  balls.set(r, b);
+  return b;
+}
+
+export interface Pin { lon: number; lat: number; state: 'on' | 'open' | 'done' | 'shut'; color: number }
+/** where stage i of a world lies on its map */
+export const spotOf = (i: number) => ({ lon: ((i + 0.5) / 4) * TAU, lat: [-0.28, 0.24, -0.2, 0.3][i] ?? 0 });
+const HALO: Record<Key, number> = { classic: 0x7a6aff, arcade: 0xff4ac8 };
+
+function putPx(px: Uint32Array, w: number, h: number, x: number, y: number, c: number) {
+  if (x >= 0 && y >= 0 && x < w && y < h) px[y * w + x] = c;
+}
+function rect(px: Uint32Array, w: number, h: number, x: number, y: number, a: number, b: number, c: number) {
+  for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) putPx(px, w, h, x + i, y + j, c);
+}
+
+/** what circles the planet; `front` false: the half that passes behind it */
+function ring(px: Uint32Array, w: number, h: number, k: Key, cx: number, cy: number, r: number, t: number, front: boolean, dim: number) {
+  const ct = Math.cos(-TILT * 0.9), st = Math.sin(-TILT * 0.9);
+  const at = (a: number, R: number) => {
+    const x = Math.cos(a) * R, y = Math.sin(a) * R * 0.24;
+    return [cx + x * ct + y * st, cy - x * st + y * ct] as const;
+  };
+  const shade = (c: number) => rgb(mix(c, 0x0a0818, dim));
+  if (k === 'arcade') {
+    // a belt of blocks, a few of them lit in turn
+    const N = Math.max(18, Math.round(r * 1.1)), s = r > 40 ? 3 : r > 20 ? 2 : 1;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * TAU + t * 0.22;
+      if (Math.sin(a) > 0 !== front || i % 9 === 8) continue;
+      const [x, y] = at(a, r * 1.42), on = (i + Math.floor(t * 6)) % 7 === 0;
+      const c = on ? 0xffffff : [0x38d8f0, 0xffc83a, 0xff4ac8, 0x4ae07a][i % 4];
+      rect(px, w, h, Math.round(x), Math.round(y), s, s, shade(front ? c : mix(c, 0x140a30, 0.55)));
+      if (r > 40 && i % 3 === 0) {
+        const [X, Y] = at(a + 0.03, r * 1.55);
+        rect(px, w, h, Math.round(X), Math.round(Y), 1, 1, shade(mix(c, 0x140a30, front ? 0.35 : 0.7)));
+      }
+    }
+    return;
+  }
+  // a small moon with a clock's face, stopped at midnight
+  const a = t * 0.3 + 0.6;
+  if (Math.sin(a) > 0 !== front) return;
+  const [mx, my] = at(a, r * 1.6), m = Math.max(2, Math.round(r * 0.15)), X = Math.round(mx), Y = Math.round(my);
+  for (let j = -m; j <= m; j++)
+    for (let i = -m; i <= m; i++) {
+      const d = Math.hypot(i, j);
+      if (d > m + 0.3) continue;
+      const hand = m > 4 && i === 0 && j <= 0 && j > -m + 2, mark = m > 6 && (i === 0 || j === 0) && Math.round(d) === m - 2;
+      putPx(px, w, h, X + i, Y + j, shade(hand || mark ? 0x3a2e6a : d > m - 0.8 ? 0x9a8ae0 : i + j > m * 0.5 ? 0xb8aef0 : 0xe8e2ff));
+    }
+}
+
+/** one planet; `dim` 0..1 darkens it (a world that is still closed) */
+export function drawPlanet(px: Uint32Array, w: number, h: number, k: Key, cx: number, cy: number, r: number, rot: number, t: number, dim = 0, pins: Pin[] = []) {
+  cx = Math.round(cx);
+  cy = Math.round(cy);
+  const { row, lon, sun } = ballOf(r), { c, lit, cloud } = skinOf(k), n = r * 2, halo = HALO[k];
+  if (cx + r * 1.7 < 0 || cx - r * 1.7 > w) return;
+  ring(px, w, h, k, cx, cy, r, t, false, dim);
+  // a thin glow of air round the ball, in dithered steps
+  if (r > 14) {
+    const R = Math.round(r * 1.14);
+    for (let j = -R; j <= R; j++)
+      for (let i = -R; i <= R; i++) {
+        const d = Math.hypot(i + 0.5, j + 0.5);
+        if (d < r - 1 || d > R) continue;
+        const side = ((i * LX + j * LY) / d + 1) / 2, f = (1 - (d - r) / (R - r)) * (0.25 + side * 0.75) * (1 - dim * 0.8);
+        if (f > dith(cx + i, cy + j) * 1.15) putPx(px, w, h, cx + i, cy + j, rgb(mix(halo, 0x0a0818, 0.35 + (1 - f) * 0.4)));
+      }
+  }
+  const turn = (rot / TAU) * TW, drift = turn + t * 1.6;
+  for (let j = 0; j < n; j++) {
+    const y = cy - r + j;
+    if (y < 0 || y >= h) continue;
+    for (let i = 0; i < n; i++) {
+      const x = cx - r + i, q = j * n + i;
+      if (row[q] < 0 || x < 0 || x >= w) continue;
+      const m = row[q] * TW + ((((Math.floor(lon[q] + turn) % TW) + TW) % TW) | 0);
+      let col = c[m], own = lit[m] / 255;
+      if (cloud) {
+        const cm = row[q] * TW + ((((Math.floor(lon[q] + drift) % TW) + TW) % TW) | 0);
+        if (cloud[cm] / 255 > 0.25 + dith(x, y) * 0.6) {
+          col = 0xcfc8f4;
+          own = 0;
+        }
+      }
+      // light in five flat steps, dithered where they meet
+      const s = Math.max(0, Math.min(4, Math.floor((sun[q] * 0.95 + 0.28) * 4.2 + (dith(x, y) - 0.5) * 0.7)));
+      const L = Math.max([0.16, 0.34, 0.6, 0.86, 1.08][s], own * 0.95) * (1 - dim * 0.72);
+      const R = Math.min(255, ((col >> 16) & 255) * L + 8), G = Math.min(255, ((col >> 8) & 255) * L + 5), B = Math.min(255, (col & 255) * L + 20);
+      px[y * w + x] = (0xff000000 | (B << 16) | (G << 8) | R) >>> 0;
+    }
+  }
+  // the stages, as marks on the ground
+  const ct = Math.cos(-TILT), st = Math.sin(-TILT);
+  for (const p of pins) {
+    const a = p.lon - rot, cl = Math.cos(p.lat), X = Math.sin(a) * cl, Y = Math.sin(p.lat), z = Math.cos(a) * cl;
+    if (z < 0.12) continue;
+    const x = Math.round(cx + (X * ct - Y * st) * r), y = Math.round(cy + (X * st + Y * ct) * r), on = p.state === 'on', col = rgb(p.state === 'shut' ? 0x6a6488 : p.color);
+    const s = on ? 3 : 2;
+    for (let j = -s - 1; j <= s + 1; j++) for (let i = -s - 1; i <= s + 1; i++) if (Math.abs(i) + Math.abs(j) <= s + 1) putPx(px, w, h, x + i, y + j, Math.abs(i) + Math.abs(j) <= s ? col : 0xff140a10);
+    if (on) {
+      putPx(px, w, h, x, y, 0xffffffff);
+      // a square ring that keeps widening
+      const f = (t * 0.9) % 1, R = Math.round(5 + f * 9);
+      if (f < 0.85) for (let i = -R; i <= R; i++) for (const [u, v] of [[i, -R], [i, R], [-R, i], [R, i]]) if (Math.abs(i) > R * 0.35 && dith(x + u, y + v) > f) putPx(px, w, h, x + u, y + v, col);
+    }
+  }
+  ring(px, w, h, k, cx, cy, r, t, true, dim);
+}
+
+// ---------------- the skies ----------------
+const backs = new Map<string, Uint32Array>();
+/** the still part of a sky */
+function backOf(k: Key, w: number, h: number) {
+  const id = `${k}|${w}|${h}`, had = backs.get(id);
+  if (had) return had;
+  const px = new Uint32Array(w * h), H = h * 0.74;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const d = dith(x, y);
+      let c: number;
+      if (k === 'classic') {
+        const ramp = [0x07060f, 0x0b0918, 0x110d26, 0x191236], f = y / h + (fbm(x / 70, y / 46, 2) - 0.5) * 1.5;
+        c = ramp[Math.max(0, Math.min(3, Math.floor(f * 3 + d)))];
+        const neb = fbm(x / 58 + 4, y / 30 + x / 160, 9);
+        if (neb > 0.58 + d * 0.13) c = mix(c, neb > 0.69 ? 0x5a3f9a : 0x33287a, 0.5);
+      } else if (y < H) {
+        const ramp = [0x0a0720, 0x120a30, 0x1f0e46, 0x34125a, 0x561868, 0x7c1f6c];
+        c = ramp[Math.max(0, Math.min(5, Math.floor((y / H) ** 1.5 * 5.3 + d * 0.9)))];
+        // a sun cut into stripes, going down behind the planet
+        const R = h * 0.4, sy = H - h * 0.1, q = Math.hypot(x - w / 2, y - sy), cut = y > sy - R * 0.25 && (y - Math.round(sy - R * 0.25)) % 7 < 1 + (y - sy + R * 0.25) / R * 4;
+        if (q < R && !cut) c = mix(0xffc45a, 0xf0307a, Math.max(0, Math.min(1, Math.floor(((y - sy + R) / R) * 5 + d) / 5)));
+      } else c = [0x1a0a38, 0x12082a, 0x0c061e][Math.min(2, Math.floor(((y - H) / (h - H)) * 2.4 + d * 0.8))];
+      px[y * w + x] = rgb(c);
+    }
+  backs.set(id, px);
+  if (backs.size > 6) backs.delete(backs.keys().next().value!);
+  return px;
+}
+const T4 = [[0, 0, 1, 0, 2, 0, 3, 0], [0, 0, 1, 0, 0, 1, 1, 1], [0, 0, 1, 0, 2, 0, 1, 1], [0, 0, 0, 1, 0, 2, 1, 2], [1, 0, 2, 0, 0, 1, 1, 1]];
+
+function drawSky(px: Uint32Array, w: number, h: number, k: Key, t: number) {
+  px.set(backOf(k, w, h));
+  const n = Math.round((w * h) / 620), H = Math.round(h * 0.74);
+  for (let i = 0; i < n; i++) {
+    const x = Math.floor(hash(i, 1) * w), y = Math.floor(hash(i, 2) * (k === 'arcade' ? H * 0.72 : h)), b = hash(i, 3), tw = Math.sin(t * (0.8 + b * 2) + i) * 0.5 + 0.5;
+    if (k === 'classic') {
+      const c = rgb(mix(0x2a2450, b > 0.8 ? 0xffe8c0 : 0xd8d0ff, 0.25 + tw * 0.6 * (0.4 + b * 0.6)));
+      putPx(px, w, h, x, y, c);
+      if (b > 0.93 && tw > 0.45) for (const [a, e] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) putPx(px, w, h, x + a, y + e, rgb(0x6a60a8));
+    } else if (tw > 0.35) rect(px, w, h, x, y, b > 0.85 ? 2 : 1, b > 0.85 ? 2 : 1, rgb(mix(0x2a1450, [0x8ff3ff, 0xff8ad8, 0xffffff][i % 3], 0.3 + tw * 0.4)));
+  }
+  if (k === 'classic') {
+    // now and then something falls
+    const f = (t * 0.16) % 1, q = Math.floor(t * 0.16);
+    if (f < 0.12) {
+      const s = f / 0.12, x = hash(q, 5) * w * 0.7 + s * 90, y = hash(q, 6) * h * 0.35 + s * 38;
+      for (let i = 0; i < 16; i++) putPx(px, w, h, Math.round(x - i * 1.6), Math.round(y - i * 0.68), rgb(mix(0xffffff, 0x2a2450, i / 16)));
+    }
+    return;
+  }
+  // blocks sinking slowly through the sky, far off
+  for (let i = 0; i < 9; i++) {
+    const s = 3 + (i % 3), side = i % 2 ? 0.72 + hash(i, 7) * 0.26 : hash(i, 7) * 0.24, sp = 5 + s * 2, x = Math.round(side * w), y = Math.floor(((hash(i, 8) * H + t * sp) % (H + 40)) / s) * s - 24;
+    const c = [0x38d8f0, 0xffc83a, 0xff4ac8, 0x4ae07a, 0xb45cf0][i % 5], b = T4[i % 5];
+    for (let j = 0; j < 8; j += 2) if (y + b[j + 1] * s + s <= H) {
+      rect(px, w, h, x + b[j] * s, y + b[j + 1] * s, s, s, rgb(mix(0x1a0c40, c, 0.18 + s * 0.05)));
+      rect(px, w, h, x + b[j] * s, y + b[j + 1] * s, s, 1, rgb(mix(0x1a0c40, c, 0.5)));
+    }
+  }
+  // the floor of light runs towards you
+  const line = (f: number) => rgb(mix(0x2a0f50, 0xff4ac8, f));
+  for (let i = 0; i < 9; i++) {
+    const z = (i + ((t * 0.7) % 1)) / 9, y = H + Math.round(z ** 2.4 * (h - H));
+    for (let x = 0; x < w; x++) putPx(px, w, h, x, y, line(0.2 + z * 0.55));
+  }
+  for (let y = H; y < h; y++) {
+    const z = (y - H) / (h - H), sp = 9 + z * 46;
+    for (let i = -Math.ceil(w / 2 / sp); i <= Math.ceil(w / 2 / sp); i++) putPx(px, w, h, Math.round(w / 2 + i * sp), y, line(0.15 + z * 0.5));
+  }
+  for (let x = 0; x < w; x++) putPx(px, w, h, x, H, rgb(0xff8ad8));
+}
+
+// ---------------- on the page ----------------
+const locked = (cv: HTMLCanvasElement, tick: (t: number, dt: number) => void) => {
+  let last = 0, seen = false;
+  const f = (now: number) => {
+    if (seen && !cv.isConnected) return;
+    if (cv.isConnected) seen = true;
+    requestAnimationFrame(f);
+    // thirty pictures a second are plenty for something this slow
+    if (now - last < 30) return;
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    tick(now / 1000, dt);
+  };
+  requestAnimationFrame(f);
+};
+
+/** a small turning planet for a button or a list */
+export function miniPlanet(k: Key, size: number, dim = 0) {
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(size * 1.5);
+  cv.height = size;
+  cv.className = 'mini-planet';
+  const ctx = cv.getContext('2d')!, img = ctx.createImageData(cv.width, cv.height), px = new Uint32Array(img.data.buffer);
+  const r = Math.round(size * 0.4);
+  locked(cv, (t) => {
+    px.fill(0);
+    drawPlanet(px, cv.width, cv.height, k, cv.width / 2, size / 2, r, t * 0.4, t, dim);
+    ctx.putImageData(img, 0, 0);
+  });
+  return cv;
+}
+
+export interface PlanetView {
+  /** travel to world i, coming from the right (1) or the left (-1) */
+  go(i: number, way: number): void;
+  /** the marks of the world in sight; the picked one is turned to the front */
+  pins(list: Pin[], pick: number): void;
+}
+/** the whole screen: sky, planet, and the way from one to the next */
+export function mountPlanets(cv: HTMLCanvasElement, first: number, shut: (i: number) => boolean): PlanetView {
+  const N = REALMS.length, ctx = cv.getContext('2d')!;
+  let img: ImageData | null = null, px = new Uint32Array(0), px2 = new Uint32Array(0), goal = first, p = first, rot = 0, turn = 0, marks: Pin[] = [];
+  const mod = (i: number) => ((i % N) + N) % N;
+  const fit = () => {
+    const b = cv.getBoundingClientRect(), s = Math.max(2, Math.round(b.height / 230)), w = Math.max(64, Math.ceil(b.width / s)), h = Math.max(64, Math.ceil(b.height / s));
+    if (img && img.width === w && img.height === h) return;
+    cv.width = w;
+    cv.height = h;
+    img = ctx.createImageData(w, h);
+    px = new Uint32Array(img.data.buffer);
+    px2 = new Uint32Array(w * h);
+  };
+  locked(cv, (t, dt) => {
+    fit();
+    const w = img!.width, h = img!.height, r = Math.round(Math.min(h * 0.27, w * 0.2)), cy = h * 0.41;
+    p += (goal - p) * Math.min(1, dt * 5.5);
+    if (Math.abs(goal - p) < 0.002) p = goal;
+    const step = turn * Math.min(1, dt * 4);
+    turn -= step;
+    rot += step + dt * 0.16;
+    const a = Math.floor(p), f = p - a;
+    drawSky(px, w, h, REALMS[mod(a)].key, t);
+    if (f > 0) {
+      // the next sky takes over in a ragged edge of pixels
+      drawSky(px2, w, h, REALMS[mod(a + 1)].key, t);
+      for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) if (x / w - 1 + f * 1.5 > dith(x >> 1, y >> 1) * 0.5) px[i] = px2[i];
+    }
+    for (const i of f > 0 ? [a, a + 1] : [a]) drawPlanet(px, w, h, REALMS[mod(i)].key, w / 2 + (i - p) * w * 0.95, cy, r, rot, t, shut(mod(i)) ? 0.75 : 0, i === goal && f === 0 ? marks : []);
+    ctx.putImageData(img!, 0, 0);
+  });
+  return {
+    go(i, way) {
+      const from = mod(goal);
+      goal += way > 0 ? mod(i - from) : -mod(from - i);
+      marks = [];
+    },
+    pins(list, pick) {
+      marks = list;
+      const q = list[pick];
+      if (!q) return;
+      let d = (q.lon - rot + 0.25) % TAU;
+      if (d > Math.PI) d -= TAU;
+      if (d < -Math.PI) d += TAU;
+      turn = d;
+    },
+  };
+}

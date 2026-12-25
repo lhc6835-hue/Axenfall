@@ -1,0 +1,50 @@
+// The worlds a player travels between. Each is a planet of four stages: three of its own and a last one where it all
+// comes together. (In the code a stage is still a `WorldDef` in worlds.ts, under the number its records are kept by.)
+import { EVENT_WORLD, isEventCode } from './event';
+import { WORLDS } from './worlds';
+
+export interface Realm {
+  key: 'classic' | 'arcade';
+  name: string;
+  /** in front of a stage's number */
+  short: string;
+  sub: string;
+  /** in order; one that isn't in worlds.ts yet is still being made */
+  stages: { id: number; name: string }[];
+  /** the stage that has to be beaten before this world opens */
+  after?: number;
+}
+export const REALMS: Realm[] = [
+  {
+    key: 'classic', name: '월드 클래식', short: '클래식', sub: '시계가 멈춘 밤, 네 왕의 땅',
+    stages: [{ id: 1, name: '자정 회랑' }, { id: 2, name: '용광로 심층' }, { id: 3, name: '서리 첨탑' }, { id: 4, name: '종언의 옥좌' }],
+  },
+  {
+    key: 'arcade', name: '월드 아케이드', short: '아케이드', sub: '동전 하나로 켜진 네온의 별',
+    stages: [{ id: 11, name: '블록 공장' }, { id: 12, name: '네온 미로' }, { id: 13, name: '핀볼 궁전' }, { id: 14, name: '게임 오버' }],
+    after: 2,
+  },
+];
+
+/** how far someone is: the classic stages are counted, all others listed */
+export interface Progress {
+  cleared: number;
+  beaten: number[];
+}
+export const realmOf = (id: number) => REALMS.find((r) => r.stages.some((s) => s.id === id)) ?? REALMS[0];
+export const stageNo = (id: number) => realmOf(id).stages.findIndex((s) => s.id === id) + 1;
+export const isBuilt = (id: number) => WORLDS.some((w) => w.id === id);
+export const hasBeaten = (p: Progress, id: number) => (id <= REALMS[0].stages.length ? id <= p.cleared : p.beaten.includes(id));
+export const realmOpen = (p: Progress, r: Realm) => !r.after || hasBeaten(p, r.after);
+/** a stage can be played once its world is open and the one before it has been beaten */
+export function stageOpen(p: Progress, id: number) {
+  const r = realmOf(id), i = r.stages.findIndex((s) => s.id === id);
+  return i >= 0 && isBuilt(id) && realmOpen(p, r) && (i === 0 || hasBeaten(p, r.stages[i - 1].id));
+}
+/** the next one after it in the same world, if it can be played already */
+export const nextStage = (id: number) => {
+  const r = realmOf(id), n = r.stages[r.stages.findIndex((s) => s.id === id) + 1];
+  return n && isBuilt(n.id) ? n.id : 0;
+};
+/** 클래식 2, 아케이드 1 */
+export const stageLabel = (id: number) => (id === EVENT_WORLD || isEventCode(id) ? '성탄 전야' : `${realmOf(id).short} ${stageNo(id)}`);

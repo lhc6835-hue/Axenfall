@@ -4,7 +4,8 @@ import { hex } from '../engine/math';
 import { gunById, jobById, skinById, swordById } from '../game/data';
 import { gunAt, swordAt } from '../game/awaken';
 import { jobAt, type Path } from '../game/advance';
-import { WORLDS, worldById } from '../game/worlds';
+import { LAST_WORLD, WORLDS, worldById } from '../game/worlds';
+import { stageLabel } from '../game/realms';
 import { cloud, errorText } from '../net/cloud';
 import { ID_OK, type Where } from '../net/lobby';
 import { social, type FriendAct, type Invite, type Profile, type Rel } from '../net/social';
@@ -235,9 +236,9 @@ export function profile(ui: UI, name: string) {
         return s ? `<b${s.won ? ' class="won"' : ''}>${fmt(s.score)}</b>` : '<b class="nil">-</b>';
       };
       body.innerHTML = `<div class="prof-top"><div class="pvbox"></div><div><h3>${escapeHtml(r.name)}</h3><p class="prof-at"></p>
-          <p class="prof-since">${new Date(r.created).toLocaleDateString('ko-KR')} 가입${w ? ` · ${w.cleared ? `월드 ${Math.min(w.cleared, WORLDS.length)} 클리어` : '첫 월드 도전 중'}` : ''}</p></div></div>
+          <p class="prof-since">${new Date(r.created).toLocaleDateString('ko-KR')} 가입${w ? ` · ${w.cleared ? `${stageLabel(Math.min(w.cleared, LAST_WORLD))} 클리어` : '첫 스테이지 도전 중'}` : ''}</p></div></div>
         ${w && job ? `<div class="prof-gear">${gear('job', hex(job.a), job.name)}${gear('gun', 'var(--gun)', gunAt(gunById(w.gun), w.gunLvl).name, w.gunLvl)}${gear('sword', 'var(--sword)', swordAt(swordById(w.sword), w.swordLvl).name, w.swordLvl)}${gear('skin', 'var(--body)', skinById(w.skin).name)}</div>` : ''}
-        <div class="prof-best"><i>최고 점수</i><i>혼자</i><i>협동</i>${WORLDS.map((wd) => `<span>${wd.name}</span>${cell(`${wd.id}s`)}${cell(`${wd.id}c`)}`).join('')}</div>
+        <div class="prof-best"><i>최고 점수</i><i>혼자</i><i>협동</i>${WORLDS.filter((wd) => wd.id <= LAST_WORLD || r.best.some((x) => parseInt(x.board) === wd.id)).map((wd) => `<span>${wd.name}</span>${cell(`${wd.id}s`)}${cell(`${wd.id}c`)}`).join('')}</div>
         <div class="btnrow prof-do"></div>`;
       if (w) body.querySelector('.pvbox')!.appendChild(previewCanvas({ cat: 'job', id: jobById(w.job).id, path: w.path as Path, skin: skinById(w.skin).id }));
       else body.querySelector('.pvbox')!.innerHTML = ic('user');
