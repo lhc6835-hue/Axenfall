@@ -198,6 +198,15 @@ async function push(force = false) {
   }
 }
 
+/** signed in, and it is settled which copy of the save counts */
+export const steady = () => !!user && !!meta && !undecided && !applying;
+/** make sure the server has the save as it is now */
+export async function flush() {
+  for (let i = 0; i < 50 && status === 'syncing'; i++) await new Promise((r) => setTimeout(r, 100));
+  if (dirty) await push();
+  if (!steady() || status !== 'idle') throw new ApiError('network', 0);
+}
+
 function markDirty() {
   if (applying || !token() || !meta) return;
   dirty = true;
@@ -398,6 +407,21 @@ export function errorText(e: unknown) {
       friend_asked_many: '보낸 신청이 너무 많다. 기다리거나 취소하자',
       friend_later: '지금은 신청할 수 없다. 하루 뒤에 다시',
       friend_gone: '이미 사라진 신청',
+      trade_friends: '친구끼리만 거래할 수 있다',
+      trade_nosave: '상대에게 저장된 진행이 없다',
+      trade_empty: '주거나 받을 것을 골라야 한다',
+      trade_gone: '내게 없는 아이템이 있다',
+      trade_short: '골드가 모자라다',
+      trade_they_gone: '상대에게 이제 없는 아이템이 있다',
+      trade_they_short: '상대의 골드가 모자라다',
+      trade_have: '받을 아이템 중에 이미 가진 것이 있다',
+      trade_they_have: '줄 아이템 중에 상대가 이미 가진 것이 있다',
+      trade_many: '열어 둔 제안은 10개까지',
+      trade_again: '방금 다른 거래가 있었다. 다시 시도하자',
+      trade_over: '이미 끝난 제안',
+      gift_empty: '보낼 것을 골라야 한다',
+      gift_nobody: '받을 사람을 골라야 한다',
+      not_allowed: '개발자 계정만 할 수 있다',
       no_database: '서버 데이터베이스 미연결',
     } as Record<string, string>
   )[code] ?? '오류 발생';

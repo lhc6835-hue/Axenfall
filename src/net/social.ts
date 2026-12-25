@@ -34,6 +34,7 @@ let seen: Seen = {};
 let tries = 0, asked = 0, retry = 0;
 /** whose account the lobby was last told about */
 let toldUser: string | null = null;
+let mailed: () => void = () => {};
 const waiting = new Map<number, (s: Seen | null) => void>();
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((f) => f());
@@ -96,6 +97,14 @@ export const social = {
     if (!up()) return hooks?.notice('접속 서버에 연결할 수 없다');
     say({ k: 'inv', to: name, r: room, w: world });
   },
+  /** these people have mail */
+  post(names: string[]) {
+    say({ k: 'mail', to: names.map(low) });
+  },
+  /** called when this player may have mail */
+  onMail(f: () => void) {
+    mailed = f;
+  },
   refuse(name: string) {
     say({ k: 'no', to: name });
   },
@@ -124,8 +133,12 @@ function heard(m: LobbyS) {
         }
       } else if (!m.me) lists = null;
       seen = m.s;
+      // something may have come while the line was down
+      if (m.me) mailed();
       break;
     }
+    case 'mail':
+      return mailed();
     case 'n':
       online = m.n;
       break;

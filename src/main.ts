@@ -16,6 +16,8 @@ import { Tutorial } from './game/tutorial';
 import { autoPick } from './game/auto';
 import { CoopDriver } from './game/coop';
 import { Local, Online, mpHttp, newRoomCode, quickMatch, readResume, type CoopLink } from './net/coop/link';
+import { initMail, mail, type Opened } from './net/post';
+import { unwrapMail } from './ui/gifts';
 import { initSocial, social, type Invite } from './net/social';
 import type { Where } from './net/lobby';
 import { inviteCard, isAccount } from './ui/friends';
@@ -716,15 +718,32 @@ addEventListener('parrycube:progress', () => {
   else if (ui.current === 'chars') ui.characters();
 });
 // something was handed to this account by name: it is unwrapped at the first quiet moment in the lobby
-const gifts: string[] = [];
+const gifts: (string | Opened)[] = [];
 function unwrap() {
   if (!gifts.length) return;
   if (mode !== 'lobby' || ui.current !== 'lobby' || starting || wiping() || document.querySelector('.modal')) return void setTimeout(unwrap, 600);
-  ui.gift(gifts.shift()!, unwrap);
+  const g = gifts.shift()!;
+  if (typeof g === 'string') ui.gift(g, unwrap);
+  else unwrapMail(g, unwrap);
 }
 addEventListener('parrycube:gift', (e) => {
   gifts.push(...(e as CustomEvent<string[]>).detail);
   setTimeout(unwrap, 600);
+});
+// letters: the save has changed already; the screen follows once no window is in the way
+let stale = false;
+function catchUp() {
+  if (!stale || mode !== 'lobby' || starting || wiping() || document.querySelector('.modal')) return;
+  stale = false;
+  dispatchEvent(new Event('parrycube:progress'));
+}
+addEventListener('parrycube:mail', (e) => {
+  stale = true;
+  for (const o of (e as CustomEvent<Opened[]>).detail) {
+    if (o.kind === 'gift' || o.kind === 'trade') gifts.push(o);
+    else if (o.kind === 'back') ui.toast(o.note === '2' ? `${o.from}님이 거래를 거절했다 · 맡긴 것이 돌아왔다` : o.note === '4' ? '거래 제안이 끝났다 · 맡긴 것이 돌아왔다' : '제안을 거두고 맡긴 것을 돌려받았다');
+  }
+  setTimeout(unwrap, 300);
 });
 // ---------------- friends ----------------
 function whereAmI(): Where {
@@ -736,6 +755,8 @@ function whereAmI(): Where {
 let calls: Invite[] = [];
 let card: { v: Invite; el: HTMLElement } | null = null;
 function tickCalls() {
+  mail.carry();
+  catchUp();
   social.tell(whereAmI());
   calls = calls.filter((c) => c.until > Date.now());
   const free = mode === 'lobby' && !starting && !wiping();
@@ -773,6 +794,7 @@ boot.then(() => {
       ui.toast(text);
     },
   });
+  initMail(() => mode === 'lobby' && !starting);
   // first thing on launch for someone who isn't signed in: the welcome with login / sign-up
   let guest = false;
   try {

@@ -9,6 +9,9 @@ import { cloud, errorText } from '../net/cloud';
 import { ID_OK, type Where } from '../net/lobby';
 import { social, type FriendAct, type Invite, type Profile, type Rel } from '../net/social';
 import { ic } from './icons';
+import { mail } from '../net/post';
+import { giftDesk, mayGift } from './gifts';
+import { offerTo, tradeMark, trades } from './trade';
 import { el, escapeHtml, fmt, head, previewCanvas, type UI } from './ui';
 
 const ago = (at: number) => {
@@ -30,14 +33,14 @@ export function mountFriendLine(b: HTMLElement, ui: UI) {
   const paint = () => {
     if (!b.isConnected) return off();
     const n = social.online, near = social.friendsOnline, asks = social.lists?.in.length ?? 0;
-    b.innerHTML = `${ic('user')}<span>친구${near ? ` <u>${near}</u>` : ''}</span>${asks ? `<strong>신청 ${asks}</strong>` : ''}<em>${n ? `<i class="dot"></i>${fmt(n)}명 접속` : ''}</em>`;
+    b.innerHTML = `${ic('user')}<span>친구${near ? ` <u>${near}</u>` : ''}</span>${asks ? `<strong>신청 ${asks}</strong>` : ''}${tradeMark()}<em>${n ? `<i class="dot"></i>${fmt(n)}명 접속` : ''}</em>`;
     b.setAttribute('aria-label', `친구${asks ? `, 받은 신청 ${asks}` : ''}${n ? `, ${n}명 접속 중` : ''}`);
   };
   b.onclick = () => {
     sfx.cue('ui_open');
     friends(ui);
   };
-  const off = social.subscribe(paint);
+  const offs = [social.subscribe(paint), mail.subscribe(paint)], off = () => offs.forEach((f) => f());
   paint();
 }
 
@@ -66,6 +69,7 @@ export function friends(ui: UI) {
     <p class="fr-top"></p>
     <form class="fr-add"><input name="who" maxlength="16" placeholder="친구 아이디" aria-label="친구 아이디" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" type="submit">친구 신청</button></form>
     <div class="fr-list"></div>
+    <div class="btnrow fr-foot"></div>
   </div>`;
   const list = m.querySelector<HTMLElement>('.fr-list')!, form = m.querySelector('form')!;
   const row = (name: string, cls: string, text: string, btns: string) =>
@@ -77,6 +81,9 @@ export function friends(ui: UI) {
     const L = social.lists, n = social.online;
     m.querySelector('.fr-top')!.innerHTML = n ? `<i class="dot"></i>지금 <b>${fmt(n)}명</b> 접속 중${L?.friends.length ? ` · 친구 ${social.friendsOnline}/${L.friends.length}명` : ''}` : '접속 서버에 연결하는 중';
     form.hidden = !cloud.user;
+    const foot = m.querySelector<HTMLElement>('.fr-foot')!;
+    foot.hidden = !cloud.user;
+    foot.innerHTML = `<button type="button" class="btn small" data-go="trades">거래함 ${tradeMark()}</button>${mayGift() ? `<button type="button" class="btn small" data-go="gift">${ic('present')}선물 보내기</button>` : ''}`;
     let html = '';
     if (!cloud.user) html = '<div class="fr-none"><p>로그인하면 친구를 추가하고 같이 할 수 있다</p><button type="button" class="btn primary" data-do="login">로그인 · 회원가입</button></div>';
     else if (!L) html = '<div class="spinner"></div>';
@@ -88,7 +95,7 @@ export function friends(ui: UI) {
       html += sorted.map((x) => {
         const v = social.at(x), at = v?.at, here = ui.app.coopRoom();
         const join = at?.s === 3 && at.r && at.r !== here ? btn('join', x, '참가', 'cyan') : '';
-        return row(x, dotOf(v), whereText(v), at ? (at.s === 3 && at.r && at.r === here ? '<em>같은 방</em>' : join + btn('invite', x, '초대')) : '');
+        return row(x, dotOf(v), whereText(v), (at ? (at.s === 3 && at.r && at.r === here ? '<em>같은 방</em>' : join + btn('invite', x, '초대')) : '') + btn('trade', x, '거래', 'ghost'));
       }).join('');
       if (!sorted.length) html += `<div class="fr-none"><p>아직 친구가 없다. 아이디로 신청하거나, 랭킹에서 이름을 눌러 보자</p></div>`;
       if (L.out.length) html += `<h3>보낸 신청 ${L.out.length}</h3>${L.out.map((x) => row(x, '', '수락을 기다리는 중', btn('cancel', x, '취소', 'ghost'))).join('')}`;
@@ -114,6 +121,7 @@ export function friends(ui: UI) {
     }
     if (b.dataset.do === 'invite') return invite(ui, name, b);
     if (b.dataset.do === 'join') return join(ui, name);
+    if (b.dataset.do === 'trade') return void (sfx.cue('ui_open'), offerTo(ui, name));
     b.disabled = true;
     void act(ui, name, b.dataset.do as FriendAct).then((ok) => ok || (b.disabled = false));
   };
@@ -132,8 +140,15 @@ export function friends(ui: UI) {
     sfx.cue('ui_close');
     m.remove();
   };
+  m.querySelector<HTMLElement>('.fr-foot')!.onclick = (e) => {
+    const go = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')?.dataset.go;
+    if (!go) return;
+    sfx.cue('ui_open');
+    if (go === 'gift') giftDesk(ui);
+    else trades(ui);
+  };
   document.getElementById('screens')!.appendChild(m);
-  const off = social.subscribe(paint);
+  const offs = [social.subscribe(paint), mail.subscribe(paint)], off = () => offs.forEach((f) => f());
   paint();
   if (cloud.user && !social.lists) void social.refresh().catch((e) => ui.toast(errorText(e)));
 }
@@ -185,9 +200,9 @@ export function profile(ui: UI, name: string) {
     const B = (a: string, label: string, cls = '') => `<button type="button" class="btn ${cls}" data-do="${a}">${label}</button>`;
     const html = !cloud.user
       ? B('login', '로그인하고 친구 신청')
-      : rel === 'friend'
-        ? (at?.s === 3 && at.r && at.r !== here ? B('join', '같이 하기 · 방에 참가', 'primary') : at && !(at.r && at.r === here) ? B('invite', '같이 하기 · 초대', 'primary') : '') + B('remove', sure ? '정말 끊기' : '친구 끊기', sure ? 'danger' : 'ghost')
-        : { self: '', in: B('accept', '친구 신청 수락', 'primary') + B('decline', '거절', 'ghost'), out: B('cancel', '보낸 신청 취소', 'ghost'), none: B('add', '친구 신청', 'primary') }[rel];
+      : (rel === 'friend'
+        ? (at?.s === 3 && at.r && at.r !== here ? B('join', '같이 하기 · 방에 참가', 'primary') : at && !(at.r && at.r === here) ? B('invite', '같이 하기 · 초대', 'primary') : '') + B('trade', '거래') + B('remove', sure ? '정말 끊기' : '친구 끊기', sure ? 'danger' : 'ghost')
+        : ({ self: '', in: B('accept', '친구 신청 수락', 'primary') + B('decline', '거절', 'ghost'), out: B('cancel', '보낸 신청 취소', 'ghost'), none: B('add', '친구 신청', 'primary') } as Record<string, string>)[rel]) + (mayGift() ? B('gift', '선물 보내기') : '');
     if (html === key) return;
     key = html;
     m.querySelector('.prof-do')!.innerHTML = html;
@@ -241,6 +256,8 @@ export function profile(ui: UI, name: string) {
     }
     if (what === 'invite') return invite(ui, p.name, b);
     if (what === 'join') return join(ui, p.name);
+    if (what === 'trade') return void (sfx.cue('ui_open'), offerTo(ui, p.name));
+    if (what === 'gift') return void (sfx.cue('ui_open'), giftDesk(ui, [p.name]));
     if (what === 'remove' && !sure) {
       sure = true;
       sfx.cue('ui_toggle');

@@ -5,6 +5,7 @@ import { isPicture } from '../game/skinArt';
 import { Gfx, Xf } from '../engine/gfx';
 import { sfx } from '../engine/audio';
 import { BLADE_LEN, MUZZLE, blankPose, drawCube } from '../game/art';
+import { giftDesk, mayGift } from './gifts';
 import { ic } from './icons';
 import { friends, isAccount, mountFriendLine, profile } from './friends';
 import {
@@ -1862,6 +1863,7 @@ export class UI {
     this.eventCard();
     m.innerHTML = `<div class="box wide">
       ${head('크리스마스 이벤트', 'close')}
+      ${mayGift() ? `<button type="button" class="btn small xgift" data-a="desk">${ic('present')}유저에게 선물 보내기 · 개발자 전용</button>` : ''}
       ${open ? '' : `<div class="xcount"><small>12월 25일 0시 0분에 열린다</small><b class="xclock">${clockText(untilOpen())}</b></div>`}
       <ol class="xsteps">
         <li><b>사탕 모으기</b><span>모든 월드의 적이 가끔 떨어뜨린다. 정예는 2개, 보스는 10개</span></li>
@@ -1905,6 +1907,7 @@ export class UI {
       this.eventCard();
     }));
     on('close', () => { sfx.cue('ui_close'); m.remove(); });
+    on('desk', () => { sfx.cue('ui_open'); giftDesk(this); });
     on('open', () => {
       if (!this.app.eventOpen()) return sfx.deny();
       sfx.cue('xmas_open');

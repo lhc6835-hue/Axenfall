@@ -14,6 +14,8 @@ export interface Lists {
   friends: string[];
   in: string[];
   out: string[];
+  /** may hand out gifts */
+  admin?: boolean;
 }
 /** by lower-case name: where they are, or null when offline; seen: when they were last here (friends only) */
 export type Seen = Record<string, { at: Where | null; seen?: number }>;
@@ -24,7 +26,9 @@ export type LobbyC =
   | { k: 'at'; at: Where }
   | { k: 'who'; q: number; names: string[] }
   | { k: 'inv'; to: string; r: string; w: number }
-  | { k: 'no'; to: string };
+  | { k: 'no'; to: string }
+  /** something was put into these people's mail: friends', or anyone's for the developer */
+  | { k: 'mail'; to: string[] };
 export type LobbyS =
   | { k: 'hi'; n: number; me: Lists | null; s: Seen }
   /** how many are online */
@@ -37,7 +41,9 @@ export type LobbyS =
   | { k: 'inv'; from: string; r: string; w: number }
   /** what became of an invitation */
   | { k: 'sent'; to: string; ok: boolean }
-  | { k: 'no'; from: string };
+  | { k: 'no'; from: string }
+  /** look into the mail */
+  | { k: 'mail' };
 
 /** the client says this now and then; the server answers it without waking up */
 export const BEAT = 'p', BEAT_BACK = 'q', BEAT_MS = 25_000;

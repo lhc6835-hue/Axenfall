@@ -13,6 +13,12 @@
 //   GET  /api/user?name=someone          -> their public profile, and how the reader stands to them
 //   GET  /api/friends                    -> { id, friends, in, out }   (names; in: asked me, out: asked by me)
 //   POST /api/friend { name, act }       -> the same lists             (act: add | accept | decline | cancel | remove)
+//   GET  /api/inbox                      -> { mail, trades }           (letters to carry out once, open offers)
+//   GET  /api/goods?name=friend          -> { items }                  (what could be asked of a friend)
+//   POST /api/trade { to, give, want }   -> inbox                      (friends only)
+//   POST /api/answer { id, act }         -> inbox                      (act: accept | decline | cancel)
+//   GET  /api/users, /api/gifts · POST /api/gift { to, goods, note }   (the developer's account only)
+import { MARKET_SCHEMA, Refusal, answer, everyone, gift, giftLog, goodsOf, inbox, isAdmin, offer } from '../../worker/market';
 
 interface D1Result<T> { results: T[] }
 interface D1Stmt {
@@ -50,6 +56,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS friends (
      a TEXT NOT NULL, b TEXT NOT NULL, st INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (a, b))`,
   `CREATE INDEX IF NOT EXISTS friends_b ON friends(b, st)`,
+  ...MARKET_SCHEMA,
 ];
 
 // ---------------- ranking ----------------
@@ -87,7 +94,7 @@ async function friendLists(db: D1Database, user: string) {
     all('SELECT u.name AS name FROM friends f JOIN users u ON u.id = f.a WHERE f.b = ? AND f.st = 0 ORDER BY f.at DESC LIMIT 50'),
     all('SELECT u.name AS name FROM friends f JOIN users u ON u.id = f.b WHERE f.a = ? AND f.st = 0 ORDER BY f.at DESC'),
   ]);
-  return { id: me?.name ?? user, friends, in: asking, out: asked };
+  return { id: me?.name ?? user, friends, in: asking, out: asked, ...(isAdmin(user) ? { admin: true } : {}) };
 }
 async function relation(db: D1Database, me: string | null, other: string): Promise<Rel> {
   if (!me) return 'none';
@@ -345,6 +352,31 @@ export async function onRequest(ctx: Ctx): Promise<Response> {
       return json(req, env, await friendLists(db, user));
     }
 
+    if (route === 'inbox' && req.method === 'GET') return json(req, env, await inbox(db, user));
+    if (route === 'goods' && req.method === 'GET') {
+      const id = (new URL(req.url).searchParams.get('name') ?? '').toLowerCase();
+      if ((await relation(db, user, id)) !== 'friend') return fail(req, env, 403, 'trade_friends');
+      return json(req, env, await goodsOf(db, id));
+    }
+    if (route === 'trade' && req.method === 'POST') {
+      const b = await body<{ to: unknown; give: unknown; want: unknown }>(req);
+      const id = String(b?.to ?? '').toLowerCase();
+      if (!b || (await relation(db, user, id)) !== 'friend') return fail(req, env, 403, 'trade_friends');
+      await offer(db, user, id, b);
+      return json(req, env, await inbox(db, user));
+    }
+    if (route === 'answer' && req.method === 'POST') {
+      const b = await body<{ id: unknown; act: unknown }>(req);
+      await answer(db, user, b?.id, b?.act);
+      return json(req, env, await inbox(db, user));
+    }
+    if (route === 'users' || route === 'gifts' || route === 'gift') {
+      if (!isAdmin(user)) return fail(req, env, 403, 'not_allowed');
+      if (route === 'users') return json(req, env, await everyone(db));
+      if (route === 'gifts') return json(req, env, await giftLog(db));
+      if (req.method === 'POST') return json(req, env, await gift(db, (await friendLists(db, user)).id, (await body<Record<string, unknown>>(req)) ?? {}));
+    }
+
     if (route === 'score' && req.method === 'POST') {
       const b = await body<Record<string, unknown>>(req);
       if (!b) return fail(req, env, 400, 'bad_input');
@@ -418,6 +450,7 @@ export async function onRequest(ctx: Ctx): Promise<Response> {
 
     return fail(req, env, 404, 'not_found');
   } catch (e) {
+    if (e instanceof Refusal) return fail(req, env, e.status, e.code);
     console.error(e);
     return fail(req, env, 500, 'server_error');
   }

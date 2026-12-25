@@ -41,6 +41,8 @@ export interface Save {
   xmas: { candy: number; open: boolean; wins: number; /** the difficulty last chosen (event.ts) */ tier: number };
   /** gold given to this account by hand that has already arrived (net/cloud.ts) */
   purses?: string[];
+  /** numbers of the letters already carried out: gifts and trades (net/goods.ts) */
+  mail?: number[];
   /** the skill tree: skill id -> level (tree.ts) */
   tree: Grown;
   /** the tutorial has been finished or skipped */
@@ -136,7 +138,9 @@ export function persist() {
 }
 
 export function resetSave() {
-  save = fresh();
+  // (what was given or traded before stays settled)
+  const { mail, purses } = save;
+  save = { ...fresh(), mail, purses };
   persist();
 }
 

@@ -12,6 +12,7 @@ interface Tag {
   f: string[];
   /** last heard from (beats are kept apart by the runtime) */
   t: number;
+  admin?: boolean;
 }
 
 const clean = (v: unknown): Where => {
@@ -98,7 +99,7 @@ export class Lobby {
     let t = this.talk.get(ws);
     if (!t || now - t.from > 10_000) this.talk.set(ws, (t = { from: now, n: 0 }));
     if (++t.n > 40) return ws.close(4008, 'too many');
-    if (typeof raw !== 'string' || raw.length > 2048) return;
+    if (typeof raw !== 'string' || raw.length > 4096) return;
     let m: LobbyC;
     try {
       m = JSON.parse(raw) as LobbyC;
@@ -120,6 +121,7 @@ export class Lobby {
         me.id = lists ? lists.id.toLowerCase() : '';
         me.name = lists ? lists.id : '';
         me.f = lists ? lists.friends.map((x) => x.toLowerCase()) : [];
+        me.admin = !!lists?.admin;
         me.at = clean(m.at);
         ws.serializeAttachment(me);
         if (was && was !== me.id) await this.spread(was);
@@ -138,6 +140,12 @@ export class Lobby {
         if (!Array.isArray(m.names)) return;
         const ids = m.names.slice(0, 50).map((x) => String(x).toLowerCase()).filter((x) => ID_OK.test(x));
         return this.say(ws, { k: 'who', q: Number(m.q) || 0, s: await this.seen(ids, me.id ? [...me.f, me.id] : []) });
+      }
+      case 'mail': {
+        if (!me.id || !Array.isArray(m.to)) return;
+        const to = new Set(m.to.slice(0, 200).map((x) => String(x).toLowerCase()).filter((x) => me.admin || me.f.includes(x)));
+        for (const [o, t] of this.live()) if (to.has(t.id)) this.say(o, { k: 'mail' });
+        return;
       }
       case 'inv':
       case 'no': {
