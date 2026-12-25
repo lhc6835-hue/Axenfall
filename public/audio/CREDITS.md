@@ -38,12 +38,12 @@ All clips were trimmed, normalised and re-encoded to MP3 for this game.
   "God Rest Ye Merry, Gentlemen"), `carol_golem` ("We Wish You a Merry Christmas"), `carol_duelist` ("God Rest Ye", "What Child Is This"),
   `carol_crystal` ("Ding Dong Merrily", "O Come Emmanuel"), `carol_crown` ("We Three Kings", "What Child Is This", "Carol of the Bells"),
   `carol_origin` ("O Come Emmanuel", "Carol of the Bells", "God Rest Ye", "Joy to the World"). All public domain, arranged and played the same way.
+- `boss_box` — "Dance of the Sugar Plum Fairy" (Tchaikovsky, public domain) and "Jolly Old Saint Nicholas" (traditional), arranged and played the same way.
+- `boss_tree` — "O Christmas Tree" and "The First Noel" (traditional, public domain), arranged and played the same way.
 - `boss_bell` — "Silent Night" and the Westminster chimes (traditional, public domain), arranged and played the same way.
 
-The others are CC0 1.0 / public domain, trimmed, joined and levelled for this game:
+This one is CC0 1.0 / public domain, trimmed and levelled for this game:
 - `lobby_town` — TRG Banks, "Christmas Town".
-- `boss8` — Loyalty Freak Music, "Destroy capitalism for christmas".
-- `boss10` — Loyalty Freak Music, "Carol of the Internet".
 
 ### Mixed for this game
 Everything else is layered from the recordings below plus synthesised tones by `tools/sfx` (`recipes.py` names the

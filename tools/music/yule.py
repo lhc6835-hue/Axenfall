@@ -11,6 +11,8 @@
       warden (Deck the Halls, Westminster chimes)      overlord (Joy to the World, God Rest Ye)
       golem (We Wish You a Merry Christmas)            duelist (God Rest Ye, What Child Is This)
       crystal (Ding Dong Merrily, O Come Emmanuel)     crown (We Three Kings, What Child Is This, Carol of the Bells)
+      present (the Sugar Plum Fairy, Jolly Old Saint Nicholas)
+      tree (O Christmas Tree in minor, The First Noel, O Christmas Tree in major)
       origin (O Come Emmanuel, Carol of the Bells, God Rest Ye, and Joy to the World in major)
 
     python3 tools/music/yule.py battle|midnight|nave|oven|rink|throne|<boss> OUT.wav        needs: mido, numpy, fluidsynth, FluidR3_GM.sf2 (MIT, Frank Wen)
@@ -174,6 +176,30 @@ _DM = 'G4 G4 A4:.5 G4:.5 F4:.5 Eb4:.5 | D4:3 D4 | Eb4 G4 G4 F#4 | G4:2 G4:2 |'
 _DMC = 'Gm*2 D Cm | Gm*4 | Cm*2 Gm D | Gm*4 |'
 DING_M = (tune(_DM * 2 + 'D5:1.5 C5:.5 Bb4:.5 C5:.5 D5:.5 Bb4:.5 | C5:1.5 Bb4:.5 A4:.5 Bb4:.5 C5:.5 A4:.5 | Bb4:1.5 A4:.5 G4:.5 A4:.5 Bb4:.5 G4:.5 | A4:1.5 G4:.5 F#4:.5 G4:.5 A4:.5 F#4:.5 | G4:1.5 F4:.5 Eb4:.5 F4:.5 G4:.5 Eb4:.5 | F#4:1.5 E4:.5 D4 D4 | Eb4 G4 G4 F#4 | G4:2 G4:2'),
           chords(_DMC * 2 + 'Gm*4 | F*4 | Gm*2 Eb*2 | D*4 | Cm*2 Eb*2 | D*4 | Cm*2 Gm D | Gm*4'))
+def again(*ps):
+    return sum((m for m, _ in ps), []), sum((c for _, c in ps), [])
+
+
+# the unopened present: a music box that won't stop
+SUGAR = (tune('r:1 G5:.5 E5:.5 G5 F#5 | Eb5 E5 D5:.5 D5:.5 D5 | C#5:.5 C#5:.5 C#5 C5:.5 C5:.5 C5 | B4:.5 E5:.5 C5:.5 E5:.5 B4 r'),
+         chords('Em*3 B7 | B7 Em Bm*2 | A7*2 Am*2 | Em Am B7*2'))
+_NM = 'Bb4 Bb4 Bb4 Bb4 | A4 A4 A4:2 | G4 G4 G4 G4 | Bb4:4 | Eb4 Eb4 Eb4 Eb4 | D4 D4 G4:2 |'
+_NMC = 'Gm*4 | D*4 | Eb*4 | Gm*4 | Cm*4 | Gm*4 |'
+NICK_M = shift((tune(_NM + 'A4 G4 A4 Bb4 | A4:4 |' + _NM + 'A4 G4 A4 Bb4 | G4:4'), chords(_NMC + 'D Gm D Gm | D*4 |' + _NMC + 'D Gm D7 Gm | Gm*4')), -3)
+# the great tree: it grows, darkens, and is lit
+GROW = (tune('D4:3 | F4:3 | A4:3 | C#5:3'), chords('Dm*3 | Bb*3 | F*3 | A*3'))
+_T = 'D4:.75 D4:.25 D4 E4 | F4:.75 F4:.25 F4:1.5 F4:.5 | E4:.5 F4:.5 G4 C#4 | E4 D4'
+_TC = 'Dm*2 A | Dm*3 | A7*3 | A Dm*2 |'
+TREE_M = (tune(_T + ' A4 | A4:.5 F4:.5 Bb4:1.5 A4:.5 | A4:.5 G4:.5 G4:1.5 G4:.5 | G4:.5 E4:.5 A4:1.5 G4:.5 | G4:.5 F4:.5 F4 A3 |' + _T + ' A3'),
+          chords(_TC + 'Dm Gm*2 | Gm*3 | A7*3 | Dm*3 |' + _TC))
+_T = 'D4:.75 D4:.25 D4 E4 | F#4:.75 F#4:.25 F#4:1.5 F#4:.5 | E4:.5 F#4:.5 G4 C#4 | E4 D4'
+_TC = 'D*2 A | D*3 | A7*3 | A D*2 |'
+TREE = (tune(_T + ' A4 | A4:.5 F#4:.5 B4:1.5 A4:.5 | A4:.5 G4:.5 G4:1.5 G4:.5 | G4:.5 E4:.5 A4:1.5 G4:.5 | G4:.5 F#4:.5 F#4 A3 |' + _T + ' A3'),
+        chords(_TC + 'D G*2 | Em*3 | A7*3 | D*3 |' + _TC))
+_F = 'D4:1.5 E4:.5 F#4:.5 G4:.5 | A4:2 B4:.5 C#5:.5 | D5 C#5 B4 | A4:2 B4:.5 C#5:.5 | D5 C#5 B4 | A4 B4 C#5 | D5 A4 G4 | F#4:2 F#4:.5 E4:.5 |'
+_FC = 'D*3 | D*2 G | D A G | D*2 G | Bm A G | D G A | D D A7 | D*3 |'
+NOEL = (tune(_F * 2 + 'D4:1.5 E4:.5 F#4:.5 G4:.5 | A4:2 D5:.5 C#5:.5 | B4:2 B4 | A4:3 | D5 C#5 B4 | A4 B4 C#5 | D5 A4 G4 | F#4:3'),
+        chords(_FC * 2 + 'D*3 | D*3 | G*3 | D*3 | Bm A G | D G A | D D A7 | D*3'))
 COUNTER = {'bells': _L * 2 + 'r:24 | r:12 |' + _L, 'bells2': _L * 2 + 'Bb4:3 | G4:3 | Eb4:3 | D4:3 |' * 2 + 'F#4:3 | A4:3 | D4:3 | F#4:3 |' + _L, 'bells3': _L * 2 + 'Bb4:3 | G4:3 | Eb4:3 | D4:3 |' * 2 + 'F#4:3 | A4:3 | D4:3 | F#4:3 |' + _L}
 COUNTER['_bells'] = COUNTER['_bells3'] = COUNTER['bells3']
 
@@ -216,15 +242,21 @@ PIECES = {'battle': [
 ], 'origin': [
     ('_dread', DREAD, 4, 152, 152, 3), ('_emman3', EMMAN, 4, 154, 154, 3), ('_bells3', BELLS, 3, 186, 186, 3), ('_restg', shift(REST, 3), 4, 166, 166, 3),
     ('joyg', shift(JOY, 5), 4, 150, 150, 3), ('_dusk', DUSK, 4, 148, 152, 2),
+], 'present': [
+    ('_box', SUGAR, 4, 150, 150, 0), ('_box2', again(SUGAR, SUGAR), 4, 154, 154, 2), ('_saint', NICK_M, 4, 162, 162, 2), ('_saint3', NICK_M, 4, 162, 162, 3),
+    ('_box1', again(shift(SUGAR, -7), SUGAR), 4, 154, 154, 1), ('_box3', again(shift(SUGAR, -7), SUGAR), 4, 156, 156, 3), ('saint', NICK, 4, 164, 164, 3), ('_box4', again(SUGAR, SUGAR), 4, 156, 156, 3),
+], 'tree': [
+    ('_grow', GROW, 3, 176, 176, 2), ('_tree', TREE_M, 3, 176, 176, 2), ('_tree3', TREE_M, 3, 176, 176, 3), ('_treeg', shift(TREE_M, 5), 3, 178, 178, 2), ('_tree4', TREE_M, 3, 178, 178, 3),
+    ('noel', NOEL, 3, 170, 170, 2), ('_grow2', GROW, 3, 174, 176, 3), ('_treeg3', shift(TREE_M, 5), 3, 178, 178, 3), ('_tree5', TREE_M, 3, 178, 178, 3), ('tree', TREE, 3, 168, 168, 2), ('tree2', shift(TREE, 5), 3, 168, 168, 3),
 ]}
-BOSSES = {'warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin'}
+BOSSES = {'warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin', 'present', 'tree'}
 PIECE = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in PIECES else 'battle'
 SECTIONS = PIECES[PIECE]
 BOSS = PIECE in BOSSES
 CLOCK = PIECE in ('midnight', 'warden')  # a clock ticks under it and a deep bell strikes
 DARK = {'rest', 'toll', 'toll2', 'night', 'night2', 'turn', 'emman', 'kings3', 'kings4', 'green', 'dread', 'faithm', 'harkm', 'dusk'}
 EASY = PIECE != 'battle'  # running notes at half the speed
-SPARK = {'deck', 'wish', 'wish2', 'chime', 'chime2', 'dawn', 'ding', 'king', 'nick', 'ice', 'bells', 'bells2', 'green', 'faith', '_chime', '_ice', '_ding', '_emman', '_greeng', '_bells'}  # where the celesta runs along
+SPARK = {'deck', 'wish', 'wish2', 'chime', 'chime2', 'dawn', 'ding', 'king', 'nick', 'ice', 'bells', 'bells2', 'green', 'faith', '_chime', '_ice', '_ding', '_emman', '_greeng', '_bells', '_box2', '_box1', 'noel'}  # where the celesta runs along
 
 # ---------------------------------------------------------------- the players: group -> name -> (program, pan, volume)
 BAND = {
@@ -301,7 +333,7 @@ for name, (mel, ch), bar, t0, t1, full in SECTIONS:
             if full >= 2:
                 play('bones', at, bone, run * 0.9, 70 + 8 * full); play('bones', at, near(pcs, bone + 5, bone + 3, bone + 9), run * 0.9, 68 + 8 * full)
                 for k in (0, 1, 2, 3): play('choir', at, near(pcs, 58 + 5 * k, 55 + 5 * k, 64 + 5 * k), run * 0.98, 70 + 8 * full)
-            if PIECE == 'nave' or name in ('faith', 'hark', 'dread', '_call', '_joy3', '_dread', '_emman3', 'joyg'):  # the organ: the whole chord, and its root an octave down
+            if PIECE == 'nave' or name in ('faith', 'hark', 'dread', '_call', '_joy3', '_dread', '_emman3', 'joyg', '_grow', '_grow2'):  # the organ: the whole chord, and its root an octave down
                 for k in (0, 1, 2): play('organ', at, near(pcs, 58 + 6 * k, 55 + 6 * k, 66 + 6 * k), run * 0.97, 74 + 7 * full)
                 play('organ', at, 36 + root, run * 0.97, 72 + 7 * full)
             if minor or name == 'tojoy':
