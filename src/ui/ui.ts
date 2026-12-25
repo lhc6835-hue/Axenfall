@@ -450,7 +450,7 @@ export class UI {
     w.querySelector<HTMLElement>('[data-a=go]')!.onclick = () => { sfx.cue('ui_go'); this.app.startRun(); };
     w.querySelector<HTMLElement>('[data-a=tut]')!.onclick = () => { sfx.cue('ui_go'); this.app.startTutorial(); };
     w.querySelector<HTMLElement>('[data-a=coop]')!.onclick = () => { sfx.cue('ui_open'); this.coopMenu(); };
-    w.querySelector<HTMLElement>('[data-a=rank]')!.onclick = () => { sfx.cue('ui_open'); this.ranking(); };
+    w.querySelector<HTMLElement>('[data-a=rank]')!.onclick = () => { sfx.cue('ui_open'); this.ranking(this.realm().stages.some((x) => x.id === parseInt(this.rankBoard)) ? this.rankBoard : `${this.realm().stages[0].id}s`); };
     this.stageRow(w.querySelector<HTMLElement>('.worlds')!);
     this.realmLine(w.querySelector<HTMLElement>('[data-a=realms]')!);
     w.querySelector<HTMLElement>('[data-a=shop]')!.onclick = () => { sfx.cue('ui_open'); this.shop(); };

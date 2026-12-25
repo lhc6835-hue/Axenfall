@@ -570,6 +570,27 @@ export const CUES = rows({
   j_eve_hush: ['j_eve_hush', 1, 'self', 0.85, 80, 2, 0.02],
   j_eve_toll: ['j_eve_toll', 1, 'self', 0.85, 80, 2, 0.02],
   start_4: ['start_4', 1, 'big', 0.85, 300, 1, 0],
+  start_11: ['start_11', 1, 'big', 0.85, 300, 1, 0],
+  foe_mino: ['foe_mino', 1, 'foe', 0.55, 80, 2, 0.06],
+  foe_bar: ['foe_bar', 1, 'foe', 0.55, 80, 2, 0.06],
+  foe_rise: ['foe_rise', 1, 'foe', 0.55, 80, 2, 0.06],
+  foe_fall: ['foe_fall', 1, 'foe', 0.55, 80, 2, 0.06],
+  foe_wall: ['foe_wall', 1, 'foe', 0.55, 80, 2, 0.06],
+  foe_crate: ['foe_crate', 1, 'foe', 0.55, 80, 2, 0.06],
+  foe_crane: ['foe_crane', 1, 'foe', 0.55, 80, 2, 0.06],
+  in_press: ['in_press', 1, 'big', 0.95, 500, 1, 0],
+  warn_press: ['warn_press', 1, 'big', 0.75, 200, 1, 0.02],
+  dash_press: ['dash_press', 1, 'big', 0.75, 80, 2, 0.03],
+  slam_press: ['slam_press', 1, 'big', 0.8, 80, 2, 0.03],
+  shot_press: ['shot_press', 1, 'foe', 0.6, 70, 3, 0.04],
+  wake_press: ['wake_press', 1, 'big', 0.95, 500, 1, 0],
+  in_tetra: ['in_tetra', 1, 'big', 0.95, 500, 1, 0],
+  warn_tetra: ['warn_tetra', 1, 'big', 0.75, 200, 1, 0.02],
+  dash_tetra: ['dash_tetra', 1, 'big', 0.75, 80, 2, 0.03],
+  slam_tetra: ['slam_tetra', 1, 'big', 0.8, 80, 2, 0.03],
+  shot_tetra: ['shot_tetra', 1, 'foe', 0.6, 70, 3, 0.04],
+  wake_tetra: ['wake_tetra', 1, 'big', 0.95, 500, 1, 0],
+  cut_tetra: ['cut_tetra', 1, 'foe', 0.75, 60, 2, 0.04],
 });
 export type Cue = keyof typeof CUES;
 
@@ -612,6 +633,7 @@ const STUFF: Record<string, Stuff> = {
   brute: 'rock', mortar: 'rock', golem: 'rock', splitter: 'gel', shard: 'gel', caster: 'arc', orbiter: 'arc',
   blinker: 'ice', prism: 'ice', frost: 'ice', crystal: 'ice', crown: 'ice', origin: 'rock',
   snow: 'ice', cookie: 'rock', bell: 'iron', sled: 'iron', bulb: 'ice', bigbox: 'rock', bigbell: 'iron', xtree: 'rock',
+  bar: 'iron', wall: 'iron', crate: 'iron', press: 'iron', tetra: 'iron',
 };
 const BODY: Record<Stuff, Cue> = { cube: 'body_cube', iron: 'body_iron', rock: 'body_cube', ice: 'body_ice', gel: 'body_gel', arc: 'body_cube' };
 const DIE: Record<Stuff, Cue> = { cube: 'die_cube', iron: 'die_iron', rock: 'die_rock', ice: 'die_ice', gel: 'die_gel', arc: 'die_arc' };

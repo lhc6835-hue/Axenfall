@@ -1,0 +1,372 @@
+"""World Arcade's music: our own tunes, played by the voices of an old console (pulse, triangle, saw, noise) with a wide,
+clean mix around them.
+
+    blocks   stage 1, the block factory: a driving march in D minor that opens into F major
+    press    the block press: slow iron, low riffs, hammers on the beat
+    tetra    the piece that is all seven: fast, seven short turns, each in another mood
+
+    python3 tools/music/chip.py blocks|press|tetra OUT.wav        needs: numpy
+
+A section is a chord a bar (or two, 'Dm/Bb') and a melody; the players below make their parts from those.
+"""
+import sys, wave
+import numpy as np
+
+SR = 44100
+PC = {'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'Eb': 3, 'E': 4, 'F': 5, 'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8, 'A': 9, 'Bb': 10, 'B': 11}
+Q = {'': (0, 4, 7), 'm': (0, 3, 7), '7': (0, 4, 7, 10), 'm7': (0, 3, 7, 10), 'dim': (0, 3, 6), 'sus': (0, 5, 7), 'maj7': (0, 4, 7, 11)}
+rng = np.random.default_rng(11)
+
+
+def pitch(n):
+    return PC[n[:-1]] + 12 * (int(n[-1]) + 1)
+
+
+def tune(text):
+    out, bars = [], [b for b in text.replace('\n', ' | ').split('|') if b.strip()]
+    for b in bars:
+        s = 0
+        for w in b.split():
+            n, _, d = w.partition(':')
+            d = float(d or 1)
+            out.append((None if n == 'r' else pitch(n), d))
+            s += d
+        assert abs(s - 4) < 1e-6, (b, s)
+    return out
+
+
+def chord(c):
+    root = c[:2] if c[:2] in PC else c[0]
+    return PC[root], [(PC[root] + i) % 12 for i in Q[c[len(root):]]]
+
+
+# ---------------------------------------------------------------- voices
+def blep(ph, dp):
+    o = np.zeros_like(ph)
+    a = ph < dp
+    t = ph[a] / dp[a]
+    o[a] = t + t - t * t - 1
+    b = ph > 1 - dp
+    t = (ph[b] - 1) / dp[b]
+    o[b] = t * t + t + t + 1
+    return o
+
+
+def osc(kind, f, n, duty=.5, vib=0., slide=0.):
+    t = np.arange(n) / SR
+    fr = np.full(n, float(f))
+    if vib:
+        fr *= 2 ** (vib / 1200 * np.sin(2 * np.pi * 5.6 * t) * np.clip((t - .16) * 5, 0, 1))
+    if slide:
+        fr *= 2 ** (slide / 12 * np.exp(-t * 60))
+    dp = fr / SR
+    ph = (np.cumsum(dp) + rng.random()) % 1
+    if kind == 'tri':
+        return 4 * np.abs(ph - .5) - 1
+    if kind == 'sin':
+        return np.sin(2 * np.pi * ph)
+    if kind == 'saw':
+        return 2 * ph - 1 - blep(ph, dp)
+    return np.where(ph < duty, 1., -1.) + blep(ph, dp) - blep((ph + 1 - duty) % 1, dp) - (2 * duty - 1)
+
+
+def adsr(n, a=.003, d=.08, s=.6, r=.03):
+    t = np.arange(n) / SR
+    e = np.minimum(t / a, 1) * (s + (1 - s) * np.exp(-t / d))
+    k = min(n, int(r * SR))
+    e[n - k:] *= np.linspace(1, 0, k)
+    return e
+
+
+def lp(x, fc):
+    """a gentle low-pass, done in the spectrum"""
+    X = np.fft.rfft(x, axis=0)
+    f = np.fft.rfftfreq(len(x), 1 / SR)
+    g = 1 / np.sqrt(1 + (f / fc) ** 4)
+    return np.fft.irfft(X * (g[:, None] if x.ndim == 2 else g), len(x), axis=0)
+
+
+def hp(x, fc):
+    return x - lp(x, fc)
+
+
+# ---------------------------------------------------------------- drums
+def kick(big=False):
+    n = int((.42 if big else .24) * SR)
+    t = np.arange(n) / SR
+    f = 46 + (190 if big else 150) * np.exp(-t * 34)
+    x = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * (8 if big else 14))
+    return np.tanh(x * 1.7) + rng.normal(0, 1, n) * np.exp(-t * 420) * .25
+
+
+def snare(big=False):
+    n = int((.34 if big else .2) * SR)
+    t = np.arange(n) / SR
+    x = hp(rng.normal(0, 1, n), 900) * np.exp(-t * (13 if big else 22)) * .75
+    return x + np.sin(2 * np.pi * np.cumsum(170 + 90 * np.exp(-t * 50)) / SR) * np.exp(-t * 22) * .8
+
+
+def hat(open_=False):
+    n = int((.2 if open_ else .045) * SR)
+    t = np.arange(n) / SR
+    return hp(np.sign(np.sin(2 * np.pi * 5400 * t) + np.sin(2 * np.pi * 8130 * t)) * .4 + rng.normal(0, .7, n), 6500) * np.exp(-t * (18 if open_ else 95))
+
+
+def clank():
+    """a hammer on a plate"""
+    n = int(.5 * SR)
+    t = np.arange(n) / SR
+    x = sum(np.sin(2 * np.pi * f * t + i) * np.exp(-t * (9 + i * 3)) for i, f in enumerate((311, 507, 822, 1243, 1987)))
+    return x * .32 + hp(rng.normal(0, 1, n), 2000) * np.exp(-t * 70) * .5
+
+
+def tom(f):
+    n = int(.26 * SR)
+    t = np.arange(n) / SR
+    return np.sin(2 * np.pi * np.cumsum(f * (1 + .7 * np.exp(-t * 26))) / SR) * np.exp(-t * 13)
+
+
+class Song:
+    def __init__(self, bpm, bars):
+        self.beat = 60 / bpm
+        self.n = int(bars * 4 * self.beat * SR)
+        self.ch = {}
+        self.bar = 0
+
+    def put(self, name, at, x, g=1., pan=0.):
+        """at in beats from the start; what runs past the end comes in again at the start, so the loop has no seam"""
+        b = self.ch.setdefault(name, np.zeros((self.n, 2)))
+        i = np.arange(len(x)) + int(at * self.beat * SR)
+        i %= self.n
+        a = (pan + 1) * np.pi / 4
+        b[i, 0] += x * g * np.cos(a) * 1.414
+        b[i, 1] += x * g * np.sin(a) * 1.414
+
+    def note(self, name, at, d, p, kind='pulse', g=1., pan=0., duty=.5, vib=0., slide=0., env=(.003, .08, .6, .03), det=0.):
+        n = int(d * self.beat * SR)
+        f = 440 * 2 ** ((p - 69 + det / 100) / 12)
+        self.put(name, at, osc(kind, f, n, duty, vib, slide) * adsr(n, *env), g, pan)
+
+    # one stretch of music: `chords` one a bar, `mel` as text or None, `o`: how each player plays
+    def section(self, chords, mel=None, **o):
+        bars, t0 = len(chords), self.bar * 4
+        half = []
+        for c in chords:
+            two = c.split('/')
+            half += [chord(two[0]), chord(two[-1])]
+        at = lambda b: half[int(b // 2) % len(half)]
+        # ---- lead: two voices a hair apart, a third under them, an octave above when it counts
+        if mel:
+            b, duty = 0., o.get('duty', .25)
+            for p, d in tune(mel):
+                if p is not None:
+                    p += o.get('up', 0)
+                    L = max(.12, d * .94)
+                    for s in (-1, 1):
+                        self.note('lead', t0 + b, L, p, 'pulse', .5, s * .22, duty, 14 if d >= 1 else 0, -1 if d >= 1 else 0, (.003, .16, .62, .04), s * 5)
+                    if o.get('third'):
+                        r, pcs = at(b)
+                        q = next((p - k for k in range(3, 10) if (p - k) % 12 in pcs), None)
+                        if q:
+                            self.note('harm', t0 + b, L, q, 'pulse', .5, .45, .125, 10 if d >= 1 else 0, 0, (.004, .14, .5, .04))
+                    if o.get('high'):
+                        self.note('harm', t0 + b, L, p + 12, 'tri', .5, -.4, vib=12 if d >= 1 else 0, env=(.004, .2, .5, .05))
+                b += d
+        # ---- arpeggio: sixteenths running through the chord
+        k = o.get('arp')
+        if k:
+            shape = {'up': (0, 1, 2, 3), 'wave': (0, 2, 1, 3, 2, 4, 3, 1), 'gate': (0, 0, 2, 0, 3, 0, 2, 1), 'fall': (4, 3, 2, 1)}[k]
+            for i in range(bars * 16):
+                if k == 'gate' and i % 8 in (1, 5):
+                    continue
+                r, pcs = at(i / 4)
+                v = shape[i % len(shape)]
+                p = 60 + o.get('arpup', 0) + pcs[v % len(pcs)] + 12 * (v // len(pcs))
+                self.note('arp', t0 + i / 4, .24, p, 'pulse', .8 if i % 4 == 0 else .55, .55 if i & 1 else -.55, .125, env=(.002, .05, .25, .02))
+        # ---- bass
+        k = o.get('bass', 'eight')
+        for i in range(bars * 8) if k else ():
+            r, pcs = at(i / 2)
+            p = 36 + (r if r < 8 else r - 12)
+            if k == 'eight':
+                q, d = p + (12 if i % 2 else 0), .46
+            elif k == 'drive':
+                q, d = p + (0, 0, 12, 0, 0, 12, 7, 12)[i % 8], .44
+            elif k == 'riff':
+                q = o['riff'][i % len(o['riff'])]
+                if q is None:
+                    continue
+                q, d = p + q, .47
+            else:
+                if i % 8:
+                    continue
+                q, d = p, 3.9
+            self.note('bass', t0 + i / 2, d, q, 'saw', .55, 0, env=(.003, .12, .55, .02))
+            self.note('bass', t0 + i / 2, d, q, 'tri', .9, 0, env=(.003, .2, .8, .02))
+            self.note('sub', t0 + i / 2, d, p, 'sin', .8, 0, env=(.004, .3, .8, .03))
+        # ---- a soft bed under it all
+        if o.get('pad'):
+            for h in range(bars * 2):
+                r, pcs = half[h]
+                for j, c in enumerate(pcs):
+                    p = 48 + c + (12 if c < 5 else 0)
+                    for s in (-1, 1):
+                        self.note('pad', t0 + h * 2, 2.04, p, 'saw', .4, s * .8, env=(.09, 1, .9, .12), det=s * 9 + j)
+        # ---- drums, sixteen steps a bar
+        kits = {
+            'four': ('x...x...x...x...', '....s.......s...', 'h.h.h.h.h.h.h.o.'),
+            'rush': ('x..x..x.x..x..x.', '....s.......s..s', 'hhhhhhhhhhhhhhoh'),
+            'half': ('x.......x.x.....', '........s.......', 'h...h...h...h...'),
+            'iron': ('X.....x.X.......', '....c.......c...', 'h.h.h.h.h.h.h.h.'),
+            'iron2': ('X..x..x.X..x..x.', '....C.......C.c.', 'hhhhhhhhhhhhhhhh'),
+            'tick': ('................', '................', 'h...h...h.h.h...'),
+        }
+        k = o.get('drums')
+        for b in range(bars) if k else ():
+            kk, ss, hh = kits[k]
+            fill = o.get('fill', True) and b == bars - 1
+            for i in range(16):
+                T = t0 + b * 4 + i / 4
+                if fill and i >= 8:
+                    if k == 'tick' and i < 12:
+                        continue
+                    self.put('drum', T, snare() if i % 3 else tom(220 - (i - 8) * 14), .45 + (i - 8) * .05, (i - 12) * .08)
+                    if i % 4 == 0:
+                        self.put('drum', T, kick(), 1)
+                    continue
+                if kk[i] != '.':
+                    self.put('drum', T, kick(kk[i] == 'X'), 1.1 if kk[i] == 'X' else 1)
+                if ss[i] in 'sS':
+                    self.put('drum', T, snare(), .72 if i % 4 == 0 else .4)
+                elif ss[i] in 'cC':
+                    self.put('drum', T, snare(True), .55)
+                    self.put('metal', T, clank(), .8 if ss[i] == 'C' else .6, -.25)
+                if hh[i] in 'ho':
+                    self.put('hat', T, hat(hh[i] == 'o'), .5 if i % 4 == 0 else .3, .3)
+        if o.get('crash', True):
+            n = int(1.6 * SR)
+            t = np.arange(n) / SR
+            self.put('hat', t0, hp(rng.normal(0, 1, n), 3800) * np.exp(-t * 3.4), .4, -.2)
+        self.bar += bars
+
+    def echo(self, name, beats, fb, wet, cross=True):
+        x = self.ch[name]
+        d, y, g = int(beats * self.beat * SR), x.copy(), wet
+        for i in range(1, 6):
+            z = np.roll(x, d * i, axis=0)
+            if cross and i % 2:
+                z = z[:, ::-1]
+            y += lp(z, 5200 - i * 500) * g
+            g *= fb
+        self.ch[name] = y
+
+    def mix(self, levels, path):
+        out = np.zeros((self.n, 2))
+        env = np.ones(self.n)
+        # everything but the drums steps back a little for each kick
+        if 'drum' in self.ch:
+            k = np.abs(self.ch['drum']).max(1)
+            w = int(.05 * SR)
+            c = np.cumsum(np.concatenate([k[-w:], k]))
+            env = 1 - .3 * np.clip((c[w:] - c[:-w]) / w * 1.6, 0, 1)
+        for name, x in self.ch.items():
+            rms = np.sqrt((x ** 2).mean()) + 1e-9
+            y = x / rms * levels[name]
+            out += y if name in ('drum', 'metal', 'hat', 'lead') else y * env[:, None]
+            print(f'  {name}: {levels[name]:.3f}', file=sys.stderr)
+        out = hp(out, 28)
+        out /= np.sqrt((out ** 2).mean())
+        out = np.tanh(out * .3) / .3
+        out *= .89 / np.abs(out).max()
+        with wave.open(path, 'wb') as f:
+            f.setnchannels(2), f.setsampwidth(2), f.setframerate(SR)
+            f.writeframes((out * 32767).astype('<i2').tobytes())
+        print(f'{path}: {self.n / SR:.1f} s, rms {20 * np.log10(np.sqrt((out ** 2).mean())):.1f} dB', file=sys.stderr)
+
+
+# ---------------------------------------------------------------- the tunes
+def blocks(path):
+    A1 = '''D5:.5 r:.25 D5:.25 F5:.5 A5:1 G5:.5 F5:.5 E5:.5 | F5:1.5 D5:.5 Bb4:1 D5:1
+E5:.5 r:.25 E5:.25 G5:.5 C6:1 Bb5:.5 A5:.5 G5:.5 | A5:2 E5:1 C5:.5 E5:.5
+D5:.5 r:.25 D5:.25 F5:.5 A5:1 D6:.5 C6:.5 A5:.5 | Bb5:1.5 A5:.5 G5:1 F5:1
+G5:.5 A5:.5 Bb5:.5 G5:.5 A5:.5 F5:.5 E5:.5 C5:.5 | D5:3 r:.5 A4:.5'''
+    A2 = A1.replace('D5:3 r:.5 A4:.5', 'D5:1.5 F5:.5 A5:.5 D6:1.5')
+    B = '''C5:.5 F5:.5 A5:1 G5:.5 F5:.5 G5:1 | G5:1.5 E5:.5 C5:2
+D5:.5 F5:.5 A5:1 C6:.5 Bb5:.5 A5:1 | Bb5:1.5 A5:.5 F5:2
+C5:.5 F5:.5 A5:1 C6:1 F6:1 | E6:1 C6:1 G5:1 C6:1
+D6:1.5 C6:.5 Bb5:1 G5:1 | A5:1 C#6:1 E6:1 A5:1'''
+    C = '''G4:.5 Bb4:.5 D5:2 C5:.5 Bb4:.5 | C5:1 Bb4:1 G4:2
+A4:.5 D5:.5 F5:2 E5:.5 D5:.5 | E5:1 D5:1 A4:2
+Bb4:.5 D5:.5 G5:2 F5:.5 D5:.5 | E5:1 F5:1 G5:1 Bb5:1
+A5:3 G5:.5 F5:.5 | E5:1 C#5:1 A4:1 E5:1'''
+    a, b, c = ['Dm', 'Bb', 'C', 'Am', 'Dm', 'Bb', 'Gm/C', 'Dm'], ['F', 'C', 'Dm', 'Bb', 'F', 'C', 'Bb/Gm', 'A7'], ['Gm', 'Gm', 'Dm', 'Dm', 'Gm', 'C', 'A', 'A7']
+    s = Song(150, 60)
+    s.section(['Dm', 'Bb', 'C', 'A7'], None, arp='gate', bass='drive', drums='four', pad=1)
+    s.section(a, A1, bass='drive', drums='four', arp='gate')
+    s.section(a, A2, bass='drive', drums='rush', arp='wave', third=1, pad=1)
+    s.section(b, B, bass='eight', drums='four', arp='up', pad=1, third=1, duty=.5)
+    s.section(c, C, bass='hold', drums='half', arp='wave', pad=1, duty=.5)
+    s.section(a, A1, bass='drive', drums='rush', arp='gate', arpup=12, high=1, pad=1)
+    s.section(b, B, bass='drive', drums='rush', arp='up', arpup=12, third=1, high=1, pad=1)
+    s.section(a, A2, bass='drive', drums='rush', arp='wave', third=1, high=1, pad=1)
+    s.echo('lead', .75, .45, .24)
+    s.echo('arp', .75, .5, .35)
+    s.echo('harm', .75, .4, .2)
+    s.mix(dict(lead=.42, harm=.17, arp=.17, bass=.36, sub=.26, pad=.15, drum=.46, hat=.09, metal=.1), path)
+
+
+def press(path):
+    R1 = [0, None, 0, 12, 0, 6, 5, 3]
+    R2 = [0, 0, 12, 0, 6, 5, 3, -2]
+    M1 = '''C5:1.5 Eb5:.5 F#5:1 F5:1 | Eb5:1 C5:1 r:2 | C5:1.5 Eb5:.5 G5:1 F#5:1 | F5:3 r:1
+Ab5:1.5 G5:.5 F5:1 Eb5:1 | F5:1 Eb5:1 D5:1 Eb5:1 | C5:1 G4:1 C5:1 Eb5:1 | D5:2 B4:2'''
+    M2 = '''Eb5:.5 F5:.5 G5:1 C6:1.5 Bb5:.5 | Ab5:1 G5:1 F5:2 | D5:.5 Eb5:.5 F5:1 Bb5:1.5 Ab5:.5 | G5:1 F5:1 Eb5:2
+C5:.5 Eb5:.5 Ab5:1 C6:1.5 Eb6:.5 | D6:1 C6:1 Bb5:1 Ab5:1 | G5:1 Ab5:.5 G5:.5 F5:1 D5:1 | G5:2 B5:2'''
+    M3 = '''C5:.5 r:.5 C5:.5 r:.5 F#5:1 F5:1 | Eb5:.5 r:.5 C5:.5 r:.5 r:2 | C5:.5 r:.5 Eb5:.5 r:.5 Bb5:1 A5:1 | Ab5:2 G5:2'''
+    a, b = ['Cm', 'Cm', 'Cm', 'Fm', 'Ab', 'Fm', 'Cm', 'G7'], ['Cm', 'Fm', 'Bb', 'Eb', 'Ab', 'Fm', 'G7', 'G7']
+    s = Song(138, 48)
+    s.section(['Cm'] * 4, None, bass='riff', riff=R1, drums='iron', pad=1)
+    s.section(a, M1, bass='riff', riff=R1, drums='iron', pad=1, duty=.5)
+    s.section(b, M2, bass='drive', drums='iron2', arp='gate', pad=1, third=1)
+    s.section(['Cm', 'Cm', 'Cm', 'G7'], M3, bass='riff', riff=R2, drums='iron2', duty=.125, third=1)
+    s.section(['Fm', 'Cm', 'Ab', 'G7'], '''Ab5:3 G5:1 | Eb5:4 | C5:2 Eb5:1 Ab5:1 | G5:2 D5:1 B4:1''', bass='hold', drums='half', arp='wave', pad=1, duty=.5)
+    s.section(a, M1, bass='riff', riff=R2, drums='iron2', arp='fall', pad=1, third=1, high=1)
+    s.section(b, M2, bass='drive', drums='iron2', arp='up', arpup=12, pad=1, third=1, high=1)
+    s.section(['Cm', 'Cm', 'Cm', 'G7'], M3, bass='riff', riff=R1, drums='iron', arp='gate', duty=.5)
+    s.echo('lead', .75, .4, .22)
+    if 'arp' in s.ch:
+        s.echo('arp', .75, .5, .35)
+    s.mix(dict(lead=.36, harm=.15, arp=.13, bass=.46, sub=.32, pad=.17, drum=.5, hat=.08, metal=.17), path)
+
+
+def tetra(path):
+    # seven turns, one for each piece
+    s = Song(168, 72)
+    I = '''E5:.5 A5:.5 C6:.5 A5:.5 E6:1 D6:.5 C6:.5 | B5:.5 C6:.5 D6:1 B5:1 G5:1 | C6:.5 A5:.5 F5:.5 A5:.5 C6:1 B5:.5 A5:.5 | G#5:1 B5:1 E5:2
+E5:.5 A5:.5 C6:.5 A5:.5 E6:1 G6:.5 E6:.5 | F6:1 D6:1 B5:1 D6:1 | C6:.5 B5:.5 A5:.5 C6:.5 B5:.5 A5:.5 G#5:.5 B5:.5 | A5:3 r:1'''
+    ai = ['Am', 'G', 'F', 'E7', 'Am', 'Dm/G', 'F/E7', 'Am']
+    s.section(['Am', 'Am', 'F', 'E7'], None, arp='wave', arpup=12, bass='hold', drums='tick', pad=1)
+    s.section(ai, I, bass='drive', drums='rush', arp='gate', pad=1)
+    O = '''A5:1 C6:1 F6:1 E6:1 | D6:2 G5:2 | B5:1 D6:1 G6:1 F6:1 | E6:2 C6:2 | A5:1 C6:1 F6:1 A6:1 | G6:1 F6:1 D6:1 B5:1 | C6:1.5 D6:.5 E6:1 C6:1 | E6:2 G#5:2'''
+    s.section(['F', 'G', 'G', 'C', 'F', 'G', 'C/Am', 'E7'], O, bass='eight', drums='four', arp='up', pad=1, third=1, duty=.5)
+    T = '''D5:.5 F5:.5 A5:.5 D6:.5 C6:1 A5:1 | Bb5:1.5 A5:.5 G5:1 F5:1 | E5:.5 G5:.5 Bb5:.5 E6:.5 D6:1 Bb5:1 | A5:3 r:1
+D5:.5 F5:.5 A5:.5 D6:.5 F6:1 E6:1 | D6:1.5 C6:.5 Bb5:1 G5:1 | F5:1 A5:1 G5:1 E5:1 | D5:2 E5:1 G#5:1'''
+    s.section(['Dm', 'Gm', 'C', 'F', 'Dm', 'Bb', 'Dm/A7', 'Dm/E7'], T, bass='drive', drums='rush', arp='fall', arpup=12, third=1)
+    s.section(['Am', 'F', 'Dm', 'E7'], '''A4:.5 r:.5 C5:.5 r:.5 E5:.5 r:.5 A5:1 | A4:.5 r:.5 C5:.5 r:.5 F5:.5 r:.5 A5:1 | D5:.5 r:.5 F5:.5 r:.5 A5:.5 r:.5 D6:1 | B5:.5 r:.5 G#5:.5 r:.5 E5:1 B5:1''', bass='riff', riff=[0, None, 0, 0, None, 0, 12, 0], drums='four', duty=.125, high=1)
+    S = '''C6:2 G5:1 E5:1 | F5:1 G5:1 A5:2 | D6:2 A5:1 F5:1 | G5:1 A5:1 B5:2 | E6:2 C6:1 G5:1 | A5:1 B5:1 C6:1 E6:1 | F6:1.5 E6:.5 D6:1 C6:1 | B5:2 G#5:1 B5:1'''
+    s.section(['C', 'F', 'Dm', 'G', 'C', 'Am', 'F/Dm', 'E7'], S, bass='hold', drums='half', arp='wave', arpup=12, pad=1, duty=.5, high=1)
+    s.section(ai, I, bass='drive', drums='rush', arp='gate', arpup=12, pad=1, third=1, high=1)
+    s.section(['F', 'G', 'G', 'C', 'F', 'G', 'C/Am', 'E7'], O, bass='drive', drums='rush', arp='up', arpup=12, pad=1, third=1, high=1)
+    # up a third for the last turn, and back by way of E7
+    J = I.replace('A5:3 r:1', 'A5:2 B5:1 G#5:1')
+    s.section(ai, J, bass='drive', drums='rush', arp='wave', arpup=12, pad=1, third=1, high=1, duty=.5)
+    s.section(['F', 'G', 'Am', 'Am', 'F', 'G', 'E7', 'E7'], '''F5:.5 A5:.5 C6:.5 F6:.5 E6:1 C6:1 | D6:.5 B5:.5 G5:.5 B5:.5 D6:2 | C6:.5 E6:.5 A6:1 G6:1 E6:1 | C6:1 B5:1 A5:2
+F5:.5 A5:.5 C6:.5 F6:.5 A6:1 F6:1 | G6:1 F6:1 D6:1 B5:1 | E6:1.5 D6:.5 B5:1 G#5:1 | E5:1 G#5:1 B5:1 D6:1''', bass='eight', drums='rush', arp='fall', arpup=12, pad=1, third=1)
+    s.echo('lead', .75, .4, .22)
+    s.echo('arp', .75, .5, .32)
+    s.echo('harm', .75, .4, .2)
+    s.mix(dict(lead=.42, harm=.18, arp=.16, bass=.37, sub=.26, pad=.15, drum=.47, hat=.09, metal=.1), path)
+
+
+if __name__ == '__main__':
+    {'blocks': blocks, 'press': press, 'tetra': tetra}[sys.argv[1]](sys.argv[2])

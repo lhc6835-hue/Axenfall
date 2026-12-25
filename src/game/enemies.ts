@@ -11,13 +11,16 @@ import { AWAKE, kingFloor, kingScene, kingUpdate, kingWind, PARRY_GUARD, poiseOf
 import { risenBack } from './risenArt';
 import { isYule, YULE_BOSSES, yuleFloor, yuleUpdate, yuleWind } from './yule';
 import { drawYule } from './yuleArt';
+import { ARCADE_BOSSES, arcadeFloor, arcadeUpdate, arcadeWind, isArcade } from './arcade';
+import { drawArcade } from './arcadeArt';
 
 export type EType =
   | 'grunt' | 'runner' | 'archer' | 'dasher' | 'brute' | 'caster' | 'warden' | 'overlord' | 'dummy'
   | 'lancer' | 'shield' | 'sniper' | 'mortar' | 'splitter' | 'shard' | 'sawyer' | 'golem' | 'duelist'
   | 'blinker' | 'orbiter' | 'prism' | 'frost' | 'crystal' | 'crown'
   | 'origin'
-  | 'snow' | 'cookie' | 'cane' | 'box' | 'bell' | 'bulb' | 'sled' | 'bigbox' | 'bigbell' | 'xtree';
+  | 'snow' | 'cookie' | 'cane' | 'box' | 'bell' | 'bulb' | 'sled' | 'bigbox' | 'bigbell' | 'xtree'
+  | 'mino' | 'bar' | 'fall' | 'wall' | 'crate' | 'crane' | 'press' | 'tetra';
 type EState = 'chase' | 'windup' | 'strike' | 'recover' | 'stun' | 'air';
 
 interface Spec {
@@ -73,9 +76,20 @@ export const SPECS: Record<EType, Spec> = {
   bigbox: { r: 21, hp: 55000, spd: 32, dmg: 70, range: 60, windup: 0.6, color: 0xff6a5a, xp: 120, gold: 420, mass: 40 },
   bigbell: { r: 20, hp: 80000, spd: 34, dmg: 80, range: 60, windup: 0.6, color: 0xffc83c, xp: 180, gold: 640, mass: 40 },
   xtree: { r: 24, hp: 130000, spd: 28, dmg: 78, range: 60, windup: 0.6, color: 0x5ae07a, xp: 0, gold: 1100, mass: 60 },
+  // ---- World Arcade, the block factory (arcade.ts) ----
+  mino: { r: 6, hp: 15, spd: 44, dmg: 9, range: 50, windup: 0.5, color: 0x5a8cff, xp: 1, gold: 0.25, mass: 1 },
+  bar: { r: 7, hp: 28, spd: 46, dmg: 13, range: 150, windup: 0.72, color: 0x3ad8f4, xp: 3, gold: 0.45, mass: 1.3 },
+  fall: { r: 8, hp: 34, spd: 32, dmg: 13, range: 104, windup: 0.42, color: 0xffd23a, xp: 3, gold: 0.5, mass: 1.6 },
+  wall: { r: 8, hp: 36, spd: 27, dmg: 11, range: 170, windup: 0.85, color: 0xc06aff, xp: 3, gold: 0.55, mass: 1.6 },
+  crate: { r: 11, hp: 104, spd: 25, dmg: 17, range: 28, windup: 0.8, color: 0xff9a3a, xp: 5, gold: 1, mass: 4 },
+  crane: { r: 7, hp: 28, spd: 28, dmg: 11, range: 185, windup: 0.9, color: 0x38c08a, xp: 3, gold: 0.55, mass: 1.2 },
+  press: { r: 20, hp: 4800, spd: 30, dmg: 28, range: 50, windup: 0.6, color: 0xffb03a, xp: 100, gold: 300, mass: 40 },
+  tetra: { r: 18, hp: 9800, spd: 36, dmg: 30, range: 50, windup: 0.6, color: 0x5ae0ff, xp: 180, gold: 700, mass: 40 },
 };
 
-const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin', ...YULE_BOSSES];
+const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin', ...YULE_BOSSES, ...ARCADE_BOSSES];
+/** bosses that keep their stance through a parry, until it is broken */
+const STANCED: EType[] = [...YULE_BOSSES, ...ARCADE_BOSSES];
 /** blows grow with the foes' toughness but level off, so that late ones hurt without felling a fresh cube at once */
 const blowScale = (s: number) => 1 + ((s - 1) * 0.35) / (1 + (s - 1) * 0.035);
 /** how much more the risen can take */
@@ -186,7 +200,7 @@ export class Enemy {
 
   /** a boss that keeps its feet through a parry until its stance is broken, and wakes at half its strength */
   get stanced() {
-    return this.boss && (this.risen || YULE_BOSSES.includes(this.type));
+    return this.boss && (this.risen || STANCED.includes(this.type));
   }
 
   /** the scene being played by the last boss, or by a king as it wakes; else 0 */
@@ -283,6 +297,7 @@ export class Enemy {
     }
     if (this.type === 'origin') return originUpdate(this, run, dt, d, toP);
     if (isYule(this.type)) return yuleUpdate(this, run, dt, d, toP);
+    if (isArcade(this.type)) return arcadeUpdate(this, run, dt, d, toP);
     if (this.risen && this.boss) return kingUpdate(this, run, dt, d, toP);
     if (this.type === 'golem') return this.golemUpdate(run, dt, d, toP);
     if (this.type === 'crystal') return this.crystalUpdate(run, dt, d, toP);
@@ -1321,6 +1336,7 @@ export class Enemy {
     g.ellipse(this.x, this.y + this.r * 0.7, this.r * (this.z > 0 ? 1 - this.z / 140 : 1), this.r * 0.35, 0x000000, sh, true);
     if (this.type === 'origin') return originFloor(g, this, time);
     if (isYule(this.type)) return yuleFloor(g, this, time);
+    if (isArcade(this.type)) return arcadeFloor(g, this, time);
     if (this.risen && this.boss) return kingFloor(g, this, time);
     const blink = Math.sin(time * 40) > 0;
     // the duelist's next cut is shown just before it lands
@@ -1453,8 +1469,8 @@ export class Enemy {
     const s = this.spec;
     const wind = this.state === 'windup';
     const king = this.risen && this.boss;
-    const yule = isYule(this.type);
-    const k = king ? kingWind(this) : yule ? yuleWind(this) : wind ? clamp(this.t / (s.windup * this.wuMul), 0, 1) : 0;
+    const yule = isYule(this.type), arcade = isArcade(this.type);
+    const k = king ? kingWind(this) : yule ? yuleWind(this) : arcade ? arcadeWind(this) : wind ? clamp(this.t / (s.windup * this.wuMul), 0, 1) : 0;
     let c = s.color;
     if (this.state === 'stun') c = mix(c, 0x6a6a7a, 0.5);
     const flash = this.flash > 0;
@@ -1473,6 +1489,7 @@ export class Enemy {
     if (this.risen && !this.boss) risenBack(g, this, x, y, r, k, time);
     if (this.boss) drawBoss(g, this, { x, y, r, k, time, outline });
     else if (yule) drawYule(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
+    else if (arcade) drawArcade(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else switch (this.type) {
       case 'grunt': {
         const a = this.state === 'windup' || this.state === 'strike' ? this.atk : f;
@@ -1711,7 +1728,7 @@ export class Enemy {
         g.px(x + Math.cos(a) * (r + 2), y - r - 3 + Math.sin(a) * 1.5, 0xffe46a);
       }
     }
-    if ((this.elite || this.type === 'brute' || this.type === 'cookie' || this.type === 'sled') && this.hp < this.max && !this.boss) {
+    if ((this.elite || this.type === 'brute' || this.type === 'cookie' || this.type === 'sled' || this.type === 'crate') && this.hp < this.max && !this.boss) {
       const w = r * 2 + 2;
       g.rect(x - w / 2, y - r - 4, w, 1, 0x200a10);
       g.rect(x - w / 2, y - r - 4, w * (this.hp / this.max), 1, 0xff4a5a);

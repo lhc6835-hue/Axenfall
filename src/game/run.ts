@@ -2,7 +2,7 @@ import { Arsenal } from './arsenal';
 import { Awakening } from './awakenFx';
 import { Gfx } from '../engine/gfx';
 import { TAU, angDiff, clamp, hash2, mix, rand, randi } from '../engine/math';
-import { drawAir, drawGround } from './floor/draw';
+import { drawAir, drawGround, floorOf } from './floor/draw';
 import { sfx } from '../engine/audio';
 import type { Input } from '../engine/input';
 import { FX, PK } from './fx';
@@ -11,6 +11,7 @@ import { setXmas } from './costume';
 import { Enemy, drawSaw, type EType } from './enemies';
 import { EVENT_ON, EVENT_WORLD, candyOf, isOpen } from './xmas';
 import { yuleShow } from './yule';
+import { arcadeShow, isArcade } from './arcade';
 import { drawCane } from './yuleArt';
 import { crowdCap, bossInfo, fallen, pickFoe, swarmOf, thin, worldById, type WorldDef } from './worlds';
 import { Finale } from './finale';
@@ -1049,6 +1050,7 @@ export class Run {
     // the staging of the last world: while it holds the stage nobody moves and nobody is hurt
     this.finale?.update(dt);
     if (this.world.id === EVENT_WORLD) for (const e of this.enemies) if (!e.dead) yuleShow(this, e);
+    if (this.world.id > 10) for (const e of this.enemies) if (!e.dead && isArcade(e.type)) arcadeShow(this, e);
     const still = this.finale?.holding() ?? false;
     if (this.finale?.scene()) p.inv = Math.max(p.inv, 0.3);
     if (still) this.input?.clearPresses();
@@ -1353,9 +1355,9 @@ export class Run {
     const g = this.g;
     g.ox = Math.round(g.w / 2 - this.camX + this.shakeX + this.kickX);
     g.oy = Math.round(g.h / 2 - this.camY + this.shakeY + this.kickY);
-    g.clear(this.world.id === EVENT_WORLD ? 0x1c2438 : this.world.id === 4 ? 0x08070d : this.world.id === 3 ? 0x0c111c : this.world.id === 2 ? 0x120d0b : 0x14121f);
+    g.clear(this.world.id > 10 ? 0x0e1020 : this.world.id === EVENT_WORLD ? 0x1c2438 : this.world.id === 4 ? 0x08070d : this.world.id === 3 ? 0x0c111c : this.world.id === 2 ? 0x120d0b : 0x14121f);
     // from the event's hour on the foes of the other worlds dress up too (its own already are)
-    setXmas(isOpen() && this.world.id !== EVENT_WORLD);
+    setXmas(isOpen() && this.world.id < EVENT_WORLD);
     this.drawFloor();
     this.fx.drawBack(g);
     this.tutorial?.drawFloor(g, this.clock);
@@ -1544,8 +1546,8 @@ export class Run {
   private drawFloor() {
     const g = this.g;
     // at the event's hour the ground itself turns; the lobby stands in the world that is picked, and in the event's square until then
-    const open = isOpen(), id = this.demo && EVENT_ON && !open ? EVENT_WORLD : this.world.id, hot = id === 2;
-    const ice = id === 3 || id === EVENT_WORLD, gold = id === 4;
+    const open = isOpen(), id = this.demo && EVENT_ON && !open && this.world.id < 10 ? EVENT_WORLD : floorOf(this.world.id), hot = id === 2;
+    const ice = id === 3 || id >= EVENT_WORLD, gold = id === 4;
     drawGround(g, id, this.clock, open, this.finale?.mood);
     if (this.demo) {
       // a soft spotlight under the showcase cube

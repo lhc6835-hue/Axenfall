@@ -7,6 +7,7 @@ import { BERRY, BULBS, HOLLY, SNOW, STAR, XMAS, bulb, candy } from './costume';
 import { SLAM_AT, type Enemy } from './enemies';
 import { eD, eId, noise, plate } from './floor/common';
 import { RISEN } from './kingsArt';
+import { press, tetra } from './arcadeArt';
 import { bigbell, bigbox, xtree } from './yuleArt';
 
 // ---------------- shapes shared with the lesser foes ----------------
@@ -379,4 +380,6 @@ const YULE_BODY: Partial<Record<Enemy['type'], Body>> = {
   get bigbox() { return bigbox; },
   get bigbell() { return bigbell; },
   get xtree() { return xtree; },
+  get press() { return press; },
+  get tetra() { return tetra; },
 };

@@ -17,7 +17,7 @@ const asked = new Set<number>();
 const keyOf = (world: number, cx: number, cy: number) => ((cx + 32768) * 65536 + (cy + 32768)) * 16 + world;
 /** bare ground, shown for the moment before a square is ready */
 const bare = (c: number): Chunk => ({ px: new Uint32Array(S * S).fill(c >>> 0), vein: new Uint16Array(0), phase: new Float32Array(0), grain: [] });
-const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f) };
+const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f) };
 
 function keep(k: number, c: Chunk) {
   asked.delete(k);
@@ -439,8 +439,49 @@ function drawRise(g: Gfx, clock: number, mood: Mood = CALM) {
   }
 }
 
+// ---------------- World Arcade, stage 1: the factory's grid ----------------
+/** which ground a stage lies on; the numbers from 9 to 12 are the classic four at Christmas */
+export const floorOf = (stage: number) => ({ 11: 6 } as Record<number, number>)[stage] ?? stage;
+const PIPES = [0x3ad8f4, 0xc06aff, 0x5a8cff, 0xff5a9a];
+function drawFactory(g: Gfx, clock: number) {
+  const { w, ox, oy, col, L } = g;
+  squares(g, 6, (c, bx, by, ax, ay, ex, ey) => {
+    for (let y = ay; y < ey; y++) {
+      const src = (y - by) * S - bx, row = y * w;
+      for (let x = ax; x < ex; x++) {
+        const p = c.px[src + x], i = row + x, gl = p >>> 24;
+        col[i] = p & 0xffffff;
+        if (!gl) continue;
+        // lit seams breathe in broad waves that cross the hall
+        const k = gl * 0.0000135 * (0.75 + 0.25 * Math.sin((x - ox) * 0.021 + (y - oy) * 0.015 - clock * 1.1));
+        L[i * 3] += ((p >> 16) & 255) * k;
+        L[i * 3 + 1] += ((p >> 8) & 255) * k;
+        L[i * 3 + 2] += (p & 255) * k;
+      }
+    }
+    runLight(g, c, bx, by, clock * 4.2, 0.16, 0.52, 0.74);
+  });
+  // wide pools of coloured light from signs somewhere above
+  const C = 190, R = 120;
+  for (let j = Math.floor((-oy - R) / C); j <= Math.floor((g.h - oy + R) / C); j++)
+    for (let i = Math.floor((-ox - R) / C); i <= Math.floor((g.w - ox + R) / C); i++) {
+      const q = rnd(i, j, 720);
+      if (q > 0.75) continue;
+      g.glow((i + 0.2 + rnd(i, j, 721) * 0.6) * C, (j + 0.2 + rnd(i, j, 722) * 0.6) * C, R * (0.75 + q * 0.35), PIPES[Math.floor(q * 97) % 4], 0.13 + 0.025 * Math.sin(clock * (0.7 + q) + q * 40));
+    }
+}
+/** single lost pixels drifting up in steps, never bright */
+function drawBits(g: Gfx, clock: number) {
+  const W = g.w + 40, H = g.h + 40;
+  for (let i = 0; i < 30; i++) {
+    const t = Math.floor(clock * (5 + rnd(i, 1, 730) * 8)) * 1.6, x = wrap(rnd(i, 2, 730) * W + g.ox, W) - 20 - g.ox, y = wrap(rnd(i, 3, 730) * H - t + g.oy, H) - 20 - g.oy;
+    g.rectBlend(x, y, i % 5 ? 1 : 2, i % 5 ? 1 : 2, PIPES[i % 4], 0.3 + 0.2 * Math.sin(clock * 2 + i * 1.9));
+  }
+}
+
 export function drawGround(g: Gfx, world: number, clock: number, festive: boolean, mood?: Mood) {
-  yule = +festive;
+  yule = world < 6 ? +festive : 0;
+  if (world === 6) return drawFactory(g, clock);
   if (world === 4) {
     drawThrone(g, clock, mood);
     if (yule) drawCandles(g, 4, clock);
@@ -457,6 +498,7 @@ export function drawGround(g: Gfx, world: number, clock: number, festive: boolea
 }
 /** what floats in the air just above it */
 export function drawAir(g: Gfx, world: number, clock: number, mood?: Mood) {
+  if (world === 6) return drawBits(g, clock);
   if (yule) {
     if (world === 1) drawFlurry(g, clock, 44, 0xd8dcff, 0x8c92d0);
     else if (world === 2) drawFlurry(g, clock, 40, 0xf0e8e4, 0xa09aa4, true);

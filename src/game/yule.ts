@@ -3,6 +3,7 @@
 import type { Gfx } from '../engine/gfx';
 import { TAU, angDiff, clamp, ease, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
+import type { Cue } from '../engine/sounds';
 import { sector } from './boss';
 import type { Enemy, EType } from './enemies';
 import { PK } from './fx';
@@ -436,7 +437,7 @@ export function yuleFloor(g: Gfx, e: Enemy, time: number) {
 }
 
 // ---------------- seen and heard ----------------
-interface Seen { key: string; last: number; sub: number; broke: number }
+export interface Seen { key: string; last: number; sub: number; broke: number }
 const seen = new WeakMap<Enemy, Seen>();
 const WAKE: Record<Boss, [string, string, string]> = {
   bigbox: ['선물이 열린다', '안에 든 것이 한꺼번에 쏟아진다', '#ffb0a0'],
@@ -447,6 +448,10 @@ const HUES: Record<Boss, number> = { bigbox: 0xff6a5a, bigbell: 0xffc860, xtree:
 
 /** called every step for every foe of this world, on every screen */
 export function yuleShow(run: Run, e: Enemy) {
+  watch(e, (q, fresh, at) => (e.boss ? bossShow(run, e, q, fresh, at) : foeShow(run, e, at)));
+}
+/** follow a foe's own clock: is this a new state, and has it just passed a moment in it */
+export function watch(e: Enemy, tell: (q: Seen, fresh: boolean, at: (T: number) => boolean) => void) {
   let q = seen.get(e);
   const key = `${e.state}${e.boss ? e.pattern : ''}`;
   if (!q) seen.set(e, (q = { key, last: e.t, sub: 0, broke: -9 }));
@@ -457,8 +462,7 @@ export function yuleShow(run: Run, e: Enemy) {
     if (e.state !== 'strike') q.sub = 0;
   }
   const last = q.last, at = (T: number) => last < T && e.t >= T;
-  if (e.boss) bossShow(run, e, q, fresh, at);
-  else foeShow(run, e, at);
+  tell(q, fresh, at);
   q.last = e.t;
   if (e.state === 'strike') q.sub = Math.floor(e.sub);
 }
@@ -508,8 +512,9 @@ function foeShow(run: Run, e: Enemy, at: (T: number) => boolean) {
   void c;
 }
 
-function bossShow(run: Run, e: Enemy, q: Seen, fresh: boolean, at: (T: number) => boolean) {
-  const fx = run.fx, t = e.type as Boss, hue = HUES[t], sub = Math.floor(e.sub), more = e.state === 'strike' && sub > q.sub;
+/** what every boss with a stance shares: the stance breaking, and the moment it wakes; true while that scene runs */
+export function kingly(run: Run, e: Enemy, q: Seen, fresh: boolean, at: (T: number) => boolean, hue: number, lights: number[], wake: [string, string, string]) {
+  const fx = run.fx;
   if (fresh && e.state === 'stun' && e.poise <= 0 && run.clock - q.broke > 1.5) {
     q.broke = run.clock;
     fx.pop(e.x, e.y - e.r - 14, '자세 붕괴!', '#ffe46a', 1.7, true);
@@ -518,29 +523,33 @@ function bossShow(run: Run, e: Enemy, q: Seen, fresh: boolean, at: (T: number) =
     run.shake(7);
     sfx.cue('guard_break');
   }
-  if (e.scene() === AWAKE) {
-    if (at(0)) {
-      run.flash(0.35);
-      run.hitstop(0.14);
-      run.shake(7);
-      sfx.cue('fin_crack');
-    }
-    if (e.t < 0.95 && Math.random() < 0.7) {
-      const a = rand(0, TAU), R = rand(50, 95);
-      fx.spawn(PK.Star, e.x + Math.cos(a) * R, e.y + Math.sin(a) * R, -Math.cos(a) * R * 2, -Math.sin(a) * R * 2, 0.42, LIGHTS[Math.floor(rand(0, 5))], { s: 2 });
-    }
-    if (at(0.95)) {
-      run.flash(0.5, 0xfff0d8);
-      run.shake(11);
-      for (let i = 0; i < 3; i++) fx.ring(e.x, e.y, 8 + i * 8, 110 + i * 40, 0.5 + i * 0.12, i === 1 ? hue : i ? 0xffd070 : 0xffffff, 4 - i);
-      for (const c of LIGHTS) fx.sparks(e.x, e.y, 0, Math.PI, 9, 270, c, 0xffffff, 0.55);
-      fx.shards(e.x, e.y, 18, hue, 0xffd070, 2);
-      fx.light(e.x, e.y, 180, 0xffe0a0, 1.3, 0.7);
-      sfx.cue(`wake_${t}`);
-      run.hooks?.banner(...WAKE[t]);
-    }
-    return;
+  if (e.scene() !== AWAKE) return false;
+  if (at(0)) {
+    run.flash(0.35);
+    run.hitstop(0.14);
+    run.shake(7);
+    sfx.cue('fin_crack');
   }
+  if (e.t < 0.95 && Math.random() < 0.7) {
+    const a = rand(0, TAU), R = rand(50, 95);
+    fx.spawn(PK.Star, e.x + Math.cos(a) * R, e.y + Math.sin(a) * R, -Math.cos(a) * R * 2, -Math.sin(a) * R * 2, 0.42, lights[Math.floor(rand(0, lights.length))], { s: 2 });
+  }
+  if (at(0.95)) {
+    run.flash(0.5, 0xfff0d8);
+    run.shake(11);
+    for (let i = 0; i < 3; i++) fx.ring(e.x, e.y, 8 + i * 8, 110 + i * 40, 0.5 + i * 0.12, i === 1 ? hue : i ? 0xffd070 : 0xffffff, 4 - i);
+    for (const c of lights) fx.sparks(e.x, e.y, 0, Math.PI, 9, 270, c, 0xffffff, 0.55);
+    fx.shards(e.x, e.y, 18, hue, 0xffd070, 2);
+    fx.light(e.x, e.y, 180, 0xffe0a0, 1.3, 0.7);
+    sfx.cue(`wake_${e.type}` as Cue);
+    run.hooks?.banner(...wake);
+  }
+  return true;
+}
+
+function bossShow(run: Run, e: Enemy, q: Seen, fresh: boolean, at: (T: number) => boolean) {
+  const fx = run.fx, t = e.type as Boss, hue = HUES[t], sub = Math.floor(e.sub), more = e.state === 'strike' && sub > q.sub;
+  if (kingly(run, e, q, fresh, at, hue, LIGHTS, WAKE[t])) return;
   if (e.state === 'windup') {
     if (at(0)) sfx.cue(`warn_${t}`, 0.9, 1 + e.pattern * 0.04);
     return;

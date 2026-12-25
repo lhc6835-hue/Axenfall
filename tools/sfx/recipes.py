@@ -714,6 +714,7 @@ def ui():
     for i in (1, 2):
         r(f'sk_arc{i}', lambda i=i: [crackle(.2, 1, rate_=260, dec=.07, seed=620 + i), S('k/impactPunch_heavy_001', .7, 1.05, d=.25), T(1500 + 300 * i, 240, .12, .5, wave='sq', dec=.03), T(160, 50, .18, .8, dec=.06)], .18, snap=.006)
     christmas()
+    arcade()
 
 
 def jingle(at=0, n=4, gap=.09, g=.5, seed=900):
@@ -775,3 +776,35 @@ def christmas():
     r('j_eve_star', lambda: [S('kit/cinematic-slam-big', .9, 1.1, d=1.4), B([784, 1175, 1568, 2349], 1.8, .8, dec=.6, seed=1090), S('kit/shimmer-long-bright', .7, 1.0, d=1.6), *jingle(.05, 8, .07, .3, 1091)], .23, room=(.35, 1.0), snap=.012, fo=.4)
     r('j_eve_hush', lambda: [S('sk/power-down-sweep', .5, .8, d=.8), B([392, 587, 784], 2.4, .7, a=.2, dec=1.1, seed=1095), S('amb/eerie_wind', .35, 1.2, ss=3, d=2.2, fi=.3, fo=.8), S('pl/ice-1', .5, .8, d=.6)], .17, room=(.5, 1.4), fo=.5)
     r('j_eve_toll', lambda: [S('sfx1/bell_01', 1, .6, d=2.4), S('bfh/glass_breaking_03', .6, .9), S('kit/cinematic-slam-big', .8, 1.0, d=1.4), B([392, 784, 1175], 1.6, .6, dec=.5, seed=1096)], .24, room=(.4, 1.1), snap=.012, fo=.4)
+
+
+def bleep(freqs, step=.05, g=.6, at=0, wave='sq', dec=.05):
+    """a run of plain console tones"""
+    return [T(f, f, step * 1.5, g, at=at + i * step, dec=dec, wave=wave) for i, f in enumerate(freqs)]
+
+
+def arcade():
+    r('start_11', lambda: [*bleep([294, 440, 587, 880], .085, .5, dec=.12), T(1175, 1175, .7, .45, at=.36, dec=.3, wave='sq'), S('kit/cinematic-drum-massive', .7, 1.1, d=1.4), S('kit/boom-hit-medium', .5, 1.0, at=.34, d=.8), S('mm/Engine2Loop', .25, .8, d=1.2, fi=.1, fo=.6)], .19, room=(.25, .7), fo=.4)
+    # ---- foes
+    r('foe_mino', lambda: [*bleep([330, 440], .03, .6, dec=.03), S('kit/whoosh-fast-soft', .6, 1.3), S('k/impactGeneric_light_001', .4, 1.2, d=.1)], .11)
+    r('foe_bar', lambda: [T(1400, 260, .3, .7, dec=.12, wave='sq'), S('kit/whoosh-medium-hard', .8, 1.2), N(.2, .4, hp=2800, dec=.08, seed=2001)], .14)
+    r('foe_rise', lambda: [T(180, 900, .2, .6, dec=.13, wave='sq'), S('kit/whoosh-fast-soft', .5, .9)], .11)
+    r('foe_fall', lambda: [S('k/impactMetal_heavy_002', .7, 1.0, d=.35), T(150, 42, .28, 1, dec=.09), *bleep([220, 165], .03, .5, dec=.04), S('bfh/hit_09', .5, .9, d=.25)], .16)
+    r('foe_wall', lambda: [*bleep([523, 659, 784, 1047], .028, .55, dec=.04), S('k/impactPlate_light_001', .5, .9, d=.15)], .12)
+    r('foe_crate', lambda: [S('k/impactMetal_heavy_001', .8, .7, d=.45), S('bfh/hit_09', .8, .65, d=.3), T(120, 40, .3, 1, dec=.1)], .17)
+    r('foe_crane', lambda: [*bleep([988, 740], .07, .55, dec=.06), S('smol/Click Button 2', .6, .8, d=.08)], .11)
+    # ---- the press
+    r('in_press', lambda: [S('sk/cinematic-braam', .8, .9, d=2.6), *[S('k/impactMetal_heavy_002', .9, .6, at=t, d=.7) for t in (0, .42, .84)], *[T(110, 34, .4, .9, at=t, dec=.12) for t in (0, .42, .84)], S('mm/Engine2Loop', .5, .6, d=2.2, fi=.2, fo=.8), S('kit/riser-1s-strong', .4, .8, at=.9)], .24, room=(.4, 1.2), fo=.5)
+    r('warn_press', lambda: [S('smol/Click Button 3', .7, .6, d=.12), *bleep([196, 196, 262], .09, .5, dec=.07), S('mm/Engine2Loop', .5, 1.2, d=.4, fi=.02)], .13)
+    r('dash_press', lambda: [S('kit/whoosh-medium-hard', .9, .7), S('mm/Engine2Loop', .7, 1.6, d=.4, fi=.01, fo=.15), T(70, 190, .25, .7, dec=.12)], .17)
+    r('slam_press', lambda: [S('kit/cinematic-slam-big', .9, 1.0, d=1.1), S('k/impactMetal_heavy_001', .9, .55, d=.8), T(88, 28, .6, 1, dec=.18), N(.25, .4, lp=3000, dec=.07, seed=2002)], .23, room=(.2, .6))
+    r('shot_press', lambda: [*bleep([392, 294], .035, .6, dec=.05), S('k/impactPlate_heavy_001', .6, 1.0, d=.2), S('sk/pop-lip-cork', .5, .7, d=.12)], .13)
+    r('wake_press', lambda: [S('kit/cinematic-slam-massive', .9, .9, d=2.2), S('k/impactMetal_heavy_002', .8, .5, d=1.0), S('sk/aggressive-braam', .5, .9, d=2.0), *bleep([131, 196, 262, 392, 523], .07, .5, at=.1, dec=.12)], .25, room=(.35, 1.1), fo=.5)
+    # ---- the piece that is all seven
+    r('in_tetra', lambda: [S('sk/cinematic-braam', .6, 1.1, d=2.6), *bleep([220, 262, 330, 440, 523, 659, 880], .13, .55, dec=.2), T(1760, 1760, 1.2, .4, at=.95, dec=.5, wave='sq'), S('kit/shimmer-long-bright', .4, 1.0, at=.8), S('kit/cinematic-drum-massive', .7, 1.0, at=.92, d=1.4)], .23, room=(.4, 1.2), fo=.5)
+    r('warn_tetra', lambda: [*bleep([659, 880], .06, .6, dec=.07), S('k/forceField_000', .3, 1.3, d=.3)], .12)
+    r('dash_tetra', lambda: [T(1900, 180, .3, .7, dec=.13, wave='sq'), S('kit/whoosh-medium-hard', .9, 1.0), N(.22, .4, hp=2200, dec=.08, seed=2003)], .16)
+    r('slam_tetra', lambda: [S('kit/cinematic-slam-big', .9, 1.15, d=1.0), *bleep([220, 165, 110], .045, .6, dec=.09), T(96, 30, .55, 1, dec=.17)], .22, room=(.2, .6))
+    r('cut_tetra', lambda: [S('kit/whoosh-medium-hard', .8, 1.15), T(1250, 420, .16, .6, dec=.07, wave='sq'), S('k/impactMetal_light_002', .4, 1.4, d=.2)], .16)
+    r('shot_tetra', lambda: [*bleep([784, 1047, 1319], .03, .55, dec=.05), S('sk/pop-lip-cork', .4, 1.2, d=.1)], .12)
+    r('wake_tetra', lambda: [S('kit/cinematic-slam-massive', .8, 1.0, d=2.2), *bleep([440, 523, 659, 880, 1047, 1319, 1760], .07, .5, at=.04, dec=.16), T(1760, 1760, 1.0, .35, at=.56, dec=.4, wave='sq'), S('kit/shimmer-long-bright', .6, 1.0, at=.3), S('sk/aggressive-braam', .4, 1.1, d=1.8)], .25, room=(.4, 1.2), fo=.5)

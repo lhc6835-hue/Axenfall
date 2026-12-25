@@ -147,6 +147,31 @@ export const WORLDS: WorldDef[] = [
   },
 ];
 
+/** World Arcade, stage 1 */
+WORLDS.push({
+  id: 11,
+  name: '블록 공장',
+  sub: '조각이 쉬지 않고 쏟아지는 네온 공장',
+  hp: 2.1,
+  gold: 2.5,
+  bosses: [
+    { at: 240, type: 'press', name: '블록 프레스', color: '#ffd8a0', bar: '#ffb03a', hp: 15000, music: 'boss_press', dmg: 60 },
+    { at: 480, type: 'tetra', name: '테트라', color: '#b0f0ff', bar: '#3ad8f4', hp: 30000, music: 'boss_tetra', dmg: 74 },
+  ],
+  battle: 'battle_blocks',
+  swarms: [170, 390],
+  pools: [[
+    ['mino', 0, 10, 0],
+    ['bar', 20, 3.4, 0.6],
+    ['fall', 45, 2.3, 0.45],
+    ['wall', 80, 1.8, 0.45],
+    ['crate', 120, 1.2, 0.4],
+    ['crane', 160, 1.5, 0.4],
+  ]],
+  elites: (t) => (t > 200 ? ['crate', 'wall', 'fall', 'bar', 'crane'] : t > 90 ? ['bar', 'fall', 'crate'] : ['mino', 'bar']),
+  swarm: [['mino', 'bar'], ['mino', 'fall']],
+});
+
 /** open only during the Christmas event, and no step on the way to the last world */
 export const YULE: WorldDef = {
   id: EVENT_WORLD,
