@@ -5,7 +5,7 @@ import type { GunPose } from './art';
 
 export const HY = { ink: 0x0c0b10, black: 0x1f1e27, soft: 0x3b3a47, gold: 0xffd21e, pale: 0xfff3a6, white: 0xffffff };
 /** hits a foe takes before the smile comes out */
-export const CHARM = 6;
+export const CHARM = 8;
 /** seconds the two of them stay after a PERFECT */
 export const DUO_T = 4;
 
