@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "mp:dev": "wrangler dev -c mp/wrangler.jsonc --port 8788 --ip 127.0.0.1",
+    "mp:dev": "wrangler dev -c mp/wrangler.jsonc -c worker/wrangler.toml --port 8788 --ip 127.0.0.1",
     "mp:deploy": "wrangler deploy -c mp/wrangler.jsonc"
   },
   "devDependencies": {

@@ -220,9 +220,8 @@ GitHub Pages 쪽(`github.io`)에서도 계정을 쓰려면 `src/net/cloud.ts`의
 
 ### 로컬에서 시험
 ```bash
-npm run build
-npx wrangler pages dev dist --d1 DB=local-parrycube --port 8788   # API + 로컬 D1
-npm run dev                                                        # /api 요청은 8788로 프록시
+npm run mp:dev   # 협동 서버 + 계정 API + 로컬 D1 (8788)
+npm run dev      # /api 요청은 8788로 프록시
 ```
 
 ## 스킬트리
@@ -269,10 +268,18 @@ npm run dev                                                        # /api 요청
 - HUD 왼쪽 위에 핑, 체감 지연, 접속한 Cloudflare 위치(colo)가 보여요.
 
 서버
-- `mp/` 폴더의 Cloudflare Worker + Durable Objects(`Matchmaker`, `Room`)예요. 30Hz로 돌고, 방에 아무도 없으면 멈춰요.
+- `mp/` 폴더의 Cloudflare Worker + Durable Objects(`Matchmaker`, `Room`, `Lobby`)예요. 30Hz로 돌고, 방에 아무도 없으면 멈춰요.
 - 로컬: `npm run mp:dev` (ws://127.0.0.1:8788) 후 `npm run dev`
-- 배포: `CLOUDFLARE_API_TOKEN=proxy-injected WRANGLER_SEND_METRICS=false npx wrangler deploy -c mp/wrangler.jsonc`
+- 배포: `CLOUDFLARE_API_TOKEN=proxy-injected WRANGLER_SEND_METRICS=false npx wrangler deploy -c mp/wrangler.jsonc` (계정 API를 고쳤다면 `-c worker/wrangler.toml`을 먼저)
 - 주소: `wss://parrycube-mp.celesta.workers.dev`
+
+## 친구 · 접속 현황
+- 로비 왼쪽의 **친구** 줄에 지금 접속한 사람 수(게스트 포함, 한 계정은 한 명)와 온라인 친구 수, 받은 신청이 보인다.
+- 아이디로 친구를 신청하고, 받은 쪽이 수락하면 친구가 된다. 최대 50명. 거절당하면 하루 동안 다시 신청할 수 없다.
+- 친구 목록에는 로비 / 전투 중 / 협동 대기실 같은 상태와 마지막 접속 시간이 나온다. 대기실에 있는 친구에게는 바로 **참가**, 온라인 친구에게는 **초대**를 누른다. 방이 없으면 저절로 만든다.
+- 이름을 누르면(친구 목록, 랭킹, 협동 대기실, 협동 결과) 프로필이 열린다: 접속 여부, 장비, 월드별 최고 점수.
+- 방 코드와 마지막 접속 시간은 친구에게만 보인다. 초대도 친구끼리만 된다.
+- 친구 목록과 프로필은 계정 API(`functions/api`)의 `friends` 표, 접속 상태와 초대는 `mp/src/lobby.ts`(Durable Object `Lobby`, 잠들 수 있는 WebSocket)가 맡는다. 로비는 토큰의 주인과 친구를 서비스 바인딩 `API`로 물어본다. 약속된 메시지는 `src/net/lobby.ts`, 화면은 `src/ui/friends.ts`.
 
 ## 구조
 

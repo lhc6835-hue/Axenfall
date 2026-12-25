@@ -10,6 +10,9 @@
 //   PUT  /api/save    { data, baseRev }  -> { rev, updated }  | 409 { rev, updated } when the server copy is newer
 //   POST /api/score   { world, coop, time, kills, level, perfects, won, gun, sword, skin } -> { score, best, rank, improved }
 //   GET  /api/rank?board=1s              -> { top: Row[], me: Row | null, total }   (board: world + s(olo) | c(o-op))
+//   GET  /api/user?name=someone          -> their public profile, and how the reader stands to them
+//   GET  /api/friends                    -> { id, friends, in, out }   (names; in: asked me, out: asked by me)
+//   POST /api/friend { name, act }       -> the same lists             (act: add | accept | decline | cancel | remove)
 
 interface D1Result<T> { results: T[] }
 interface D1Stmt {
@@ -43,6 +46,10 @@ const SCHEMA = [
      level INTEGER NOT NULL, perfects INTEGER NOT NULL, won INTEGER NOT NULL, gun TEXT NOT NULL, sword TEXT NOT NULL,
      skin TEXT NOT NULL, updated INTEGER NOT NULL, last_submit INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, board))`,
   `CREATE INDEX IF NOT EXISTS scores_board ON scores(board, score DESC, updated ASC)`,
+  // one row per direction: a asked b (0), they are friends (1, both directions there), b turned a down (2)
+  `CREATE TABLE IF NOT EXISTS friends (
+     a TEXT NOT NULL, b TEXT NOT NULL, st INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (a, b))`,
+  `CREATE INDEX IF NOT EXISTS friends_b ON friends(b, st)`,
 ];
 
 // ---------------- ranking ----------------
@@ -64,6 +71,71 @@ async function rankOf(db: D1Database, board: string, score: number, updated: num
     .bind(board, score, score, updated)
     .first<{ n: number }>();
   return (r?.n ?? 0) + 1;
+}
+
+// ---------------- friends ----------------
+const MAX_FRIENDS = 50;
+const MAX_ASKED = 30;
+/** someone who was turned down can't ask the same person again before this has passed */
+const ASK_AGAIN_MS = 24 * 3600_000;
+type Rel = 'self' | 'friend' | 'in' | 'out' | 'none';
+async function friendLists(db: D1Database, user: string) {
+  const all = async (sql: string) => (await db.prepare(sql).bind(user).all<{ name: string }>()).results.map((r) => r.name);
+  const [me, friends, asking, asked] = await Promise.all([
+    db.prepare('SELECT name FROM users WHERE id = ?').bind(user).first<{ name: string }>(),
+    all('SELECT u.name AS name FROM friends f JOIN users u ON u.id = f.b WHERE f.a = ? AND f.st = 1 ORDER BY u.id'),
+    all('SELECT u.name AS name FROM friends f JOIN users u ON u.id = f.a WHERE f.b = ? AND f.st = 0 ORDER BY f.at DESC LIMIT 50'),
+    all('SELECT u.name AS name FROM friends f JOIN users u ON u.id = f.b WHERE f.a = ? AND f.st = 0 ORDER BY f.at DESC'),
+  ]);
+  return { id: me?.name ?? user, friends, in: asking, out: asked };
+}
+async function relation(db: D1Database, me: string | null, other: string): Promise<Rel> {
+  if (!me) return 'none';
+  if (me === other) return 'self';
+  const rows = (await db.prepare('SELECT a, st FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)').bind(me, other, other, me).all<{ a: string; st: number }>()).results;
+  if (rows.some((r) => r.st === 1)) return 'friend';
+  if (rows.some((r) => r.a === other && r.st === 0)) return 'in';
+  return rows.some((r) => r.a === me && r.st === 0) ? 'out' : 'none';
+}
+const countOf = async (db: D1Database, user: string, st: number) =>
+  (await db.prepare('SELECT COUNT(*) AS n FROM friends WHERE a = ? AND st = ?').bind(user, st).first<{ n: number }>())?.n ?? 0;
+/** does one thing to the tie between two accounts; returns an error code or '' */
+async function tie(db: D1Database, me: string, other: string, act: string): Promise<string> {
+  const now = Date.now();
+  const rel = await relation(db, me, other);
+  if (rel === 'self') return 'friend_self';
+  if (act === 'accept' || (act === 'add' && rel === 'in')) {
+    if (rel !== 'in') return rel === 'friend' ? '' : 'friend_gone';
+    if ((await countOf(db, me, 1)) >= MAX_FRIENDS) return 'friend_full';
+    if ((await countOf(db, other, 1)) >= MAX_FRIENDS) return 'friend_full_other';
+    const put = 'INSERT INTO friends (a, b, st, at) VALUES (?, ?, 1, ?) ON CONFLICT(a, b) DO UPDATE SET st = 1, at = excluded.at';
+    await db.batch([db.prepare(put).bind(me, other, now), db.prepare(put).bind(other, me, now)]);
+    return '';
+  }
+  if (act === 'add') {
+    if (rel !== 'none') return '';
+    if ((await countOf(db, me, 1)) >= MAX_FRIENDS) return 'friend_full';
+    if ((await countOf(db, me, 0)) >= MAX_ASKED) return 'friend_asked_many';
+    const old = await db.prepare('SELECT at FROM friends WHERE a = ? AND b = ? AND st = 2').bind(me, other).first<{ at: number }>();
+    if (old && now - old.at < ASK_AGAIN_MS) return 'friend_later';
+    await db.prepare('INSERT INTO friends (a, b, st, at) VALUES (?, ?, 0, ?) ON CONFLICT(a, b) DO UPDATE SET st = 0, at = excluded.at').bind(me, other, now).run();
+    return '';
+  }
+  if (act === 'decline') await db.prepare('UPDATE friends SET st = 2, at = ? WHERE a = ? AND b = ? AND st = 0').bind(now, other, me).run();
+  else if (act === 'cancel') await db.prepare('DELETE FROM friends WHERE a = ? AND b = ? AND st = 0').bind(me, other).run();
+  else if (act === 'remove') await db.prepare('DELETE FROM friends WHERE st = 1 AND ((a = ? AND b = ?) OR (a = ? AND b = ?))').bind(me, other, other, me).run();
+  else return 'bad_input';
+  return '';
+}
+/** the few things of a save that others may see */
+function shown(data: string | undefined) {
+  try {
+    const s = JSON.parse(data ?? '') as { eq?: Record<string, unknown>; adv?: Record<string, { on?: unknown }>; cleared?: unknown; guns?: Record<string, unknown>; swords?: Record<string, unknown> };
+    const eq = s.eq ?? {}, gun = tag(eq.gun), sword = tag(eq.sword), job = tag(eq.job);
+    return { gun, gunLvl: int(s.guns?.[gun], 0, 99), sword, swordLvl: int(s.swords?.[sword], 0, 99), skin: tag(eq.skin), job, path: int(s.adv?.[job]?.on, 0, 2), cleared: int(s.cleared, 0, 99) };
+  } catch {
+    return null;
+  }
 }
 let schemaReady = false;
 
@@ -247,8 +319,31 @@ export async function onRequest(ctx: Ctx): Promise<Response> {
       return json(req, env, { top: top.results.map((r, i) => ({ ...r, rank: i + 1 })), me, total });
     }
 
+    if (route === 'user' && req.method === 'GET') {
+      const id = (new URL(req.url).searchParams.get('name') ?? '').trim().toLowerCase();
+      const u = ID_RE.test(id) ? await db.prepare('SELECT id, name, created FROM users WHERE id = ?').bind(id).first<{ id: string; name: string; created: number }>() : null;
+      if (!u) return fail(req, env, 404, 'no_user');
+      const [best, sv, who] = await Promise.all([
+        db.prepare('SELECT board, score, time, kills, level, won FROM scores WHERE user_id = ? ORDER BY board').bind(u.id).all(),
+        db.prepare('SELECT data FROM saves WHERE user_id = ?').bind(u.id).first<{ data: string }>(),
+        authed(req, db),
+      ]);
+      return json(req, env, { name: u.name, created: u.created, best: best.results, wears: shown(sv?.data), rel: await relation(db, who, u.id) });
+    }
+
     const user = await authed(req, db);
     if (!user) return fail(req, env, 401, 'not_logged_in');
+
+    if (route === 'friends' && req.method === 'GET') return json(req, env, await friendLists(db, user));
+
+    if (route === 'friend' && req.method === 'POST') {
+      const b = await body<{ name: unknown; act: unknown }>(req);
+      const id = typeof b?.name === 'string' ? b.name.trim().toLowerCase() : '';
+      if (!ID_RE.test(id) || !(await db.prepare('SELECT 1 FROM users WHERE id = ?').bind(id).first())) return fail(req, env, 404, 'no_user');
+      const err = await tie(db, user, id, String(b?.act));
+      if (err) return fail(req, env, 409, err);
+      return json(req, env, await friendLists(db, user));
+    }
 
     if (route === 'score' && req.method === 'POST') {
       const b = await body<Record<string, unknown>>(req);

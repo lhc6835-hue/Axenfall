@@ -6,6 +6,7 @@ import { Gfx, Xf } from '../engine/gfx';
 import { sfx } from '../engine/audio';
 import { BLADE_LEN, MUZZLE, blankPose, drawCube } from '../game/art';
 import { ic } from './icons';
+import { friends, isAccount, mountFriendLine, profile } from './friends';
 import {
   ENHANCE_MAX, GUNS, JOBS, RARITY, RARITY_ORDER, SKINS, SWORDS, UNSOLD, UPGRADES,
   gunById, gunLook, jobById, skinById, swordById, swordLook, type GunDef, type JobDef, type SkinDef, type SwordDef, type Upgrade, type Edge,
@@ -32,7 +33,11 @@ export interface AppApi {
   startTutorial(): void;
   coopQuick(): void;
   coopCreate(): void;
-  coopJoin(code: string): void;
+  coopJoin(code: string, world?: number): void;
+  /** the room being waited in, or '' */
+  coopRoom(): string;
+  /** ask a friend over, opening a room first if there is none */
+  coopInvite(name: string): void;
   coopBot(): void;
   coopCancel(): void;
   coopStart(): void;
@@ -58,9 +63,9 @@ export interface AppApi {
 export interface Learned { id: string; xp: number; before: ReturnType<typeof masteryOf>; after: ReturnType<typeof masteryOf> }
 
 const root = () => document.getElementById('screens')!;
-const fmt = (n: number) => n.toLocaleString('ko-KR');
+export const fmt = (n: number) => n.toLocaleString('ko-KR');
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''): HTMLElementTagNameMap[K] {
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
   if (html) e.innerHTML = html;
@@ -165,7 +170,7 @@ function paintPreview(ctx: CanvasRenderingContext2D, item: Item, time: number) {
   }
 }
 
-function previewCanvas(item: Item) {
+export function previewCanvas(item: Item) {
   const job = item.cat === 'job', c = el('canvas', job ? 'pv job' : 'pv');
   c.width = job ? (item.path ? ADV_W : JOB_W) : PV_W;
   c.height = job ? (item.path ? ADV_H : JOB_H) : PV_H;
@@ -259,7 +264,7 @@ function defOf(cat: ShopCat, id: string): GunDef | SwordDef | SkinDef | JobDef {
 }
 
 /** a window's title bar; `close` puts the way out in the corner, where it can't scroll away */
-const head = (title: string, close = '') => `<header class="wh"><h2>${title}</h2>${close ? `<button class="xbtn" type="button" data-a="${close}" aria-label="닫기">${ic('close')}</button>` : ''}</header>`;
+export const head = (title: string, close = '') => `<header class="wh"><h2>${title}</h2>${close ? `<button class="xbtn" type="button" data-a="${close}" aria-label="닫기">${ic('close')}</button>` : ''}</header>`;
 
 /** the switches and sliders shared by the settings and the pause window */
 const soundRows = (more = '') => {
@@ -328,7 +333,7 @@ function bindVolume(m: HTMLElement) {
   });
 }
 
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 // =====================================================================
 const XC = ['#ff4a4a', '#ffd04a', '#5ae07a', '#5ab8ff', '#ff8ad8'];
@@ -347,7 +352,7 @@ export class UI {
   private restockTimer = 0;
   current: 'lobby' | 'shop' | 'loadout' | 'chars' | 'none' | 'result' | 'coop' | 'coop-wait' | 'coop-result' = 'none';
 
-  constructor(private app: AppApi) {
+  constructor(readonly app: AppApi) {
     // Esc steps back: the window on top first, then the side panel. (In a run Esc is the pause key.)
     addEventListener('keydown', (e) => {
       if (e.code !== 'Escape' || e.repeat) return;
@@ -394,6 +399,7 @@ export class UI {
         ${tag('skin', 'var(--body)', skinById(eq.skin).name)}
       </button>
       <button class="chline" data-a="chars">${ic('chars')}<span>${worn ? escapeHtml(worn.name) : '내 캐릭터'}</span><em>${save.builds.length ? '바꾸기' : '저장'}</em></button>
+      <button class="chline frline" data-a="friends"></button>
       </div>
       ${EVENT_ON ? `<div class="xlights" aria-hidden="true">${garland()}</div>` : ''}
       <div class="topbar"><span class="acct-slot"></span>${this.goldChip()}</div>
@@ -457,6 +463,7 @@ export class UI {
     root().appendChild(w);
     mountLogo(w.querySelector<HTMLElement>('.logo h1')!);
     this.mountAccount(w);
+    mountFriendLine(w.querySelector<HTMLElement>('.frline')!, this);
     const xc = w.querySelector<HTMLElement>('.xcard');
     if (xc) {
       xc.onclick = () => { sfx.cue('ui_open'); this.event(); };
@@ -1297,7 +1304,7 @@ export class UI {
     root().appendChild(m);
   }
 
-  result(r: RunResult, bonus: number, note: string, spoils: Spoil[], prize: Prize | null, learned: Learned, restocked: boolean, onDone: () => void, coop?: { again: () => void; votes: () => boolean[]; seat: number; here: () => number; alone: () => boolean }) {
+  result(r: RunResult, bonus: number, note: string, spoils: Spoil[], prize: Prize | null, learned: Learned, restocked: boolean, onDone: () => void, coop?: { again: () => void; votes: () => boolean[]; seat: number; here: () => number; alone: () => boolean; mates: string[] }) {
     this.clear();
     const m = el('div', 'modal');
     this.current = coop ? 'coop-result' : 'result';
@@ -1324,9 +1331,11 @@ export class UI {
           return `<i class="${i < a ? 'on' : i < b ? 'on new' : ''}"></i>`;
         }).join('')}</span><span>+${fmt(learned.xp)}</span>${learned.before.lv < ADVANCE_LV && learned.after.lv >= ADVANCE_LV && ADVANCES[learned.id]?.length === 2 ? '<strong>전직할 수 있다 · 장비의 직업 탭으로</strong>' : ''}</div>
       ${restocked ? '<p class="sub">상점에 새 물품이 들어왔다</p>' : ''}
+      ${coop?.mates.length ? `<p class="mates"><span>같이 싸운 동료</span>${coop.mates.map((n) => `<button type="button" class="btn small" data-u="${escapeHtml(n)}">${ic('user')}${escapeHtml(n)}</button>`).join('')}</p>` : ''}
       ${coop ? '<p class="votes"></p>' : ''}
       <div class="btnrow">${coop ? '<button class="btn primary" data-a="again">한 판 더</button>' : ''}<button class="btn ${coop ? '' : 'primary'}" data-a="ok">로비로</button></div>
     </div>`;
+    this.namesOpen(m);
     if (prize) m.querySelector('.xprize')!.appendChild(this.prizeRow(prize));
     const sp = m.querySelector('.sp-list');
     for (const s of spoils) {
@@ -1423,8 +1432,8 @@ export class UI {
       ${head(v.title)}
       ${v.code ? `<div class="room-code">${v.code}</div>` : '<div class="spinner"></div>'}
       <p class="sub">${v.sub}</p>
-      ${v.share ? `<div class="btnrow"><button class="btn small cyan" data-a="copy">${ic('copy')}초대 링크 복사</button><button class="btn small" data-a="copycode">${ic('copy')}코드 복사</button></div>` : ''}
-      <div class="seats ${v.seats.length < 3 ? 'two' : ''}">${v.seats.map((n, i) => `<div class="seat ${n ? 'in' : ''} ${n?.off ? 'off' : ''}" style="--pc:${hex(SEAT_COLORS[i])}"><i>${i + 1}P${n?.host ? ' · 방장' : ''}${n?.me ? ' · 나' : ''}</i><b>${n ? (n.off ? '연결 끊김' : n.name === GUEST_NAME || n.name === `${i + 1}P` ? '게스트' : escapeHtml(n.name)) : '빈자리'}</b></div>`).join('')}</div>
+      ${v.share ? `<div class="btnrow"><button class="btn small cyan" data-a="copy">${ic('copy')}초대 링크 복사</button><button class="btn small" data-a="copycode">${ic('copy')}코드 복사</button>${cloud.user ? `<button class="btn small primary" data-a="friends">${ic('user')}친구 초대</button>` : ''}</div>` : ''}
+      <div class="seats ${v.seats.length < 3 ? 'two' : ''}">${v.seats.map((n, i) => `<div class="seat ${n ? 'in' : ''} ${n?.off ? 'off' : ''}"${n && !n.me && isAccount(n.name) ? ` data-u="${escapeHtml(n.name)}" role="button" tabindex="0"` : ''} style="--pc:${hex(SEAT_COLORS[i])}"><i>${i + 1}P${n?.host ? ' · 방장' : ''}${n?.me ? ' · 나' : ''}</i><b>${n ? (n.off ? '연결 끊김' : n.name === GUEST_NAME || n.name === `${i + 1}P` ? '게스트' : escapeHtml(n.name)) : '빈자리'}</b></div>`).join('')}</div>
       <p class="coop-status">${v.status}</p>
       <div class="btnrow">${v.start ? `<button class="btn primary" data-a="start" ${v.start < 2 ? 'disabled' : ''}>${v.start < 2 ? '둘부터 시작' : `${v.start}명이서 시작`}</button>` : ''}<button class="btn ghost" data-a="cancel">나가기</button></div>
     </div>`;
@@ -1435,12 +1444,29 @@ export class UI {
     const copy = (text: string, msg: string) => {
       navigator.clipboard?.writeText(text).then(() => this.toast(msg), () => this.toast(text));
     };
+    m.querySelector<HTMLElement>('[data-a=friends]')?.addEventListener('click', () => {
+      sfx.cue('ui_open');
+      friends(this);
+    });
+    this.namesOpen(m);
     m.querySelector<HTMLElement>('[data-a=copy]')?.addEventListener('click', () => copy(link, '초대 링크 복사됨'));
     m.querySelector<HTMLElement>('[data-a=copycode]')?.addEventListener('click', () => copy(v.code, '코드 복사됨'));
     m.querySelector<HTMLElement>('[data-a=cancel]')!.onclick = () => {
       sfx.cue('ui_close');
       this.app.coopCancel();
     };
+  }
+
+  /** every element carrying an account's name opens that account's profile */
+  private namesOpen(m: HTMLElement) {
+    m.querySelectorAll<HTMLElement>('[data-u]').forEach((b) => {
+      const go = () => {
+        sfx.cue('ui_open');
+        profile(this, b.dataset.u!);
+      };
+      b.onclick = go;
+      b.onkeydown = (e) => e.key === 'Enter' && go();
+    });
   }
 
   // ---------------- account ----------------
@@ -1576,6 +1602,7 @@ export class UI {
         list.innerHTML = r.top.length
           ? r.top.map((row) => this.rankRow(row, row.name.toLowerCase() === meName)).join('')
           : `<p class="rank-empty">아직 기록이 없다. 첫 번째 이름을 올리자</p>`;
+        this.namesOpen(list);
         if (r.me && r.me.rank > r.top.length) mine.innerHTML = `<p class="rank-mine-h">내 순위 · 전체 ${fmt(r.total)}명 중</p>${this.rankRow(r.me, true)}`;
         else if (cloud.user && !r.me) mine.innerHTML = `<p class="rank-guest">${escapeHtml(cloud.user)} · 아직 이 랭킹에 기록이 없다</p>`;
         else if (r.me) mine.innerHTML = `<p class="rank-guest">전체 ${fmt(r.total)}명 중 <b>${r.me.rank}위</b></p>`;
@@ -1595,7 +1622,7 @@ export class UI {
     const medal = r.rank <= 3 ? ` m${r.rank}` : '';
     const gun = GUNS.find((g) => g.id === r.gun)?.name ?? '';
     const sword = SWORDS.find((x) => x.id === r.sword)?.name ?? '';
-    return `<div class="rank-row${me ? ' me' : ''}${medal}">
+    return `<div class="rank-row${me ? ' me' : ''}${medal}" data-u="${escapeHtml(r.name)}" role="button" tabindex="0">
       <i class="rk">${r.rank}</i>
       <div class="who"><b>${escapeHtml(r.name)}</b>${r.won ? '<em>클리어</em>' : ''}<small>${escapeHtml([gun, sword].filter(Boolean).join(' · '))}</small></div>
       <div class="stat"><b>${fmt(r.score)}</b><small>${t} · 처치 ${fmt(r.kills)} · 퍼펙트 ${r.perfects} · Lv ${r.level}</small></div>
@@ -1705,10 +1732,16 @@ export class UI {
       ${head('계정', 'close')}
       <div class="acct-info"><span>아이디</span><b>${escapeHtml(cloud.user)}</b></div>
       <div class="acct-info"><span>마지막 동기화</span><b class="when">${when}</b></div>
+      <button class="btn" data-a="me">내 프로필</button>
       <button class="btn" data-a="sync">지금 동기화</button>
       <button class="btn danger" data-a="out">로그아웃</button>
     </div>`;
     m.querySelector<HTMLElement>('[data-a=close]')!.onclick = () => m.remove();
+    m.querySelector<HTMLElement>('[data-a=me]')!.onclick = () => {
+      sfx.cue('ui_open');
+      m.remove();
+      profile(this, cloud.user);
+    };
     m.querySelector<HTMLElement>('[data-a=sync]')!.onclick = async () => {
       sfx.ui();
       try {

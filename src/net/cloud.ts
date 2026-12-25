@@ -70,7 +70,7 @@ function read(k: string) {
     return null;
   }
 }
-const token = () => read(TOKEN_KEY);
+export const token = () => read(TOKEN_KEY);
 
 /**
  * Guns given to one account by hand: hash of the lower-case id -> gun ids. The game hands them over itself as soon
@@ -139,7 +139,7 @@ class ApiError extends Error {
   }
 }
 
-async function api(path: string, init: RequestInit = {}) {
+export async function api(path: string, init: RequestInit = {}) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   const t = token();
   if (t) headers.Authorization = `Bearer ${t}`;
@@ -391,6 +391,13 @@ export function errorText(e: unknown) {
       network: '서버 연결 실패',
       cancelled: '취소함. 이 기기의 진행은 그대로',
       no_server: '서버 미연결',
+      no_user: '그런 아이디가 없다',
+      friend_self: '나에게는 신청할 수 없다',
+      friend_full: '친구는 50명까지',
+      friend_full_other: '상대의 친구 목록이 가득 찼다',
+      friend_asked_many: '보낸 신청이 너무 많다. 기다리거나 취소하자',
+      friend_later: '지금은 신청할 수 없다. 하루 뒤에 다시',
+      friend_gone: '이미 사라진 신청',
       no_database: '서버 데이터베이스 미연결',
     } as Record<string, string>
   )[code] ?? '오류 발생';

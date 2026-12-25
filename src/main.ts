@@ -16,6 +16,9 @@ import { Tutorial } from './game/tutorial';
 import { autoPick } from './game/auto';
 import { CoopDriver } from './game/coop';
 import { Local, Online, mpHttp, newRoomCode, quickMatch, readResume, type CoopLink } from './net/coop/link';
+import { initSocial, social, type Invite } from './net/social';
+import type { Where } from './net/lobby';
+import { inviteCard, isAccount } from './ui/friends';
 import { GUEST_NAME, MAX_PLAYERS, type Loadout as NetLoadout } from './net/coop/protocol';
 import { UI, tickPreviews } from './ui/ui';
 import { drawPhotos } from './game/hyeonGun';
@@ -151,13 +154,19 @@ const ui = new UI({
       const code = await newRoomCode();
       coopConnect(new Online(code, myLoad(), playCode(unlockedWorld(save.world))));
     } catch {
+      callOver.length = 0;
       ui.toast('서버에 연결할 수 없다');
       ui.coopMenu();
     }
   },
-  coopJoin(code) {
-    coopReset();
-    coopConnect(new Online(code, myLoad(), 1));
+  coopJoin(code, world = 1) {
+    joinRoom(code, world);
+  },
+  coopRoom: () => (link instanceof Online && link.phase === 'waiting' ? link.room : ''),
+  coopInvite(name) {
+    if (link instanceof Online && link.phase === 'waiting' && link.seat >= 0) return social.invite(name, link.room, link.world);
+    callOver.push(name);
+    if (!(link instanceof Online)) void ui.app.coopCreate();
   },
   coopBot() {
     coopReset();
@@ -165,6 +174,7 @@ const ui = new UI({
     coopConnect(new Local(myLoad(), bot, playCode(unlockedWorld(save.world))));
   },
   coopCancel() {
+    callOver.length = 0;
     coopReset();
     history.replaceState(null, '', location.pathname);
     ui.coopMenu();
@@ -238,6 +248,19 @@ function myLoad(): NetLoadout {
   };
 }
 
+/** friends to call over as soon as this player sits in the room */
+const callOver: string[] = [];
+/** into a friend's room, from whatever screen of the lobby is open */
+function joinRoom(code: string, world: number) {
+  coopReset();
+  if (panelSide !== 'none' || previewOv) {
+    panelSide = 'none';
+    previewOv = null;
+    newDemo();
+  }
+  coopConnect(new Online(code, myLoad(), world));
+}
+
 /** drop any connection or search in progress */
 function coopReset() {
   matching?.cancel();
@@ -274,6 +297,7 @@ function coopConnect(l: CoopLink) {
       else if (p === 'waiting') {
         if (reason === 'noshow') ui.toast('상대가 들어오지 않았다 · 방에서 더 기다린다');
         if (mode === 'lobby') coopWaitView(l);
+        if (l.seat >= 0) for (const n of callOver.splice(0)) social.invite(n, l.room, l.world);
       }
     },
     roster() {
@@ -290,6 +314,7 @@ function coopConnect(l: CoopLink) {
       else if (t) ui.toast(t);
     },
     error(msg) {
+      callOver.length = 0;
       ui.toast(msg);
       link = null;
       if (mode === 'lobby') ui.coopMenu();
@@ -487,6 +512,7 @@ function finishRun(r: RunResult) {
           seat: coop.seat,
           here: () => coop.here,
           alone: () => coop.here < 2 || coop.phase === 'waiting',
+          mates: coop.roster.flatMap((r, i) => (r && i !== coop.seat && isAccount(r.name) ? [r.name] : [])),
         }
       : undefined,
   );
@@ -700,10 +726,53 @@ addEventListener('parrycube:gift', (e) => {
   gifts.push(...(e as CustomEvent<string[]>).detail);
   setTimeout(unwrap, 600);
 });
+// ---------------- friends ----------------
+function whereAmI(): Where {
+  if (mode === 'play') return { s: run.coop && link instanceof Online ? 2 : 1, w: run.load.world ?? 1 };
+  if (link instanceof Online && link.phase === 'waiting' && link.seat >= 0) return { s: 3, w: link.world, ...(link.n ? {} : { r: link.room }) };
+  return { s: 0 };
+}
+/** invitations not answered yet; they wait out a run */
+let calls: Invite[] = [];
+let card: { v: Invite; el: HTMLElement } | null = null;
+function tickCalls() {
+  social.tell(whereAmI());
+  calls = calls.filter((c) => c.until > Date.now());
+  const free = mode === 'lobby' && !starting && !wiping();
+  if (card && (!free || !calls.includes(card.v))) {
+    card.el.remove();
+    card = null;
+  }
+  if (card || !free || !calls.length) return;
+  const v = calls[0];
+  card = {
+    v,
+    el: inviteCard(v, (yes) => {
+      calls = calls.filter((c) => c !== v);
+      card = null;
+      if (yes) joinRoom(v.room, v.world);
+      else social.refuse(v.from);
+    }),
+  };
+}
+setInterval(tickCalls, 500);
+
 const GUEST_KEY = 'parrycube_guest';
 if (EVENT_ON) void syncClock(mpHttp() + '/time');
 boot = initCloud().finally(() => (settled = true));
 boot.then(() => {
+  initSocial({
+    invited(v) {
+      if (link instanceof Online && link.room === v.room) return;
+      calls = [...calls.filter((c) => c.from !== v.from), v];
+      sfx.cue('login_ok');
+      if (mode === 'play') ui.toast(`${v.from}님의 협동 초대 · 로비로 돌아오면 참가할 수 있다`);
+      tickCalls();
+    },
+    notice(text) {
+      ui.toast(text);
+    },
+  });
   // first thing on launch for someone who isn't signed in: the welcome with login / sign-up
   let guest = false;
   try {

@@ -1,7 +1,7 @@
 // PARRY CUBE co-op server: WebSocket rooms on Durable Objects.
 // The game itself stays on GitHub Pages (its music and fonts are far over the Worker size limit);
 // this Worker only matches players and runs rooms.
-//   local:  npx wrangler dev -c mp/wrangler.jsonc --port 8788 --ip 127.0.0.1
+//   local:  npm run mp:dev   (runs the account API beside it; /api answers on the same port)
 //   deploy: CLOUDFLARE_API_TOKEN=proxy-injected WRANGLER_SEND_METRICS=false npx wrangler deploy -c mp/wrangler.jsonc
 {
   "name": "parrycube-mp",
@@ -11,8 +11,11 @@
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "Room" },
-      { "name": "MATCH", "class_name": "Matchmaker" }
+      { "name": "MATCH", "class_name": "Matchmaker" },
+      { "name": "LOBBY", "class_name": "Lobby" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Matchmaker"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Matchmaker"] }, { "tag": "v2", "new_sqlite_classes": ["Lobby"] }],
+  // the account API: the lobby asks it who a token belongs to and who their friends are
+  "services": [{ "binding": "API", "service": "parrycube-api" }]
 }

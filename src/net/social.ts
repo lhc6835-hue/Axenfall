@@ -1,0 +1,199 @@
+// The client's side of the lobby: who is online, the friend lists, and invitations to a room.
+import { api, cloud, token } from './cloud';
+import { mpBase } from './coop/link';
+import { BEAT, BEAT_BACK, BEAT_MS, type Lists, type LobbyC, type LobbyS, type Seen, type Where } from './lobby';
+
+export type Rel = 'self' | 'friend' | 'in' | 'out' | 'none';
+export type FriendAct = 'add' | 'accept' | 'decline' | 'cancel' | 'remove';
+export interface Profile {
+  name: string;
+  created: number;
+  best: { board: string; score: number; time: number; kills: number; level: number; won: number }[];
+  wears: { gun: string; gunLvl: number; sword: string; swordLvl: number; skin: string; job: string; path: number; cleared: number } | null;
+  rel: Rel;
+}
+export interface Invite {
+  from: string;
+  room: string;
+  world: number;
+  until: number;
+}
+export interface SocialHooks {
+  invited(v: Invite): void;
+  notice(text: string): void;
+}
+
+/** an invitation is good for this long */
+const INVITE_MS = 120_000;
+let ws: WebSocket | null = null;
+let hooks: SocialHooks | null = null;
+let here: Where = { s: 0 };
+let online = 0;
+let lists: Lists | null = null;
+let seen: Seen = {};
+let tries = 0, asked = 0, retry = 0;
+/** whose account the lobby was last told about */
+let toldUser: string | null = null;
+const waiting = new Map<number, (s: Seen | null) => void>();
+const listeners = new Set<() => void>();
+const changed = () => listeners.forEach((f) => f());
+const up = () => ws?.readyState === 1;
+const low = (s: string) => s.toLowerCase();
+
+export const social = {
+  /** how many are online right now, or 0 when the lobby can't be reached */
+  get online() {
+    return up() ? online : 0;
+  },
+  get lists() {
+    return cloud.user ? lists : null;
+  },
+  /** where someone in the lists is; undefined: unknown */
+  at(name: string): Seen[string] | undefined {
+    return up() ? seen[low(name)] : undefined;
+  },
+  get friendsOnline() {
+    return up() ? (this.lists?.friends ?? []).filter((n) => seen[low(n)]?.at).length : 0;
+  },
+  subscribe(f: () => void) {
+    listeners.add(f);
+    return () => void listeners.delete(f);
+  },
+  /** where this player is; said only when it changes */
+  tell(at: Where) {
+    if (at.s === here.s && at.w === here.w && at.r === here.r) return;
+    here = at;
+    say({ k: 'at', at });
+  },
+  /** ask after people who may not be friends; null: the lobby can't be reached */
+  who(names: string[]): Promise<Seen | null> {
+    if (!up()) return Promise.resolve(null);
+    const q = ++asked;
+    return new Promise((res) => {
+      waiting.set(q, res);
+      say({ k: 'who', q, names });
+      setTimeout(() => waiting.delete(q) && res(null), 5000);
+    });
+  },
+  async profile(name: string) {
+    return (await api(`user?name=${encodeURIComponent(name)}`)) as unknown as Profile;
+  },
+  async act(name: string, act: FriendAct) {
+    const before = lists;
+    lists = (await api('friend', { method: 'POST', body: JSON.stringify({ name, act }) })) as unknown as Lists;
+    // the other one hears of it, except of what would only hurt
+    greet(act === 'decline' ? undefined : name);
+    changed();
+    return { before, now: lists };
+  },
+  /** the lists, straight from the account server (the lobby brings them too) */
+  async refresh() {
+    if (!cloud.user) return;
+    lists = (await api('friends')) as unknown as Lists;
+    changed();
+  },
+  invite(name: string, room: string, world: number) {
+    if (!up()) return hooks?.notice('접속 서버에 연결할 수 없다');
+    say({ k: 'inv', to: name, r: room, w: world });
+  },
+  refuse(name: string) {
+    say({ k: 'no', to: name });
+  },
+};
+
+function say(m: LobbyC) {
+  if (up()) ws!.send(JSON.stringify(m));
+}
+function greet(poke?: string) {
+  toldUser = cloud.user;
+  const t = cloud.user ? token() : null;
+  say({ k: 'hi', ...(t ? { token: t } : {}), at: here, ...(poke ? { poke } : {}) });
+}
+
+function heard(m: LobbyS) {
+  switch (m.k) {
+    case 'hi': {
+      online = m.n;
+      const old = lists;
+      if (m.me && low(m.me.id) === low(cloud.user)) {
+        lists = m.me;
+        // told once, when it happens; what was waiting at launch shows as a mark on the button
+        if (old) {
+          for (const n of lists.in) if (!old.in.includes(n) && !old.friends.includes(n)) hooks?.notice(`${n}님이 친구를 신청했다`);
+          for (const n of lists.friends) if (old.out.includes(n)) hooks?.notice(`${n}님과 친구가 되었다`);
+        }
+      } else if (!m.me) lists = null;
+      seen = m.s;
+      break;
+    }
+    case 'n':
+      online = m.n;
+      break;
+    case 'st':
+      seen = { ...seen, ...m.s };
+      break;
+    case 'who': {
+      const f = waiting.get(m.q);
+      waiting.delete(m.q);
+      f?.(m.s);
+      return;
+    }
+    case 'fr':
+      return greet();
+    case 'inv':
+      return hooks?.invited({ from: m.from, room: m.r, world: m.w, until: Date.now() + INVITE_MS });
+    case 'sent': {
+      const name = lists?.friends.find((n) => low(n) === m.to) ?? m.to;
+      return hooks?.notice(m.ok ? `${name}님에게 초대를 보냈다` : `${name}님은 지금 접속해 있지 않다`);
+    }
+    case 'no':
+      return hooks?.notice(`${m.from}님이 초대를 거절했다`);
+  }
+  changed();
+}
+
+function connect() {
+  clearTimeout(retry);
+  if (ws && ws.readyState < 2) return;
+  const s = new WebSocket(`${mpBase()}/ws/lobby`);
+  ws = s;
+  s.onopen = () => {
+    tries = 0;
+    greet();
+  };
+  s.onmessage = (e) => {
+    if (ws !== s || e.data === BEAT_BACK) return;
+    try {
+      heard(JSON.parse(String(e.data)) as LobbyS);
+    } catch {
+      /* not ours */
+    }
+  };
+  s.onclose = () => {
+    if (ws !== s) return;
+    waiting.forEach((f) => f(null));
+    waiting.clear();
+    changed();
+    // back off, so that a server that is down is not hammered by everyone at once
+    retry = window.setTimeout(connect, Math.min(60_000, 2000 * 2 ** tries++) * (0.7 + Math.random() * 0.6));
+  };
+}
+
+export function initSocial(h: SocialHooks) {
+  hooks = h;
+  cloud.subscribe(() => {
+    if (cloud.status === 'checking' || cloud.user === toldUser) return;
+    lists = null;
+    seen = {};
+    if (up()) greet();
+    changed();
+  });
+  setInterval(() => up() && ws!.send(BEAT), BEAT_MS);
+  // a phone that was put away comes back without its line
+  addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || up()) return;
+    tries = 0;
+    connect();
+  });
+  connect();
+}

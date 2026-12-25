@@ -204,7 +204,7 @@ export class Online extends CoopLink {
   private out: CMsg[] = [];
 
   /** n: how many were matched together (0: a room of friends) */
-  constructor(code: string, private load: Loadout, world: number, token: string | null = null, private n = 0) {
+  constructor(code: string, private load: Loadout, world: number, token: string | null = null, readonly n = 0) {
     super();
     this.room = code;
     this.world = world;
