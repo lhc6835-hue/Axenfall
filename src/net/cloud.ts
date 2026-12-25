@@ -80,6 +80,10 @@ const GIFTS: Record<number, string[]> = {
   0x5dbbc7af: ['g_hyeon'],
   0xd55997bc: ['g_hyeon'],
 };
+/** gold given the same way, once each: the save remembers the key of every purse it has had */
+const PURSES: Record<number, [key: string, gold: number][]> = {
+  0xc6bb45e9: [['xmas26', 6000]],
+};
 const nameHash = (s: string) => {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
@@ -89,9 +93,16 @@ const nameHash = (s: string) => {
 const TESTERS = [0xd55997bc];
 function deliver() {
   if (!user || !meta || undecided || applying) return;
-  const got = (GIFTS[nameHash(user.toLowerCase())] ?? []).filter((id) => save.guns[id] === undefined);
-  if (!got.length) return;
+  const who = nameHash(user.toLowerCase());
+  const got = (GIFTS[who] ?? []).filter((id) => save.guns[id] === undefined);
   for (const id of got) save.guns[id] = ENHANCE_MAX;
+  for (const [key, gold] of PURSES[who] ?? []) {
+    if (save.purses?.includes(key)) continue;
+    save.purses = [...(save.purses ?? []), key];
+    save.gold += gold;
+    got.push('gold:' + gold);
+  }
+  if (!got.length) return;
   persist();
   window.dispatchEvent(new CustomEvent('parrycube:gift', { detail: got }));
 }

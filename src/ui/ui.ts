@@ -1826,6 +1826,13 @@ export class UI {
   }
 
   gift(id: string, then: () => void) {
+    if (id.startsWith('gold:')) {
+      const m = el('div', 'modal gift r-legendary');
+      m.innerHTML = `<div class="box">${head('선물 도착')}<div class="gift-name"><b>골드 ${(+id.slice(5)).toLocaleString()}</b></div><p class="sub">지갑에 바로 넣어 뒀어요.</p><div class="gift-foot"><button class="btn primary" data-a="ok">받기</button></div></div>`;
+      m.querySelector<HTMLElement>('[data-a=ok]')!.onclick = () => (sfx.cue('ui_close'), m.remove(), this.lobby(), then());
+      sfx.cue('relic_get');
+      return void root().appendChild(m);
+    }
     const d = gunById(id), m = el('div', 'modal gift r-admin');
     m.innerHTML = `<div class="box">
       ${head('선물 도착')}

@@ -38,6 +38,8 @@ export interface Save {
   builds: Build[];
   /** the Christmas event (xmas.ts): candy gathered, whether the way to its world is open, clears of it */
   xmas: { candy: number; open: boolean; wins: number; /** the difficulty last chosen (event.ts) */ tier: number };
+  /** gold given to this account by hand that has already arrived (net/cloud.ts) */
+  purses?: string[];
   /** the tutorial has been finished or skipped */
   tutorial: boolean;
   sound: boolean;
