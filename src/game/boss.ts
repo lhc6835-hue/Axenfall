@@ -9,6 +9,7 @@ import { eD, eId, noise, plate } from './floor/common';
 import { RISEN } from './kingsArt';
 import { press, tetra } from './arcadeArt';
 import { laby, lock } from './mazersArt';
+import { chrome, jackpot } from './pinballArt';
 import { bigbell, bigbox, xtree } from './yuleArt';
 
 // ---------------- shapes shared with the lesser foes ----------------
@@ -385,4 +386,6 @@ const YULE_BODY: Partial<Record<Enemy['type'], Body>> = {
   get tetra() { return tetra; },
   get lock() { return lock; },
   get laby() { return laby; },
+  get chrome() { return chrome; },
+  get jackpot() { return jackpot; },
 };

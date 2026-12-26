@@ -621,6 +621,40 @@ export const CUES = rows({
   slam_laby: ['slam_laby', 1, 'big', 0.8, 80, 2, 0.03],
   shot_laby: ['shot_laby', 1, 'foe', 0.6, 70, 3, 0.04],
   wake_laby: ['wake_laby', 1, 'big', 0.95, 500, 1, 0],
+  // ---- World Arcade, the pinball palace
+  start_13: ['start_13', 1, 'big', 0.85, 300, 1, 0],
+  foe_marble: ['foe_marble', 1, 'foe', 0.55, 80, 3, 0.06],
+  foe_spring: ['foe_spring', 1, 'foe', 0.55, 80, 2, 0.06],
+  foe_flip: ['foe_flip', 1, 'foe', 0.55, 80, 2, 0.06],
+  foe_pop: ['foe_pop', 1, 'foe', 0.55, 80, 2, 0.06],
+  foe_dice: ['foe_dice', 1, 'foe', 0.55, 80, 2, 0.06],
+  foe_coiner: ['foe_coiner', 1, 'foe', 0.5, 60, 2, 0.06],
+  tk_ball: ['tk_ball', 1, 'big', 0.8, 40, 2, 0.02],
+  tk_home: ['tk_home', 1, 'big', 0.8, 90, 2, 0.02],
+  tk_wind: ['tk_wind', 1, 'big', 0.8, 90, 2, 0.02],
+  tk_spring: ['tk_spring', 1, 'big', 0.8, 90, 2, 0.02],
+  tk_land: ['tk_land', 1, 'big', 0.8, 90, 2, 0.02],
+  tk_band: ['tk_band', 1, 'big', 0.8, 90, 2, 0.02],
+  tk_crash: ['tk_crash', 1, 'big', 0.8, 90, 2, 0.02],
+  tk_reel: ['tk_reel', 1, 'big', 0.8, 90, 2, 0.02],
+  tk_stop: ['tk_stop', 1, 'big', 0.8, 90, 2, 0.02],
+  tk_coin: ['tk_coin', 1, 'big', 0.6, 90, 2, 0.02],
+  tk_cup: ['tk_cup', 1, 'big', 0.6, 90, 2, 0.02],
+  tk_wheel: ['tk_wheel', 1, 'big', 0.8, 90, 2, 0.02],
+  tk_click: ['tk_click', 1, 'big', 0.6, 40, 2, 0.02],
+  tk_burst: ['tk_burst', 1, 'big', 0.8, 90, 2, 0.02],
+  tk_win: ['tk_win', 1, 'big', 0.8, 90, 2, 0.02],
+  tk_swap: ['tk_swap', 1, 'big', 0.8, 90, 2, 0.02],
+  tk_through: ['tk_through', 1, 'big', 0.8, 90, 2, 0.02],
+  tk_rope: ['tk_rope', 1, 'big', 0.8, 90, 2, 0.02],
+  in_chrome: ['in_chrome', 1, 'big', 0.95, 500, 1, 0],
+  warn_chrome: ['warn_chrome', 1, 'big', 0.75, 200, 1, 0.02],
+  shot_chrome: ['shot_chrome', 1, 'foe', 0.6, 70, 3, 0.04],
+  wake_chrome: ['wake_chrome', 1, 'big', 0.95, 500, 1, 0],
+  in_jackpot: ['in_jackpot', 1, 'big', 0.95, 500, 1, 0],
+  warn_jackpot: ['warn_jackpot', 1, 'big', 0.75, 200, 1, 0.02],
+  shot_jackpot: ['shot_jackpot', 1, 'foe', 0.6, 70, 3, 0.04],
+  wake_jackpot: ['wake_jackpot', 1, 'big', 0.95, 500, 1, 0],
 });
 export type Cue = keyof typeof CUES;
 
@@ -665,6 +699,7 @@ const STUFF: Record<string, Stuff> = {
   snow: 'ice', cookie: 'rock', bell: 'iron', sled: 'iron', bulb: 'ice', bigbox: 'rock', bigbell: 'iron', xtree: 'rock',
   bar: 'iron', wall: 'iron', crate: 'iron', press: 'iron', tetra: 'iron',
   racer: 'iron', lamp: 'arc', post: 'arc', vault: 'iron', lock: 'iron', laby: 'iron',
+  marble: 'ice', flipper: 'iron', popper: 'iron', spring: 'iron', coiner: 'iron', chrome: 'iron', jackpot: 'iron',
 };
 const BODY: Record<Stuff, Cue> = { cube: 'body_cube', iron: 'body_iron', rock: 'body_cube', ice: 'body_ice', gel: 'body_gel', arc: 'body_cube' };
 const DIE: Record<Stuff, Cue> = { cube: 'die_cube', iron: 'die_iron', rock: 'die_rock', ice: 'die_ice', gel: 'die_gel', arc: 'die_arc' };

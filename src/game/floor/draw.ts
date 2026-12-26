@@ -7,6 +7,7 @@ import { bakeCity, CITY } from './factory';
 import { bakeMelt, MOLTEN } from './forge';
 import { bakeDeep } from './ice';
 import { bakeWarren } from './maze';
+import { bakeWorks } from './palace';
 
 const KEEP = 320;
 
@@ -19,7 +20,7 @@ const asked = new Set<number>();
 const keyOf = (world: number, cx: number, cy: number) => ((cx + 32768) * 65536 + (cy + 32768)) * 16 + world;
 /** bare ground, shown for the moment before a square is ready */
 const bare = (c: number): Chunk => ({ px: new Uint32Array(S * S).fill(c >>> 0), vein: new Uint16Array(0), phase: new Float32Array(0), grain: [] });
-const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 7: bare(0x111128), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f) };
+const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 7: bare(0x111128), 8: bare(0x22102a), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f) };
 
 function keep(k: number, c: Chunk) {
   asked.delete(k);
@@ -443,9 +444,9 @@ function drawRise(g: Gfx, clock: number, mood: Mood = CALM) {
 
 // ---------------- World Arcade, stage 1: the factory's grid ----------------
 /** which ground a stage lies on; the numbers from 9 to 12 are the classic four at Christmas */
-export const floorOf = (stage: number) => ({ 11: 6, 12: 7 } as Record<number, number>)[stage] ?? stage;
+export const floorOf = (stage: number) => ({ 11: 6, 12: 7, 13: 8 } as Record<number, number>)[stage] ?? stage;
 const PIPES = [0x3ad8f4, 0xc06aff, 0x5a8cff, 0xff5a9a];
-let city: Uint32Array | null = null, warren: Uint32Array | null = null;
+let city: Uint32Array | null = null, warren: Uint32Array | null = null, works: Uint32Array | null = null;
 /** where the glass is this frame and how clear, so that what falls beneath it can be drawn after it */
 let clear = new Uint8Array(0);
 /** traffic: a soft line with bright spots that run along it */
@@ -534,6 +535,21 @@ function drawStray(g: Gfx, clock: number) {
     }
   }
 }
+// ---------------- World Arcade, stage 3: the pinball palace ----------------
+const CHANDELIERS = [0xffa040, 0xff5a70, 0xffc060, 0xc060ff];
+function drawPalace(g: Gfx, clock: number) {
+  overGlass(g, 8, (works ??= bakeWorks()), clock, [0.8, 0.62, 0.42]);
+  pools(g, clock, CHANDELIERS, 0.17);
+}
+/** gilt dust and slips of foil, turning as they sink */
+function drawFoil(g: Gfx, clock: number) {
+  const W = g.w + 40, H = g.h + 40;
+  for (let i = 0; i < 40; i++) {
+    const v = 5 + rnd(i, 1, 960) * 9, x = wrap(rnd(i, 2, 960) * W + Math.sin(clock * 0.8 + i * 1.7) * 9 + g.ox, W) - 20 - g.ox, y = wrap(rnd(i, 3, 960) * H + clock * v + g.oy, H) - 20 - g.oy, k = Math.abs(Math.sin(clock * (1.4 + rnd(i, 4, 960) * 2) + i));
+    g.blend(x, y, i % 4 ? 0xe0a850 : CHANDELIERS[i % 3 + 1], 0.16 + k * 0.4);
+    if (i % 5 === 0 && k > 0.5) g.blend(x + 1, y, 0xffe0a0, k * 0.4);
+  }
+}
 /** single lost pixels drifting up in steps, never bright */
 function drawBits(g: Gfx, clock: number) {
   const W = g.w + 40, H = g.h + 40;
@@ -547,6 +563,7 @@ export function drawGround(g: Gfx, world: number, clock: number, festive: boolea
   yule = world < 6 ? +festive : 0;
   if (world === 6) return drawFactory(g, clock);
   if (world === 7) return drawMaze(g, clock);
+  if (world === 8) return drawPalace(g, clock);
   if (world === 4) {
     drawThrone(g, clock, mood);
     if (yule) drawCandles(g, 4, clock);
@@ -565,6 +582,7 @@ export function drawGround(g: Gfx, world: number, clock: number, festive: boolea
 export function drawAir(g: Gfx, world: number, clock: number, mood?: Mood) {
   if (world === 6) return drawBits(g, clock);
   if (world === 7) return drawStray(g, clock);
+  if (world === 8) return drawFoil(g, clock);
   if (yule) {
     if (world === 1) drawFlurry(g, clock, 44, 0xd8dcff, 0x8c92d0);
     else if (world === 2) drawFlurry(g, clock, 40, 0xf0e8e4, 0xa09aa4, true);

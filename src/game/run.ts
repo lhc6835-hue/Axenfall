@@ -14,11 +14,13 @@ import { EVENT_ON, EVENT_WORLD, candyOf, isOpen } from './xmas';
 import { yuleShow } from './yule';
 import { arcadeShow, isArcade } from './arcade';
 import { isMazer, mazeShow } from './mazers';
+import { isPinball, pinShow } from './pinballers';
 import { drawCane } from './yuleArt';
 import { crowdCap, bossInfo, fallen, pickFoe, swarmOf, thin, worldById, type WorldDef } from './worlds';
 import { Finale } from './finale';
 import { BROKEN_T, OPENED } from './kings';
 import { drawZones, updateZones, type Zone } from './zones';
+import { ballComing } from './tricks';
 import type { Tutorial } from './tutorial';
 import type { CoopDriver } from './coop';
 import { SEAT_COLORS } from '../net/coop/protocol';
@@ -285,6 +287,11 @@ export class Run {
   /** where the sword should face when there is no mouse: the most urgent threat */
   threatAngle(x: number, y: number, fallback: number) {
     let best = -1, ang = fallback;
+    // a ball in play comes before everything else
+    for (const z of this.zones) {
+      const a = ballComing(z, x, y);
+      if (a !== null) return a;
+    }
     for (const s of this.shots) {
       if (s.friendly) continue;
       const dx = s.x - x, dy = s.y - y, d = Math.hypot(dx, dy);
@@ -1086,7 +1093,7 @@ export class Run {
     // the staging of the last world: while it holds the stage nobody moves and nobody is hurt
     this.finale?.update(dt);
     if (this.world.id === EVENT_WORLD) for (const e of this.enemies) if (!e.dead) yuleShow(this, e);
-    if (this.world.id > 10) for (const e of this.enemies) if (!e.dead) isArcade(e.type) ? arcadeShow(this, e) : isMazer(e.type) && mazeShow(this, e);
+    if (this.world.id > 10) for (const e of this.enemies) if (!e.dead) isArcade(e.type) ? arcadeShow(this, e) : isMazer(e.type) ? mazeShow(this, e) : isPinball(e.type) && pinShow(this, e);
     const still = this.finale?.holding() ?? false;
     if (this.finale?.scene()) p.inv = Math.max(p.inv, 0.3);
     if (still) this.input?.clearPresses();

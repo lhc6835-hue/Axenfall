@@ -716,6 +716,7 @@ def ui():
     christmas()
     arcade()
     maze()
+    pinball()
 
 
 def jingle(at=0, n=4, gap=.09, g=.5, seed=900):
@@ -855,3 +856,48 @@ def maze():
     r('slam_laby', lambda: [*boom(84, 1, 0, .7), *bleep([370, 247, 185], .04, .55, dec=.08), N(.35, .5, lp=3000, dec=.09, seed=2161)], .22, room=(.25, .7))
     r('shot_laby', lambda: [*bleep([988, 1480], .03, .55, dec=.05), T(2200, 900, .12, .4, dec=.05, wave='tri')], .12)
     r('wake_laby', lambda: [*boom(130, 1, 0, .9), *bleep([494, 740, 587, 880, 740, 1109, 988, 1480, 1976], .06, .5, at=.05, dec=.14), *[T(f, f, 1.3, .4, at=.15, a=.06, dec=.6, wave='saw', vib=.008, vibr=6) for f in (123.5, 233, 370)], B([1976, 2960, 3951], 1.2, .4, at=.58, dec=.4, seed=2162)], .25, room=(.45, 1.2), fo=.5)
+
+
+def bell(f, g=.6, at=0, d=.5, seed=0):
+    """a small struck bell, as in the head of an old machine"""
+    return B([f, f * 2.01, f * 2.98, f * 4.2], d, g, at=at, dec=d / 4, seed=2300 + seed)
+
+
+def pinball():
+    r('start_13', lambda: [*[bell(f, .5, i * .07, .5, i) for i, f in enumerate((1047, 1319, 1568, 2093, 1568, 2093, 2637))], *bleep([262, 330, 392, 523], .1, .4, dec=.1), T(1047, 1047, .8, .4, at=.5, dec=.32, wave='sq'), T(523, 523, .8, .4, at=.5, dec=.3, wave='tri'), *boom(98, .8, .5)], .19, room=(.3, .8), fo=.4)
+    # ---- foes
+    r('foe_marble', lambda: [N(.4, .7, sweep=(500, 1500), dec=.2, a=.03, seed=2301), T(150, 210, .4, .5, dec=.2, wave='tri', vib=.05, vibr=38), bell(2900, .25, 0, .1, 1)], .12)
+    r('foe_spring', lambda: [T(240, 900, .1, .7, dec=.06, wave='saw'), T(420, 260, .36, .6, at=.09, dec=.16, wave='tri', vib=.22, vibr=26), N(.05, .5, hp=2500, dec=.02, seed=2302)], .14)
+    r('foe_flip', lambda: [*boom(190, .9, 0, .16), N(.05, .9, lp=5200, dec=.015, seed=2303), B([420, 1130, 2240], .14, .5, dec=.035, seed=2304), air(.18, .5, 900, 3000, seed=7)], .16)
+    r('foe_pop', lambda: [*boom(150, 1, 0, .22), bell(1760, .7, .01, .4, 2), bell(2217, .4, .05, .3, 3)], .16)
+    r('foe_dice', lambda: [x for i, t in enumerate((0, .05, .085)) for x in (N(.03, .8 - i * .2, at=t, lp=3800, dec=.009, seed=2305 + i), T(620 - i * 90, 420, .04, .5 - i * .1, at=t, dec=.015, wave='tri'))], .13)
+    r('foe_coiner', lambda: [B([2350, 3680, 5120], .22, .7, dec=.06, seed=2308), T(1200, 900, .04, .4, dec=.015, wave='sq')], .1)
+    # ---- the games (tricks.ts)
+    r('tk_ball', lambda: [bell(1320, .7, 0, .35, 4), T(320, 180, .09, .7, dec=.04, wave='tri'), N(.03, .5, hp=2500, dec=.01, seed=2310)], .15)
+    r('tk_home', lambda: [*boom(120, 1, 0, .7), *[bell(f, .55, .05 + i * .06, .6, 5 + i) for i, f in enumerate((1047, 1319, 1568, 2093, 2637))], N(.25, .6, lp=6000, dec=.07, seed=2311)], .22, room=(.3, .7), fo=.3)
+    r('tk_wind', lambda: [x for i in range(9) for x in (N(.02, .6, at=i * .075, hp=1800, dec=.006, seed=2320 + i), T(170 + 26 * i, 200 + 30 * i, .05, .5, at=i * .075, dec=.02, wave='saw'))], .12)
+    r('tk_spring', lambda: [T(110, 760, .16, .8, dec=.09, wave='saw'), air(.34, .9, 500, 3600, seed=8), *boom(130, .8, 0, .25), T(520, 300, .3, .4, at=.1, dec=.12, wave='tri', vib=.2, vibr=30)], .19)
+    r('tk_land', lambda: [*boom(105, 1, 0, .3), N(.12, .7, lp=2600, dec=.04, seed=2331)], .17)
+    r('tk_band', lambda: [T(130, 88, .4, .9, dec=.14, wave='tri', vib=.16, vibr=44), T(260, 180, .2, .5, dec=.06, wave='saw', vib=.12, vibr=44), N(.06, .8, hp=1500, dec=.018, seed=2332), air(.2, .5, 2400, 700, seed=9)], .17)
+    r('tk_crash', lambda: [*boom(125, 1, 0, .5), B([880, 1370, 2210, 3490, 4870], .9, .8, dec=.2, seed=2333), N(.3, .8, lp=9000, dec=.07, seed=2334), bell(2637, .4, .08, .5, 11)], .21, room=(.3, .7), fo=.3)
+    r('tk_reel', lambda: [x for i in range(16) for x in (N(.018, .5, at=i * .05, hp=2200, dec=.005, seed=2340 + i), T(520 + (i % 4) * 90, 460, .03, .35, at=i * .05, dec=.012, wave='sq'))], .11)
+    r('tk_stop', lambda: [*boom(210, .8, 0, .14), N(.04, .8, lp=5000, dec=.012, seed=2360), bell(1175, .6, .02, .4, 12)], .15)
+    r('tk_coin', lambda: [B([1976, 3136, 4699], .5, .7, dec=.13, seed=2361), T(1976, 1976, .06, .4, dec=.03, wave='sq'), T(2637, 2637, .3, .4, at=.06, dec=.09, wave='sq')], .12)
+    r('tk_cup', lambda: [air(.2, .8, 600, 2000, seed=10), T(300, 210, .06, .6, at=.14, dec=.02, wave='tri'), N(.03, .5, at=.14, lp=3000, dec=.01, seed=2362)], .12)
+    r('tk_wheel', lambda: [air(.8, .7, 1800, 500, seed=11), T(300, 200, .7, .4, dec=.3, wave='tri', vib=.03, vibr=24), bell(1568, .4, 0, .4, 13)], .13)
+    r('tk_click', lambda: [N(.02, .8, hp=2400, dec=.005, seed=2363), T(1500, 1100, .025, .5, dec=.008, wave='tri')], .09)
+    r('tk_burst', lambda: [*boom(88, 1, 0, .8), T(660, 110, .5, .6, dec=.18, wave='saw'), T(622, 104, .5, .5, dec=.18, wave='sq'), N(.5, .7, lp=4200, dec=.13, seed=2364)], .22, room=(.3, .8), fo=.3)
+    r('tk_win', lambda: [*[bell(f, .55, i * .055, .5, 14 + i) for i, f in enumerate((1568, 1976, 2349, 3136))], *bleep([784, 988, 1175, 1568], .055, .45, dec=.1)], .16, room=(.3, .6), fo=.3)
+    r('tk_swap', lambda: [T(440, 880, .12, .6, dec=.06, wave='tri'), T(660, 1320, .16, .5, at=.04, dec=.07, wave='sin'), N(.05, .4, hp=4000, dec=.015, seed=2370)], .14)
+    r('tk_through', lambda: [air(.26, .8, 1400, 5200, seed=12), T(1319, 1760, .2, .4, dec=.08, wave='tri')], .13)
+    r('tk_rope', lambda: [air(.22, 1, 700, 3400, seed=13), *boom(140, .6, .1, .12), N(.03, .7, at=.1, lp=4200, dec=.01, seed=2371)], .15)
+    # ---- Chrome
+    r('in_chrome', lambda: [*[x for i, t in enumerate((0, .32, .56, .74, .88)) for x in (bell(988 * 2 ** (i * 3 / 12), .6, t, .6, 20 + i), T(240, 150, .08, .6, at=t, dec=.03, wave='tri'))], *boom(92, 1, 1.02, .9), N(.6, .5, at=1.02, lp=5200, dec=.16, seed=2380)], .22, room=(.4, 1), fo=.5)
+    r('warn_chrome', lambda: [bell(1319, .6, 0, .25, 25), bell(1760, .6, .08, .3, 26), T(330, 440, .16, .4, dec=.07, wave='tri')], .13)
+    r('shot_chrome', lambda: [bell(1760, .6, 0, .2, 27), T(880, 1175, .06, .5, dec=.03, wave='sq')], .12)
+    r('wake_chrome', lambda: [*boom(120, 1, 0, .9), *[bell(f, .5, .05 + (i % 9) * .09, .7, 30 + i) for i, f in enumerate((988, 1319, 1760, 1976, 2637, 1319, 1976, 2637, 3520))], N(.7, .5, lp=7000, dec=.2, seed=2381)], .23, room=(.4, 1.1), fo=.5)
+    # ---- Jackpot
+    r('in_jackpot', lambda: [*[x for i in range(12) for x in (N(.02, .5, at=i * .055, hp=2200, dec=.006, seed=2390 + i),)], *[x for i, t in enumerate((.7, .92, 1.14)) for x in (*boom(170 - 20 * i, .8, t, .3), bell(784 * 2 ** (i * 4 / 12), .6, t, .7, 40 + i))], *bleep([784, 988, 1175, 1568, 1976, 2349], .06, .4, at=1.2, dec=.12)], .22, room=(.4, 1), fo=.5)
+    r('warn_jackpot', lambda: [*bleep([988, 1319, 988, 1319], .045, .5, dec=.04), bell(1976, .4, .1, .3, 45)], .12)
+    r('shot_jackpot', lambda: [B([2349, 3520, 5274], .22, .6, dec=.06, seed=2402), *bleep([1175, 1568], .03, .45, dec=.04)], .12)
+    r('wake_jackpot', lambda: [*boom(110, 1, 0, .9), *[B([2100 + (i * 377) % 1500, 3300 + (i * 691) % 1900], .3, .5, at=.1 + i * .055, dec=.08, seed=2410 + i) for i in range(15)], *bleep([784, 988, 1175, 1568, 1175, 1568, 1976, 2349], .07, .45, at=.05, dec=.14)], .22, room=(.4, 1.1), fo=.5)

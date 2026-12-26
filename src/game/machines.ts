@@ -7,6 +7,7 @@ import { sfx } from '../engine/audio';
 import { PK } from './fx';
 import type { Run } from './run';
 import { SIGNAL, drawRiddle, staysFor, stepRiddle } from './riddles';
+import { RALLY, drawTrick, stepTrick, tricksFor } from './tricks';
 import type { Zone } from './zones';
 
 export const BELT = 3, GATE = 4, PULL = 5, BOMB = 6, LAMP = 7, GHOST = 8, BOARD = 9, STAIR = 10, HOOK = 11;
@@ -26,7 +27,7 @@ const SHAPE: [number, number][][] = [
 ];
 
 /** seconds it stays after its warning is over */
-export const lasts = (z: Zone) => (z.k >= SIGNAL ? staysFor(z) : z.k === BOMB ? 0.42 : z.k === LAMP ? 0 : z.k === BOARD ? 0.4 : z.d + (z.k === STAIR ? 0.35 : 0.25));
+export const lasts = (z: Zone) => (z.k >= RALLY ? tricksFor(z) : z.k >= SIGNAL ? staysFor(z) : z.k === BOMB ? 0.42 : z.k === LAMP ? 0 : z.k === BOARD ? 0.4 : z.d + (z.k === STAIR ? 0.35 : 0.25));
 
 const into = (z: Zone, x: number, y: number, a = z.a): [number, number] => {
   const c = Math.cos(a), s = Math.sin(a), dx = x - z.x, dy = y - z.y;
@@ -55,6 +56,7 @@ export const boardKey = (cells: [number, number][]) => cells.reduce((s, [x, y], 
 const safeCells = (z: Zone) => [0, 1, 2].map((i) => Math.floor(z.n / 25 ** i) % 25).map((q): [number, number] => [(q % 5) - 2, Math.floor(q / 5) - 2]);
 
 export function stepMachine(run: Run, z: Zone, dt: number) {
+  if (z.k >= RALLY) return stepTrick(run, z, dt);
   if (z.k >= SIGNAL) return stepRiddle(run, z, dt);
   const p = run.player, fx = run.fx, t = z.t - z.w, was = t - dt, can = !p.dead && !run.over, on = was < 0 && t >= 0;
   if (z.k === BELT) {
@@ -174,6 +176,7 @@ function block(g: Gfx, x: number, y: number, a: number, s: number, c: number, fa
 }
 
 export function drawMachine(g: Gfx, z: Zone, clock: number, over: boolean, px: number, py: number) {
+  if (z.k >= RALLY) return drawTrick(g, z, clock, over, px, py);
   if (z.k >= SIGNAL) return drawRiddle(g, z, clock, over, px, py);
   const k = clamp(z.t / z.w, 0, 1), t = z.t - z.w, blink = Math.sin(clock * 34) > 0, edge = k > 0.65 && blink ? 0xffffff : RED;
   if (z.k === BELT) {

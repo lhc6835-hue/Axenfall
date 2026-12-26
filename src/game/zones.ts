@@ -6,7 +6,7 @@ import { sfx } from '../engine/audio';
 import type { Run } from './run';
 import { drawMachine, lasts, stepMachine } from './machines';
 
-/** kinds 3 and up are the arcade's: machines.ts, and from 12 on riddles.ts */
+/** kinds 3 and up are the arcade's: machines.ts, from 12 on riddles.ts, from 23 on tricks.ts */
 export const DROP = 0, LINE = 1, SWEEP = 2;
 
 export interface Zone {

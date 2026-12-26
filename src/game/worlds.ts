@@ -197,6 +197,31 @@ WORLDS.push({
   swarm: [['pip', 'elbow'], ['pip', 'racer']],
 });
 
+/** World Arcade, stage 3 */
+WORLDS.push({
+  id: 13,
+  name: '핀볼 궁전',
+  sub: '종과 전구가 쉬지 않는 황금빛 놀이판',
+  hp: 2.7,
+  gold: 3,
+  bosses: [
+    { at: 240, type: 'chrome', name: '크롬', color: '#ffc0cc', bar: '#ff5a74', hp: 20500, music: 'boss_chrome', dmg: 66 },
+    { at: 480, type: 'jackpot', name: '잭팟', color: '#ffe490', bar: '#ffc840', hp: 39000, music: 'boss_jackpot', dmg: 80 },
+  ],
+  battle: 'battle_palace',
+  swarms: [165, 385],
+  pools: [[
+    ['marble', 0, 10, 0],
+    ['spring', 20, 2, 0.5],
+    ['flipper', 45, 2.4, 0.5],
+    ['coiner', 80, 0.7, 0.2],
+    ['popper', 115, 1.4, 0.45],
+    ['dicer', 150, 2, 0.5],
+  ]],
+  elites: (t) => (t > 200 ? ['popper', 'dicer', 'coiner', 'spring', 'flipper'] : t > 90 ? ['spring', 'flipper', 'popper'] : ['marble', 'spring']),
+  swarm: [['marble', 'spring'], ['marble', 'flipper']],
+});
+
 /** open only during the Christmas event, and no step on the way to the last world */
 export const YULE: WorldDef = {
   id: EVENT_WORLD,
