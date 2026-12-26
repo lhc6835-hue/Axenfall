@@ -14,6 +14,8 @@ import { EVENT_ON, EVENT_WORLD, claimPrize, isOpen, mayEnter, pickTier, playCode
 import { bossInfo, LAST_WORLD, worldById } from './game/worlds';
 import { hasBeaten, isBuilt, nextStage, REALMS, realmOpen, stageLabel, stageOpen } from './game/realms';
 import { Tutorial } from './game/tutorial';
+import { startDrill, type DrillPlan } from './game/drill';
+import { drillMenu, drillResult, mayDrill } from './ui/drill';
 import { autoPick } from './game/auto';
 import { CoopDriver } from './game/coop';
 import { Local, Online, mpHttp, newRoomCode, quickMatch, readResume, type CoopLink } from './net/coop/link';
@@ -123,6 +125,11 @@ const ui = new UI({
   skipTutorial() {
     finishTutorial(false);
   },
+  startDrill(p) {
+    if (!mayDrill() || wiping() || (mode === 'play' && !run.drill)) return;
+    slash(() => beginRun(false, null, p));
+  },
+  drilling: () => !!run.drill,
   coopQuick() {
     coopReset();
     const view = (names: string[], me: number, left: number) =>
@@ -228,6 +235,7 @@ const ui = new UI({
   },
   quitRun() {
     paused = false;
+    if (run.drill) return leaveDrill(true);
     // leaving a co-op match gives up the seat
     if (run.coop) link?.leave();
     run.endRun(false);
@@ -386,7 +394,7 @@ function showOffer() {
   );
 }
 
-function beginRun(tutorial = false, coop: CoopLink | null = null) {
+function beginRun(tutorial = false, coop: CoopLink | null = null, drill: DrillPlan | null = null) {
   previewOv = null;
   mode = 'play';
   paused = false;
@@ -395,7 +403,7 @@ function beginRun(tutorial = false, coop: CoopLink | null = null) {
   ui.clear();
   input.clearPresses();
   // the tutorial always takes place in the first world; co-op in the room's world
-  const load = tutorial ? { ...loadout(), world: 1, tree: undefined } : coop ? { ...loadout(), world: coop.world } : loadout();
+  const load = tutorial ? { ...loadout(), world: 1, tree: undefined } : coop ? { ...loadout(), world: coop.world } : drill ? { ...loadout(), world: drill.world } : loadout();
   run = new Run(g, load, input, {
     levelUp(choices) {
       const lesson = !!run.tutorial;
@@ -405,7 +413,7 @@ function beginRun(tutorial = false, coop: CoopLink | null = null) {
       // (a co-op world levels up behind the pause menu too: the choice waits until it is closed)
       if (!paused) showOffer();
     },
-    over: tutorial ? () => finishTutorial(false) : finishRun,
+    over: tutorial ? () => finishTutorial(false) : drill ? finishDrill : finishRun,
     banner(text, sub = '', color = '#ffffff') {
       banner = { text, sub, color, t: 2.4 };
     },
@@ -427,10 +435,33 @@ function beginRun(tutorial = false, coop: CoopLink | null = null) {
     return;
   }
   const wd = run.world;
+  if (drill) {
+    startDrill(run, drill);
+    const B = wd.bosses[drill.boss];
+    banner = { text: '보스 연습', sub: B.name, color: B.color, t: 1.8 };
+    sfx.music(tuneNow(wd.battle));
+    return;
+  }
   banner = { text: wd.id === EVENT_WORLD ? wd.name : `${stageLabel(wd.id)} · ${wd.name}`, sub: wd.id === EVENT_WORLD ? '선물, 종, 거목 · 세 보스를 모두 쓰러뜨리세요' : wd.toTheEnd ? '세 왕이 다시 일어섭니다 · 모두 쓰러뜨리세요' : '8분에 나오는 최종 보스를 쓰러뜨리세요', color: wd.id === EVENT_WORLD ? '#ffb0a4' : wd.id === 4 ? '#ffd98a' : wd.id === 3 ? '#bff4ff' : wd.id === 2 ? '#ffb070' : wd.id > 10 ? '#7ff0ff' : '#ffe46a', t: 2.4 };
   touchLayer.classList.toggle('on', isTouch);
   sfx.music(tuneNow(wd.battle));
   sfx.runStart(wd.id);
+}
+
+/** back from boss practice, to its list or the bare lobby. Nothing is written down */
+function leaveDrill(list: boolean) {
+  slash(() => {
+    toLobby();
+    if (list) drillMenu(ui);
+  });
+}
+function finishDrill(r: RunResult) {
+  const d = run.drill!, b = run.boss;
+  touchLayer.classList.remove('on');
+  sfx.music(null);
+  if (r.won) sfx.victory();
+  else sfx.defeat();
+  drillResult(ui, r, d, run.world.bosses[d.boss].name, b ? b.hp / b.max : d.half ? 0.5 : 1, () => slash(() => beginRun(false, null, d)), () => leaveDrill(true), () => leaveDrill(false));
 }
 
 let tutEnding = false;

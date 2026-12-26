@@ -4,6 +4,7 @@ import { Gfx } from '../engine/gfx';
 import { TAU, angDiff, clamp, hash2, mix, rand, randi } from '../engine/math';
 import { drawAir, drawGround, floorOf } from './floor/draw';
 import { sfx } from '../engine/audio';
+import type { Drill } from './drill';
 import type { Input } from '../engine/input';
 import { FX, PK } from './fx';
 import { Fuel, fuelOf } from './fire';
@@ -143,6 +144,8 @@ export class Run {
   coop: CoopDriver | null = null;
   /** a scripted lesson in place of the normal run */
   tutorial: Tutorial | null = null;
+  /** boss practice (drill.ts) */
+  drill: Drill | null = null;
   /** the gun holds fire (tutorial: blade-only steps) */
   noGun = false;
   /** shockwaves passed through with a dash */
@@ -493,6 +496,12 @@ export class Run {
       if (!B) return;
       this.bossDone[i] = true;
       this.bossRest = W.rest ?? 0;
+      if (this.drill && B.type !== 'origin') {
+        this.hooks?.banner(`${B.name} 격파`, '보스 연습', B.color);
+        this.endRun(true);
+        this.overT = 2.2;
+        return;
+      }
       if (i < W.bosses.length - 1) this.hooks?.banner(`${B.name} 격파`, this.finale ? `봉인 ${fallen(this.bossDone)} / ${W.bosses.length - 1}` : '보상 골드 획득', B.color);
       else {
         this.won = true;
@@ -816,6 +825,10 @@ export class Run {
     if (dmg <= 0) return;
     // nobody dies in the tutorial
     if (this.tutorial) dmg = Math.min(dmg, Math.max(0, p.hp - 1));
+    if (this.drill) {
+      this.drill.lost += dmg;
+      if (this.drill.safe) dmg = 0;
+    }
     p.hp -= dmg;
     p.inv = 0.75;
     p.hurtFlash = 0.3;
@@ -825,7 +838,7 @@ export class Run {
     this.shake(6, true);
     this.g.hurt = 0.8;
     sfx.hurt();
-    this.fx.pop(p.x, p.y - 12, '-' + Math.round(dmg), '#ff5a6a', 1.3);
+    this.fx.pop(p.x, p.y - 12, dmg ? '-' + Math.round(dmg) : '무적', dmg ? '#ff5a6a' : '#8ff3ff', 1.3);
     this.fx.sparks(p.x, p.y, fromAng + Math.PI, 1, 8, 150, 0xff5a6a, 0xffffff, 0.25);
     if (p.hp <= 0 && this.mods.grit > 0) {
       this.mods.grit--;
@@ -860,6 +873,7 @@ export class Run {
 
   // ---------------- progression ----------------
   gainXp(v: number) {
+    if (this.drill) return;
     this.xp += v;
     while (this.xp >= this.xpNeed) {
       this.xp -= this.xpNeed;
@@ -927,13 +941,17 @@ export class Run {
       this.boss = B.type === 'origin' ? this.spawn(B.type, false, this.player.x, this.player.y - 58) : this.spawn(B.type);
       this.boss.hp = this.boss.max = B.hp * (1 + this.level * 0.03);
       if (B.dmg) this.boss.dmg = B.dmg;
+      if (this.drill) {
+        this.drill.since = t;
+        if (this.drill.half) this.boss.hp *= 0.5;
+      }
       if (B.type === 'origin') this.finale?.open(this.boss);
       else {
         this.hooks?.banner(last ? '최종 보스' : '보스 출현', B.name, B.color);
         sfx.bossAppear(B.type);
       }
     }
-    if (this.boss?.scene()) return;
+    if (this.boss?.scene() || this.drill?.alone) return;
     if (this.boss?.type === 'origin') this.swarms = [];
     if (this.swarms.length && t >= this.swarms[0]) {
       this.swarms.shift();
