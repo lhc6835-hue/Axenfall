@@ -25,6 +25,7 @@ import { BROKEN_T, OPENED } from './kings';
 import { drawZones, updateZones, type Zone } from './zones';
 import { ballComing } from './tricks';
 import { countFacing } from './counts';
+import { carolFacing } from './carols';
 import type { Tutorial } from './tutorial';
 import type { CoopDriver } from './coop';
 import { SEAT_COLORS } from '../net/coop/protocol';
@@ -296,7 +297,7 @@ export class Run {
     let best = -1, ang = fallback;
     // a ball in play comes before everything else
     for (const z of this.zones) {
-      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y);
+      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y);
       if (a !== null) return a;
     }
     for (const s of this.shots) {

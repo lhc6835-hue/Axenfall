@@ -1,15 +1,15 @@
 // The foes and the three bosses of the Christmas world: what they do, their warnings on the floor, and what each
 // screen shows and plays for them, read off their own clocks so that co-op looks the same. yuleArt.ts is how they look.
 import type { Gfx } from '../engine/gfx';
-import { TAU, angDiff, clamp, ease, rand } from '../engine/math';
+import { TAU, angDiff, clamp, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
 import type { Cue } from '../engine/sounds';
-import { sector } from './boss';
+import { ALARM, BLINK, CANDLE, DRIFT, FOLD, FUSE, HOT, HOUR, MEET, ODD, PENDULUM, PUSH, TAPE, TOLLS, TOLL_AT, UNTIE, blinkTime } from './carols';
 import type { Enemy, EType } from './enemies';
 import { PK } from './fx';
 import { AWAKE, AWAKE_T, poiseOf } from './kings';
 import type { Run } from './run';
-import { DROP, LINE, SWEEP } from './zones';
+import type { Zone } from './zones';
 
 type Foe = 'snow' | 'cookie' | 'cane' | 'box' | 'bell' | 'bulb' | 'sled';
 type Boss = 'bigbox' | 'bigbell' | 'xtree';
@@ -145,242 +145,229 @@ function aimHop(e: Enemy, run: Run, d: number, toP: number) {
   e.ty = Math.round(e.y + Math.sin(toP) * reach + run.player.vy * lead);
 }
 
-// ---------------- the bosses ----------------
-const WIND: Record<Boss, number[]> = { bigbox: [0.5, 0.55, 0.6, 0.65, 0.6], bigbell: [0.75, 0.45, 0.6, 0.7, 0.7], xtree: [0.55, 0.65, 0.7, 0.6, 0.45, 0.6] };
-// the box: its hops
-const HOPS = [3, 5], HOP_T = [0.86, 0.68], HOP_AIR = 0.46, HOP_R = 42;
-// the bell and the tree: swings, in seconds from the start of the chain
-const SWINGS: Record<string, number[][]> = {
-  bigbell: [[0.32, 0.78, 1.5], [0.3, 0.7, 1.1, 1.72, 2.06]],
-  xtree: [[0.3, 0.7, 1.36, 1.7], [0.28, 0.62, 0.96, 1.58, 1.88, 2.44]],
-};
-const SWING_R: Record<string, number> = { bigbell: 54, xtree: 60 }, SWING_W = 1.35, WARN = 0.27;
-const TOLLS = [3, 5], TOLL_GAP = 0.58;
-const swinging = (e: Enemy) => e.state === 'strike' && ((e.type === 'bigbell' && e.pattern === 1) || (e.type === 'xtree' && e.pattern === 4));
-const swingsOf = (e: Enemy) => SWINGS[e.type][e.phase ? 1 : 0];
+// ---------------- the bosses: every one of their attacks is a game from carols.ts ----------------
+/** (come back in a last stage, it starts out awake) */
+const ph = (e: Enemy) => (e.phase || e.risen ? 1 : 0);
+const WINDUP = 0.6;
 /** how far the next blow is wound up, 0..1 */
 export function yuleWind(e: Enemy) {
-  if (e.state === 'windup') return clamp(e.t / (e.boss ? WIND[e.type as Boss][e.pattern] ?? 0.6 : foeWind(e)), 0, 1);
-  if (swinging(e)) {
-    const rem = (swingsOf(e)[e.sub] ?? Infinity) - e.t;
-    return rem < WARN ? 1 - rem / WARN : 0;
-  }
-  return 0;
+  return e.state === 'windup' ? clamp(e.t / (e.boss ? WINDUP : foeWind(e)), 0, 1) : 0;
 }
 
 export function yuleUpdate(e: Enemy, run: Run, dt: number, d: number, toP: number) {
   if (!e.boss) return foeUpdate(e, run, dt, d, toP);
-  const t = e.type as Boss, ph = e.phase ? 1 : 0, p = run.player;
-  if (e.poise <= 0) e.poise = poiseOf(ph);
+  const t = e.type as Boss, q = ph(e);
+  if (e.poise <= 0) e.poise = poiseOf(q);
   switch (e.state) {
     case 'chase': {
       e.cd -= dt;
       e.face = toP;
-      const near = t === 'xtree' ? 62 : 40, far = near + 24, mv = d > far ? 1 : d < near ? -0.5 : 0, strafe = Math.sin(e.bob * 0.16) * 0.6, sp = e.spec.spd * (ph ? 1.35 : 1);
+      const near = t === 'xtree' ? 64 : 52, mv = d > near + 28 ? 1 : d < near ? -0.6 : 0, strafe = Math.sin(e.bob * 0.16) * 0.6, sp = e.spec.spd * (q ? 1.35 : 1);
       e.x += (Math.cos(toP) * mv - Math.sin(toP) * strafe) * sp * dt;
       e.y += (Math.sin(toP) * mv + Math.cos(toP) * strafe) * sp * dt;
       if (e.cd > 0) break;
-      const k = e.pickPattern(t === 'bigbox' ? (ph ? [0, 0, 1, 2, 3, 4] : [0, 0, 1, 2, 3]) : t === 'bigbell' ? [0, 1, 1, 2, 3, 4] : ph ? [0, 1, 2, 3, 4, 4, 5] : [0, 1, 2, 3, 4, 4]);
-      e.startWindup(k, toP, run);
-      e.marks = [];
-      if (t === 'bigbell' && k === 4) for (let i = 0, a = rand(0, TAU); i < (ph ? 5 : 3); i++, a += TAU / (ph ? 5 : 3)) e.marks.push(p.x + Math.cos(a) * 74, p.y + Math.sin(a) * 62);
+      e.startWindup(e.pickPattern([0, 1, 2, 3, 4]), toP, run);
       break;
     }
-    case 'windup': {
+    case 'windup':
       e.face = toP;
       e.atk += angDiff(e.atk, toP) * Math.min(1, dt * 8);
-      const melee = (t === 'bigbell' && e.pattern === 1) || (t === 'xtree' && e.pattern === 4);
-      if (melee && d > 38) {
-        e.x += Math.cos(toP) * 300 * dt;
-        e.y += Math.sin(toP) * 300 * dt;
-      }
-      if (e.t < WIND[t][e.pattern]) break;
+      if (e.t < WINDUP) break;
       e.state = 'strike';
       e.t = e.sub = 0;
       e.struck = true;
       break;
-    }
     case 'strike':
-      if (t === 'bigbox') boxStrike(e, run, d, ph);
-      else if (t === 'bigbell') bellStrike(e, run, dt, d, toP, ph);
-      else treeStrike(e, run, dt, d, toP, ph);
+      e.face = toP;
+      if (t === 'bigbox') boxStrike(e, run, dt, d, toP, q);
+      else if (t === 'bigbell') bellStrike(e, run, dt, d, toP, q);
+      else treeStrike(e, run, dt, d, toP, q);
       break;
     case 'recover':
-      e.z = Math.max(0, e.z - dt * 260);
+      // spent: it drifts up to its prey and stays open to the blade
+      if (d > 46) { const v = Math.min(170, (d - 40) * 5) * dt; e.x += Math.cos(toP) * v; e.y += Math.sin(toP) * v; }
       if (e.t < e.sub) break;
       e.state = 'chase';
       e.t = 0;
-      e.cd = ph ? rand(0.25, 0.55) : rand(0.5, 0.9);
+      e.cd = q ? rand(0.3, 0.55) : rand(0.6, 0.9);
       break;
     default:
       break;
   }
 }
 
-function boxStrike(e: Enemy, run: Run, d: number, ph: number) {
-  const p = run.player;
-  if (e.pattern === 0) {
-    // from mark to mark: the lid rattles, it leaps, it lands on whoever is slow
-    const step = HOP_T[ph], n = HOPS[ph], i = Math.min(n, Math.floor(e.t / step)), q = e.t - i * step, wait = step - HOP_AIR;
-    if (i >= n) return e.z = 0, e.toRecover(0.9);
-    if (e.struck && (e.sub === 0 ? i === 0 : i >= e.sub)) {
-      e.struck = false;
-      e.sub = i + 0.5;
-      e.homeX = e.x;
-      e.homeY = e.y;
-      const a = Math.atan2(p.y - e.y, p.x - e.x), L = Math.min(150, d + 4);
-      e.tx = Math.round(e.x + Math.cos(a) * L + p.vx * 0.32);
-      e.ty = Math.round(e.y + Math.sin(a) * L + p.vy * 0.32);
-    }
-    if (e.struck || q < wait) return;
-    const f = clamp((q - wait) / (HOP_AIR - 0.03), 0, 1);
-    e.x = e.homeX + (e.tx - e.homeX) * ease.inOutSine(f);
-    e.y = e.homeY + (e.ty - e.homeY) * ease.inOutSine(f);
-    e.z = Math.sin(f * Math.PI) * 62;
-    if (f < 1) return;
-    e.z = 0;
-    e.struck = true;
-    e.sub = i + 1;
-    run.wave(e.x, e.y, e.r + 6, 118, ph ? 150 : 104, e.dmg * 0.6, 0xffd070);
-    if (Math.hypot(p.x - e.x, p.y - e.y) < HOP_R) run.meleeStrike(e, e.dmg, e.x, e.y);
-  } else if (e.pattern === 1) {
-    // the lid opens and out they come
-    const n = ph ? 11 : 7;
-    while (e.sub < n && e.t >= e.sub * 0.12) {
-      const a = rand(0, TAU), R = e.sub ? rand(24, 78) : 0;
-      run.lobShot(e.x, e.y - e.r, p.x + p.vx * 0.4 + Math.cos(a) * R, p.y + p.vy * 0.4 + Math.sin(a) * R, e.dmg * 0.5, 0.95 + (e.sub % 3) * 0.12, LIGHTS[e.sub % 5], 6);
-      e.sub++;
-    }
-    if (e.sub >= n && e.t > n * 0.12 + 0.4) e.toRecover(0.6);
-  } else if (e.pattern === 2) {
-    // ribbons, tied crosswise over the spot where its prey stands
-    const n = ph ? 4 : 2, gap = 0.62;
-    if (e.sub < n && e.t >= e.sub * gap) {
-      const a = e.atk + e.sub * (TAU / 8) * (e.sub & 1 ? 1 : 0.5);
-      for (const o of [0, TAU / 4]) run.zone({ k: LINE, x: p.x + p.vx * 0.2, y: p.y + p.vy * 0.2, a: a + o, n: 0, v: 9, w: 0.86, d: 0, dmg: e.dmg * 0.75, c: e.sub & 1 ? 0xffd36a : 0xff5a5a });
-      e.sub++;
-    }
-    if (e.sub >= n && e.t > n * gap + 0.5) e.toRecover(0.6);
-  } else if (e.pattern === 3) {
-    const n = ph ? 5 : 3, m = ph ? 16 : 13;
-    if (e.sub < n && e.t >= e.sub * 0.36) {
-      // a gap in every ring, never in the same place
-      const hole = Math.floor(rand(0, m));
-      for (let i = 0; i < m; i++) if (i !== hole && i !== (hole + 1) % m) shot(run, e.x, e.y, (i / m) * TAU + e.sub * 0.21, 92 + (e.sub & 1) * 24, e.dmg * 0.45, 3, LIGHTS[(i + e.sub) % 5]);
-      e.sub++;
-    }
-    if (e.sub >= n && e.t > n * 0.36 + 0.3) e.toRecover(0.7);
-  } else pieces(e, run, 9, 0.2, LIGHTS);
+/** alone, it need not wait for a game that has ended early (a room cannot tell: every screen plays its own) */
+const ended = (e: Enemy, run: Run, k: number) => e.t > 0.5 && !run.coop && Array.isArray(run.zones) && !run.zones.some((z) => z.k === k);
+/** it slides over to a place and stays there */
+function stand(e: Enemy, x: number, y: number, dt: number, v = 230) {
+  const dx = x - e.x, dy = y - e.y, l = Math.hypot(dx, dy), s = Math.min(l, Math.min(v, l * 9) * dt);
+  if (l < 0.5) return;
+  e.x += (dx / l) * s;
+  e.y += (dy / l) * s;
 }
-
-/** pieces fall on marked ground, the first right where the cube is going */
-function pieces(e: Enemy, run: Run, n: number, gap: number, cs: number[]) {
-  const p = run.player;
-  while (e.sub < n && e.t >= e.sub * gap) {
-    const a = rand(0, TAU), R = e.sub % 3 ? rand(30, 92) : 0;
-    run.zone({ k: DROP, x: p.x + p.vx * 0.5 + Math.cos(a) * R, y: p.y + p.vy * 0.5 + Math.sin(a) * R * 0.8, a: Math.floor(rand(0, 28)), n: 0, v: 0, w: 0.86, d: 0, dmg: e.dmg * 0.7, c: cs[e.sub % cs.length] });
-    e.sub++;
-  }
-  if (e.sub >= n && e.t > n * gap + 0.6) e.toRecover(0.5);
+/** to one side of where a game is played, still in sight */
+function beside(e: Enemy, R: number, dt: number) {
+  stand(e, e.tx + (e.x < e.tx ? -R : R), e.ty - 8, dt);
 }
-
-/** a chain of swings, each shown just before it lands */
-function swings(e: Enemy, run: Run, dt: number, d: number, toP: number) {
-  const at = swingsOf(e), R = SWING_R[e.type];
-  if (e.sub >= at.length) {
-    if (e.t > at[at.length - 1] + 0.35) e.toRecover(0.8);
-    return;
-  }
-  const rem = at[e.sub] - e.t;
-  if (rem > 0.12) e.atk += angDiff(e.atk, toP) * Math.min(1, dt * 9);
-  if (rem > 0.06 && d > 40) {
-    const v = Math.min(260, (d - 36) * 7);
-    e.x += Math.cos(toP) * v * dt;
-    e.y += Math.sin(toP) * v * dt;
-  }
-  if (rem > 0) return;
+/** keep this far from the cube */
+function hold(e: Enemy, d: number, toP: number, R: number, dt: number) {
+  if (Math.abs(d - R) < 8) return;
+  const s = Math.sign(d - R) * 90 * dt;
+  e.x += Math.cos(toP) * s;
+  e.y += Math.sin(toP) * s;
+}
+type Lay = (z: Partial<Zone> & Pick<Zone, 'k' | 'w' | 'd' | 'dmg'>) => void;
+/** a game is set where its prey stands, unless it says otherwise */
+const setter = (e: Enemy, run: Run, c: number): Lay => (z) => {
+  const o = { x: Math.round(run.player.x), y: Math.round(run.player.y), a: 0, n: 0, v: 0, c, ...z };
   e.sub++;
-  if (d < R + 4 && Math.abs(angDiff(e.atk, toP)) < SWING_W + 0.1) run.meleeStrike(e, e.dmg * (e.sub === at.length ? 1.15 : 0.85), run.player.x, run.player.y);
-}
+  e.tx = o.x;
+  e.ty = o.y;
+  run.zone(o);
+};
 
-function bellStrike(e: Enemy, run: Run, dt: number, d: number, toP: number, ph: number) {
-  if (e.pattern === 0) {
-    const n = TOLLS[ph];
-    if (e.sub < n && e.t >= e.sub * TOLL_GAP) {
-      e.sub++;
-      run.wave(e.x, e.y, e.r + 4, 128 + ph * 14, 250, e.dmg * 0.65, 0xffd878);
-      if (d < e.r + 14) run.meleeStrike(e, e.dmg * 0.8, e.x + Math.cos(toP) * e.r, e.y + Math.sin(toP) * e.r);
+function boxStrike(e: Enemy, run: Run, dt: number, d: number, toP: number, q: number) {
+  const set = setter(e, run, 0xff4a5a);
+  switch (e.pattern) {
+    case 0: {
+      // a ribbon round the cube: to be walked off the way it was wound
+      const T = [3.9, 5.2][q];
+      if (!e.sub) set({ k: UNTIE, a: Math.random() < 0.5 ? 1 : -1, n: q, v: [9, 11.5][q], w: 0.6, d: T, dmg: e.dmg * 0.85 });
+      hold(e, d, toP, 74, dt);
+      if (e.t > T + 0.9 || ended(e, run, UNTIE)) e.toRecover(1.3);
+      return;
     }
-    if (e.state === 'strike' && e.sub >= n && e.t > n * TOLL_GAP + 0.2) e.toRecover(0.8);
-  } else if (e.pattern === 1) swings(e, run, dt, d, toP);
-  else if (e.pattern === 2) {
-    // a tune: notes in two arms, turning one way and then the other
-    const n = ph ? 34 : 24;
-    while (e.sub < n && e.t >= e.sub * 0.08) {
-      const i = e.sub++, turn = i < n / 2 ? i : n - i;
-      for (const o of ph ? [0, TAU / 3, (TAU * 2) / 3] : [0, TAU / 2]) shot(run, e.x, e.y, e.atk + 0.5 + turn * 0.27 + o, 96, e.dmg * 0.42, 2.6, i % 2 ? 0xfff0b0 : 0xffb84a);
+    case 1: {
+      // a ticking gift: it runs from its own present
+      const v = [4.4, 4][q], T = (v + 0.9) * (1 + q);
+      if (!e.sub) set({ k: HOT, n: q, v, w: 0.5, d: T, dmg: e.dmg * 0.9 });
+      if (d < 150) {
+        const a = toP + Math.PI + Math.sin(e.bob * 0.13) * 0.9, s = [50, 60][q] * dt;
+        e.x += Math.cos(a) * s;
+        e.y += Math.sin(a) * s;
+      }
+      if (e.t > T + 0.7 || ended(e, run, HOT)) e.toRecover(1.6);
+      return;
     }
-    if (e.sub >= n && e.t > n * 0.08 + 0.3) e.toRecover(0.6);
-  } else if (e.pattern === 3) {
-    // the two hands of the clock, one slow and one quick
-    if (!e.sub) {
-      e.sub = 1;
-      const len = ph ? 4.2 : 3.2, w = 0.85;
-      run.zone({ k: SWEEP, x: e.x, y: e.y, a: toP + 1.3, n: ph ? 2 : 1, v: -0.55, w, d: len, dmg: e.dmg * 0.6, c: 0xffc860 });
-      run.zone({ k: SWEEP, x: e.x, y: e.y, a: toP + 2.6, n: 1, v: 0.95, w, d: len, dmg: e.dmg * 0.6, c: 0xfff0c0 });
+    case 2: {
+      const p = run.player, T = [4.6, 6][q], w = 0.8;
+      if (!e.sub) {
+        const i = Math.floor(rand(0, 4)), a = (i * TAU) / 4, L = q ? 58 : 72;
+        set({ k: PUSH, a, n: q ? (Math.random() < 0.5 ? 1 : -1) : 0, v: L, x: Math.round(p.x + Math.cos(a) * 34), y: Math.round(p.y + Math.sin(a) * 34), w, d: T, dmg: e.dmg });
+        e.homeX = p.x - Math.cos(a) * 70;
+        e.homeY = p.y - Math.sin(a) * 70;
+      }
+      stand(e, e.homeX, e.homeY, dt, 170);
+      if (e.t > T + w + 0.3 || ended(e, run, PUSH)) e.toRecover(1.4);
+      return;
     }
-    if (e.t > (ph ? 4.2 : 3.4)) e.toRecover(0.6);
-  } else {
-    // the echo comes back from the places it marked
-    const n = e.marks.length / 2;
-    if (e.sub < n && e.t >= e.sub * 0.34) {
-      const i = e.sub++ * 2;
-      run.wave(e.marks[i], e.marks[i + 1], 4, 104, 128, e.dmg * 0.6, 0xa8d8ff);
+    case 3: {
+      const n = [3, 5][q], v = [1.7, 1.45][q], w = 0.7;
+      if (!e.sub) set({ k: FOLD, n, v, w, d: n * v + 0.35, dmg: e.dmg * 0.75, c: 0xc8344a });
+      beside(e, 146, dt);
+      if (e.t > w + n * v + 0.6) e.toRecover(1.3);
+      return;
     }
-    if (e.sub >= n && e.t > n * 0.34 + 0.5) e.toRecover(0.5), (e.marks = []);
+    default: {
+      const n = 1 + q, T = [2.6, 2.4][q], step = T + 1.1;
+      if (e.sub < n && e.t >= e.sub * step) set({ k: TAPE, n: [5, 6][q], w: 0.5, d: T, dmg: e.dmg * 0.8, c: 0xe8c890 });
+      hold(e, d, toP, 60, dt);
+      if (e.t > n * step || (e.sub >= n && e.t > (n - 1) * step + 0.6 && ended(e, run, TAPE))) e.toRecover(1.2);
+    }
   }
 }
 
-function treeStrike(e: Enemy, run: Run, dt: number, d: number, toP: number, ph: number) {
-  const p = run.player;
-  if (e.pattern === 0) {
-    // baubles, thrown by the armful
-    const n = ph ? 5 : 3, m = ph ? 7 : 5;
-    if (e.sub < n && e.t >= e.sub * 0.3) {
-      for (let i = 0; i < m; i++) shot(run, e.x, e.y - 8, toP + (i - (m - 1) / 2) * 0.2 + (e.sub & 1 ? 0.1 : 0), 126 - Math.abs(i - (m - 1) / 2) * 7, e.dmg * 0.5, 3.4, LIGHTS[(i + e.sub * 2) % 5]);
-      e.sub++;
+function bellStrike(e: Enemy, run: Run, dt: number, d: number, toP: number, q: number) {
+  const set = setter(e, run, 0xffc860), p = run.player;
+  switch (e.pattern) {
+    case 0: {
+      const n = [3, 4][q], v = [2.1, 1.65][q], w = 1;
+      if (!e.sub) set({ k: HOUR, n, v, w, d: n * v + 0.3, dmg: e.dmg * 0.75 });
+      beside(e, 118, dt);
+      if (e.t > w + n * v + 0.4) e.toRecover(1.3);
+      return;
     }
-    if (e.sub >= n && e.t > n * 0.3 + 0.3) e.toRecover(0.6);
-  } else if (e.pattern === 1) {
-    const n = ph ? 13 : 8;
-    while (e.sub < n && e.t >= e.sub * 0.13) {
-      const a = rand(0, TAU), R = e.sub % 3 ? rand(20, 88) : 0;
-      run.lobShot(e.x, e.y - e.r * 1.8, p.x + p.vx * 0.5 + Math.cos(a) * R, p.y + p.vy * 0.5 + Math.sin(a) * R, e.dmg * 0.5, 1.05, 0xffe08a, 5);
-      e.sub++;
+    case 1: {
+      // it hangs over the field and swings its own weight; once awake, a second one crosses the first
+      const n = [6, 7][q], v = [1.2, 1.1][q], w = 0.8;
+      if (!e.sub) set({ k: PENDULUM, x: Math.round(p.x), y: Math.round(p.y - 92), a: TAU / 4, n, v, w, d: n * v, dmg: e.dmg * 0.6 });
+      else if (q && e.sub === 1 && e.t > v * 1.5) {
+        const s = e.x < p.x ? 1 : -1, x = e.tx, y = e.ty;
+        set({ k: PENDULUM, x: Math.round(p.x + s * 124), y: Math.round(p.y), a: s > 0 ? Math.PI : 0, n: n - 3, v: v * 1.5, w: 0.8, d: (n - 3) * v * 1.5, dmg: e.dmg * 0.6 });
+        e.tx = x;
+        e.ty = y;
+      }
+      stand(e, e.tx, e.ty - 6, dt);
+      if (e.t > w + n * v + 0.4) e.toRecover(1.3);
+      return;
     }
-    if (e.sub >= n && e.t > n * 0.13 + 0.5) e.toRecover(0.6);
-  } else if (e.pattern === 2) {
-    // garlands swung round it
-    if (!e.sub) {
-      e.sub = 1;
-      run.zone({ k: SWEEP, x: e.x, y: e.y, a: toP + TAU / 8, n: ph ? 4 : 3, v: ph ? 0.62 : 0.58, w: 0.9, d: ph ? 4 : 3, dmg: e.dmg * 0.6, c: 0x6af08a });
+    case 2: {
+      const n = [2, 3][q], v = [0.46, 0.4][q], rest = [1.45, 1.3][q], step = TOLL_AT + 3 * v + rest + 0.95;
+      if (e.sub < n && e.t >= e.sub * step) {
+        let k = 1 + Math.floor(rand(0, 4));
+        if (k === e.homeX) k = (k % 4) + 1;
+        e.homeX = k;
+        set({ k: TOLLS, n: k, v, w: TOLL_AT + (k - 1) * v + rest + k * 0.09, d: 0.05, dmg: e.dmg * 0.9 });
+      }
+      beside(e, 134, dt);
+      if (e.t > n * step) e.toRecover(1.3);
+      return;
     }
-    const n = ph ? 6 : 3;
-    if (e.sub <= n && e.t >= 0.9 + (e.sub - 1) * 0.6) {
-      for (let i = 0; i < 9; i++) shot(run, e.x, e.y, (i / 9) * TAU + e.sub * 0.35, 70, e.dmg * 0.4, 2.8, LIGHTS[i % 5]);
-      e.sub++;
+    case 3: {
+      const n = [3, 5][q], T = 1.9 + n * 1.75;
+      if (!e.sub) set({ k: ALARM, n, v: [1.15, 0.95][q], w: 0.7, d: T, dmg: e.dmg * 0.6 });
+      hold(e, d, toP, 80, dt);
+      if (e.t > T + 0.8 || ended(e, run, ALARM)) e.toRecover(1.4);
+      return;
     }
-    if (e.t > (ph ? 4.9 : 3.9)) e.toRecover(0.6);
-  } else if (e.pattern === 3) {
-    // rays of the star: one set, then the spaces in between
-    const n = ph ? 4 : 2, arms = 4, gap = 0.66;
-    if (e.sub < n && e.t >= e.sub * gap) {
-      for (let i = 0; i < arms; i++) run.zone({ k: LINE, x: e.x, y: e.y, a: e.atk + ((i + (e.sub & 1) / 2) / arms) * (TAU / 2), n: 0, v: 8, w: 0.85, d: 0, dmg: e.dmg * 0.7, c: 0xffe08a });
-      e.sub++;
+    default: {
+      const n = [3, 5][q], v = [2.1, 1.75][q], w = 0.9;
+      if (!e.sub) set({ k: MEET, a: rand(0, TAU), n: n + q * 10, v, w, d: n * v + 0.3, dmg: e.dmg * 0.85 });
+      beside(e, 126, dt);
+      if (e.t > w + n * v + 0.4) e.toRecover(1.3);
     }
-    if (e.sub >= n && e.t > n * gap + 0.45) e.toRecover(0.6);
-  } else if (e.pattern === 4) swings(e, run, dt, d, toP);
-  else pieces(e, run, 12, 0.17, [0xff4a4a, 0x5ae07a, 0xffd04a, 0x5ab8ff]);
+  }
+}
+
+function treeStrike(e: Enemy, run: Run, dt: number, d: number, toP: number, q: number) {
+  const set = setter(e, run, 0x5ae07a), p = run.player;
+  switch (e.pattern) {
+    case 0: {
+      // cords run from the tree to a bulb beside its prey
+      const n = [2, 3][q], T = 2.7 + n * 1.75, L = clamp(d, 120, 160);
+      if (!e.sub) set({ k: FUSE, a: toP + Math.PI, n, v: Math.round(L), x: Math.round(p.x + Math.cos(toP) * 22), y: Math.round(p.y + Math.sin(toP) * 22), w: 0.7, d: T, dmg: e.dmg * 0.8 });
+      stand(e, e.tx - Math.cos(e.atk) * L, e.ty - Math.sin(e.atk) * L, dt);
+      if (e.t > T + 0.8 || ended(e, run, FUSE)) e.toRecover(1.4);
+      return;
+    }
+    case 1: {
+      const n = [4, 5][q], v = [2.25, 1.9][q], w = 1;
+      if (!e.sub) set({ k: CANDLE, n, v, w, d: n * v, dmg: e.dmg * 0.45 });
+      hold(e, d, toP, 78, dt);
+      if (e.t > w + n * v + 0.3) e.toRecover(1.2);
+      return;
+    }
+    case 2: {
+      const n = [2, 3][q], w = [2.5, 2.1][q], step = w + 0.6;
+      if (e.sub < n && e.t >= e.sub * step) set({ k: ODD, w, d: 0.05, dmg: e.dmg * 0.9 });
+      beside(e, 138, dt);
+      if (e.t > n * step) e.toRecover(1.3);
+      return;
+    }
+    case 3: {
+      const T = [6, 7][q], w = 0.9;
+      if (!e.sub) set({ k: DRIFT, n: [7, 11][q], w, d: T, dmg: e.dmg * 0.45 });
+      hold(e, d, toP, 78, dt);
+      if (e.t > T + w + 0.2) e.toRecover(1.2);
+      return;
+    }
+    default: {
+      const n = [5, 7][q], v = [62, 72][q], w = 0.8, T = blinkTime(n, v), i = e.sub ? 0 : Math.floor(rand(0, 4));
+      if (!e.sub) set({ k: BLINK, a: (i * TAU) / 4, n, v, w, d: T, dmg: e.dmg * 0.6 });
+      hold(e, d, toP, 80, dt);
+      if (e.t > T + w + 0.2) e.toRecover(1.2);
+    }
+  }
 }
 
 // ---------------- warnings on the floor ----------------
@@ -417,23 +404,10 @@ export function yuleFloor(g: Gfx, e: Enemy, time: number) {
     }
     return;
   }
-  if (e.type === 'bigbox' && e.pattern === 0 && e.state === 'strike' && e.sub % 1 > 0.2) {
-    const step = HOP_T[e.phase ? 1 : 0];
-    return landing(HOP_R - 5, clamp((e.t % step) / step, 0, 1));
-  }
-  if (swinging(e) && k > 0) return sector(g, e.x, e.y, SWING_R[e.type], e.atk, SWING_W, k, blink);
-  if (e.type === 'bigbell' && e.pattern === 4 && (e.state === 'windup' || e.state === 'strike'))
-    for (let i = 0; i < e.marks.length; i += 2) {
-      const f = e.state === 'windup' ? k * 0.6 : clamp(0.6 + (e.t - (i / 2) * 0.34) + 0.4, 0, 1);
-      if (e.state === 'strike' && e.sub > i / 2) continue;
-      g.disc(e.marks[i], e.marks[i + 1], 11, 0x60b0ff, 0.1 + f * 0.16, true);
-      g.ring(e.marks[i], e.marks[i + 1], 11 + (1 - f) * 16, 1, blink && f > 0.6 ? 0xffffff : 0x7ac0ff, 0.9);
-    }
   if (e.state !== 'windup') return;
   const c = e.type === 'bigbox' ? 0xff6a5a : e.type === 'bigbell' ? 0xffc860 : 0x6af08a;
   g.ring(e.x, e.y, e.r + 8 + k * 24, 1, blink ? 0xffffff : c, 0.8);
   g.disc(e.x, e.y, e.r + 12, c, 0.06 + k * 0.12, true);
-  if (e.type === 'xtree' && e.pattern === 0) for (const o of [-0.42, 0, 0.42]) g.line(e.x, e.y, e.x + Math.cos(e.atk + o) * 90, e.y + Math.sin(e.atk + o) * 90, blink && k > 0.6 ? 0xffffff : c, 0.2 + k * 0.45);
 }
 
 // ---------------- seen and heard ----------------
@@ -547,66 +521,31 @@ export function kingly(run: Run, e: Enemy, q: Seen, fresh: boolean, at: (T: numb
   return true;
 }
 
+/** what each game asks of you, said the first time it comes */
+const ASK: Record<Boss, string[]> = {
+  bigbox: ['화살표 방향으로 돌아 리본을 푸세요', '보스에게 다가가 선물을 떠넘기세요', '선물을 밀어 굴뚝에 넣으세요', '접히는 종이를 피하세요', '좌우로 흔들어 테이프를 떼세요'],
+  bigbell: ['적힌 시각의 자리에 서세요', '추가 지나갈 길에서 비키세요', '종이 울린 횟수만큼 점이 있는 고리에 서세요', '번호 순서대로 시계를 베세요', '두 바늘이 만날 곳을 피하세요'],
+  xtree: ['불꽃이 닿기 전에 전선을 베세요', '촛불 곁에서 몸을 녹이세요', '혼자 다르게 생긴 장식 곁에 서세요', '눈에 묻히지 않게 계속 움직이세요', '불이 꺼졌을 때 지나가세요'],
+};
+const told = new WeakMap<Enemy, Set<number>>();
+
 function bossShow(run: Run, e: Enemy, q: Seen, fresh: boolean, at: (T: number) => boolean) {
   const fx = run.fx, t = e.type as Boss, hue = HUES[t], sub = Math.floor(e.sub), more = e.state === 'strike' && sub > q.sub;
   if (kingly(run, e, q, fresh, at, hue, LIGHTS, WAKE[t])) return;
   if (e.state === 'windup') {
-    if (at(0)) sfx.cue(`warn_${t}`, 0.9, 1 + e.pattern * 0.04);
+    if (!at(0)) return;
+    sfx.cue(`warn_${t}`, 0.9, 1 + e.pattern * 0.04);
+    let s = told.get(e);
+    if (!s) told.set(e, (s = new Set()));
+    if (!s.has(e.pattern)) {
+      s.add(e.pattern);
+      fx.pop(run.player.x, run.player.y - 30, ASK[t][e.pattern], '#ffffff', 1.25, true);
+    }
     return;
   }
-  if (e.state !== 'strike') return;
-  if (swinging(e) && more) {
-    const side = sub % 2 ? 1 : -1, R = SWING_R[t], end = sub === swingsOf(e).length;
-    fx.crescent(e.x, e.y, R - 8, e.atk - SWING_W * side, e.atk + SWING_W * side, end ? 6 : 4, 0xffffff, 0.15);
-    fx.crescent(e.x, e.y, R, e.atk - SWING_W * 0.9 * side, e.atk + SWING_W * 0.9 * side, 3, hue, 0.22);
-    fx.light(e.x, e.y, 60, hue, 0.8, 0.14);
-    run.shake(end ? 6 : 3, true);
-    return sfx.cue(`cut_${t === 'bigbell' ? 'bigbell' : 'xtree'}`, 1, 0.94 + (sub % 3) * 0.07);
-  }
-  if (t === 'bigbox') {
-    if (e.pattern === 0) {
-      const ph = e.phase ? 1 : 0, step = HOP_T[ph];
-      for (let i = 0; i < HOPS[ph]; i++) if (at(i * step + step - HOP_AIR)) fx.dust(e.x, e.y + 14, 10), sfx.cue('dash_bigbox');
-      if (more) {
-        fx.ring(e.x, e.y, 8, HOP_R + 14, 0.35, 0xffe0a0, 4, 0.7);
-        fx.dust(e.x, e.y + 10, 24);
-        fx.shards(e.x, e.y, 12, 0xd8283c, 0xffd36a, 1.4);
-        fx.light(e.x, e.y, 90, 0xffa060, 1, 0.22);
-        run.shake(9, true);
-        sfx.cue('slam_bigbox');
-      }
-    } else if (more) {
-      fx.light(e.x, e.y, 60, 0xffd070, 0.7, 0.14);
-      if (e.pattern === 1) fx.sparks(e.x, e.y - e.r, -Math.PI / 2, 0.7, 4, 150, LIGHTS[sub % 5], 0xffffff, 0.3);
-      if (e.pattern === 3) fx.ring(e.x, e.y, e.r, e.r + 20, 0.25, LIGHTS[sub % 5], 2);
-      sfx.cue(e.pattern === 3 ? 'shot_bigbox' : e.pattern === 2 ? 'warn_bigbox' : 'shot_bigbox', 0.8, 1 + (sub % 4) * 0.05);
-    }
-  } else if (t === 'bigbell') {
-    if (e.pattern === 0 && more) {
-      fx.ring(e.x, e.y, 8, 54, 0.35, 0xfff0c0, 4);
-      fx.light(e.x, e.y, 110, 0xffc860, 1, 0.35);
-      run.shake(6, true);
-      sfx.cue('slam_bigbell', 1, 1 - (sub - 1) * 0.02);
-    } else if (e.pattern === 2 && more && sub % 3 === 0) sfx.cue('shot_bigbell', 0.9, NOTES[(sub / 3) % NOTES.length | 0]);
-    else if (e.pattern === 4 && more) {
-      const i = (sub - 1) * 2;
-      if (e.marks[i] !== undefined) fx.flare(e.marks[i], e.marks[i + 1], 10, 0xd0ecff, 0.12);
-      sfx.cue('foe_bell', 1, 0.8 + sub * 0.06);
-    }
-  } else if (more) {
-    if (e.pattern === 0) {
-      fx.ring(e.x, e.y, e.r, e.r + 18, 0.22, LIGHTS[sub % 5], 2);
-      sfx.cue('shot_xtree', 1, 0.95 + sub * 0.04);
-    } else if (e.pattern === 1) {
-      fx.spawn(PK.Star, e.x, e.y - e.r * 1.8, rand(-30, 30), rand(-90, -50), 0.4, 0xffe08a, { s: 2 });
-      sfx.cue('shot_xtree', 0.7, 1.2);
-    } else if (e.pattern === 2 && sub > 1) sfx.cue('shot_xtree', 0.8, 0.85);
-    else if (e.pattern === 3) {
-      fx.light(e.x, e.y - e.r, 120, 0xffe08a, 1, 0.3);
-      sfx.cue('slam_xtree', 0.9, 1 + sub * 0.04);
-    }
-  }
+  if (!more) return;
+  fx.light(e.x, e.y, 80, hue, 0.9, 0.18);
+  fx.ring(e.x, e.y, e.r, e.r + 24, 0.25, LIGHTS[sub % 5], 3);
+  sfx.cue(`shot_${t}`, 0.9, 1 + (sub % 4) * 0.05);
 }
-/** the tune of the big bell, as ratios */
-const NOTES = [1.26, 1.26, 1.26, 1.26, 1.26, 1.26, 1.26, 1.498, 1, 1.122, 1.26];
 void AWAKE_T;

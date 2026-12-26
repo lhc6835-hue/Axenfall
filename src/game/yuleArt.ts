@@ -6,6 +6,7 @@ import { block, crack, inDiamond, paint, pulse, rhomb, shown, solid, type Body, 
 import type { Enemy } from './enemies';
 import { halo, rays, stance } from './kingsArt';
 import { AWAKE } from './kings';
+import { rung } from './carols';
 import { LIGHTS, yuleWind } from './yule';
 
 const DARK = 0x0c0a14, RED = 0xd8283c, WHITE = 0xfff4f0, GOLD = 0xffd04a, GREEN = 0x2f9a50;
@@ -196,10 +197,9 @@ export const bigbox: Body = (g, e, { x, y, r, time }, look, hurt) => {
 
 /** 2. the bell of midnight, the twelve hours standing round it and lighting up one by one */
 export const bigbell: Body = (g, e, { x, y, r, time }, look, hurt) => {
-  const k = yuleWind(e), woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 5 : 3), toll = e.state === 'strike' && e.pattern === 0;
+  const k = yuleWind(e), woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 5 : 3), toll = e.state === 'strike' && e.pattern === 2;
   let sw = Math.sin(time * 1.8) * 0.12;
-  if (toll) sw = Math.sin((e.t / 0.58) * Math.PI) * 0.45;
-  else if (e.state === 'strike' && e.pattern === 1) sw = (e.sub & 1 ? 1 : -1) * (0.55 - k * 1.1);
+  if (toll) sw = Math.sin(rung.f * TAU) * 0.6 * rung.f;
   else if (k > 0 || wake > 0) sw = Math.sin(time * 30) * (0.05 + (k + wake) * 0.08);
   g.glow(x, y, r * 2.6, 0xffc050, 0.16 + beat * 0.06 + k * 0.3 + wake * 0.5);
   const H = r * 1.95, lit = Math.floor((time * 1.6) % 13);
@@ -247,7 +247,7 @@ function treeAt(u: number, v: number, r: number) {
 /** 3. the great tree: a stack of steps hung with lights; when it wakes every light burns and a circle of stars stands round it */
 export const xtree: Body = (g, e, { x, y, r, time }, look, hurt) => {
   const k = yuleWind(e), woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 5.5 : 2.8), dim = wake > 0 ? 0.85 - wake * 0.3 : 0;
-  const swing = e.state === 'strike' && e.pattern === 4 ? (e.sub & 1 ? 1 : -1) * (0.3 - k * 0.6) : Math.sin(time * 1.3) * 0.025 + (k > 0 ? Math.sin(time * 32) * 0.02 * k : 0);
+  const swing = Math.sin(time * 1.3) * 0.025 + (k > 0 ? Math.sin(time * 32) * 0.02 * k : 0);
   const cy = y - r * 0.2;
   g.glow(x, cy, r * 3, woke ? 0xffd070 : 0x4ad870, 0.15 + beat * 0.06 + k * 0.28 + wake * 0.3);
   if (woke) {

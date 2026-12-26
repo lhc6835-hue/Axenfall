@@ -23,16 +23,16 @@ const at = (z: Zone, n: number) => rnd(Math.round(z.x * 10), Math.round(z.y * 10
 const near = (z: Zone, x: number, y: number) => Math.hypot(x - z.x, y - z.y) < NEAR;
 
 /** how long this cube's blade needs from one cut to the next: every game leaves it that much time */
-const pace = (run: Run) => run.player.sword.def.cooldown * Math.max(0.35, run.mods.swordCd) * 1.25 + 0.1;
+export const pace = (run: Run) => run.player.sword.def.cooldown * Math.max(0.35, run.mods.swordCd) * 1.25 + 0.1;
 /** the direction of a cut that has just begun to land, once for each; m[i] keeps count */
-function cut(p: Player, m: number[], i: number) {
+export function cut(p: Player, m: number[], i: number) {
   const s = p.sword;
   if (s.combo === m[i] || (s.state !== 'swing' && s.state !== 'hold')) return null;
   m[i] = s.combo;
   return s.aim;
 }
 /** a blow no blade can turn */
-function smite(run: Run, dmg: number, a: number) {
+export function smite(run: Run, dmg: number, a: number) {
   if (run.player.inv > 0) return false;
   run.hurtPlayer(dmg, a);
   return true;

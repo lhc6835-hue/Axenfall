@@ -305,7 +305,8 @@ export function pickFoe(W: WorldDef, t: number, n: number): EType {
   return w[0][0];
 }
 export const swarmOf = (W: WorldDef, n: number) => upTo(W.swarm, n);
-/** how many lesser foes may be about at once: in the last world they are fewer and meaner, so blows can still be read */
-export const crowdCap = (W: WorldDef, t: number, boss: EType | undefined) => (W.busy ? (boss ? 22 : 26 + t * 0.06) : !W.toTheEnd ? 22 + t * 0.11 : boss ? 24 : 24 + t * 0.045);
+/** how many lesser foes may be about at once: in the last world they are fewer and meaner, so blows can still be read;
+ *  and next to nobody comes between a cube and the games of the Christmas bosses */
+export const crowdCap = (W: WorldDef, t: number, boss: EType | undefined) => (boss && YULE.bosses.some((b) => b.type === boss) ? 11 : W.busy ? (boss ? 22 : 26 + t * 0.06) : !W.toTheEnd ? 22 + t * 0.11 : boss ? 24 : 24 + t * 0.045);
 /** how much the stream of lesser foes thins out while a boss stands */
-export const thin = (W: WorldDef, boss: EType | undefined) => (!boss ? 1 : isLast(boss) ? 0.16 : 0.35);
+export const thin = (W: WorldDef, boss: EType | undefined) => (!boss ? 1 : isLast(boss) || YULE.bosses.some((b) => b.type === boss) ? 0.16 : 0.35);
