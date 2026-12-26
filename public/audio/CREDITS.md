@@ -12,11 +12,11 @@ All clips were trimmed, normalised and re-encoded to MP3 for this game.
 - **FreePD.com** — "Kings Trailer" (`bgm/battle4.mp3`), "Epic Boss Battle" (`bgm/boss7.mp3`).
   Via the same collection; its files name no composer.
 
-- **World Arcade** — `bgm/battle_blocks.mp3`, `bgm/boss_press.mp3`, `bgm/boss_tetra.mp3`,
-  `bgm/battle_maze.mp3`, `bgm/boss_lock.mp3`, `bgm/boss_laby.mp3`,
-  `bgm/battle_palace.mp3`, `bgm/boss_chrome.mp3`, `bgm/boss_jackpot.mp3`,
-  `bgm/battle_over.mp3`, `bgm/boss_zero.mp3`: written for this game and made from
-  nothing but computed waves (`tools/music/chip.py`).
+### World Arcade — CC0 1.0
+Cut to a loop by `tools/music/loop.py`, via the same collection.
+- **Komiku** — "Tetros Arcade Cabinet" (`battle_blocks`), "Fighting the Sellers's machine" (`boss_press`), "Level 4 : First infiltration in Unresponsible Tech" (`boss_lock`), "Level 11 : High risk infiltration" (`boss_laby`), "Disco Challenge" (`battle_palace`), "Cat Race Challenge" (`boss_chrome`), "The True Last Boss" (`boss_zero`).
+- **HoliznaCC0** — "Unbeatable Arcade Machine" (`boss_tetra`), "Cyber Anxiety" (`battle_maze`), "Final Level" (`battle_over`).
+- **John Bartmann** — "Gameshow Brazz" (`boss_jackpot`).
 
 ## Sound effects
 
@@ -52,8 +52,9 @@ This one is CC0 1.0 / public domain, trimmed and levelled for this game:
 - `lobby_town` — TRG Banks, "Christmas Town".
 
 ### Mixed for this game
-Everything else is layered from the recordings below plus synthesised tones by `tools/sfx` (`recipes.py` names the
-exact source of every layer). All of these sources are **CC0 1.0 / public domain**:
+Everything else is layered only from the recordings below by `tools/sfx` (`recipes.py` and `cast.json` name the
+exact source of every layer; only the Christmas
+clips, `christmas()`, also contain synthesised bells). All of these sources are **CC0 1.0 / public domain**:
 - **Kenney** — Impact Sounds, Sci-Fi Sounds, Digital Audio, RPG Audio, Casino Audio, Interface Sounds, UI Audio.
 - **artisticdude** — RPG Sound Pack, Zombies Sound Pack. **Ogrebane** — Battle Sound Effects. (opengameart.org)
 - **Beatscribe** — Homebrew VGM jingles (`start_1`).
@@ -63,5 +64,10 @@ exact source of every layer). All of these sources are **CC0 1.0 / public domain
 - **Ben Burnes** — Micro Packs (Kitchen Knives, Organic Wooshes, Paper Cutter, Chairmat), Japanese Pull Saw, Novice Cello,
   Toolbox Rummaging, Smol Mechanisms, Bottle Plops.
 - **Wyzowl** — sfx-kit. **Soundza** and contributors — soundkit audio. **Maximilian Feix** — plinkfx.
+- **Juhani Junkala (SubspaceAudio)** — The Essential Retro Video Game Sound Effects Collection, 512 sounds (opengameart.org). Most of World Arcade.
+- **wobbleboxx** — Level up, power up, coin get. **LokiF** — GUI Sound Effects. **qubodup** — 37 hits/punches. (opengameart.org)
+- **Kenney** — Music Jingles. **lavender.pet** — 50 CC0 retro synth SFX, 60 CC0 sci-fi SFX.
+- **Ben Burnes** — Retail Therapy, Slide Whistle. **NazdyNate** — Electromagnetic Sounds. **Plop Grizzly** — plopsnd (Unlicense).
+- **Barty-Bart** — barty-motion-graphics, from Kenney and Freesound recordists. **Fugue State Audio** and CC0 **Freesound** recordists (Stargate sample pack).
 - **Karoryfer Samples** — Big Rusty Drums, Unruly Drums, Swirly Drums (Stargate sample pack).
 - **garsipal** — ambient sounds. **Membeth** — "Bienenkorbglocke 1133 Hz" (Wikimedia Commons).

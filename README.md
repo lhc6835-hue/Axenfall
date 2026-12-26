@@ -109,7 +109,7 @@ npm run build    # dist/ 에 정적 빌드
 - 4분 **블록 프레스**: 틀 안에서 튕기는 몸통, 양쪽으로 흐르는 컨베이어, 구멍 하나 뚫린 철벽, 끌어당기는 자석과 집게, 십자로 터지는 폭탄
 - 8분 **테트라**: 모양마다 공격이 다르다. 넘어지며 굴러오는 막대(I), 불 켜진 순서대로 덮치는 잔상(O), 통째로 돌아가는 안전판(T), 갔다가 옆으로 비켜 돌아오는 계단(S·Z), 멀어져야 끊기는 갈고리(L·J)
 - 몸 없는 공격(컨베이어, 철벽, 자석, 폭탄, 잔상, 판, 계단, 갈고리)은 `src/game/machines.ts`
-- 음악은 직접 만든 칩튠(`tools/music/chip.py`)
+- 음악은 CC0 음원을 반복 구간만 잘라 쓴다(`tools/music/tracks.tsv`, `loop.py`)
 - 바닥: 강철과 유리로 된 큰 조각들, 유리 아래로 보이는 네온 도시와 떨어지는 조각, 컨베이어 벨트, 색유리 문양(가운데 꽃무늬, 보석·별·왕관·하트·트로피)
 
 **2. 네온 미로** (블록 공장보다 조금 어렵다, `src/game/mazers.ts`, 그림은 `mazersArt.ts`, 바닥은 `floor/maze.ts`)
@@ -117,7 +117,7 @@ npm run build    # dist/ 에 정적 빌드
 - 4분 **삼중 빗장**: 빨간불에 멈추기, 시간 안에 열쇠 모으기, 같은 색 문으로 드나들기, 지나온 길에 남는 빛 벽, 기둥 뒤로 숨기
 - 8분 **라비린스**: 미로 탈출, 내 발자국을 그대로 밟아 오는 메아리, 어둠 속 탐조등, 벽째로 걸어가는 방, 거울에 꺾이는 광선
 - 몸 없는 공격은 `src/game/riddles.ts`. 규칙을 알면 대부분 걷기만 해도 피할 수 있다(후반의 빛 벽은 가끔 대시나 패리가 필요하다)
-- 효과음은 소리 재료 없이 계산만으로 만든다(`tools/sfx/recipes.py`의 `maze()`)
+- 효과음은 CC0 오락실 효과음 팩에서 고른다(`tools/sfx/recipes.py`의 `maze()`)
 
 **3. 핀볼 궁전** (네온 미로보다 조금 어렵다, `src/game/pinballers.ts`, 그림은 `pinballArt.ts`, 바닥은 `floor/palace.ts`)
 - 잡몹: 구슬(휘어서 구른다), 지렛대(넓게 후려쳐 날려 보낸다), 범퍼(제자리에서 터진다), 용수철(주먹을 뻗었다 거둔다), 주사위(나온 눈만큼 굴러온다), 동전탑(동전이 따라오며 차례로 떨어진다)
@@ -363,9 +363,10 @@ functions    Cloudflare Pages Functions (계정 · 저장 API)
 
 ## 사운드
 
-- 배경음: Komiku (CC0) — 로비, 월드별 전투곡과 보스곡. 보스가 나오면 자동으로 바뀐다.
+- 배경음: Komiku (CC0) — 로비, 월드별 전투곡과 보스곡. 보스가 나오면 자동으로 바뀐다. 아케이드 곡은 Komiku, HoliznaCC0, John Bartmann (CC0). 크리스마스 캐럴만 직접 편곡했다.
 - 총소리·장전 소리: Free Firearm Sound Library (CC0) 실총 녹음. 총마다 탄창, 슬라이드, 실린더, 펌프, 노리쇠 소리가 따로 나요.
-- 그 밖의 효과음: Kenney (CC0), Beatscribe (CC0), "Oculus Audio Pack 01" by Oculus VR, LLC (**CC BY 4.0**, 출처 표기 필요).
+- 그 밖의 효과음: Kenney (CC0), Juhani Junkala의 8비트 효과음 512종 (CC0), Beatscribe (CC0), "Oculus Audio Pack 01" by Oculus VR, LLC (**CC BY 4.0**, 출처 표기 필요).
+- **크리스마스를 빼면 직접 만든 소리는 쓰지 않아요.** 레시피의 `T`, `B`, `N`, `crackle`은 소리를 묘사하는 말일 뿐이고, 실제 소리는 `tools/sfx/cast.py`가 CC0 녹음 중에서 가장 비슷한 것을 찾아 `cast.json`에 적어 둔 거예요. 레시피에 새 묘사를 넣으면 `cast.py`를 다시 돌려야 해요.
 - 자세한 출처는 `public/audio/CREDITS.md`에 있어요. 설정에서 효과음과 배경음을 따로 끌 수 있어요.
 
 이펙트는 [pixelfx](https://github.com/patch-gg/pixelfx) 스킬의 방법론(예비동작 → 타격 프리즈 → 회복, 빛과 선 위주의 연출)을 참고해서 직접 작성했어요.

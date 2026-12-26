@@ -1,6 +1,6 @@
 """Small offline mixer for the game's sound effects: find a recording, cut / pitch / filter it, stack a few
-of them (plus a little synthesis) and write one trimmed, loudness-matched mp3. numpy + ffmpeg only."""
-import os, re, subprocess, functools
+of them and write one trimmed, loudness-matched mp3. numpy + ffmpeg only."""
+import json, os, re, subprocess, functools
 import numpy as np
 
 SR = 44100
@@ -81,7 +81,7 @@ class Layer:
         self.x, self.g, self.at, self.src = x, g, at, src
 
 
-def S(key, g=1.0, r=1.0, at=0.0, ss=0.0, d=None, lp=None, hp=None, fi=0.001, fo=0.04, rev=False, bend=None):
+def S(key, g=1.0, r=1.0, at=0.0, ss=0.0, d=None, lp=None, hp=None, fi=0.001, fo=0.04, rev=False, bend=None, dec=None):
     """a recording: gain, playback rate, start time, skip-in, length, filters, fades, reversed, pitch bend to a rate"""
     x = load(key)
     if ss:
@@ -98,6 +98,8 @@ def S(key, g=1.0, r=1.0, at=0.0, ss=0.0, d=None, lp=None, hp=None, fi=0.001, fo=
         x = x[:int(d * SR)]
     if lp or hp:
         x = filt(x, lp, hp)
+    if dec:
+        x = x * np.exp(-np.arange(len(x)) / SR / dec)
     pk = np.max(np.abs(x)) or 1
     return Layer(fade(x / pk, fi, fo), g, at, INDEX[key.split('/')[0]][norm(key.split('/', 1)[1])])
 
@@ -115,71 +117,44 @@ def env(n, a, dec, curve=1.0):
     return e
 
 
-def T(f0, f1=None, d=0.3, g=1.0, at=0.0, a=0.002, dec=None, wave='sin', vib=0, vibr=30, fo=0.03):
+CAST = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cast.json'))) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cast.json')) else {}
+
+
+def sig(kind, args, kw):
+    """what a described layer sounds like, without how loud or when"""
+    return kind + json.dumps([[round(a, 4) if isinstance(a, float) else a for a in args], {k: v for k, v in sorted(kw.items()) if k not in ('g', 'at', 'seed')}], separators=(',', ':'))
+
+
+def wanted(kind, args, kw, g, at):
+    """the recordings cast.py chose for this description, laid over each other"""
+    parts = [S(c['key'], c.get('g', 1), c.get('r', 1), c.get('at', 0), c.get('ss', 0), c.get('d'), c.get('lp'), c.get('hp'), c.get('fi', .001), c.get('fo', .04), dec=c.get('dec')) for c in CAST[sig(kind, args, kw)]]
+    n = max(int(p.at * SR) + len(p.x) for p in parts)
+    x = np.zeros(n)
+    for p in parts:
+        i = int(p.at * SR)
+        x[i:i + len(p.x)] += p.x * p.g
+    return Layer(x / (np.max(np.abs(x)) or 1), g, at, [p.src for p in parts])
+
+
+# These four used to be oscillators. Now they only describe a layer, and cast.json names the recording that plays it.
+def T(f0, f1=None, d=0.3, g=1.0, at=0.0, **kw):
     """a tone gliding from f0 to f1"""
-    n = int(d * SR)
-    t = np.arange(n) / SR
-    f = f0 * (f1 / f0) ** (t / d) if f1 else np.full(n, float(f0))
-    if vib:
-        f = f * (1 + vib * np.sin(2 * np.pi * vibr * t))
-    ph = 2 * np.pi * np.cumsum(f) / SR
-    x = {'sin': np.sin(ph), 'tri': 2 / np.pi * np.arcsin(np.sin(ph)), 'saw': 2 * ((ph / (2 * np.pi)) % 1) - 1, 'sq': np.tanh(4 * np.sin(ph))}[wave]
-    return Layer(fade(x * env(n, a, dec or d / 3), 0, fo), g, at)
+    return wanted('T', [f0, f1 or f0, d], kw, g, at)
 
 
-def B(freqs, d=1.0, g=1.0, at=0.0, dec=0.4, det=0.003, seed=1, a=0.001):
-    """struck bell / glass: partials that die at their own speed"""
-    n = int(d * SR)
-    t = np.arange(n) / SR
-    q = rng(seed)
-    x = np.zeros(n)
-    for i, f in enumerate(freqs):
-        dk = dec / (1 + 0.55 * i)
-        for s in (-1, 1):
-            x += np.sin(2 * np.pi * f * (1 + s * det) * t + q.uniform(0, 6.28)) * np.exp(-t / dk) / (1 + 0.6 * i)
-    k = max(1, int(a * SR))
-    x[:k] *= np.linspace(0, 1, k)
-    return Layer(fade(x / np.max(np.abs(x)), 0, 0.05), g, at)
+def B(freqs, d=1.0, g=1.0, at=0.0, **kw):
+    """something struck that rings: bell, glass, bar"""
+    return wanted('B', [list(freqs), d], kw, g, at)
 
 
-def N(d=0.3, g=1.0, at=0.0, lp=None, hp=None, a=0.002, dec=None, seed=1, sweep=None, am=0, amr=30):
-    """noise; sweep=(from, to) moves a band through it; am makes it flutter"""
-    n = int(d * SR)
-    x = rng(seed).standard_normal(n)
-    t = np.arange(n) / SR
-    if sweep:
-        # a resonant band whose centre glides
-        f = sweep[0] * (sweep[1] / sweep[0]) ** (t / d)
-        w = 2 * np.pi * f / SR
-        y = np.zeros(n)
-        lo = bp = 0.0
-        q = 0.55
-        for i in range(n):
-            k = min(1.2, w[i])
-            lo += k * bp
-            hi = x[i] - lo - q * bp
-            bp += k * hi
-            y[i] = bp
-        x = y
-    if lp or hp:
-        x = filt(x, lp, hp)
-    x = x / np.max(np.abs(x))
-    if am:
-        x = x * (1 - am + am * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * amr * t))))
-    return Layer(fade(x * env(n, a, dec or d / 3), 0, 0.03), g, at)
+def N(d=0.3, g=1.0, at=0.0, **kw):
+    """a rush of air or grit"""
+    return wanted('N', [d], kw, g, at)
 
 
-def crackle(d=0.3, g=1.0, at=0.0, rate_=90, hp=1500, dec=None, seed=1):
-    """random sparks: short clicks of very different size"""
-    n = int(d * SR)
-    q = rng(seed)
-    x = np.zeros(n)
-    for _ in range(max(1, int(d * rate_))):
-        i = q.integers(0, max(1, n - 400))
-        m = q.integers(30, 380)
-        x[i:i + m] += q.standard_normal(m)[: n - i] * np.exp(-np.arange(m) / (m / 4)) * q.uniform(0.1, 1) ** 2
-    x = filt(x, hp=hp)
-    return Layer(fade(x / np.max(np.abs(x)) * env(n, 0, dec or d), 0, 0.03), g, at)
+def crackle(d=0.3, g=1.0, at=0.0, **kw):
+    """sparks"""
+    return wanted('C', [d], kw, g, at)
 
 
 def loud(x):
@@ -218,7 +193,7 @@ def mix(name, layers, d=None, fo=0.06, room=None, drive=1.0, lvl=0.2, lp=None, h
     if room:
         n += int(room[1] * SR)
     x = np.zeros(n)
-    USED[name] = {l.src for l in layers if l.src}
+    USED[name] = {p for l in layers for p in (l.src if isinstance(l.src, list) else [l.src]) if p}
     for l in layers:
         i = int(l.at * SR)
         x[i:i + len(l.x)] += l.x * l.g

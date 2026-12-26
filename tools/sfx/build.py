@@ -4,7 +4,7 @@ import sys, os
 from concurrent.futures import ProcessPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import engine as E, recipes as Q
+import engine as E, recipes as Q, _synth as Y
 
 LIBS, OUT = sys.argv[1], sys.argv[2]
 LAV = f'{LIBS}/robj1925/free-sfx-library/sounds/lavender-cc0-sounds'
@@ -23,6 +23,10 @@ ROOTS = {
     'bottle': LAV + '/bb - Bottle Plops (Apr 2021)',
     'kit': FSL + '/sfx-kit', 'sk': FSL + '/soundkit/sfx', 'pl': FSL + '/plinkfx', 'amb': FSL + '/redeclipse-ambience', 'bell': FSL + '/sound-cc0',
     'kar': FSL + '/stargate-sample-pack/karoryfer',
+    'retro': OGS + '/oga-512-retro', 'rs': LAV + '/50-CC0-retro-synth-SFX', 'sf': LAV + '/60-sci-fi-sfx', 'jg': OGS + '/music-jingles',
+    'lok': OGS + '/oga-gui-lokif', 'lvup': OGS + '/oga-levelup-powerup', 'hits': OGS + '/oga-hits-punches', 'plop': FSL + '/plopsnd',
+    'bart': FSL + '/barty-motion-graphics', 'slidew': LAV + '/bb - Slide Whistle (Aug 2021)', 'retail': LAV + '/BB_Retail Therapy Sample Pack',
+    'em': LAV + '/Micro Pack - NazdyNate - Electromagnetic Sounds', 'fug': FSL + '/stargate-sample-pack/fugue-state-audio', 'fsd': FSL + '/stargate-sample-pack/freesound',
     'k': None, 'oga': OGS + '/oga-rpg-pack', 'zom': OGS + '/oga-zombies', 'batt': OGS + '/oga-battle',
 }
 for a, p in ROOTS.items():
@@ -41,6 +45,7 @@ Q.build()
 def one(name):
     try:
         layers, kw = Q.R[name]
+        Q.T, Q.B, Q.N, Q.crackle = (Y.T, Y.B, Y.N, Y.crackle) if name in Q.DRAWN else (E.T, E.B, E.N, E.crackle)
         x = E.mix(name, layers(), **kw)
         E.write(f'{OUT}/{name}.mp3', x)
         return name, len(x) / E.SR, sorted(E.USED[name]), None

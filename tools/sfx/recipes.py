@@ -1,5 +1,6 @@
 """What every new effect is made of. Aliases (roots) are set up in build.py. Nothing here is shared between
 two concepts on purpose: each weapon, foe and skill has its own recordings."""
+import numpy as np
 from engine import S, T, B, N, crackle
 
 R = {}
@@ -39,11 +40,11 @@ def build():
     # derringer: a cork gun with teeth
     r('gun_derringer', lambda: [S('cur/shot_derringer', 1, 1.3), S('sk/pop-lip-cork', .4, 1.0, d=.1), S('bang/shot_03', .6, 1.4, d=.12)], .16)
     # lever carbine: the ricochet twang of a western
-    r('gun_lever', lambda: [S('cur/shot_lever', 1, 1.0, d=.28, hp=200), T(2300, 1150, .5, .34, at=.05, a=.03, dec=.16, vib=.012, vibr=34), S('wf/ric1', .35, 1.0, at=.05)], .18, room=(.15, .35))
+    r('gun_lever', lambda: [S('cur/shot_lever', 1, 1.0, d=.28, hp=200), T(2300, 1150, .5, .34, at=.05, a=.03, dec=.16, vib=.012, vibr=34), S('wf/ric1', .45, 1.0, at=.05), S('pl/ricochet-2', .35, 1, .04, d=.5, fo=.25)], .18, room=(.15, .35))
     # burst rifle: a hard metallic bark
     r('gun_rifle', lambda: [S('cur/shot_rifle', 1, 1.1, d=.2, hp=380), S('k/impactMetal_medium_003', .45, 1.6, at=.004, d=.09), T(420, 170, .06, .6, wave='sq', dec=.02)], .14)
     # sawn-off: both barrels, a breath apart
-    r('gun_dbarrel', lambda: [S('cur/shot_dbarrel', 1, .8, d=.7, lp=3800), S('cur/shot_dbarrel', .95, .92, at=.055, d=.8), T(105, 40, .35, 1, dec=.1), S('kar/big_metal_rods', .12, 1.4, at=.06, d=.4)], .22)
+    r('gun_dbarrel', lambda: [S('cur/shot_dbarrel', 1, .8, d=.7, lp=3800), S('cur/shot_dbarrel', .95, .92, at=.055, d=.8), T(105, 40, .35, 1, dec=.1), S('kar/big_metal_rods', .12, 1.4, at=.06, d=.4), S('kit/boom-hit-strong', .6, 1.1, .01, d=.6, fo=.35), S('bang/cannon_04', .4, 1.2, .03, d=.55, fo=.3)], .22)
     # hand cannon: one enormous low note
     r('gun_cannon', lambda: [S('bang/cannon_02', 1, .9, d=1.1), S('cur/shot_cannon', .6, .75, d=.6, lp=2200), T(98, 30, .6, 1.2, dec=.18), S('wm/metal_slam_01', .25, .8, at=.05, d=.4)], .23)
     # flintlock: the pan hisses first, then black powder
@@ -727,7 +728,11 @@ def jingle(at=0, n=4, gap=.09, g=.5, seed=900):
            [N(.05, g * .5, at=at + i * gap, hp=5200, dec=.018, seed=seed + 20 + i) for i in range(n)]
 
 
+DRAWN = set()     # the Christmas clips keep the bells that were drawn for them (_synth.py); everything else is recordings
+
+
 def christmas():
+    was = set(R)
     r('candy', lambda: [B([1568, 3136], .22, .7, dec=.07, seed=950), B([2093, 4186], .3, .7, at=.06, dec=.1, seed=951), S('k/chipLay1', .25, 1.6, d=.08)], .1)
     r('start_5', lambda: [*jingle(0, 8, .13, .45), S('bell/bell1', .7, .9, d=2.4), B([392, 494, 587, 784], 2.4, .7, at=.02, dec=.9, seed=952), S('kit/cinematic-drum-massive', .6, 1.1, d=1.4), S('amb/eerie_wind', .25, 1.3, ss=3, d=2.4, fi=.4, fo=.8)], .19, room=(.4, 1.3), fo=.5)
     r('xmas_open', lambda: [S('sfx1/bell_01', .7, .8, d=2.2), *[B([f, f * 2, f * 3], 1.3, .6, at=.18 * i, dec=.5, seed=960 + i) for i, f in enumerate([392, 494, 587, 784, 988, 1175])], *jingle(.2, 12, .11, .3), S('kit/celebration-fireworks', .4, 1.0, at=1.0, d=1.6), S('kit/shimmer-long-sparkle', .5, 1.0, at=.9)], .2, room=(.4, 1.2), fo=.7)
@@ -780,11 +785,13 @@ def christmas():
     r('j_eve_star', lambda: [S('kit/cinematic-slam-big', .9, 1.1, d=1.4), B([784, 1175, 1568, 2349], 1.8, .8, dec=.6, seed=1090), S('kit/shimmer-long-bright', .7, 1.0, d=1.6), *jingle(.05, 8, .07, .3, 1091)], .23, room=(.35, 1.0), snap=.012, fo=.4)
     r('j_eve_hush', lambda: [S('sk/power-down-sweep', .5, .8, d=.8), B([392, 587, 784], 2.4, .7, a=.2, dec=1.1, seed=1095), S('amb/eerie_wind', .35, 1.2, ss=3, d=2.2, fi=.3, fo=.8), S('pl/ice-1', .5, .8, d=.6)], .17, room=(.5, 1.4), fo=.5)
     r('j_eve_toll', lambda: [S('sfx1/bell_01', 1, .6, d=2.4), S('bfh/glass_breaking_03', .6, .9), S('kit/cinematic-slam-big', .8, 1.0, d=1.4), B([392, 784, 1175], 1.6, .6, dec=.5, seed=1096)], .24, room=(.4, 1.1), snap=.012, fo=.4)
+    DRAWN.update(set(R) - was)
 
 
 def bleep(freqs, step=.05, g=.6, at=0, wave='sq', dec=.05):
-    """a run of plain console tones"""
-    return [T(f, f, step * 1.5, g, at=at + i * step, dec=dec, wave=wave) for i, f in enumerate(freqs)]
+    """one recorded blip played up and down like keys"""
+    key, f0 = min((('soundsblip9', 486), ('soundsblip6', 783), ('soundsblip1', 1260)), key=lambda k: abs(np.log(k[1] / freqs[len(freqs) // 2])))
+    return [S('retro/sfx' + key, g, f / f0, at + i * step, dec=dec * 1.6) for i, f in enumerate(freqs)]
 
 
 def arcade():
@@ -814,168 +821,154 @@ def arcade():
     r('wake_tetra', lambda: [S('kit/cinematic-slam-massive', .8, 1.0, d=2.2), *bleep([440, 523, 659, 880, 1047, 1319, 1760], .07, .5, at=.04, dec=.16), T(1760, 1760, 1.0, .35, at=.56, dec=.4, wave='sq'), S('kit/shimmer-long-bright', .6, 1.0, at=.3), S('sk/aggressive-braam', .4, 1.1, d=1.8)], .25, room=(.4, 1.2), fo=.5)
 
 
-def boom(f=90, g=1., at=0, d=.55):
-    """a deep drop with a click on it: this stage is made from tones alone"""
-    return [T(f, f * .32, d, g, at=at, dec=d / 3), T(f * 2, f * .7, d * .5, g * .5, at=at, dec=d / 7, wave='tri'), N(.12, g * .4, at=at, lp=2600, dec=.03, seed=int(f * 10))]
-
-
-def air(d=.3, g=.7, a=900, b=3400, at=0, seed=0):
-    return N(d, g, at=at, sweep=(a, b), dec=d / 2.4, a=d * .25, seed=2100 + seed)
+def q(name, g=1.0, r=1.0, at=0.0, **kw):
+    """one of Juhani Junkala's 512 cabinet sounds"""
+    return S('retro/sfx' + name, g, r, at, **kw)
 
 
 def maze():
-    r('start_12', lambda: [*bleep([330, 392, 494, 659, 494, 659, 784, 988], .06, .5, dec=.09), T(1319, 1319, .8, .4, at=.48, dec=.32, wave='sq'), T(659, 659, .8, .4, at=.48, dec=.3, wave='tri'), *boom(100, .8, .48)], .19, room=(.3, .8), fo=.4)
+    r('start_12', lambda: [S('jg/jingles_NES13', 1), q('exp_odd6', .4, .8), S('pl/round-start-2', .45, 1, .1)], .2, room=(.25, .6), fo=.3)
     # ---- foes
-    r('foe_pip', lambda: [*bleep([740, 988], .028, .6, dec=.03), T(1480, 980, .06, .3, at=.05, dec=.02)], .1)
-    r('foe_elbow', lambda: [T(420, 1050, .16, .6, dec=.09, wave='saw'), air(.2, .6, 700, 2600, seed=1), *bleep([523], .03, .5, dec=.04)], .13)
-    r('foe_racer', lambda: [T(310, 720, .34, .5, dec=.2, wave='saw', vib=.03, vibr=42), T(155, 360, .34, .5, dec=.2, wave='sq'), air(.32, .5, 1200, 4200, seed=2)], .12)
-    r('foe_lamp', lambda: [T(2100, 520, .24, .6, dec=.1, wave='tri', vib=.05, vibr=55), B([1568, 2349, 3136], .3, .4, dec=.09, seed=2111), N(.12, .3, hp=3500, dec=.04, seed=2112)], .13)
-    r('foe_post', lambda: [T(120, 122, .5, .7, a=.02, dec=.3, wave='saw', vib=.02, vibr=60), crackle(.4, .7, rate_=70, hp=2600, dec=.25, seed=2113), T(1900, 1400, .06, .4, dec=.02, wave='sq')], .13)
-    r('foe_vault', lambda: [*boom(150, 1, 0, .4), B([311, 507, 822, 1243], .5, .6, dec=.14, seed=2114), N(.18, .5, lp=5000, dec=.05, seed=2115)], .17)
-    # ---- the dangers they set (riddles.ts)
-    r('rd_go', lambda: [*bleep([784, 1175], .07, .6, dec=.1), T(1175, 1175, .3, .3, at=.07, dec=.12, wave='tri')], .13, room=(.15, .3))
-    r('rd_stop', lambda: [*[T(f, f, .34, .6, dec=.2, wave='sq') for f in (233, 247)], T(116, 110, .34, .7, dec=.2, wave='saw')], .17)
-    r('rd_key', lambda: [B([1319, 2637, 3951], .5, .8, dec=.14, seed=2120), *bleep([1319, 1760], .04, .45, dec=.06)], .14)
-    r('rd_open', lambda: [*bleep([659, 831, 988, 1319], .055, .55, dec=.12), B([2637, 3951, 5274], .8, .4, at=.22, dec=.25, seed=2121)], .17, room=(.3, .7), fo=.3)
-    r('rd_flash', lambda: [N(.7, .9, lp=7000, dec=.2, seed=2122), T(2400, 300, .5, .5, dec=.16, wave='saw'), *boom(110, .9, 0, .6)], .21, room=(.3, .8), fo=.3)
-    r('rd_beam', lambda: [T(1760, 440, .32, .6, dec=.12, wave='saw', vib=.02, vibr=70), T(880, 220, .32, .5, dec=.12, wave='sq'), N(.2, .4, hp=2400, dec=.07, seed=2123)], .15)
-    r('rd_wake', lambda: [T(220, 440, .4, .6, a=.12, dec=.25, wave='tri', vib=.06, vibr=9), T(330, 660, .4, .4, at=.06, a=.12, dec=.22, wave='sin', vib=.06, vibr=11), air(.4, .3, 500, 1500, seed=3)], .13, room=(.4, .7))
-    r('rd_dark', lambda: [T(520, 55, .9, .7, dec=.4, wave='saw'), T(260, 40, .9, .8, dec=.4), air(.9, .5, 3200, 240, seed=4)], .17, room=(.35, .9), fo=.4)
-    r('rd_spot', lambda: [*bleep([1245, 1245], .085, .6, dec=.07), T(622, 622, .2, .4, dec=.1, wave='saw')], .15)
-    r('rd_maze', lambda: [*[x for i in range(6) for x in (T(180 + 55 * i, 90 + 40 * i, .12, .7, at=i * .075, dec=.05, wave='sq'), N(.07, .4, at=i * .075, lp=4200, dec=.02, seed=2130 + i))], *boom(90, .8, .45)], .18, room=(.2, .5))
-    r('rd_door', lambda: [T(980, 190, .22, .6, dec=.1, wave='tri'), T(490, 95, .22, .5, dec=.1, wave='sq'), B([740, 1109], .2, .4, at=.05, dec=.06, seed=2140)], .14)
-    # ---- the triple bolt
-    r('in_lock', lambda: [*[x for i, t in enumerate((0, .45, .9)) for x in (*boom(120 - 14 * i, .9, t, .5), B([392 / (1 + .19 * i), 830 / (1 + .19 * i), 1420, 2210], .7, .6, at=t, dec=.16, seed=2150 + i))], *[T(f, f, 1.2, .4, at=.95, a=.03, dec=.5, wave='saw') for f in (98, 147, 196, 294)], *bleep([784, 932, 1175], .09, .4, at=1.0, dec=.2)], .24, room=(.4, 1.1), fo=.5)
-    r('warn_lock', lambda: [*bleep([466, 392, 466], .06, .55, dec=.05), B([932, 1661], .2, .45, dec=.05, seed=2154)], .13)
-    r('dash_lock', lambda: [air(.28, .9, 500, 3600, seed=5), T(130, 420, .22, .6, dec=.12, wave='saw'), *bleep([698], .03, .35, dec=.03)], .16)
-    r('slam_lock', lambda: [*boom(98, 1, 0, .6), B([220, 415, 690, 1180], .8, .7, dec=.2, seed=2155), N(.3, .5, lp=3800, dec=.08, seed=2156)], .22, room=(.25, .6))
-    r('shot_lock', lambda: [*bleep([587, 784], .035, .6, dec=.05), B([1568, 2794], .16, .4, dec=.04, seed=2157)], .12)
-    r('wake_lock', lambda: [*boom(120, 1, 0, .9), B([196, 392, 784, 1175], 1.4, .6, dec=.4, seed=2158), *bleep([1175, 932, 784, 587, 784, 932, 1175, 1568], .055, .5, at=.1, dec=.12), *[T(f, f * 1.06, 1.1, .4, at=.1, a=.05, dec=.5, wave='saw') for f in (147, 220, 294)]], .25, room=(.4, 1.1), fo=.5)
+    r('foe_pip', lambda: [q('sounds_Blip8', .9, 1.1), q('sounds_Blip5', .5, 1, .05)], .1)
+    r('foe_elbow', lambda: [q('movement_jump16', .9, 1.1), S('kit/swish-soft', .4, 1.3)], .13)
+    r('foe_racer', lambda: [q('vehicle_carloop2', .9, 1.5, d=.36, fo=.18), S('pl/boost-1', .3, 1.4, d=.35, fo=.15)], .12)
+    r('foe_lamp', lambda: [q('wpn_laser9', .9, 1.1), S('k/glass_002', .4, 1.5, d=.25)], .13)
+    r('foe_post', lambda: [S('k/forceField_002', .9, 1.2, d=.5, fo=.2), S('misc/Electric3', .5, 1.3, d=.3, fo=.15), q('sounds_Blip10', .35)], .13)
+    r('foe_vault', lambda: [S('kit/mechanical-latch-heavy', .9, .8), S('k/impactMetal_heavy_002', .8, .75, d=.5, fo=.25), S('kit/impact-deep-firm', .6, 1.1, d=.4)], .17)
+    # ---- the riddles (riddles.ts)
+    r('rd_go', lambda: [q('coin_double1', 1, .9), S('pl/race-light-2', .4, 1.2, d=.3)], .13, room=(.15, .3))
+    r('rd_stop', lambda: [S('pl/buzzer-wrong-1', .9, .85, d=.4, fo=.12), q('sounds_error9', .6, .8)], .17)
+    r('rd_key', lambda: [S('pl/key-2', .9, 1), q('coin_single4', .6, 1.1, .04)], .14)
+    r('rd_open', lambda: [S('pl/lock-open-3', .9), S('pl/puzzle-solved-2', .8, 1.1, .1, d=.8, fo=.3)], .17, room=(.3, .7), fo=.3)
+    r('rd_flash', lambda: [q('exp_short_soft3', .9, .9), S('kit/shimmer-short-bright', .6, 1.4, d=.7, fo=.3), S('bang/bang_02', .5, .8, d=.4, fo=.2)], .21, room=(.3, .8), fo=.3)
+    r('rd_beam', lambda: [q('wpn_laser7', 1, .75), S('sci/retro_laser_02', .4, .8, d=.4, fo=.15)], .15)
+    r('rd_wake', lambda: [S('pl/ghost-moan-2', .7, 1.5, d=.45, fo=.2), q('sound_neutral6', .6, .7)], .13, room=(.3, .8), fo=.3)
+    r('rd_dark', lambda: [q('sound_shutdown1', 1, 1.8, d=1, fo=.35), S('kit/bass-sub-drop-medium', .7, 1.2, d=.9, fo=.3)], .17, room=(.35, .9), fo=.4)
+    r('rd_spot', lambda: [q('lowhealth_alarmloop6', 1, 1.1, d=.3, fo=.05), S('k/switch12', .5)], .15)
+    r('rd_maze', lambda: [q('exp_cluster4', .8, 1.1), *[S(f'pl/piece-lock-{1 + i % 4}', .8, .8 + i * .07, i * .08, d=.2) for i in range(6)], S('kit/impact-deep-hard', .8, .9, .44, d=.5, fo=.25)], .19, room=(.2, .5))
+    r('rd_door', lambda: [q('movement_portal5', .9, 2.1, d=.36, fo=.14), S('pl/teleport-3', .5, 1.4, d=.35, fo=.15)], .14)
+    # ---- the triple lock
+    r('in_lock', lambda: [*[x for i, t in enumerate((0, .45, .9)) for x in (S('kit/mechanical-lock-heavy', .9, 1 - .1 * i, t, d=.5), S(f'k/impactMetal_heavy_00{i}', .9, .8 - .08 * i, t, d=.7, fo=.3), S('kit/cinematic-slam-big', .6, 1.2 - .1 * i, t, d=.6, fo=.3))], q('alarm_loop7', .35, .8, 1.1)], .24, room=(.35, .9), fo=.4)
+    r('warn_lock', lambda: [q('sounds_Blip3', 1, .9), q('sounds_Blip3', .9, .75, .07), S('kit/mechanical-latch-light', .6, 1.1)], .13)
+    r('dash_lock', lambda: [S('sfx2/sfx100v2_air_03', .8, 1.1, d=.35, fo=.15), q('movement_jump19', .7, .8, d=.35, fo=.12)], .16)
+    r('slam_lock', lambda: [S('kit/impact-heavy-hard', 1, .8), S('sfx1/metal_05', .7, .7, d=.7, fo=.3), q('exp_shortest_hard3', .5, .8)], .22, room=(.25, .6))
+    r('shot_lock', lambda: [q('wpn_reload', .7, 1.3), q('weapon_singleshot13', .9, 1.1)], .12)
+    r('wake_lock', lambda: [q('exp_double2', .8, .9), q('alarm_loop3', .5, 1.1, .15), S('sfx1/metal_09', .8, .6, d=1.2, fo=.5), S('kit/mechanical-ratchet-heavy', .7, .8, .1)], .23, room=(.35, .9), fo=.4)
     # ---- the labyrinth
-    r('in_laby', lambda: [*bleep([494, 587, 740, 988, 932, 740, 587, 466, 494, 740, 988, 1480], .075, .45, dec=.12), *[T(f, f, 1.6, .4, at=.5, a=.25, dec=.7, wave='saw', vib=.006, vibr=6) for f in (123.5, 185, 247, 294)], *boom(110, 1, .9, .9), B([988, 1480, 1976, 2960], 1.4, .4, at=.9, dec=.4, seed=2160)], .24, room=(.45, 1.2), fo=.5)
-    r('warn_laby', lambda: [*bleep([740, 932, 740], .05, .55, dec=.06), T(370, 466, .2, .4, dec=.1, wave='tri')], .12)
-    r('dash_laby', lambda: [T(240, 130, .4, .6, a=.03, dec=.2, wave='saw', vib=.03, vibr=26), air(.36, .6, 300, 1100, seed=6), *bleep([494], .03, .35, dec=.04)], .15)
-    r('slam_laby', lambda: [*boom(84, 1, 0, .7), *bleep([370, 247, 185], .04, .55, dec=.08), N(.35, .5, lp=3000, dec=.09, seed=2161)], .22, room=(.25, .7))
-    r('shot_laby', lambda: [*bleep([988, 1480], .03, .55, dec=.05), T(2200, 900, .12, .4, dec=.05, wave='tri')], .12)
-    r('wake_laby', lambda: [*boom(130, 1, 0, .9), *bleep([494, 740, 587, 880, 740, 1109, 988, 1480, 1976], .06, .5, at=.05, dec=.14), *[T(f, f, 1.3, .4, at=.15, a=.06, dec=.6, wave='saw', vib=.008, vibr=6) for f in (123.5, 233, 370)], B([1976, 2960, 3951], 1.2, .4, at=.58, dec=.4, seed=2162)], .25, room=(.45, 1.2), fo=.5)
-
-
-def bell(f, g=.6, at=0, d=.5, seed=0):
-    """a small struck bell, as in the head of an old machine"""
-    return B([f, f * 2.01, f * 2.98, f * 4.2], d, g, at=at, dec=d / 4, seed=2300 + seed)
+    r('in_laby', lambda: [S('jg/jingles_NES12', .9, .75), q('movement_portal2', .6, 1, .4), S('kit/cinematic-drum-massive', .8, 1, .9, d=1.2, fo=.5)], .23, room=(.4, 1.1), fo=.5)
+    r('warn_laby', lambda: [q('sounds_Blip6', .9, .95), q('sounds_Blip8', .8, 1.2, .06), q('sounds_Blip9', .5, 1, .12)], .12)
+    r('dash_laby', lambda: [S('kit/reverse-whoosh-short-strong', .7, 1.2, d=.45), q('sound_neutral7', .7, .8, d=.4, fo=.18)], .15)
+    r('slam_laby', lambda: [q('exp_medium10', .8, .85, d=.8, fo=.3), S('kit/boom-hit-strong', .9, 1.1, d=.7, fo=.3), S('pl/rock-crumble-2', .5, .9, .05, d=.6, fo=.25)], .22, room=(.25, .7))
+    r('shot_laby', lambda: [q('wpn_laser8', 1, .85), q('sounds_Blip1', .5, 1.2, .03)], .12)
+    r('wake_laby', lambda: [q('sounds_fanfare1', .7, .8), S('pl/boss-intro-3', .8, 1.1, .1, d=1.5, fo=.5), q('exp_long1', .6, .9, d=1.3, fo=.5)], .23, room=(.35, 1), fo=.45)
 
 
 def pinball():
-    r('start_13', lambda: [*[bell(f, .5, i * .07, .5, i) for i, f in enumerate((1047, 1319, 1568, 2093, 1568, 2093, 2637))], *bleep([262, 330, 392, 523], .1, .4, dec=.1), T(1047, 1047, .8, .4, at=.5, dec=.32, wave='sq'), T(523, 523, .8, .4, at=.5, dec=.3, wave='tri'), *boom(98, .8, .5)], .19, room=(.3, .8), fo=.4)
+    r('start_13', lambda: [S('jg/jingles_STEEL12', .9, 1.1), q('coin_cluster3', .5, 1, .1), S('misc/Bell1', .4, 1.2, .75, d=.6, fo=.3)], .2, room=(.25, .6), fo=.3)
     # ---- foes
-    r('foe_marble', lambda: [N(.4, .7, sweep=(500, 1500), dec=.2, a=.03, seed=2301), T(150, 210, .4, .5, dec=.2, wave='tri', vib=.05, vibr=38), bell(2900, .25, 0, .1, 1)], .12)
-    r('foe_spring', lambda: [T(240, 900, .1, .7, dec=.06, wave='saw'), T(420, 260, .36, .6, at=.09, dec=.16, wave='tri', vib=.22, vibr=26), N(.05, .5, hp=2500, dec=.02, seed=2302)], .14)
-    r('foe_flip', lambda: [*boom(190, .9, 0, .16), N(.05, .9, lp=5200, dec=.015, seed=2303), B([420, 1130, 2240], .14, .5, dec=.035, seed=2304), air(.18, .5, 900, 3000, seed=7)], .16)
-    r('foe_pop', lambda: [*boom(150, 1, 0, .22), bell(1760, .7, .01, .4, 2), bell(2217, .4, .05, .3, 3)], .16)
-    r('foe_dice', lambda: [x for i, t in enumerate((0, .05, .085)) for x in (N(.03, .8 - i * .2, at=t, lp=3800, dec=.009, seed=2305 + i), T(620 - i * 90, 420, .04, .5 - i * .1, at=t, dec=.015, wave='tri'))], .13)
-    r('foe_coiner', lambda: [B([2350, 3680, 5120], .22, .7, dec=.06, seed=2308), T(1200, 900, .04, .4, dec=.015, wave='sq')], .1)
+    r('foe_marble', lambda: [S('retail/muted rolling 1', .9, 1.7, d=.4, fo=.15), S('k/impactGlass_light_002', .6, 1.3, d=.2)], .12)
+    r('foe_spring', lambda: [S('pl/spring-1', .9, 1.3, d=.42, fo=.15), S('kit/move-spring', .4, 1.2, d=.4, fo=.15)], .14)
+    r('foe_flip', lambda: [S('pl/lever-2', .9, 1.1, d=.25), S('k/impactPlank_medium_002', .8, 1.1, d=.2), q('movement_jump13', .4, 1.2)], .16)
+    r('foe_pop', lambda: [q('sounds_interaction9', .8), S('pl/bonk-2', .8, 1.2, d=.3), S('k/impactBell_heavy_001', .3, 1.2, d=.35, fo=.15)], .16)
+    r('foe_dice', lambda: [S('k/dice-throw-2', .9, 1.1, d=.3), S('k/die-throw-3', .7, 1, .05, d=.2)], .13)
+    r('foe_coiner', lambda: [S('kit/money-coin-drop', .9, 1.2, d=.3, fo=.12), q('coin_single5', .5, 1.1)], .1)
     # ---- the games (tricks.ts)
-    r('tk_ball', lambda: [bell(1320, .7, 0, .35, 4), T(320, 180, .09, .7, dec=.04, wave='tri'), N(.03, .5, hp=2500, dec=.01, seed=2310)], .15)
-    r('tk_home', lambda: [*boom(120, 1, 0, .7), *[bell(f, .55, .05 + i * .06, .6, 5 + i) for i, f in enumerate((1047, 1319, 1568, 2093, 2637))], N(.25, .6, lp=6000, dec=.07, seed=2311)], .22, room=(.3, .7), fo=.3)
-    r('tk_wind', lambda: [x for i in range(9) for x in (N(.02, .6, at=i * .075, hp=1800, dec=.006, seed=2320 + i), T(170 + 26 * i, 200 + 30 * i, .05, .5, at=i * .075, dec=.02, wave='saw'))], .12)
-    r('tk_spring', lambda: [T(110, 760, .16, .8, dec=.09, wave='saw'), air(.34, .9, 500, 3600, seed=8), *boom(130, .8, 0, .25), T(520, 300, .3, .4, at=.1, dec=.12, wave='tri', vib=.2, vibr=30)], .19)
-    r('tk_land', lambda: [*boom(105, 1, 0, .3), N(.12, .7, lp=2600, dec=.04, seed=2331)], .17)
-    r('tk_band', lambda: [T(130, 88, .4, .9, dec=.14, wave='tri', vib=.16, vibr=44), T(260, 180, .2, .5, dec=.06, wave='saw', vib=.12, vibr=44), N(.06, .8, hp=1500, dec=.018, seed=2332), air(.2, .5, 2400, 700, seed=9)], .17)
-    r('tk_crash', lambda: [*boom(125, 1, 0, .5), B([880, 1370, 2210, 3490, 4870], .9, .8, dec=.2, seed=2333), N(.3, .8, lp=9000, dec=.07, seed=2334), bell(2637, .4, .08, .5, 11)], .21, room=(.3, .7), fo=.3)
-    r('tk_reel', lambda: [x for i in range(16) for x in (N(.018, .5, at=i * .05, hp=2200, dec=.005, seed=2340 + i), T(520 + (i % 4) * 90, 460, .03, .35, at=i * .05, dec=.012, wave='sq'))], .11)
-    r('tk_stop', lambda: [*boom(210, .8, 0, .14), N(.04, .8, lp=5000, dec=.012, seed=2360), bell(1175, .6, .02, .4, 12)], .15)
-    r('tk_coin', lambda: [B([1976, 3136, 4699], .5, .7, dec=.13, seed=2361), T(1976, 1976, .06, .4, dec=.03, wave='sq'), T(2637, 2637, .3, .4, at=.06, dec=.09, wave='sq')], .12)
-    r('tk_cup', lambda: [air(.2, .8, 600, 2000, seed=10), T(300, 210, .06, .6, at=.14, dec=.02, wave='tri'), N(.03, .5, at=.14, lp=3000, dec=.01, seed=2362)], .12)
-    r('tk_wheel', lambda: [air(.8, .7, 1800, 500, seed=11), T(300, 200, .7, .4, dec=.3, wave='tri', vib=.03, vibr=24), bell(1568, .4, 0, .4, 13)], .13)
-    r('tk_click', lambda: [N(.02, .8, hp=2400, dec=.005, seed=2363), T(1500, 1100, .025, .5, dec=.008, wave='tri')], .09)
-    r('tk_burst', lambda: [*boom(88, 1, 0, .8), T(660, 110, .5, .6, dec=.18, wave='saw'), T(622, 104, .5, .5, dec=.18, wave='sq'), N(.5, .7, lp=4200, dec=.13, seed=2364)], .22, room=(.3, .8), fo=.3)
-    r('tk_win', lambda: [*[bell(f, .55, i * .055, .5, 14 + i) for i, f in enumerate((1568, 1976, 2349, 3136))], *bleep([784, 988, 1175, 1568], .055, .45, dec=.1)], .16, room=(.3, .6), fo=.3)
-    r('tk_swap', lambda: [T(440, 880, .12, .6, dec=.06, wave='tri'), T(660, 1320, .16, .5, at=.04, dec=.07, wave='sin'), N(.05, .4, hp=4000, dec=.015, seed=2370)], .14)
-    r('tk_through', lambda: [air(.26, .8, 1400, 5200, seed=12), T(1319, 1760, .2, .4, dec=.08, wave='tri')], .13)
-    r('tk_rope', lambda: [air(.22, 1, 700, 3400, seed=13), *boom(140, .6, .1, .12), N(.03, .7, at=.1, lp=4200, dec=.01, seed=2371)], .15)
+    r('tk_ball', lambda: [S('retail/ceramic bowl 2', .9, 1.2, d=.35, fo=.15), S('k/impactGlass_medium_001', .6, 1.1, d=.2), q('sounds_impact7', .5)], .15)
+    r('tk_home', lambda: [q('exp_short_hard9', .8, .9), S('jg/jingles_STEEL09', .8, 1.2, .05), S('k/impactBell_heavy_002', .6, 1.2, d=.8, fo=.35)], .22, room=(.3, .7), fo=.3)
+    r('tk_wind', lambda: [S('pl/ratchet-1', .9, 1.1, d=.7, fo=.1), S('kit/mechanical-ratchet-light', .7, .9, .05, d=.65, fo=.1)], .12)
+    r('tk_spring', lambda: [S('retail/BOYIOIOING 3', .9, 1.3, d=.5, fo=.25), q('movement_jump11', .6, .9), S('kit/whoosh-fast-hard', .5, 1.2, d=.35)], .19)
+    r('tk_land', lambda: [q('movement_jump17_landing', .7, .8), S('retail/beefy thud 1', 1, .9), S('kit/impact-medium-firm', .5)], .17)
+    r('tk_band', lambda: [S('pl/bow-twang-3', 1, .7, d=.45, fo=.2), q('sounds_interaction7', .5, .7)], .17)
+    r('tk_crash', lambda: [S('retail/metal clank 1', .9, 1.1, d=.8, fo=.35), q('exp_shortest_hard1', .7, .9), S('sfx1/glass_02', .5, 1, .02, d=.7, fo=.3)], .21, room=(.3, .7), fo=.3)
+    r('tk_reel', lambda: [S('pl/slot-spin-2', 1, 1.1, d=.8, fo=.1)], .11)
+    r('tk_stop', lambda: [S('pl/slot-stop-3', 1), S('kit/click-latch-firm', .6, .9)], .15)
+    r('tk_coin', lambda: [S('pl/coin-3', .9, 1), S('kit/money-coin-spin', .4, 1.2, .03, d=.4, fo=.2)], .12)
+    r('tk_cup', lambda: [S('kit/foley-plastic-slide', .8, 1.3, d=.2), S('retail/plastic thump 3', .9, 1.1, .12)], .12)
+    r('tk_wheel', lambda: [S('kit/click-snap-firm', .8, 1), S('kit/move-spin', .8, .9, d=.8, fo=.3), S('retail/muted rolling 2', .7, 1.2, d=.8, fo=.3), S('k/impactBell_heavy_000', .3, 1.7, d=.4)], .13)
+    r('tk_click', lambda: [S('kit/click-toggle-on-firm', 1, 1.2)], .09)
+    r('tk_burst', lambda: [q('exp_medium3', .9, .85, d=.9, fo=.35), S('ex/Explosion14', .6, 1, d=.8, fo=.3), q('sounds_falling1', .3, 1.2)], .22, room=(.3, .8), fo=.3)
+    r('tk_win', lambda: [S('pl/match-2', .7), S('jg/jingles_STEEL16', .8, 1.3, d=.7, fo=.25), q('sounds_powerup9', .4)], .16, room=(.3, .6), fo=.3)
+    r('tk_swap', lambda: [S('pl/swap-2', 1, 1), q('sounds_button7', .5, 1.2)], .14)
+    r('tk_through', lambda: [S('kit/swish-hard', .8, 1.2, d=.28), S('pl/select-soft-2', .6, 1.2, .03)], .13)
+    r('tk_rope', lambda: [S('kit/whoosh-fast-soft', 1, 1.1, d=.25), S('k/impactPlank_medium_004', .7, 1.2, .1, d=.15)], .15)
     # ---- Chrome
-    r('in_chrome', lambda: [*[x for i, t in enumerate((0, .32, .56, .74, .88)) for x in (bell(988 * 2 ** (i * 3 / 12), .6, t, .6, 20 + i), T(240, 150, .08, .6, at=t, dec=.03, wave='tri'))], *boom(92, 1, 1.02, .9), N(.6, .5, at=1.02, lp=5200, dec=.16, seed=2380)], .22, room=(.4, 1), fo=.5)
-    r('warn_chrome', lambda: [bell(1319, .6, 0, .25, 25), bell(1760, .6, .08, .3, 26), T(330, 440, .16, .4, dec=.07, wave='tri')], .13)
-    r('shot_chrome', lambda: [bell(1760, .6, 0, .2, 27), T(880, 1175, .06, .5, dec=.03, wave='sq')], .12)
-    r('wake_chrome', lambda: [*boom(120, 1, 0, .9), *[bell(f, .5, .05 + (i % 9) * .09, .7, 30 + i) for i, f in enumerate((988, 1319, 1760, 1976, 2637, 1319, 1976, 2637, 3520))], N(.7, .5, lp=7000, dec=.2, seed=2381)], .23, room=(.4, 1.1), fo=.5)
+    r('in_chrome', lambda: [*[S('k/impactMetal_light_00%d' % (i % 5), .8, 1 + i * .12, t, d=.4) for i, t in enumerate((0, .32, .56, .74, .88))], S('retail/metal lid 3', .7, 1.2, .5, d=1.4, fo=.6), S('kit/cinematic-metal-big', 1, 1, 1, d=1.1, fo=.5)], .23, room=(.35, .9), fo=.4)
+    r('warn_chrome', lambda: [S('bell/bell1', .9, 1, d=.28, fo=.1), q('sounds_Blip9', .4, 1.3)], .13)
+    r('shot_chrome', lambda: [S('retail/silverware ting 1', .9, 1.2, d=.25, fo=.1), q('sounds_high2', .6, .8)], .12)
+    r('wake_chrome', lambda: [S('retail/metal rattling 1', .8, 1.1, d=1.1, fo=.4), S('kit/cinematic-metal-massive', .9, 1.2, d=1.4, fo=.6), q('exp_odd1', .5, 1, d=1, fo=.4)], .23, room=(.35, .9), fo=.4)
     # ---- Jackpot
-    r('in_jackpot', lambda: [*[x for i in range(12) for x in (N(.02, .5, at=i * .055, hp=2200, dec=.006, seed=2390 + i),)], *[x for i, t in enumerate((.7, .92, 1.14)) for x in (*boom(170 - 20 * i, .8, t, .3), bell(784 * 2 ** (i * 4 / 12), .6, t, .7, 40 + i))], *bleep([784, 988, 1175, 1568, 1976, 2349], .06, .4, at=1.2, dec=.12)], .22, room=(.4, 1), fo=.5)
-    r('warn_jackpot', lambda: [*bleep([988, 1319, 988, 1319], .045, .5, dec=.04), bell(1976, .4, .1, .3, 45)], .12)
-    r('shot_jackpot', lambda: [B([2349, 3520, 5274], .22, .6, dec=.06, seed=2402), *bleep([1175, 1568], .03, .45, dec=.04)], .12)
-    r('wake_jackpot', lambda: [*boom(110, 1, 0, .9), *[B([2100 + (i * 377) % 1500, 3300 + (i * 691) % 1900], .3, .5, at=.1 + i * .055, dec=.08, seed=2410 + i) for i in range(15)], *bleep([784, 988, 1175, 1568, 1175, 1568, 1976, 2349], .07, .45, at=.05, dec=.14)], .22, room=(.4, 1.1), fo=.5)
-
-
-def choir(f, d, g, at=0, seed=0):
-    """many voices on one note, coming up slowly"""
-    return [T(f * (1 + o), f * (1 + o), d, g * .3, at=at, a=d * .22, dec=d * .8, wave='saw', vib=.004, vibr=5 + i * .4, fo=d * .3) for i, o in enumerate((-.007, -.003, .003, .008))]
+    r('in_jackpot', lambda: [S('pl/slot-spin-4', .9, 1, d=.75), *[S(f'pl/slot-stop-{i + 1}', 1, 1 - .08 * i, t) for i, t in enumerate((.7, .92, 1.14))], S('pl/jackpot-1', .9, 1, 1.25, d=1.2, fo=.5), S('kit/boom-hit-strong', .6, 1, 1.2, d=.7, fo=.3)], .22, room=(.3, .8), fo=.4)
+    r('warn_jackpot', lambda: [q('sounds_interaction20', .9, 1.2, d=.25, fo=.08), S('pl/tick-2', .5, 1.2)], .12)
+    r('shot_jackpot', lambda: [S('k/chips-collide-3', .9, 1.2, d=.25), q('coin_single3', .7, 1.2)], .12)
+    r('wake_jackpot', lambda: [S('kit/money-coins-pour', .9, 1, .1, d=1.2, fo=.4), S('jg/jingles_SAX07', .7, 1.2, d=1.2, fo=.4), q('exp_short_hard5', .7, .9)], .23, room=(.3, .8), fo=.4)
 
 
 def counter():
-    r('start_14', lambda: [*boom(82, 1, 0, 1.1), *[x for f in (131, 196, 262, 311) for x in choir(f, 1.6, .5)], *bleep([1047, 988, 784, 622, 523, 392, 311, 262], .075, .45, at=.1, dec=.1)], .22, room=(.4, 1.2), fo=.5)
+    r('start_14', lambda: [S('pl/game-over-2', .9, .9, d=1.6, fo=.6), S('kit/cinematic-drum-massive', .9, .9, d=1.4, fo=.6), q('sound_shutdown2', .4, 1.3, d=1.5, fo=.6)], .22, room=(.4, 1.2), fo=.5)
     # ---- the games (counts.ts)
-    r('ct_note', lambda: [T(1319, 1319, .16, .6, dec=.06, wave='sq'), bell(2637, .6, 0, .25, 101), N(.03, .6, hp=3000, dec=.01, seed=2501)], .14)
-    r('ct_win', lambda: [*bleep([523, 659, 784, 1047, 1319, 1568, 2093], .05, .55, dec=.14), *boom(130, .9, .3, .5), *[bell(f, .5, .34, .8, 102 + i) for i, f in enumerate((1047, 1568, 2093))]], .2, room=(.35, .8), fo=.35)
-    r('ct_pen', lambda: [T(180, 900, .34, .6, dec=.24, wave='saw', vib=.03, vibr=40), T(360, 1800, .34, .3, dec=.24, wave='sq')], .11)
-    r('ct_claim', lambda: [*boom(96, 1, 0, .7), *bleep([392, 523, 784, 1047, 1568], .032, .5, dec=.06), N(.4, .8, lp=5200, dec=.11, seed=2502)], .22, room=(.3, .7), fo=.3)
-    r('ct_wall', lambda: [x for i in range(5) for x in (*boom(120 - i * 6, .7, i * .13, .2), N(.05, .6, at=i * .13, lp=2400, dec=.02, seed=2503 + i))], .17)
-    r('ct_brick', lambda: [N(.09, 1, lp=4200, dec=.028, seed=2510), T(420, 170, .1, .8, dec=.04, wave='sq'), N(.14, .4, at=.03, hp=2600, dec=.05, seed=2511)], .15)
-    r('ct_step', lambda: [T(784, 1175, .09, .7, dec=.05, wave='sq'), T(1568, 1568, .14, .4, at=.05, dec=.05, wave='tri')], .13)
-    r('ct_miss', lambda: [T(196, 92, .34, .9, dec=.15, wave='sq'), T(185, 88, .34, .7, dec=.15, wave='saw')], .16)
-    r('ct_twin', lambda: [T(523, 1047, .3, .5, dec=.16, wave='tri'), T(1047, 523, .3, .5, dec=.16, wave='tri'), bell(2093, .5, .22, .5, 110)], .14)
-    r('ct_save', lambda: [N(.025, .8, hp=1800, dec=.008, seed=2512), T(880, 880, .07, .6, at=.02, dec=.05, wave='sq'), T(1319, 1319, .2, .6, at=.1, dec=.09, wave='sq')], .14)
-    r('ct_burn', lambda: [*boom(108, 1, 0, .5), N(.34, .9, lp=6200, dec=.1, seed=2513)], .19)
-    r('ct_load', lambda: [T(2200, 240, .2, .6, dec=.14, wave='saw'), T(240, 1500, .2, .6, at=.12, dec=.1, wave='sq'), *boom(92, 1, .16, .6), N(.3, .6, at=.16, lp=5000, dec=.1, seed=2514)], .21)
-    r('ct_freeze', lambda: [T(1200, 300, .5, .6, dec=.25, wave='tri', vib=.02, vibr=9), *[bell(f, .5, i * .08, .6, 111 + i) for i, f in enumerate((2093, 1760, 1397))]], .14, room=(.35, .8), fo=.3)
-    r('ct_down', lambda: [*boom(150, 1, 0, .24), T(660, 330, .12, .7, dec=.05, wave='sq'), bell(1319, .5, .01, .35, 115)], .18)
-    r('ct_zero', lambda: [*boom(64, 1, 0, 1.2), T(110, 41, .9, .9, dec=.4, wave='saw'), N(.8, 1, lp=3400, dec=.24, seed=2515)], .25, room=(.35, 1), fo=.4)
-    r('ct_squeeze', lambda: [T(70, 140, .9, .9, dec=.7, wave='saw', vib=.02, vibr=13), N(.9, .6, sweep=(400, 2600), dec=.6, a=.2, seed=2516), *boom(74, 1, .7, .5)], .2)
-    r('ct_tick', lambda: [T(988, 988, .05, .7, dec=.022, wave='sq'), *boom(190, .6, 0, .12)], .14)
-    r('ct_push', lambda: [*boom(170, .9, 0, .2), T(300, 620, .12, .6, dec=.06, wave='saw'), N(.08, .7, hp=1500, dec=.025, seed=2517)], .16)
+    r('ct_note', lambda: [q('coin_single1', .9, 1, d=.3, fo=.12), S('kit/tone-ding-high', .5, 1.2, d=.25, fo=.1)], .14)
+    r('ct_win', lambda: [S('jg/jingles_NES08', .9, 1.1), q('sounds_powerup2', .4), S('pl/sparkle-1', .4, 1, .3, d=.6, fo=.3)], .2, room=(.35, .8), fo=.35)
+    r('ct_pen', lambda: [q('sounds_powerup10', .9, .8, d=.36, fo=.1), S('kit/data-bar-grow', .5, 1.5, d=.36, fo=.1)], .11)
+    r('ct_claim', lambda: [S('pl/line-clear-2', .9, .9, d=.7, fo=.3), q('exp_short_hard12', .9, .8), S('kit/boom-hit-medium', .8, 1, d=.6, fo=.3)], .22, room=(.3, .7), fo=.3)
+    r('ct_wall', lambda: [S(f'pl/piece-lock-{1 + i % 4}', .9, .75 - i * .04, i * .13, d=.25) for i in range(5)] + [S('k/impactMining_002', .6, .7, i * .13, d=.2) for i in range(5)], .17)
+    r('ct_brick', lambda: [q('sounds_impact8', .9), S('k/impactMining_004', .8, 1.1, d=.25), q('sounds_damage2', .4)], .15)
+    r('ct_step', lambda: [q('menu_select2', .9, 1.2, d=.22, fo=.08), S('k/select_005', .5, 1.2)], .13)
+    r('ct_miss', lambda: [q('sounds_error8', 1, .8), S('pl/error-3', .5, .8, d=.35, fo=.12)], .16)
+    r('ct_twin', lambda: [q('sound_neutral11', .8, 1), S('pl/merge-2', .8, 1.1, d=.4, fo=.15)], .14)
+    r('ct_save', lambda: [S('pl/checkpoint-3', .8, 1.3, d=.4, fo=.15), S('kit/click-button-firm', .7, 1.1)], .14)
+    r('ct_burn', lambda: [S('pl/ignite-2', .9, .9, d=.45, fo=.2), q('exp_short_soft6', .8, .9)], .19)
+    r('ct_load', lambda: [q('movement_portal4', .8, 2.4, rev=True, d=.2), q('sounds_pause5_out', .7, 1.2, .1), S('kit/bass-sub-drop-short', .9, 1, .16, d=.6, fo=.25)], .21)
+    r('ct_freeze', lambda: [S('pl/ice-3', .9, 1.1, d=.6, fo=.25), q('sounds_falling5', .35, 1.5, d=.5, fo=.2)], .14, room=(.35, .8), fo=.3)
+    r('ct_down', lambda: [S('pl/countdown-2', .9, 1, d=.35, fo=.12), S('kit/impact-medium-hard', .8, 1.1, d=.25)], .18)
+    r('ct_zero', lambda: [q('exp_long3', 1, .8, d=1.3, fo=.5), S('kit/bass-808-long', .8, 1, d=1.2, fo=.5), S('ex/Explosion19', .5, .8, d=1, fo=.4)], .25, room=(.35, 1), fo=.4)
+    r('ct_squeeze', lambda: [q('sound_mechanicalnoise3', .9, 1.4, d=.95, fo=.2), S('pl/door-heavy-2', .8, .8, .1, d=.9, fo=.25)], .2)
+    r('ct_tick', lambda: [S('kit/data-tick', .9, 1), q('movement_stairs3a', .9, .8), S('fug/synthkit-8bit', .4, 1.2, d=.08)], .14)
+    r('ct_push', lambda: [S('k/impactMetal_medium_001', .8, .9, d=.2), q('movement_jump8', .8, .8)], .16)
     # ---- the last machine and its scenes (overtime.ts)
-    r('ov_mark', lambda: [bell(1568, .7, 0, .7, 116), bell(2349, .5, .06, .7, 117), T(784, 784, .12, .4, dec=.05, wave='sq')], .16, room=(.35, .8), fo=.3)
-    r('ov_coin', lambda: [B([1976, 3136, 4699], .9, .8, dec=.25, seed=2518), T(1976, 1976, .08, .5, dec=.05, wave='sq'), T(2637, 2637, .55, .5, at=.08, dec=.2, wave='sq')], .17, room=(.35, .9), fo=.3)
-    r('ov_slot', lambda: [N(.05, .8, lp=4200, dec=.015, seed=2519), B([720, 1510, 2620], .3, .6, at=.05, dec=.07, seed=2520), *boom(72, 1, .2, 1.1), T(55, 110, .8, .5, at=.2, dec=.5, wave='saw')], .2, room=(.3, .9), fo=.4)
-    r('ov_bar', lambda: [*boom(92, 1, 0, .6), B([392, 1040, 2090], .5, .6, dec=.14, seed=2521), N(.12, .9, lp=4600, dec=.035, seed=2522)], .21, room=(.35, .9), fo=.3)
-    r('ov_shut', lambda: [*boom(70, 1, 0, .9), B([262, 700, 1480, 2660], .8, .8, dec=.24, seed=2523), N(.2, 1, lp=5200, dec=.05, seed=2524), air(.4, .5, 3000, 700, seed=30)], .23, room=(.35, 1), fo=.4)
-    r('ov_count', lambda: [T(880, 880, .07, .8, dec=.035, wave='sq'), T(440, 440, .07, .5, dec=.035, wave='sq'), *boom(160, .5, 0, .1)], .15)
-    r('ov_glitch', lambda: [*[x for i in range(12) for x in (T(180 + (i * 977) % 1700, 90 + (i * 631) % 900, .045, .7, at=i * .042, dec=.03, wave='sq' if i & 1 else 'saw'),)], *boom(100, 1, 0, .6), N(.5, .5, hp=2600, dec=.2, am=.9, amr=34, seed=2525)], .2)
-    r('ov_burst', lambda: [*boom(60, 1, 0, 1.3), N(.9, 1, lp=6400, dec=.22, seed=2526), *[x for f in (131, 196, 311, 392) for x in choir(f, 1.4, .5)], T(1600, 100, .6, .5, dec=.25, wave='saw')], .25, room=(.4, 1.2), fo=.5)
-    r('ov_last', lambda: [*boom(58, 1, 0, 1.2), B([196, 523, 1110, 2030], 1.3, .8, dec=.4, seed=2527), N(.25, .8, lp=3600, dec=.07, seed=2528)], .25, room=(.45, 1.4), fo=.5)
-    r('ov_off', lambda: [T(5200, 60, .62, .7, dec=.5, wave='tri'), T(2600, 40, .62, .4, dec=.4, wave='sq'), N(.06, .9, hp=3000, dec=.02, seed=2529), *boom(80, .9, .4, .5)], .18, room=(.3, .9), fo=.3)
-    r('ov_clear', lambda: [*boom(66, 1, 0, 1.3), *[x for f in (131, 196, 262, 330, 392) for x in choir(f, 2.6, .5)], *bleep([523, 659, 784, 1047, 784, 1047, 1319, 1568], .1, .5, at=.1, dec=.16), *[bell(f, .5, .9 + i * .05, 1.2, 120 + i) for i, f in enumerate((1047, 1319, 1568, 2093))]], .25, room=(.45, 1.6), fo=.8)
-    r('in_zero', lambda: [*boom(52, 1, 0, 1.6), *[x for f in (131, 156, 196, 262, 311) for x in choir(f, 2.2, .55)], *bleep([1047, 784, 622, 523], .09, .5, dec=.16), B([131, 350, 740, 1480], 1.8, .7, dec=.6, seed=2530), N(.6, .7, lp=6000, dec=.16, seed=2531)], .25, room=(.45, 1.5), fo=.7)
-    r('warn_zero', lambda: [*bleep([1175, 1175, 1568], .075, .6, dec=.05), T(98, 147, .34, .6, dec=.2, wave='saw')], .14)
-    r('shot_zero', lambda: [*boom(140, .9, 0, .3), T(1568, 392, .16, .6, dec=.07, wave='sq'), bell(1175, .4, 0, .3, 124)], .16)
+    r('ov_mark', lambda: [S('k/impactBell_heavy_003', .8, 1.2, d=.8, fo=.4), q('sound_bling', .8, 1, d=.9, fo=.4), S('pl/secret-found-2', .4, 1.2, d=.8, fo=.4)], .16, room=(.35, .8), fo=.3)
+    r('ov_coin', lambda: [S('lvup/Coin01', 1, 1, d=1.1, fo=.5), S('kit/money-coin-drop', .5, 1, d=.6, fo=.2)], .17, room=(.35, .9), fo=.3)
+    r('ov_slot', lambda: [S('retail/toaster 1', .8, 1, d=.35), S('kit/mechanical-switch-heavy', .8, .8), q('sound_poweron', .8, 1.3, .2, d=1, fo=.4), S('kit/bass-rumble-short', .7, 1, .2, d=1, fo=.4)], .2, room=(.3, .9), fo=.4)
+    r('ov_bar', lambda: [S('retail/metal thunk 2', 1, .8, d=.6, fo=.25), S('k/doorClose_2', .7, .7, d=.5), S('kit/impact-heavy-firm', .8, .9)], .21, room=(.35, .9), fo=.3)
+    r('ov_shut', lambda: [S('kit/mechanical-shutter-heavy', .9, .7, d=.9, fo=.3), S('pl/door-close-1', .7, .7), S('kit/cinematic-slam-big', .9, .8, .1, d=1, fo=.5)], .23, room=(.35, 1), fo=.4)
+    r('ov_count', lambda: [S('pl/race-light-1', .9, 1, d=.3, fo=.1), q('sounds_button11', .7, .8)], .15)
+    r('ov_glitch', lambda: [S('pl/glitch-2', .9, .9, d=.6, fo=.15), q('sound_noise', .6, 1.4, d=.6, fo=.25), q('deathscream_android7', .5, .8), S('sk/glitchy-impact', .6, 1, d=.6)], .2)
+    r('ov_burst', lambda: [q('exp_long2', 1, .85, d=1.6, fo=.7), q('exp_cluster8', .5, .9, .1, d=1.5, fo=.6), S('kit/cinematic-thunder-massive', .7, 1, d=1.6, fo=.7)], .25, room=(.4, 1.2), fo=.5)
+    r('ov_last', lambda: [S('kit/cinematic-slam-massive', 1, .9, d=1.5, fo=.7), S('sfx1/gong_01', .6, .7, d=1.6, fo=.8), q('exp_odd5', .4, .7, d=1.2, fo=.5)], .25, room=(.45, 1.4), fo=.5)
+    r('ov_off', lambda: [q('sounds_falling9', .8, 2.4, d=.62, fo=.15), S('pl/shutdown-4', .7, 1.4, d=.7, fo=.25), S('k/switch3', .7, .8)], .18, room=(.3, .9), fo=.3)
+    r('ov_clear', lambda: [S('pl/victory-1', 1, 1, d=2.6, fo=1), S('kit/sting-bold-long', .7, 1, d=2.6, fo=1), S('bang/fw_01', .3, 1, .5, d=1.4, fo=.6)], .23, room=(.4, 1.2), fo=.6)
+    r('in_zero', lambda: [S('pl/boss-intro-1', .8, .85, d=2.2, fo=.8), S('kit/cinematic-thunder-big', .8, .9, d=1.8, fo=.7), q('lowhealth_alarmloop3', .3, .8, .2)], .25, room=(.45, 1.3), fo=.6)
+    r('warn_zero', lambda: [q('alarm_loop5', .9, 1.2, d=.3, fo=.08), q('sounds_interaction18', .5, .8)], .14)
+    r('shot_zero', lambda: [q('wpn_laser4', .8, .9), q('wpn_cannon4', .6, 1.3, d=.3, fo=.12)], .16)
 
 
 def cabinet():
     """what World Arcade gives: a light gun, a command blade, a job"""
-    r('shot_arcade', lambda: [T(2600, 520, .09, .8, dec=.035, wave='sq'), T(1300, 260, .08, .5, dec=.03, wave='saw'), N(.04, .7, lp=6500, dec=.012, seed=2600), *boom(150, .5, 0, .14)], .15)
-    r('arc_hit', lambda: [T(1568, 1568, .035, .7, dec=.02, wave='sq'), T(2349, 2349, .07, .6, at=.028, dec=.03, wave='sq'), N(.05, .5, hp=2600, dec=.014, seed=2601)], .12)
-    r('arc_bonus', lambda: [*bleep([1047, 1319, 1568, 2093, 2637], .034, .55, dec=.07), *boom(105, 1, 0, .4), N(.24, .8, lp=5200, dec=.07, seed=2602), bell(3136, .5, .16, .4, 130)], .19, room=(.25, .5))
-    r('arc_key', lambda: [N(.016, .9, hp=1400, dec=.005, seed=2603), T(520, 300, .04, .6, dec=.014, wave='sq'), T(1047, 1047, .05, .4, at=.015, dec=.025, wave='sq')], .12)
-    r('sw_arcadeblade1', lambda: [air(.2, 1, 1500, 5200, seed=31), T(740, 1480, .13, .4, dec=.07, wave='sq')], .15)
-    r('sw_arcadeblade2', lambda: [air(.2, 1, 1900, 6000, seed=32), T(988, 1976, .13, .4, dec=.07, wave='sq')], .15)
-    r('arc_surge', lambda: [*boom(130, .9, 0, .4), T(220, 880, .22, .7, dec=.14, wave='saw'), T(880, 440, .34, .4, at=.08, dec=.16, wave='tri', vib=.05, vibr=26), air(.4, .9, 500, 3000, seed=33)], .18, room=(.2, .5))
-    r('arc_rise', lambda: [T(196, 1568, .24, .8, dec=.18, wave='sq'), *boom(110, .8, 0, .35), N(.24, .7, sweep=(700, 6500), dec=.12, seed=2604)], .17)
-    r('arc_whirl', lambda: [x for i in range(5) for x in (air(.15, .9, 1100 + i * 260, 4200 + i * 300, at=i * .1, seed=34 + i), T(392 + i * 98, 784 + i * 196, .09, .4, at=i * .1, dec=.05, wave='sq'))], .16)
-    r('arc_stage', lambda: [T(240, 3600, .42, .5, dec=.4, wave='sq', vib=.02, vibr=30), *bleep([784, 988, 1175, 1568], .07, .5, dec=.09), N(.42, .4, sweep=(900, 7000), dec=.35, a=.1, seed=2605)], .16, room=(.25, .6))
-    r('arc_lock', lambda: [T(1760, 1760, .03, .8, dec=.016, wave='sq'), N(.012, .5, hp=3000, dec=.004, seed=2606)], .11)
-    r('arc_salvo', lambda: [*boom(84, 1, 0, .8), *[T(2600 - i * 90, 420, .09, .5, at=i * .022, dec=.035, wave='sq') for i in range(12)], N(.45, .9, lp=6400, dec=.15, seed=2607)], .23, room=(.3, .7), fo=.3)
-    r('arc_super', lambda: [T(110, 1760, .22, .6, dec=.2, wave='saw'), *boom(70, 1, .05, .9), bell(2093, .8, .03, 1.0, 131), bell(3136, .6, .05, 1.0, 132), N(.3, .6, sweep=(6000, 500), dec=.15, seed=2608)], .22, room=(.4, 1), fo=.4)
-    r('arc_blow', lambda: [*boom(170, 1, 0, .16), N(.07, 1, lp=4600, dec=.02, seed=2609), T(620, 210, .07, .7, dec=.03, wave='sq')], .17)
-    r('arc_ko', lambda: [*boom(56, 1, 0, 1.4), N(.7, 1, lp=6200, dec=.2, seed=2610), *[x for f in (196, 294, 392) for x in choir(f, 1.1, .5)], T(880, 110, .5, .6, dec=.24, wave='sq'), bell(1568, .6, .02, 1.2, 133)], .25, room=(.45, 1.3), fo=.5)
-    r('arc_launch', lambda: [N(.1, .8, lp=2400, dec=.03, seed=2611), T(150, 620, .16, .8, dec=.09, wave='saw'), B([740, 1490, 2630], .5, .7, at=.1, dec=.12, seed=2612), *boom(120, .8, .1, .3)], .18)
-    r('arc_ball', lambda: [B([1180, 2410, 3900], .32, .8, dec=.07, seed=2613), N(.03, .8, lp=5200, dec=.009, seed=2614), *boom(210, .6, 0, .13)], .15)
-    r('arc_bump', lambda: [T(330, 990, .09, .8, dec=.05, wave='sq'), bell(1760, .8, .01, .5, 134), bell(2637, .5, .05, .4, 135), *boom(140, .8, 0, .2)], .17)
-    r('arc_burst', lambda: [*boom(76, 1, 0, .8), N(.4, 1, lp=5600, dec=.11, seed=2615), *bleep([1568, 1047, 784, 523], .04, .4, dec=.06)], .22, room=(.3, .7), fo=.3)
-    r('arc_reel', lambda: [x for i in range(20) for x in (N(.012, .7, hp=1300, at=i * .045, dec=.004, seed=2620 + i), T(700 + (i % 3) * 170, 700, .02, .4, at=i * .045, dec=.01, wave='sq'))], .12)
-    r('arc_stop', lambda: [*boom(180, .9, 0, .18), bell(1319, .8, .01, .45, 136), N(.04, .8, lp=3600, dec=.012, seed=2616)], .17)
-    r('arc_jackpot', lambda: [*bleep([784, 988, 1175, 1568, 1175, 1568, 1976, 2349], .06, .5, dec=.1), *[bell(f, .5, .3 + i * .05, .8, 137 + i) for i, f in enumerate((1568, 2349, 3136))], *boom(90, 1, 0, .7), N(.5, .5, hp=3200, dec=.3, am=.8, amr=22, seed=2617)], .2, room=(.35, .9), fo=.35)
-    r('arc_coin', lambda: [B([2093, 3320, 4980], .45, .8, dec=.1, seed=2618), *boom(170, .7, 0, .16), N(.05, .5, lp=4200, dec=.014, seed=2619)], .15)
-    r('arc_maze', lambda: [*[T(f, f, .5 - i * .07, .45, at=i * .08, dec=.2, wave='sq') for i, f in enumerate((294, 440, 587))], T(110, 220, .5, .6, dec=.35, wave='saw'), N(.5, .4, sweep=(600, 5200), dec=.25, a=.05, seed=2640), *boom(94, .7, 0, .4)], .17, room=(.25, .6))
-    r('arc_hum', lambda: [T(98, 104, .26, .9, dec=.12, wave='saw', vib=.02, vibr=50), T(1175, 880, .12, .35, dec=.05, wave='sq'), N(.16, .5, hp=2400, dec=.05, am=.9, amr=60, seed=2641)], .14)
-    r('arc_run', lambda: [T(160, 480, .5, .8, dec=.4, wave='saw', vib=.015, vibr=44), T(320, 960, .5, .35, dec=.35, wave='sq'), air(.5, .7, 800, 4200, seed=40)], .17)
-    r('arc_resume', lambda: [bell(1976, .8, 0, .3, 140), bell(2637, .8, .08, .7, 141), *bleep([523, 659, 784, 1047, 1319, 1568], .055, .5, at=.28, dec=.12), *boom(62, 1, .3, 1.0), N(.5, .8, at=.3, lp=6000, dec=.14, seed=2642)], .22, room=(.35, .9), fo=.4)
-    r('rl_coin_out', lambda: [N(.03, .8, hp=1500, dec=.01, seed=2643), T(420, 260, .06, .5, dec=.025, wave='sq')], .12)
-    r('rl_coin_in', lambda: [B([2093, 3320, 4980], .4, .7, dec=.09, seed=2644), N(.05, .8, at=.07, lp=2600, dec=.015, seed=2645), T(988, 988, .05, .45, at=.1, dec=.03, wave='sq'), T(1319, 1319, .12, .45, at=.15, dec=.05, wave='sq')], .14)
+    r('shot_arcade', lambda: [q('weapon_singleshot7', 1, 1), S('gun/SciFiGun12', .4, 1.2, d=.14, fo=.05), S('kit/impact-light-hard', .4, 1.2, d=.1)], .15)
+    r('arc_hit', lambda: [q('damage_hit6', .9, 1.1), q('coin_single4', .5, 1.4, .01, d=.08, fo=.03)], .12)
+    r('arc_bonus', lambda: [S('pl/combo-chain-3', .9, 1.2, d=.5, fo=.2), q('exp_shortest_hard7', .9, .9), q('coin_cluster2', .4, 1.2)], .19, room=(.25, .5))
+    r('arc_key', lambda: [S('kit/keyboard-letter-firm', .9, 1.1, d=.08), q('sounds_button10', .7, 1.2)], .12)
+    r('sw_arcadeblade1', lambda: [S('kit/whoosh-fast-medium', .9, 1.3, d=.22), q('wpn_sword1', .7, .9), q('movement_jump12', .35, 1.4)], .15)
+    r('sw_arcadeblade2', lambda: [S('kit/swipe-fast-firm', .9, 1.2, d=.22), q('wpn_sword3', .7, .9), q('movement_jump14', .35, 1.4)], .15)
+    r('arc_surge', lambda: [q('wpn_laser6', .8, .8, d=.5, fo=.2), S('pl/plasma-2', .6, .9, d=.45, fo=.2), S('kit/boom-hit-soft', .6, 1.3, d=.35, fo=.15)], .18, room=(.2, .5))
+    r('arc_rise', lambda: [q('sounds_powerup13', .8, 1.1, d=.36, fo=.12), q('exp_shortest_soft5', .8, .9), S('pl/fireball-3', .5, 1.2, d=.35, fo=.15)], .17)
+    r('arc_whirl', lambda: [S(k, .9, 1 + i * .07, i * .1, d=.16, fo=.06) for i, k in enumerate(('kit/swish-hard', 'kit/swish-medium', 'kit/whoosh-fast-hard', 'kit/swipe-fast-soft', 'kit/swish-hard'))] + [q('movement_ladder2loop', .4, 1.4, i * .2) for i in range(2)], .16)
+    r('arc_stage', lambda: [S('pl/round-start-4', .9, 1.2, d=.7, fo=.2), q('sounds_powerup16', .5, 1.3)], .16, room=(.25, .6))
+    r('arc_lock', lambda: [S('k/tick_002', .7, 1.2), q('menu_move4', 1, 1.3)], .11)
+    r('arc_salvo', lambda: [q('wpn_machinegun_loop8', .9, 1.3), q('wpn_machinegun_loop8', .8, 1.5, .1), S('gun/SciFiGun20', .5, 1, .05, d=.4, fo=.15), q('exp_short_hard14', .9, .8)], .23, room=(.3, .7), fo=.3)
+    r('arc_super', lambda: [S('pl/invincible-2', .5, 1.2, d=.8, fo=.35), S('kit/cinematic-drum-big', 1, 1.1, d=.9, fo=.4), S('pl/charge-up-2', .5, 2, d=.35)], .22, room=(.4, 1), fo=.4)
+    r('arc_blow', lambda: [q('wpn_punch4', 1, .9), S('hits/hit18mp3', .8, 1, d=.2)], .17)
+    r('arc_ko', lambda: [S('kit/cinematic-slam-massive', .9, 1.1, d=1.3, fo=.6), q('exp_medium4', .8, .9, d=1.4, fo=.6), S('k/impactBell_heavy_004', .8, .9, .03, d=1.3, fo=.7)], .25, room=(.45, 1.3), fo=.5)
+    r('arc_launch', lambda: [S('pl/spring-3', .8, 1.1, d=.35, fo=.12), S('kit/mechanical-switch-heavy', .8, 1.1), S('retail/metal lid 1', .6, 1.3, .1, d=.5, fo=.25)], .18)
+    r('arc_ball', lambda: [S('retail/good thunk 1', .7, 1.4, d=.2), S('k/impactMetal_light_002', .8, 1.2, d=.3)], .15)
+    r('arc_bump', lambda: [q('sounds_interaction14', .7, 1.1), S('pl/bonk-4', .9, 1.3, d=.3), S('bell/bell1', .5, 1.3, d=.4, fo=.2)], .17)
+    r('arc_burst', lambda: [q('exp_short_hard17', 1, .8), S('ex/Explosion7', .7, 1, d=.7, fo=.3), q('sounds_falling11', .2, 1.6)], .22, room=(.3, .7), fo=.3)
+    r('arc_reel', lambda: [S('pl/slot-spin-1', 1, 1, d=.9, fo=.08), S('kit/data-countup-short', .4, 1, d=.9, fo=.08)], .12)
+    r('arc_stop', lambda: [S('pl/slot-stop-1', 1, .9), S('kit/tone-ding-mid', .7, 1.2, .01, d=.4, fo=.2)], .17)
+    r('arc_jackpot', lambda: [S('pl/jackpot-3', 1, 1, d=1.4, fo=.5), S('kit/money-coins-pour', .5, 1.1, .2, d=1.1, fo=.4), q('sounds_fanfare2', .5)], .22, room=(.3, .8), fo=.4)
+    r('arc_coin', lambda: [S('fug/coinshake1', .6, 1.1, d=.35, fo=.15), S('pl/coin-bag-2', .9, 1, d=.4, fo=.15)], .15)
+    r('arc_maze', lambda: [q('sound_neutral4', .8, .8), S('k/forceField_000', .7, 1.2, d=.6, fo=.25), S('pl/shield-on-2', .7, .9, .1, d=.5, fo=.2)], .18)
+    r('arc_hum', lambda: [S('k/laserRetro_003', .7, .8, d=.25, fo=.1), S('misc/Electric2', .9, 1, d=.25, fo=.1)], .14)
+    r('arc_run', lambda: [q('vehicle_engineloop', .9, 1.6, d=.55, fo=.2), S('pl/speed-up-2', .5, 1.2, d=.5, fo=.15)], .17)
+    r('arc_resume', lambda: [q('coin_double3', .9, 1), S('pl/extra-life-2', 1, 1, .28, d=1.1, fo=.4), S('kit/boom-hit-medium', .7, 1, .3, d=.7, fo=.3)], .22, room=(.35, .9), fo=.4)
+    r('rl_coin_out', lambda: [S('kit/mechanical-latch-light', .9, 1.2, d=.12), q('wpn_noammo2', .7, 1)], .12)
+    r('rl_coin_in', lambda: [S('kit/money-coin-drop', .9, 1.3, d=.22, fo=.08), S('kit/click-latch-medium', .7, 1, .08), q('coin_double5', .7, 1, .12)], .14)
