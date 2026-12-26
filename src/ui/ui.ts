@@ -12,7 +12,7 @@ import {
   ENHANCE_MAX, GUNS, JOBS, RARITY, RARITY_ORDER, SKINS, SWORDS, UNSOLD, UPGRADES,
   gunById, gunLook, jobById, skinById, swordById, swordLook, type GunDef, type JobDef, type SkinDef, type SwordDef, type Upgrade, type Edge,
 } from '../game/data';
-import { advance, awaken, buy, canAdvance, catalog, checkTimedRestock, growSkill, hasPath, masteryLv, myJob, persist, priceOf, purchasable, rerollCost, reroll, resetSave, RESTOCK_FIGHT, save, type ShopCat, type Slot, type Spoil, treeReady, regrow } from '../game/save';
+import { advance, awaken, buy, canAdvance, catalog, checkTimedRestock, growSkill, hasPath, masteryLv, myJob, persist, priceOf, purchasable, rerollCost, jobSureIn, weightOf, reroll, resetSave, RESTOCK_FIGHT, save, type ShopCat, type Slot, type Spoil, treeReady, regrow } from '../game/save';
 import type { RunResult } from '../game/run';
 import { drawWorn } from '../game/aura';
 import { AWAKEN_COUNT, AWAKEN_LV, awakenCost, awakenOf, gunAt, levelMul, swordAt } from '../game/awaken';
@@ -645,7 +645,8 @@ export class UI {
     this.app.setPanelSide('right');
     const w = el('div', 'panel-wrap');
     const p = el('div', 'panel');
-    const odds = RARITY_ORDER.filter((r) => RARITY[r].weight > 0).map((r) => `<span style="color:${RARITY[r].color}">${RARITY[r].name} ${RARITY[r].weight}%</span>`).join('');
+    const odds = RARITY_ORDER.filter((r) => RARITY[r].weight > 0).map((r) => `<span style="color:${RARITY[r].color}">${RARITY[r].name} ${weightOf(tab, r)}%</span>`).join('');
+    const sure = tab === 'job' ? jobSureIn() : 0;
     p.innerHTML = `
       <div class="ptop">
         <div class="phead"><button class="btn back" data-a="back">${ic('left')}로비</button><h2>상점</h2>${this.goldChip()}</div>
@@ -657,7 +658,8 @@ export class UI {
       </div>
       <div class="grid"></div>
       <div class="odds"><span>입고 확률</span>${odds}</div>
-      <div class="hint">${tab === 'job' ? '카드나 스킬을 누르면 큐브가 시연 · 등급이 높은 직업일수록 드물게 입고됩니다' : `카드를 선택하면 큐브가 시연 · 보유한 무기를 다시 구매하면 강화(+${Math.round(levelMul(1) * 100 - 100)}% 피해, 최대 +${ENHANCE_MAX})`}</div>`;
+      ${sure ? `<div class="sure">${sure === 1 ? '<b>다음 입고</b>에 새로운 신화나 초월 직업이 반드시 나옵니다' : `<b>${sure}번</b> 안에 새로운 신화나 초월 직업이 반드시 나옵니다`}</div>` : ''}
+      <div class="hint">${tab === 'job' ? '카드나 스킬을 누르면 큐브가 시연 · 아직 없는 직업이 먼저 입고됩니다' : `카드를 선택하면 큐브가 시연 · 보유한 무기를 다시 구매하면 강화(+${Math.round(levelMul(1) * 100 - 100)}% 피해, 최대 +${ENHANCE_MAX})`}</div>`;
     const grid = p.querySelector('.grid')!;
     grid.classList.toggle('jobs', tab === 'job');
     const slots: Slot[] = save.shop[tab];

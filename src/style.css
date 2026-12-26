@@ -252,6 +252,8 @@ kbd { font: var(--t0); padding: 0 5px; color: var(--ink); background: var(--bg3)
 .stamp { position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%); padding: 4px 12px 6px; font: var(--t2); color: #ff6a7a; background: #1c0a12; border: 2px solid #ff4a5a; white-space: nowrap; }
 .pfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; color: var(--dim); }
 .restock b { color: #fff; }
+.sure { margin-top: 6px; padding: 5px 8px 6px; font: var(--t1); color: var(--ink); background: #241c40; border-left: 3px solid #ff4a5e; }
+.sure b { font: var(--t1b); color: #ff8a96; }
 .odds { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 0 12px; font: var(--t0); color: var(--faint); }
 .hint { margin-top: 6px; font: var(--t0); color: var(--faint); }
 

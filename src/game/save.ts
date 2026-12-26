@@ -26,7 +26,7 @@ export interface Save {
   /** job id -> the ways it has advanced (bit 0, bit 1) and the one in use */
   adv: Record<string, { own: number; on: Path }>;
   eq: { sword: string; gun: string; skin: string; job: string };
-  shop: { sword: Slot[]; gun: Slot[]; skin: Slot[]; job: Slot[]; rerolls: number; restockAt: number; gen: number; /** seconds fought since the last delivery */ fought: number };
+  shop: { sword: Slot[]; gun: Slot[]; skin: Slot[]; job: Slot[]; rerolls: number; restockAt: number; gen: number; /** seconds fought since the last delivery */ fought: number; /** deliveries in a row without a new mythic or transcendent job */ jobMiss: number };
   best: { time: number; kills: number; level: number };
   runs: number;
   /** highest classic stage beaten (0 = none) */
@@ -60,6 +60,8 @@ const KEY = 'parrycube_save_v1';
 export const SLOTS_PER_CAT = 6;
 /** jobs are few and precious: a smaller shelf keeps the high tiers rare */
 export const JOB_SLOTS = 3;
+/** after this many deliveries without one, a new mythic or transcendent job is sure to come */
+const JOB_SURE = 10;
 export const RESTOCK_MS = 15 * 60 * 1000;
 /** this many seconds of fighting, over one run or several, bring a delivery early */
 export const RESTOCK_FIGHT = 180;
@@ -74,7 +76,7 @@ function fresh(): Save {
     mastery: {},
     adv: {},
     eq: { sword: 's_dagger', gun: 'g_pistol', skin: 'k_basic', job: 'j_merc' },
-    shop: { sword: [], gun: [], skin: [], job: [], rerolls: 0, restockAt: 0, gen: 0, fought: 0 },
+    shop: { sword: [], gun: [], skin: [], job: [], rerolls: 0, restockAt: 0, gen: 0, fought: 0, jobMiss: 0 },
     best: { time: 0, kills: 0, level: 0 },
     runs: 0,
     cleared: 0,
@@ -148,15 +150,23 @@ export function resetSave() {
 }
 
 // ---------------- shop stock ----------------
-function rollRarity(): Rarity {
+/** how often each rarity comes: jobs have half the shelf the weapons have, so their rarest come twice as often */
+export function weightOf(cat: ShopCat, r: Rarity) {
+  const w = RARITY[r].weight;
+  return cat !== 'job' ? w : isTop(r) ? w * 2 : r === 'common' ? w - 1 : w;
+}
+function isTop(r: Rarity) {
+  return r === 'mythic' || r === 'transcendent';
+}
+function rollRarity(cat: ShopCat, among: Rarity[] = RARITY_ORDER): Rarity {
   let total = 0;
-  for (const r of RARITY_ORDER) total += RARITY[r].weight;
+  for (const r of among) total += weightOf(cat, r);
   let x = Math.random() * total;
-  for (const r of RARITY_ORDER) {
-    x -= RARITY[r].weight;
+  for (const r of among) {
+    x -= weightOf(cat, r);
     if (x <= 0) return r;
   }
-  return 'common';
+  return among[among.length - 1] ?? 'common';
 }
 
 interface Item { id: string; rarity: Rarity; starter?: boolean }
@@ -174,11 +184,32 @@ export function purchasable(cat: ShopCat, id: string) {
   return lv === undefined || lv < ENHANCE_MAX;
 }
 
+/** deliveries left until then, or 0 when there is none left to find */
+export const jobSureIn = () => (catalog('job').some((i) => isTop(i.rarity) && !save.jobs.includes(i.id)) ? Math.max(1, JOB_SURE - save.shop.jobMiss) : 0);
+/** a job is bought once, so one already owned only fills a place nothing new is left for */
+function rollJobs(s: Save): Slot[] {
+  const items = catalog('job'), fresh = items.filter((i) => !s.jobs.includes(i.id)), out: Item[] = [];
+  const draw = (from: Item[]) => {
+    const left = from.filter((i) => !out.includes(i));
+    if (!left.length || out.length >= JOB_SLOTS) return false;
+    const rar = rollRarity('job', RARITY_ORDER.filter((r) => left.some((i) => i.rarity === r))), pool = left.filter((i) => i.rarity === rar);
+    out.push(pool[Math.floor(Math.random() * pool.length)]);
+    return true;
+  };
+  const top = fresh.filter((i) => isTop(i.rarity));
+  if (top.length && s.shop.jobMiss >= JOB_SURE - 1) draw(top);
+  while (draw(fresh));
+  while (draw(items));
+  s.shop.jobMiss = !top.length || out.some((i) => top.includes(i)) ? 0 : s.shop.jobMiss + 1;
+  return out.sort((x, y) => RARITY_ORDER.indexOf(x.rarity) - RARITY_ORDER.indexOf(y.rarity)).map((i) => ({ id: i.id, stock: 1, max: 1 }));
+}
+
 function rollCategory(s: Save, cat: ShopCat): Slot[] {
+  if (cat === 'job') return rollJobs(s);
   const items = catalog(cat);
   const chosen: Slot[] = [];
   let guard = 0;
-  const slots = cat === 'job' ? JOB_SLOTS : SLOTS_PER_CAT;
+  const slots = SLOTS_PER_CAT;
   // whoever has reached the last world always finds one weapon made for its kings
   if (s.cleared >= LAST_WORLD - 1 && (cat === 'gun' || cat === 'sword')) {
     const own = cat === 'gun' ? s.guns : s.swords;
@@ -189,15 +220,15 @@ function rollCategory(s: Save, cat: ShopCat): Slot[] {
     if (it) chosen.push({ id: it.id, stock: 1, max: 1 });
   }
   while (chosen.length < slots && guard++ < 200) {
-    const rar = rollRarity();
+    const rar = rollRarity(cat);
     let pool = items.filter((i) => i.rarity === rar && !chosen.some((c) => c.id === i.id));
     // prefer things the player can still use (unowned skins etc.)
-    const useful = pool.filter((i) => (cat === 'skin' ? !s.skins.includes(i.id) : cat === 'job' ? !s.jobs.includes(i.id) : true));
+    const useful = pool.filter((i) => (cat === 'skin' ? !s.skins.includes(i.id) : true));
     if (useful.length) pool = useful;
     if (!pool.length) continue;
     const it = pool[Math.floor(Math.random() * pool.length)];
     const [a, b] = RARITY[it.rarity].stock;
-    const stock = cat === 'skin' || cat === 'job' ? 1 : a + Math.floor(Math.random() * (b - a + 1));
+    const stock = cat === 'skin' ? 1 : a + Math.floor(Math.random() * (b - a + 1));
     chosen.push({ id: it.id, stock, max: stock });
   }
   // order by rarity so the shelf reads cheap -> expensive
