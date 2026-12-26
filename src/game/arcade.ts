@@ -9,7 +9,8 @@ import { PK } from './fx';
 import type { Run } from './run';
 import { kingly, watch, type Seen } from './yule';
 import { poiseOf } from './kings';
-import { DROP, LINE, SWEEP } from './zones';
+import { DROP } from './zones';
+import { BELT, BOARD, BOMB, GATE, GATE_R, GHOST, HOOK, LAMP, PULL, STAIR, STAIR_STEP, boardKey, stairLen } from './machines';
 
 type Foe = 'mino' | 'bar' | 'fall' | 'wall' | 'crate' | 'crane';
 type Boss = 'press' | 'tetra';
@@ -42,8 +43,8 @@ const shot = (run: Run, x: number, y: number, a: number, v: number, dmg: number,
 const square = (a: number) => (Math.round(a / (TAU / 4)) * TAU) / 4;
 /** a piece shot as one: four squares flying side by side */
 function pieceShot(run: Run, x: number, y: number, a: number, v: number, dmg: number, kind: number, turn: number) {
-  const c = Math.cos(turn), s = Math.sin(turn), G = 7;
-  for (const [u, w] of PIECES[kind]) shot(run, x + (u * c - w * s) * G, y + (u * s + w * c) * G, a, v, dmg, 3, NEON[kind]);
+  const c = Math.cos(turn), s = Math.sin(turn), gap = 7;
+  for (const [u, w] of PIECES[kind]) shot(run, x + (u * c - w * s) * gap, y + (u * s + w * c) * gap, a, v, dmg, 3, NEON[kind]);
 }
 /** how a walking piece has turned: a quarter at every step */
 export const stepOf = (e: Enemy) => e.bob * 0.95 + e.id * 1.7;
@@ -183,52 +184,46 @@ const ZSHAPE = [0, 1, 2, 3, 4, 5, 6];
 const slamAt = (e: Enemy) => [e.x + Math.cos(e.atk) * 14, e.y + Math.sin(e.atk) * 14] as const;
 
 // ---------------- the bosses ----------------
-const WIND: Record<Boss, number[]> = { press: [0.5, 0.6, 0.6, 0.6, 0.6], tetra: [0.55, 0.55, 0.7, 0.45, 0.6, 0.65] };
-// the press: its runs round a corner; the walls that close in
-const TURNS = [3, 5], TURN_T = [0.98, 0.8], TURN_WAIT = [0.48, 0.38], TURN_GO = 0.36;
-const SQUEEZE = 0.36;
-// tetra: straight runs (I), leaps (O), cuts (S and Z), rows (J)
-const RUNS = [3, 5], RUN_AIM = [0.52, 0.42], RUN_GO = 0.3;
-const LEAPS = [2, 3], LEAP_T = [1.2, 1.0], LEAP_HIT = 0.82, LEAP_H = 32;
-const CUTS = [[0.3, 0.72, 1.36, 1.72], [0.28, 0.62, 0.96, 1.56, 1.86, 2.4]], CUT_R = 54, CUT_W = 1.3, WARN = 0.27;
+const G = 18;
+const WIND: Record<Boss, number[]> = { press: [0.5, 0.6, 0.55, 0.6, 0.55], tetra: [0.5, 0.55, 0.6, 0.55, 0.5] };
+// the press: the frame it bounces about in; how long the magnet pulls, and how far its jaws reach
+const FRAME = [104, 78], BOUNCE_V = [225, 285], BOUNCE_T = [3.4, 4.6];
+const PULL_W = 0.5, PULL_T = [2.6, 3.1], JAW = 50;
+// tetra: the bar that falls over and over; the shades and the order they light up in
+export const BAR = 84;
+const FALLS = [6, 9], FALL_T = [0.66, 0.52], FALL_AT = 0.74;
+const SHADES = [4, 6], LIT = 0.32, AFTER = 0.3, SHADE_GAP = [0.56, 0.46], AIMED = 0.38, THROUGH = 0.26;
+const shadeAt = (q: number, i: number) => 0.15 + SHADES[q] * LIT + AFTER + i * SHADE_GAP[q];
+const BOARDS = [2, 3], BOARD_W = [2.2, 1.8];
 /** the piece tetra takes the form of for each attack */
-export const formOf = (e: Enemy) => (e.pattern === 3 ? (e.phase ? 4 : 3) : [0, 1, 2, 3, 6, 5][e.pattern] ?? 1);
-const cutting = (e: Enemy) => e.type === 'tetra' && e.state === 'strike' && e.pattern === 3;
+export const formOf = (e: Enemy) => [0, 1, 2, e.phase ? 4 : 3, 6][e.pattern] ?? 1;
 const ph = (e: Enemy) => (e.phase ? 1 : 0);
 
 /** how far the next blow is wound up, 0..1 */
 export function arcadeWind(e: Enemy) {
   if (e.state === 'windup') return clamp(e.t / (e.boss ? WIND[e.type as Boss][e.pattern] ?? 0.6 : foeWind(e)), 0, 1);
-  if (cutting(e)) {
-    const rem = (CUTS[ph(e)][e.sub] ?? Infinity) - e.t;
-    return rem < WARN ? 1 - rem / WARN : 0;
+  if (e.state !== 'strike' || !e.boss) return 0;
+  // the jaws close when the magnet lets go; the last shade is tetra itself
+  if (e.type === 'press' && e.pattern === 3) {
+    const f = (e.t - PULL_W - PULL_T[ph(e)] + 0.7) / 0.7;
+    return f > 0 && f < 1 ? f : 0;
+  }
+  if (e.type === 'tetra' && e.pattern === 1) {
+    const f = e.t - shadeAt(ph(e), SHADES[ph(e)] - 1);
+    return f > 0 && f < AIMED ? f / AIMED : 0;
   }
   return 0;
 }
 
-/** seven rows with one left open near the player; `down`: columns */
-function rows(e: Enemy, run: Run, down: boolean, c: number) {
-  const p = run.player, G = 24, hole = [-1, 0, 1][Math.floor(rand(0, 3))];
-  for (let i = -4; i <= 4; i++) {
-    if (i === hole) continue;
-    run.zone({ k: LINE, x: p.x + (down ? i * G : 0), y: p.y + (down ? 0 : i * G), a: down ? TAU / 4 : 0, n: 0, v: 11, w: 1.05, d: 0, dmg: e.dmg * 0.7, c });
-  }
-}
-/** pieces falling round the player, the first one right where they are going */
-function pieces(e: Enemy, run: Run, n: number, gap: number) {
-  const p = run.player;
-  while (e.sub < n && e.t >= e.sub * gap) {
-    const a = rand(0, TAU), R = e.sub % 3 ? rand(30, 92) : 0, k = Math.floor(rand(0, 7));
-    run.zone({ k: DROP, x: p.x + p.vx * 0.5 + Math.cos(a) * R, y: p.y + p.vy * 0.5 + Math.sin(a) * R * 0.8, a: k * 4 + Math.floor(rand(0, 4)), n: 0, v: 0, w: 0.9, d: 0, dmg: e.dmg * 0.7, c: NEON[k] });
-    e.sub++;
-  }
-  if (e.sub >= n && e.t > n * gap + 0.6) e.toRecover(0.55);
-}
+const pick = <T,>(xs: T[]) => xs[Math.floor(rand(0, xs.length))];
+const shuffled = <T,>(xs: T[]) => xs.map((v) => [Math.random(), v] as const).sort((a, b) => a[0] - b[0]).map((v) => v[1]);
 
 export function arcadeUpdate(e: Enemy, run: Run, dt: number, d: number, toP: number) {
   if (!e.boss) return foeUpdate(e, run, dt, d, toP);
   const t = e.type as Boss, q = ph(e);
   if (e.poise <= 0) e.poise = poiseOf(q);
+  // for the press this counts how long its belts still run
+  e.chain = Math.max(0, e.chain - dt);
   switch (e.state) {
     case 'chase': {
       e.cd -= dt;
@@ -237,22 +232,25 @@ export function arcadeUpdate(e: Enemy, run: Run, dt: number, d: number, toP: num
       e.x += (Math.cos(toP) * mv - Math.sin(toP) * strafe) * sp * dt;
       e.y += (Math.sin(toP) * mv + Math.cos(toP) * strafe) * sp * dt;
       if (e.cd > 0) break;
-      e.startWindup(e.pickPattern(t === 'press' ? [0, 0, 1, 2, 3, 4] : [0, 0, 1, 2, 3, 3, 4, 5]), toP, run);
+      e.startWindup(e.pickPattern(t === 'press' ? (e.chain > 0 ? [0, 0, 3, 4] : [0, 0, 1, 2, 2, 3, 4]) : [0, 0, 1, 1, 2, 3, 4]), toP, run);
       e.marks = [];
       break;
     }
-    case 'windup':
+    case 'windup': {
       e.face = toP;
       e.atk += angDiff(e.atk, toP) * Math.min(1, dt * 8);
-      if (t === 'tetra' && e.pattern === 3 && d > 40) {
-        e.x += Math.cos(toP) * 300 * dt;
-        e.y += Math.sin(toP) * 300 * dt;
+      // the hook and the magnet want their prey near
+      const close = t === 'tetra' ? (e.pattern === 4 ? 58 : 0) : e.pattern === 3 ? 84 : 0;
+      if (close && d > close) {
+        e.x += Math.cos(toP) * 240 * dt;
+        e.y += Math.sin(toP) * 240 * dt;
       }
       if (e.t < WIND[t][e.pattern]) break;
       e.state = 'strike';
       e.t = e.sub = 0;
       e.struck = true;
       break;
+    }
     case 'strike':
       if (t === 'press') pressStrike(e, run, dt, d, toP, q);
       else tetraStrike(e, run, dt, d, toP, q);
@@ -279,138 +277,176 @@ function ram(e: Enemy, run: Run, d: number, toP: number, k = 1) {
 function pressStrike(e: Enemy, run: Run, dt: number, d: number, toP: number, q: number) {
   const p = run.player;
   if (e.pattern === 0) {
-    // along one side, then round the corner: marks hold the start, the corner is worked out from it
-    const n = TURNS[q], T = TURN_T[q], i = Math.floor(e.t / T), f = e.t - i * T;
-    if (i >= n) return e.toRecover(0.9);
-    if (i >= e.sub) {
-      e.sub = i + 1;
+    // a ball in a box: it flies slantwise and springs off the four sides of a frame drawn round its prey
+    if (!e.sub) {
+      e.sub = 1;
       e.struck = false;
-      e.homeX = e.x;
-      e.homeY = e.y;
-      const L = Math.min(1, 150 / (d || 1));
-      e.tx = Math.round(e.x + (p.x + p.vx * 0.3 - e.x) * L);
-      e.ty = Math.round(e.y + (p.y + p.vy * 0.3 - e.y) * L);
-      e.marks = [i & 1 ? e.homeX : e.tx, i & 1 ? e.ty : e.homeY];
+      e.tx = Math.round(p.x);
+      e.ty = Math.round(p.y);
+      const c = Math.sign(Math.cos(toP)) || 1, s = Math.sign(Math.sin(toP)) || 1;
+      e.atk = Math.atan2(s * 0.62, c);
     }
-    if (f < TURN_WAIT[q] || !e.marks.length) return;
-    const g = clamp((f - TURN_WAIT[q]) / TURN_GO, 0, 1), [mx, my] = e.marks, a = Math.abs(mx - e.homeX) + Math.abs(my - e.homeY), b = Math.abs(e.tx - mx) + Math.abs(e.ty - my), s = g * (a + b);
-    const h = s < a ? s / (a || 1) : 1, v = s < a ? 0 : (s - a) / (b || 1);
-    e.x = e.homeX + (mx - e.homeX) * h + (e.tx - mx) * v;
-    e.y = e.homeY + (my - e.homeY) * h + (e.ty - my) * v;
-    e.atk = s < a ? Math.atan2(my - e.homeY, mx - e.homeX) : Math.atan2(e.ty - my, e.tx - mx);
-    if (g < 1) ram(e, run, d, toP);
-  } else if (e.pattern === 1) {
-    const n = q ? 3 : 2, gap = 1.12;
-    if (e.sub < n && e.t >= e.sub * gap) rows(e, run, !!(e.sub++ & 1), 0xffb03a);
-    if (e.sub >= n && e.t > n * gap + 0.2) e.toRecover(0.7);
-  } else if (e.pattern === 2) {
-    // pieces off the line, one after another; woken, two at a time
-    const n = q ? 7 : 5;
-    if (e.sub < n && e.t >= e.sub * 0.34) {
-      for (const o of q ? [-0.3, 0.3] : [0]) {
-        const k = Math.floor(rand(0, 7));
-        pieceShot(run, e.x + Math.cos(toP + o) * e.r, e.y + Math.sin(toP + o) * e.r, toP + o, 118, e.dmg * 0.42, k, (Math.floor(rand(0, 4)) * TAU) / 4);
+    if (e.t > BOUNCE_T[q]) return e.toRecover(1);
+    // a little off the ground, so that it goes through its prey instead of leaning on it
+    e.z = 6;
+    e.x += Math.cos(e.atk) * BOUNCE_V[q] * dt;
+    e.y += Math.sin(e.atk) * BOUNCE_V[q] * dt;
+    const vx = Math.cos(e.atk), vy = Math.sin(e.atk), R = e.r * 0.8, bx = Math.abs(e.x - e.tx) > FRAME[0] - R && (e.x - e.tx) * vx > 0, by = Math.abs(e.y - e.ty) > FRAME[1] - R && (e.y - e.ty) * vy > 0;
+    if (bx || by) {
+      // off the side, leaning a little towards its prey
+      const dx = p.x - e.x, dy = p.y - e.y, lean = (o: number, n: number) => clamp(Math.atan2(Math.abs(o), Math.abs(n) || 1), 0.32, 1) * (Math.sign(o) || 1);
+      if (bx) {
+        const a = lean(dy, dx);
+        e.atk = Math.atan2(Math.sin(a), -Math.sign(vx) * Math.cos(a));
+      } else {
+        const a = lean(dx, dy);
+        e.atk = Math.atan2(-Math.sign(vy) * Math.cos(a), Math.sin(a));
       }
       e.sub++;
+      e.struck = false;
     }
-    if (e.sub >= n && e.t > n * 0.34 + 0.3) e.toRecover(0.6);
-  } else if (e.pattern === 3) pieces(e, run, q ? 11 : 7, 0.22);
-  else {
-    // the walls close in from both sides, ring by ring, and at last on the middle itself
-    const n = 4, G = 24, m = q ? 2 : 1;
-    if (!e.sub) e.marks = [Math.round(p.x), Math.round(p.y)];
-    if (e.sub < n * m && e.t >= e.sub * SQUEEZE + (e.sub >= n ? 0.5 : 0)) {
-      const i = e.sub % n, down = (e.sub >= n) !== (Math.abs(Math.cos(e.atk)) > 0.7), off = (n - 1 - i) * G;
-      if (e.sub === n) e.marks = [Math.round(p.x), Math.round(p.y)];
-      for (const s of off ? [-1, 1] : [0]) run.zone({ k: LINE, x: e.marks[0] + (down ? s * off : 0), y: e.marks[1] + (down ? 0 : s * off), a: down ? TAU / 4 : 0, n: 0, v: 11, w: 0.9, d: 0, dmg: e.dmg * 0.7, c: 0xff7a3a });
+    ram(e, run, d, toP, 0.85);
+  } else if (e.pattern === 1) {
+    // the floor itself starts to move, lane against lane, with crates on it
+    if (!e.sub) {
+      e.sub = 1;
+      const len = q ? 6 : 4.4;
+      run.zone({ k: BELT, x: Math.round(p.x), y: Math.round(p.y), a: Math.random() < 0.6 ? 0 : TAU / 4, n: 7, v: q ? 104 : 84, w: 0.95, d: len, dmg: e.dmg * 0.6, c: 0 });
+      e.chain = len + 1;
+    }
+    if (e.t > (q ? 1.1 : 2.2)) e.toRecover(0.5);
+  } else if (e.pattern === 2) {
+    // walls of steel, each with one hole
+    const n = q ? 5 : 3, gap = q ? 0.95 : 1.2;
+    if (e.sub < n && e.t >= e.sub * gap) {
+      const a = e.sub ? e.marks[0] + pick([1, 3]) : Math.floor(rand(0, 4)), v = q ? 185 : 155;
+      e.marks = [a % 4];
+      run.zone({ k: GATE, x: p.x, y: p.y, a: (a * TAU) / 4, n: pick([-62, -40, 40, 62]), v, w: 0.55, d: (GATE_R * 2) / v, dmg: e.dmg * 0.75, c: 0 });
       e.sub++;
     }
-    if (e.sub >= n * m && e.t > n * m * SQUEEZE + (q ? 1.1 : 0.7)) e.toRecover(0.6), (e.marks = []);
+    if (e.sub >= n && e.t > n * gap + 0.9) e.toRecover(0.6), (e.marks = []);
+  } else if (e.pattern === 3) {
+    // the magnet: it drags its prey in, and scrap with it, then the jaws shut
+    const T = PULL_T[q];
+    if (!e.sub) {
+      e.sub = 1;
+      e.struck = false;
+      run.zone({ k: PULL, x: e.x, y: e.y, a: rand(0, TAU), n: q ? 22 : 14, v: q ? 66 : 58, w: PULL_W, d: T, dmg: e.dmg * 0.45, c: 0 });
+    }
+    if (!e.struck && e.t >= PULL_W + T) {
+      e.struck = true;
+      e.sub = 2;
+      if (d < JAW + 4) run.meleeStrike(e, e.dmg * 1.15, e.x + Math.cos(toP) * e.r, e.y + Math.sin(toP) * e.r);
+    }
+    if (e.state === 'strike' && e.struck && e.t > PULL_W + T + 0.3) e.toRecover(1.1);
+  } else {
+    // bombs laid out on a grid, going off one after another, each along its row and its column
+    const n = q ? 11 : 7;
+    if (!e.marks.length) {
+      const cells = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].filter((i) => i !== 7);
+      for (const i of [7, ...shuffled(cells)].slice(0, n)) e.marks.push(Math.round(p.x + ((i % 5) - 2) * 46), Math.round(p.y + (Math.floor(i / 5) - 1) * 46));
+    }
+    while (e.sub < n && e.t >= e.sub * 0.08) {
+      const i = e.sub++;
+      run.zone({ k: BOMB, x: e.marks[i * 2], y: e.marks[i * 2 + 1], a: q && i & 1 ? TAU / 8 : 0, n: 0, v: q ? 74 : 62, w: 1.1 + i * 0.08, d: 0, dmg: e.dmg * 0.65, c: 0 });
+    }
+    if (e.sub >= n && e.t > n * 0.16 + 0.8) e.toRecover(0.7), (e.marks = []);
   }
 }
 
 function tetraStrike(e: Enemy, run: Run, dt: number, d: number, toP: number, q: number) {
   const p = run.player;
   if (e.pattern === 0) {
-    // I: straight through, again and again
-    const n = RUNS[q], T = RUN_AIM[q] + RUN_GO, i = Math.floor(e.t / T), f = e.t - i * T;
-    if (i >= n) return e.toRecover(0.9);
-    if (i >= e.sub) {
-      e.sub = i + 1;
-      e.struck = false;
-    }
-    if (f < RUN_AIM[q]) {
-      if (f < RUN_AIM[q] * 0.72) e.atk += angDiff(e.atk, toP) * Math.min(1, dt * 14);
-      return;
-    }
-    e.x += Math.cos(e.atk) * 520 * dt;
-    e.y += Math.sin(e.atk) * 520 * dt;
-    ram(e, run, d, toP);
-  } else if (e.pattern === 1) {
-    // O: up, and down on a square
-    const n = LEAPS[q], T = LEAP_T[q], hit = LEAP_HIT * T, i = Math.floor(e.t / T), f = e.t - i * T;
+    // I: a long bar that falls over its own end, again and again, always towards its prey
+    const n = FALLS[q], T = FALL_T[q], i = Math.floor(e.t / T), f = e.t - i * T;
     if (i >= n) return (e.z = 0), e.toRecover(0.95);
     if (i >= e.sub) {
+      if (!i) e.tx = Math.round(e.x), (e.ty = Math.round(e.y));
       e.sub = i + 0.5;
       e.struck = false;
-      e.homeX = e.x;
-      e.homeY = e.y;
-      e.tx = e.x;
-      e.ty = e.y;
+      e.marks = [Math.round(e.x), Math.round(e.y)];
+      e.homeX = e.tx;
+      e.homeY = e.ty;
+      const gx = p.x + p.vx * 0.2 - e.homeX, gy = p.y + p.vy * 0.2 - e.homeY, slide = (o: number) => Math.round(clamp(o, -22, 22));
+      e.atk = square(Math.atan2(gy, gx));
+      // it shuffles sideways first, to have its prey under it
+      if (Math.abs(gx) > Math.abs(gy)) e.homeY += slide(gy);
+      else e.homeX += slide(gx);
+      e.tx = Math.round(e.homeX + Math.cos(e.atk) * BAR);
+      e.ty = Math.round(e.homeY + Math.sin(e.atk) * BAR);
     }
     if (e.struck) return;
-    const up = 0.34 * T;
-    if (f < hit - 0.3) {
-      const g = Math.min(1, dt * 10);
-      e.tx += (p.x + p.vx * 0.18 - e.tx) * g;
-      e.ty += (p.y + p.vy * 0.18 - e.ty) * g;
-    }
-    e.z = f < up ? ease.outCubic(f / up) * 88 : f < hit - 0.12 ? 88 : 88 * (1 - clamp((f - hit + 0.12) / 0.12, 0, 1));
-    e.x += (e.tx - e.x) * Math.min(1, dt * 11);
-    e.y += (e.ty - e.y) * Math.min(1, dt * 11);
-    if (f < hit) return;
+    const g = clamp(f / (T * FALL_AT), 0, 1), h = g * g, cx = (e.homeX + e.tx) / 2, cy = (e.homeY + e.ty) / 2;
+    e.x = e.marks[0] + (cx - e.marks[0]) * h;
+    e.y = e.marks[1] + (cy - e.marks[1]) * h;
+    e.z = Math.sin(g * Math.PI) * 30;
+    if (g < 1) return;
     e.struck = true;
     e.sub = i + 1;
     e.z = 0;
-    e.x = e.tx;
-    e.y = e.ty;
-    run.wave(e.x, e.y, LEAP_H, 112, q ? 142 : 108, e.dmg * 0.5, NEON[1]);
-    if (Math.max(Math.abs(p.x - e.x), Math.abs(p.y - e.y)) < LEAP_H + 3) run.meleeStrike(e, e.dmg, e.x, e.y);
-  } else if (e.pattern === 2) {
-    // T: three arms of light turn about it, and pieces come in between
-    if (!e.sub) {
-      e.sub = 1;
-      run.zone({ k: SWEEP, x: e.x, y: e.y, a: toP + TAU / 6, n: 3, v: q ? 0.66 : 0.56, w: 0.9, d: q ? 3.8 : 3, dmg: e.dmg * 0.6, c: NEON[2] });
+    const c = Math.cos(e.atk), s = Math.sin(e.atk), rx = p.x - e.homeX, ry = p.y - e.homeY, u = rx * c + ry * s;
+    if (u > -8 && u < BAR + 8 && Math.abs(ry * c - rx * s) < 14) run.meleeStrike(e, e.dmg * 0.85, p.x, p.y);
+  } else if (e.pattern === 1) {
+    // O: shades of itself light up one by one, then charge in that same order. The last one is no shade
+    const n = SHADES[q];
+    if (!e.marks.length) {
+      const off = rand(0, TAU);
+      for (const i of shuffled([0, 1, 2, 3, 4, 5].slice(0, n))) e.marks.push(Math.round(p.x + Math.cos(off + (i * TAU) / n) * 98), Math.round(p.y + Math.sin(off + (i * TAU) / n) * 78));
+      for (let i = 0; i < n; i++) run.zone({ k: LAMP, x: e.marks[i * 2], y: e.marks[i * 2 + 1], a: 0, n: i, v: 0.15 + i * LIT, w: i === n - 1 ? 0.15 + n * LIT : shadeAt(q, i), d: i, dmg: 0, c: 0 });
     }
-    const n = q ? 5 : 3;
-    if (e.sub <= n && e.t >= 0.95 + (e.sub - 1) * 0.68) {
-      for (let i = 0; i < 4; i++) pieceShot(run, e.x, e.y, (i / 4) * TAU + (e.sub & 1 ? TAU / 8 : 0), 84, e.dmg * 0.36, (e.sub + i) % 7, 0);
+    const last = shadeAt(q, n - 1), g = e.t - last;
+    if (g < 0) {
+      const f = Math.min(1, dt * 12);
+      e.x += (e.marks[n * 2 - 2] - e.x) * f;
+      e.y += (e.marks[n * 2 - 1] - e.y) * f;
+    }
+    if (e.sub < n - 1 && e.t >= shadeAt(q, e.sub)) {
+      const i = e.sub++, x = e.marks[i * 2], y = e.marks[i * 2 + 1];
+      run.zone({ k: GHOST, x, y, a: Math.atan2(p.y + p.vy * 0.15 - y, p.x + p.vx * 0.15 - x), n: i, v: 250, w: AIMED, d: THROUGH, dmg: e.dmg * 0.7, c: 0 });
+    }
+    if (g < 0) return void (e.atk = toP);
+    if (e.sub === n - 1) e.sub = n, (e.struck = false);
+    if (g < AIMED) {
+      if (g < AIMED * 0.7) e.atk += angDiff(e.atk, toP) * Math.min(1, dt * 16);
+    } else if (g < AIMED + THROUGH) {
+      e.z = 6;
+      e.x += Math.cos(e.atk) * 900 * dt;
+      e.y += Math.sin(e.atk) * 900 * dt;
+      ram(e, run, d, toP);
+    } else e.toRecover(0.95), (e.marks = []);
+  } else if (e.pattern === 2) {
+    // T: a board with three safe squares, which then turns. Stand where they will be
+    const n = BOARDS[q], W = BOARD_W[q], gap = W + 0.3;
+    // off the board, so that no square is hidden under it
+    if (d < 118) {
+      e.x -= Math.cos(toP) * 210 * dt;
+      e.y -= Math.sin(toP) * 210 * dt;
+    }
+    if (e.sub < n && e.t >= e.sub * gap) {
+      const near = pick<[number, number]>([[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [0, 2]]), rest: [number, number][] = [];
+      for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) if ((x || y) && (x !== near[0] || y !== near[1])) rest.push([x, y]);
+      run.zone({ k: BOARD, x: Math.round(p.x), y: Math.round(p.y), a: 0, n: boardKey([near, ...shuffled(rest).slice(0, 2)]), v: pick(q ? [1, -1, 2, -2] : [1, -1]), w: W, d: 0, dmg: e.dmg * 0.8, c: 0 });
       e.sub++;
     }
-    if (e.t > (q ? 4.7 : 3.9)) e.toRecover(0.6);
+    if (e.sub >= n && e.t > n * gap + 0.1) e.toRecover(0.8);
   } else if (e.pattern === 3) {
-    // S and Z: cuts from side to side
-    const at = CUTS[q];
-    if (e.sub >= at.length) {
-      if (e.t > at[at.length - 1] + 0.35) e.toRecover(0.85);
-      return;
+    // S and Z: a stair runs out, steps aside and comes back
+    const n = q ? 5 : 3, gap = q ? 0.62 : 0.85, m = 13;
+    if (e.sub < n && e.t >= e.sub * gap) {
+      const a = square(toP) + ((e.sub % 4) * TAU) / 4, lead = e.sub ? 0.4 : 0, x = p.x + p.vx * lead - Math.cos(a) * G * 6, y = p.y + p.vy * lead - Math.sin(a) * G * 6;
+      run.zone({ k: STAIR, x, y, a, n: m, v: Math.random() < 0.5 ? -1 : 1, w: 0.62, d: stairLen(m) * STAIR_STEP, dmg: e.dmg * 0.65, c: 0 });
+      e.sub++;
     }
-    const rem = at[e.sub] - e.t;
-    if (rem > 0.12) e.atk += angDiff(e.atk, toP) * Math.min(1, dt * 9);
-    if (rem > 0.06 && d > 40) {
-      const v = Math.min(260, (d - 36) * 7);
-      e.x += Math.cos(toP) * v * dt;
-      e.y += Math.sin(toP) * v * dt;
+    if (e.sub >= n && e.t > n * gap + 0.8) e.toRecover(0.75);
+  } else {
+    // L: it hooks its prey. Tear loose in time, or turn the blow that runs down the chain
+    const w = 0.4, len = q ? 2 : 1.6;
+    if (!e.sub) {
+      e.sub = 1;
+      run.zone({ k: HOOK, x: e.x, y: e.y, a: 0, n: 0, v: q ? 104 : 112, w, d: len, dmg: e.dmg * 0.9, c: 0 });
+      if (q) run.zone({ k: HOOK, x: p.x * 2 - e.x, y: p.y * 2 - e.y, a: 0, n: 0, v: 104, w: w + 0.15, d: len + 0.15, dmg: e.dmg * 0.9, c: 0 });
     }
-    if (rem > 0) return;
-    e.sub++;
-    if (d < CUT_R + 4 && Math.abs(angDiff(e.atk, toP)) < CUT_W + 0.1) run.meleeStrike(e, e.dmg * (e.sub === at.length ? 1.15 : 0.85), p.x, p.y);
-  } else if (e.pattern === 4) pieces(e, run, q ? 13 : 9, 0.18);
-  else {
-    // J: full rows go, one stays open
-    const n = q ? 4 : 2, gap = q ? 1.0 : 1.15;
-    if (e.sub < n && e.t >= e.sub * gap) rows(e, run, !!(e.sub++ & 1), NEON[(e.sub * 2) % 7]);
-    if (e.sub >= n && e.t > n * gap + 0.2) e.toRecover(0.75);
+    if (e.t > w + len + 0.35) e.toRecover(0.7);
   }
 }
 
@@ -442,25 +478,40 @@ export function arcadeFloor(g: Gfx, e: Enemy, time: number) {
     else if (e.type === 'fall') plot(g, e.x, e.y, 9, k, blink);
     return;
   }
-  const q = ph(e);
-  if (e.state === 'strike' && e.type === 'press' && e.pattern === 0 && e.marks.length) {
-    const f = e.t % TURN_T[q];
-    if (f < TURN_WAIT[q] + TURN_GO * 0.8) {
-      const u = clamp(f / TURN_WAIT[q], 0, 1);
-      lane(e.homeX, e.homeY, e.marks[0], e.marks[1], 15, u);
-      lane(e.marks[0], e.marks[1], e.tx, e.ty, 15, u);
-      plot(g, e.tx, e.ty, Math.round(e.r), u, blink);
+  const q = ph(e), live = e.state === 'strike';
+  if (live && e.type === 'press' && e.pattern === 0 && e.sub) {
+    // the frame, and the way to its next side
+    const [X, Y] = [Math.round(e.tx), Math.round(e.ty)], [W, H] = FRAME, near = e.t > BOUNCE_T[q] - 0.4 ? 0.4 : 0.9;
+    for (const s of [-1, 1]) {
+      g.rect(X - W, Y + s * H, W * 2, 2, blink ? 0xffe0a0 : 0xffb03a, near);
+      g.rect(X + s * W, Y - H, 2, H * 2, blink ? 0xffe0a0 : 0xffb03a, near);
     }
+    const tx = ((ca > 0 ? W : -W) * 0.85 - (e.x - e.tx)) / (ca || 0.01), ty = ((sa > 0 ? H : -H) * 0.8 - (e.y - e.ty)) / (sa || 0.01), L = clamp(Math.min(tx, ty), 0, 230);
+    lane(e.x, e.y, e.x + ca * L, e.y + sa * L, 13, 0.75);
     return;
   }
-  if (e.state === 'strike' && e.type === 'tetra') {
-    if (e.pattern === 0) {
-      const f = e.t % (RUN_AIM[q] + RUN_GO);
-      if (f < RUN_AIM[q]) lane(e.x, e.y, e.x + ca * 172, e.y + sa * 172, 13, f / RUN_AIM[q]);
+  if (live && e.type === 'press' && e.pattern === 3) return k > 0 ? plot(g, e.x, e.y, JAW, k, blink) : undefined;
+  if (live && e.type === 'tetra') {
+    if (e.pattern === 0 && e.sub) {
+      // the ground it is about to fall on; then the bar's own print on it
+      const f = (e.t % FALL_T[q]) / (FALL_T[q] * FALL_AT), n = 4, s = BAR / n;
+      // (only the far end travels to co-op screens, and the heading is eased there)
+      const way = square(e.atk), cw = Math.cos(way), sw = Math.sin(way);
+      const bx = e.tx - cw * BAR, by = e.ty - sw * BAR;
+      for (let i = 0; i < n; i++) {
+        const x = Math.round(bx + cw * (i + 0.5) * s), y = Math.round(by + sw * (i + 0.5) * s);
+        if (f < 1) plot(g, x, y, 10, clamp(f * 1.6 - i * 0.15, 0.05, 1), blink);
+        else {
+          g.rectBlend(x - 10, y - 10, 20, 20, NEON[0], 0.75);
+          g.rect(x - 10, y - 10, 20, 1, 0xffffff);
+          g.rect(x - 10, y - 10, 1, 20, 0xffffff);
+        }
+      }
+      g.rect(Math.round(bx) - 2, Math.round(by) - 2, 5, 5, 0xffffff);
       return;
     }
-    if (e.pattern === 1 && !e.struck) return plot(g, e.tx, e.ty, LEAP_H, clamp((e.t % LEAP_T[q]) / (LEAP_HIT * LEAP_T[q]), 0.05, 1), blink);
-    if (k > 0) return sector(g, e.x, e.y, CUT_R, e.atk, CUT_W, k, blink);
+    if (e.pattern === 1 && k > 0) return lane(e.x, e.y, e.x + ca * 240, e.y + sa * 240, 15, k);
+    return;
   }
   if (e.state !== 'windup') return;
   const c = e.type === 'press' ? 0xffb03a : NEON[formOf(e)], R = Math.round(e.r + 8 + k * 22), X = Math.round(e.x), Y = Math.round(e.y);
@@ -537,37 +588,44 @@ function bossShow(run: Run, e: Enemy, q: Seen, fresh: boolean, at: (T: number) =
   };
   if (t === 'press') {
     if (e.pattern === 0) {
-      const f = e.t % TURN_T[w], a = TURN_WAIT[w];
-      for (let i = 0; i < TURNS[w]; i++) {
-        if (at(i * TURN_T[w] + a)) sfx.cue('dash_press');
-        if (at(i * TURN_T[w] + a + TURN_GO)) land(24, 'slam_press', 0xffb03a);
+      if (more) {
+        // off a side of the frame
+        if (sub > 1) {
+          fx.sparks(e.x, e.y, e.atk, 1.3, 10, 190, 0xffc42e, 0xffffff, 0.3);
+          fx.ring(e.x, e.y, 8, 34, 0.25, 0xffe0a0, 3);
+          run.shake(4, true);
+          sfx.cue('slam_press', 0.6, 1.2 + (sub % 3) * 0.08);
+        } else sfx.cue('dash_press');
       }
-      if (f > a && f < a + TURN_GO) trail(0xffb03a, 2);
+      trail(0xffb03a, 2);
+    } else if (e.pattern === 3) {
+      if (at(PULL_W)) sfx.cue('dash_press', 1, 0.55);
+      if (sub > 1 && more) land(JAW, 'slam_press', 0xffb03a);
     } else if (more) {
       fx.light(e.x, e.y, 60, hue, 0.7, 0.14);
-      if (e.pattern === 2) fx.ring(e.x, e.y, e.r, e.r + 16, 0.2, NEON[sub % 7], 2);
-      sfx.cue(e.pattern === 2 ? 'shot_press' : 'warn_press', 0.8, 1 + (sub % 4) * 0.06);
+      if (e.pattern === 4) sfx.cue('foe_crane', 0.8, 0.9 + (sub % 4) * 0.08);
+      else sfx.cue('warn_press', 0.8, 1 + (sub % 4) * 0.06);
     }
     return;
   }
   if (e.pattern === 0) {
-    const T = RUN_AIM[w] + RUN_GO;
-    for (let i = 0; i < RUNS[w]; i++) if (at(i * T + RUN_AIM[w])) sfx.cue('dash_tetra', 1, 1 + i * 0.05), run.shake(3, true);
-    if (e.t % T > RUN_AIM[w]) trail(NEON[0], 3);
-  } else if (e.pattern === 1) {
-    for (let i = 0; i < LEAPS[w]; i++) {
-      if (at(i * LEAP_T[w])) sfx.cue('foe_rise', 1, 0.7), fx.dust(e.x, e.y + 10, 8);
-      if (at((i + LEAP_HIT) * LEAP_T[w])) land(LEAP_H, 'slam_tetra', NEON[1]);
+    for (let i = 0; i < FALLS[w]; i++) {
+      if (at(i * FALL_T[w])) sfx.cue('foe_rise', 0.8, 0.8 + (i % 3) * 0.08);
+      if (at((i + FALL_AT) * FALL_T[w])) {
+        const c = Math.cos(e.atk), s = Math.sin(e.atk);
+        for (let o = 0; o < 4; o++) fx.dust(e.tx - c * (o + 0.5) * 21, e.ty - s * (o + 0.5) * 21 + 5, 5);
+        fx.shards(e.tx, e.ty, 8, NEON[0], 0xffffff, 1.3);
+        fx.light(e.x, e.y, 80, NEON[0], 0.9, 0.18);
+        run.shake(5, true);
+        sfx.cue('slam_tetra', 0.8, 1.05 + (i % 2) * 0.1);
+      }
     }
-  } else if (e.pattern === 3 && more) {
-    const side = sub % 2 ? 1 : -1, end = sub === CUTS[w].length, c = NEON[formOf(e)];
-    fx.crescent(e.x, e.y, CUT_R - 8, e.atk - CUT_W * side, e.atk + CUT_W * side, end ? 6 : 4, 0xffffff, 0.15);
-    fx.crescent(e.x, e.y, CUT_R, e.atk - CUT_W * 0.9 * side, e.atk + CUT_W * 0.9 * side, 3, c, 0.22);
-    fx.light(e.x, e.y, 60, c, 0.8, 0.14);
-    run.shake(end ? 6 : 3, true);
-    sfx.cue('cut_tetra', 1, 0.94 + (sub % 3) * 0.08);
+  } else if (e.pattern === 1) {
+    const go = shadeAt(w, SHADES[w] - 1) + AIMED;
+    if (at(go)) sfx.cue('dash_tetra', 1.1, 0.85), run.shake(4, true);
+    if (e.t > go && e.t < go + THROUGH) trail(NEON[1], 4);
   } else if (more) {
     fx.light(e.x, e.y, 60, NEON[formOf(e)], 0.7, 0.14);
-    sfx.cue(e.pattern === 2 && sub > 1 ? 'shot_tetra' : 'warn_tetra', 0.75, 1 + (sub % 5) * 0.07);
+    sfx.cue('warn_tetra', 0.75, 1 + (sub % 5) * 0.07);
   }
 }

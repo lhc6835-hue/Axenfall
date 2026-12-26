@@ -1397,7 +1397,7 @@ export class Run {
     this.fx.drawBack(g);
     this.tutorial?.drawFloor(g, this.clock);
     this.finale?.drawFloor(g);
-    drawZones(g, this.zones, this.clock, false);
+    drawZones(g, this.zones, this.clock, false, this.player.x, this.player.y);
     this.drawWaves();
     this.drawRifts();
     this.arms.drawFloor(g);
@@ -1422,7 +1422,7 @@ export class Run {
     }
     if (!drawnPlayer && !p.dead) p.draw(g, this.clock);
     this.coop?.drawMates(g, this.clock);
-    drawZones(g, this.zones, this.clock, true);
+    drawZones(g, this.zones, this.clock, true, this.player.x, this.player.y);
     this.drawShots();
     this.arms.draw(g);
     this.awake.draw(g);

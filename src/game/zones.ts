@@ -4,7 +4,9 @@ import type { Gfx } from '../engine/gfx';
 import { TAU, clamp, mix } from '../engine/math';
 import { sfx } from '../engine/audio';
 import type { Run } from './run';
+import { drawMachine, lasts, stepMachine } from './machines';
 
+/** kinds 3 and up are the arcade's: machines.ts */
 export const DROP = 0, LINE = 1, SWEEP = 2;
 
 export interface Zone {
@@ -45,6 +47,10 @@ export function updateZones(run: Run, dt: number) {
     const was = z.t;
     z.t += dt;
     z.cd -= dt;
+    if (z.k > SWEEP) {
+      stepMachine(run, z, dt);
+      continue;
+    }
     const lands = was < z.w && z.t >= z.w, can = !p.dead && !run.over;
     if (z.k === DROP) {
       if (!lands) continue;
@@ -80,7 +86,7 @@ export function updateZones(run: Run, dt: number) {
       }
     }
   }
-  run.zones = run.zones.filter((z) => z.t < z.w + (z.k === DROP ? 0.7 : z.k === LINE ? 0.34 : z.d + 0.2));
+  run.zones = run.zones.filter((z) => z.t < z.w + (z.k > SWEEP ? lasts(z) : z.k === DROP ? 0.7 : z.k === LINE ? 0.34 : z.d + 0.2));
 }
 
 /** one square of a piece, flat as a tile */
@@ -94,9 +100,13 @@ function tile(g: Gfx, x: number, y: number, half: number, c: number, a = 1) {
 }
 
 /** `over`: the parts that stand above the bodies */
-export function drawZones(g: Gfx, zones: Zone[], clock: number, over: boolean) {
+export function drawZones(g: Gfx, zones: Zone[], clock: number, over: boolean, px: number, py: number) {
   const blink = Math.sin(clock * 34) > 0;
   for (const z of zones) {
+    if (z.k > SWEEP) {
+      drawMachine(g, z, clock, over, px, py);
+      continue;
+    }
     const k = clamp(z.t / z.w, 0, 1), after = z.t - z.w;
     if (z.k === DROP) {
       const cs = cells(z);

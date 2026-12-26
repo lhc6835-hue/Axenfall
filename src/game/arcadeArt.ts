@@ -151,7 +151,7 @@ export const tetra: Body = (g, e, { x, y, r, time }, look, hurt) => {
   if (e.state === 'strike' && e.pattern === 0) rot = e.atk;
   else if (e.state === 'windup' && e.pattern === 0) rot = e.atk;
   else if (e.state === 'strike' && e.pattern === 2) rot = time * 1.4;
-  else if (e.state === 'strike' && e.pattern === 3) rot = e.atk + (e.sub & 1 ? 1 : -1) * (0.7 - k * 1.5);
+  else if (e.state === 'strike' && e.pattern === 3) rot = ((Math.floor(e.sub) % 4) * TAU) / 4;
   else rot = k > 0 || wake > 0 ? Math.sin(time * 38) * 0.05 * (k + wake) : 0;
   const c = mix(NEON[from], NEON[to], f), cells = PIECES[to].map(([u, v], i) => [PIECES[from][i][0] + (u - PIECES[from][i][0]) * f, PIECES[from][i][1] + (v - PIECES[from][i][1]) * f] as Cell);
   const gap = (woke ? 1 + beat : 0) + k * 3 + wake * 9, q = S + gap;
