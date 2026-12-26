@@ -222,6 +222,24 @@ export const ADVANCES: Record<string, AdvDef[]> = {
       ],
     },
   ],
+  j_arcade: [
+    {
+      name: '핀볼 마에스트로', role: '난타와 대박', a: 0xffb03a, b: 0xff5ad0, desc: '공이 멈추지 않는 한, 판은 끝나지 않습니다.',
+      trait: { name: '엑스트라 볼', desc: '모든 피해 +8%. 처치한 적이 14% 확률로 작은 강철 공이 되어 튀어 다닙니다. 콘티뉴는 체력 60%로 되살아납니다' },
+      skills: [
+        { name: '멀티볼', icon: '멀', desc: '범퍼 셋이 솟아오르고 강철 공 셋이 그 사이를 6초간 튕겨 다닙니다. 범퍼는 부딪칠 때마다 터집니다', cd: 13 },
+        { name: '잭팟', icon: '잭', desc: '같은 그림 셋이 맞으면 동전이 쏟아집니다. 777은 피해 +50%, 종은 기절, 체리는 체력 30 회복', cd: 19 },
+      ],
+    },
+    {
+      name: '미로의 설계자', role: '속박과 길 만들기', a: 0x7a6aff, b: 0x7affe0, desc: '출구는 처음부터 그리지 않았습니다.',
+      trait: { name: '빛의 발자취', desc: '모든 피해 +8%. 대시한 자리에 빛의 벽이 2초간 남아 탄을 막고 적을 감전시킵니다. 콘티뉴는 체력 60%로 되살아납니다' },
+      skills: [
+        { name: '빛의 질주', icon: '질', desc: '빛의 질주자가 적 아홉을 직각으로 꺾어 꿰뚫습니다. 뒤에 남은 벽이 적을 감전시키다 한꺼번에 터집니다', cd: 12 },
+        { name: '끝없는 미로', icon: '끝', desc: '바닥 전체가 네온 미로로 바뀝니다. 빛의 파도가 네 번 훑으며 적을 묶고, 마지막에 미로가 통째로 터집니다', cd: 22 },
+      ],
+    },
+  ],
   // the Christmas event's job goes one way only, and not by mastery: a second gift takes it there
   j_xmas: [
     {

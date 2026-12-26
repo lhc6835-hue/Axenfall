@@ -157,6 +157,42 @@ export function drawRelicGun(x: Xf, look: string, p: GunPose, time: number): boo
       x.glow(13.4, -3.1, 6, 0x8af0ff, 0.4);
       return true;
     }
+    case 'arcade': {
+      // the cabinet's own light gun: a bright moulded shell, a dark lens, a counter on its side
+      const O = 0xff7a2a, OL = 0xffb070, OD = 0x9a3a10, CY = 0x5ae8ff, sl = -p.slide * 1.4;
+      x.q(-3.4, -1, 3.8, 6.4, INK); // grip, raked, with a coloured butt
+      x.q(-3, -0.8, 3, 5.2, DARK);
+      x.q(-3, -0.8, 1, 5.2, METAL);
+      x.q(-3.2, 4, 3.4, 1.2, 0xff5ad0);
+      if (p.mag >= 0) {
+        x.q(-2.3, 5 + p.mag, 1.8, 1.4, GOLD); // a coin goes into the butt
+        x.q(-2.3, 5 + p.mag, 1.8, 0.5, GOLD_L);
+      }
+      x.q(0.6, -0.8, 4.4, 1, OD); // trigger guard
+      x.q(4.2, -0.8, 0.9, 2.6, OD);
+      x.q(0.6, 1.4, 4.4, 0.8, OD);
+      x.q(1.6 + sl * 0.3, -0.2, 0.9, 1.6, 0xfff0d0);
+      x.q(-5 + sl, -8, 17, 7.6, INK); // shell
+      x.q(-4.6 + sl, -7.6, 16.2, 6.8, O);
+      x.q(-4.6 + sl, -7.6, 16.2, 1.5, OL);
+      x.q(-4.6 + sl, -2, 16.2, 1.2, OD);
+      x.q(-6 + sl, -6.6, 1.6, 4.4, OD); // stepped back
+      x.q(-2.6 + sl, -9.2, 3, 1.7, INK); // sights
+      x.q(-2.2 + sl, -8.9, 2.2, 1.3, 0xfff0d0);
+      x.q(9 + sl, -9, 1.8, 1.5, 0xff5ad0);
+      x.q(-3 + sl, -5.9, 7.6, 3.6, 0x140c28); // the counter: three lamps run while it is fired
+      for (let i = 0; i < 3; i++) x.q(-2.4 + i * 2.3 + sl, -5.2, 1.7, 2.2, p.slide > 0.1 || Math.floor(time * 3) % 3 === i ? CY : 0x245a78);
+      x.q(6 + sl, -6, 1.4, 3.8, OD); // vents
+      x.q(8.4 + sl, -6, 1.4, 3.8, OD);
+      x.q(11.4, -7, 4.6, 5.6, INK); // barrel and lens
+      x.q(11.4, -6.6, 4.2, 4.8, METAL);
+      x.q(11.4, -6.6, 4.2, 1.2, LIGHT);
+      x.q(15.2, -7.6, 2.4, 6.8, INK);
+      x.q(15.6, -7.2, 1.6, 6, 0xff5ad0);
+      x.q(16.6, -6, 1, 3.6, p.slide > 0.1 ? 0xffffff : CY);
+      x.glow(17, -4.2, 5, CY, 0.25 + 0.4 * p.slide);
+      return true;
+    }
     case 'gift': {
       // a present for a body, a striped barrel, a gold mouth
       const RED = 0xd8283c, WHITE = 0xfff4f0, GREEN = 0x2f9a50;
@@ -344,6 +380,36 @@ export function drawRelicSword(x: Xf, look: string, color: number, time: number,
       x.tri(23.4, -1.9, 23.4, 1.9, 35, 0, lo);
       x.tri(23.4, -1.9, 23.4, 0, 35, 0, 0xffffff);
       x.glow(28, 0, 9, 0x8af0ff, 0.3);
+      return true;
+    }
+    case 'arcadeblade': {
+      // a control panel for a guard: stick and buttons; the blade is a tube of light with a square running down it
+      const CY = 0x5ae8ff, MG = 0xff5ad0, YL = 0xffe04a, on = Math.floor(time * 4) % 3;
+      x.q(-6.4, -1.5, 6.4, 3, INK); // hilt: the shaft of the stick, ball at the end
+      x.q(-6, -1, 6, 2, METAL);
+      x.q(-6, -1, 6, 0.7, LIGHT);
+      x.disc(-7.6, 0, 2.5, INK);
+      x.disc(-7.6, 0, 2, 0xe02a4a);
+      x.q(-8.6, -1.2, 1, 1, 0xffc0c8);
+      x.q(-1, -5.8, 4.4, 11.6, INK);
+      x.q(-0.6, -5.4, 3.6, 10.8, 0x3a2a78);
+      x.q(-0.6, -5.4, 3.6, 1.2, 0x7a5ae0);
+      [CY, YL, MG].forEach((c, i) => x.q(0.2, -3.7 + i * 2.8, 2, 2, i === on ? 0xffffff : c));
+      x.q(3.4, -2.6, 20, 5.2, 0x140c28); // casing
+      x.q(3.4, -2.2, 19.6, 1.4, 0x2a8ac0);
+      x.q(3.4, 0.8, 19.6, 1.4, 0xa02a8a);
+      x.q(3.4, -1.2, 20.4, 2.4, 0xe8fbff); // the light
+      x.q(3.4, -1.2, 20.4, 0.8, CY);
+      x.q(3.4, 0.5, 20.4, 0.7, MG);
+      const u = 4 + ((time * 22) % 19);
+      x.q(u, -1.6, 2.6, 3.2, 0xffffff);
+      x.q(23.4, -2.6, 1.4, 5.2, YL); // squared tip in two steps
+      x.q(24.8, -1.6, 1.4, 3.2, YL);
+      x.q(26.2, -0.7, 1, 1.4, 0xffffff);
+      if (!sheathed) {
+        x.glow(13, 0, 12, CY, 0.18);
+        x.glow(24, 0, 6, YL, 0.2);
+      }
       return true;
     }
     case 'carolblade': {

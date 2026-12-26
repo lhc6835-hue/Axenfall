@@ -66,6 +66,7 @@ export const MUZZLE: Record<GunLook, [number, number]> = {
   rime: [14.5, -3.1],
   origin: [18.5, -2.9],
   gift: [21, -3.6],
+  arcade: [17.5, -4.2],
   hyeon: [28.8, -10.3],
   mpistol: [12, -3],
   flare: [10.5, -3.2],
@@ -96,7 +97,7 @@ export const MUZZLE: Record<GunLook, [number, number]> = {
 };
 /** where casings leave the gun */
 export const PORT: Record<GunLook, [number, number]> = {
-  slayer: [-1, -5], leech: [5, -5], meteor: [2, -5], lord: [4, -7], dusk: [1, -3], rime: [2, -5], origin: [3, -5], hyeon: [2, -8], gift: [3, -6],
+  slayer: [-1, -5], leech: [5, -5], meteor: [2, -5], lord: [4, -7], dusk: [1, -3], rime: [2, -5], origin: [3, -5], hyeon: [2, -8], gift: [3, -6], arcade: [2, -7],
   mpistol: [3, -4], flare: [1, -4], nailgun: [5, -4], crossbow: [3, -3], harpoon: [-1, -5], blunder: [-1, -5], tesla: [2, -5],
   drum: [3, -5], dragon: [-2, -2], nova: [-4, -4], void: [-1, -4],
   pistol: [3, -4], revolver: [1, -3], smg: [4, -4], shotgun: [1, -4], sniper: [-1, -4], minigun: [-2, -2], railgun: [-4, -4],
@@ -679,6 +680,7 @@ export const BLADE_LEN: Record<SwordLook, number> = {
   rimespear: 34,
   originblade: 25,
   carolblade: 26,
+  arcadeblade: 26,
   tanto: 10,
   gladius: 16,
   axe: 16,

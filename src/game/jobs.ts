@@ -22,6 +22,7 @@ import { midas, verdict } from './advSkills2';
 import { fang, undone } from './advSkills4';
 import { collapse, wisps } from './advSkills5';
 import { YULE_BASE, boon } from './yuleJob';
+import { ARCADE_BASE, dashWall, extraBall, resume } from './arcadeJob';
 import { AIMS, type AimSpec, type Mark, along, bestSpot, bestWay, marks, watch } from './aim';
 
 export interface Ent {
@@ -168,6 +169,9 @@ export class JobCtl {
   /** cloth and wings follow a softened copy of the motion, so a turn sweeps through them */
   private wear: Pose = { ang: 0, sx: 1, sy: 1, face: 1, vx: 0, vy: 0, ph: 0, wing: 1, rage: 0 };
 
+  /** the arcade king's spare life */
+  private coins = 1;
+
   constructor(public run: Run, public p: Player, public def: JobDef) {}
 
   /** passive numbers, folded into the run's mods once at the start */
@@ -202,6 +206,7 @@ export class JobCtl {
       case 'j_necro': return dmg * (1 + this.souls * 0.015);
       case 'j_star': return dmg * (adv === 1 ? 1.2 : 1.15);
       case 'j_xmas': return dmg * (adv ? 1.18 : 1.12);
+      case 'j_arcade': return dmg * (1 + 0.01 * (this.rallyT > 0 ? this.rally : 0) + (adv ? 0.08 : 0));
       case 'j_chrono': return adv === 2 && this.rallyT > 0 ? dmg * (1 + 0.04 * this.rally) : dmg;
       case 'j_blood':
         if (adv === 1) return this.p.hp >= this.run.mods.maxHp * 0.9 ? dmg * 1.15 : dmg;
@@ -249,6 +254,11 @@ export class JobCtl {
     const adv = this.def.adv;
     if (id === 'j_berserker' && adv === 1 && Math.random() < 0.15) this.pillar(e.x, e.y);
     if (id === 'j_xmas' && this.boons < 6 && Math.random() < (adv ? 0.17 : 0.12)) boon(this, e.x, e.y, !!adv);
+    if (id === 'j_arcade') {
+      this.rally = Math.min(20, (this.rallyT > 0 ? this.rally : 0) + 1);
+      this.rallyT = 4;
+      if (adv === 1 && Math.random() < 0.14) extraBall(this, e.x, e.y);
+    }
     if (id === 'j_merc' && ++this.count >= (adv === 1 ? 8 : 10)) {
       this.count = 0;
       if (adv === 1) {
@@ -364,6 +374,7 @@ export class JobCtl {
   }
 
   onDash() {
+    if (this.def.id === 'j_arcade' && this.def.adv === 2) dashWall(this);
     if (this.def.id !== 'j_ninja') return;
     this.edge = this.def.adv === 2 ? 1.5 : 1;
     if (this.def.adv === 1) husk(this);
@@ -408,6 +419,16 @@ export class JobCtl {
       p.inv = 1.5;
       this.hist = [];
       undone(this, x0, y0);
+      return 0;
+    }
+    if (this.def.id === 'j_arcade' && this.coins > 0 && dmg >= this.p.hp && !this.puppet && !this.run.drill?.safe) {
+      // one more coin, once a run
+      this.coins--;
+      this.p.hp = Math.round(this.run.mods.maxHp * (this.def.adv ? 0.6 : 0.4));
+      this.p.inv = 2;
+      this.run.slowmo(0.5, 0.3);
+      this.run.flash(0.3, 0xffe0a0);
+      resume(this);
       return 0;
     }
     return dmg;
@@ -809,6 +830,7 @@ export class JobCtl {
       case 'j_blood': return i ? this.bloodMoon() : this.spears(aim);
       case 'j_star': return i ? this.meteors() : this.blackHole();
       case 'j_xmas': return YULE_BASE[i](this, aim);
+      case 'j_arcade': return ARCADE_BASE[i](this, aim);
     }
   }
 

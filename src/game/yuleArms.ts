@@ -5,7 +5,7 @@ import { TAU, angDiff, clamp, ease, mix, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
 import type { Enemy } from './enemies';
 import { PK } from './fx';
-import { Stage } from './stage';
+import { ArcadeArms } from './arcadeArms';
 import type { GunCtl } from './weapons';
 import { drawGift, star4 } from './yuleArt';
 
@@ -26,7 +26,7 @@ export function note(g: Gfx, x: number, y: number, s: number, c: number, f = 1, 
   } else g.quad(x + 1.1 * s, y - 8 * s, 0.7, 0, 0, 4 * s, 1.5 * s, c, f);
 }
 
-export class YuleArms extends Stage {
+export class YuleArms extends ArcadeArms {
   private posted = 0;
   private bars = new WeakMap<object, number>();
 

@@ -61,7 +61,8 @@ export class Arsenal extends YuleArms {
   fire(gun: GunCtl, x: number, y: number, a: number, crit: boolean, extra: number): boolean {
     const look = gunLook(gun.def), dmg = gun.dmg() * (crit ? 2 : 1), puppet = gun.puppet;
     const base = { x, y, a, t: 0, dmg, crit, knock: gun.def.knock, puppet, spin: 0, bend: 0, gun };
-    if (look === 'gift') this.post(gun, x, y, a, dmg, crit, extra);
+    if (look === 'arcade') this.snap(gun, x, y, a, dmg, crit, extra);
+    else if (look === 'gift') this.post(gun, x, y, a, dmg, crit, extra);
     else if (look === 'lord') this.rounds.push({ ...base, k: 'block', v: 470, n: 0 });
     else if (look === 'dusk') {
       const n = (gun.def.bounce ?? 0) + extra;
@@ -376,8 +377,9 @@ export class Arsenal extends YuleArms {
   }
 
   // ---------------- blades ----------------
-  cut(kind: 'bolt' | 'blocks' | 'moons' | 'spikes' | 'line' | 'notes', px: number, py: number, a: number, dmg: number, c: number, puppet: boolean, who: object) {
-    if (kind === 'notes') this.carol(px, py, a, dmg, c, puppet, who);
+  cut(kind: 'bolt' | 'blocks' | 'moons' | 'spikes' | 'line' | 'notes' | 'command', px: number, py: number, a: number, dmg: number, c: number, puppet: boolean, who: object, fin = false) {
+    if (kind === 'command') this.command(px, py, a, dmg, puppet, who, fin);
+    else if (kind === 'notes') this.carol(px, py, a, dmg, c, puppet, who);
     else if (kind === 'bolt') this.chain(px, py, dmg, c, puppet);
     else if (kind === 'blocks') this.eruption(px, py, a, dmg, puppet);
     else if (kind === 'moons') this.moons(px, py, a, dmg, puppet);

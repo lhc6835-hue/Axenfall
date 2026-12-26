@@ -8,13 +8,13 @@ import { drawGunOf } from './awakenArt';
 import type { Enemy } from './enemies';
 import { Fuel } from './fire';
 import { PK } from './fx';
-import { YuleAwakening } from './awakenYule';
+import { ArcadeAwakening } from './awakenArcade';
 import type { GunCtl, SwordCtl } from './weapons';
 
 type Ramp = readonly [number, number, number, number];
 interface Twin { x: number; y: number; a: number; idle: number; kick: number; pose: GunPose }
 
-export class Awakening extends YuleAwakening {
+export class Awakening extends ArcadeAwakening {
   private counts = new WeakMap<GunCtl, number>();
   private bees = 0;
   private twins = new Map<GunCtl, Twin>();

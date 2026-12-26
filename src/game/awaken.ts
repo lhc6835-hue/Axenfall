@@ -148,6 +148,10 @@ export const AWAKEN_GUNS: Record<string, G> = {
     name: '절대영도', power: '눈꽃 개화', desc: '광선이 냉기를 쌓습니다. 가득 차면 적의 몸에서 거대한 눈꽃이 피어나고, 깨지며 한 번 더 벱니다.',
     ramp: [0x0c2444, 0x3a86c0, 0x9aeaff, 0xffffff], c: 0x8af0ff, gun: { dmg: 17, mag: 72, reload: 1.1, boss: RELIC },
   },
+  g_arcade: {
+    name: '올 클리어', power: '보너스 스테이지', desc: '18발마다 빛줄기가 화면을 훑으며 적 열둘에게 표적을 걸고, 한꺼번에 쏘아 맞힙니다.',
+    ramp: [0x1c0c48, 0x6a3ad8, 0x5ae8ff, 0xffffff], c: 0x5ae8ff, gun: { dmg: 69, rate: 5, mag: 40, reload: 1.05, boss: RELIC },
+  },
   g_xmas: {
     name: '썰매를 부르는 선물포', power: '한밤의 썰매', desc: '선물이 다섯 번 터질 때마다 빛의 썰매가 하늘을 가로지르며 적들 위로 선물을 쏟아붓습니다.',
     ramp: [0x0c2a1c, 0x2a8a4a, 0xffc85a, 0xfff8e8], c: 0xffd05a, gun: { dmg: 118, rate: 2.5, mag: 14, tracer: 0xffd890, boss: RELIC },
@@ -278,6 +282,10 @@ export const AWAKEN_SWORDS: Record<string, S> = {
   s_rime: {
     name: '극광의 창', power: '오로라 바퀴', desc: '찌른 끝에서 다섯 갈래 오로라가 피어나 바퀴처럼 돌며 주위를 훑습니다.',
     ramp: [0x0c2444, 0x2a9a98, 0x8affd8, 0xffffff], c: 0x6affd8, sword: { dmg: 78, reach: 60, parry: 0.3, color: 0xc0fff0, boss: RELIC },
+  },
+  s_arcade: {
+    name: '최후의 커맨드', power: '초필살기', desc: '커맨드 기술을 세 번 쓰면 게이지가 가득 차 초필살기가 나갑니다. 적이 몰린 곳을 아홉 번 연달아 치고 K.O.로 마무리합니다.',
+    ramp: [0x240a4a, 0x7a2ad0, 0xff6ae0, 0xffffff], c: 0xff6ae0, sword: { dmg: 80, reach: 40, parry: 0.32, color: 0xffc0f4, boss: RELIC },
   },
   s_xmas: {
     name: '자정을 울리는 검', power: '자정', desc: '벨 때마다 발밑의 시계에 두 시간씩 불이 켜집니다. 열두 시가 되면 자정의 종이 세 번 울려 퍼지고, 닿은 적은 멈춥니다.',

@@ -1,5 +1,6 @@
 // What a job looks like: an aura round the cube, each with a motion of its own. Hardly anything is worn on the body,
 // so the skin underneath stays in plain sight; only the ninja's scarf and the paladin's halo remain.
+import { kingAura } from './arcadeJob';
 import { snowing } from './yuleJob';
 import type { Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, hash2, mix } from '../engine/math';
@@ -452,6 +453,9 @@ export function drawWorn(g: Gfx, def: JobDef, x: number, y: number, t: number, b
       }
       break;
     }
+    case 'j_arcade':
+      kingAura(g, x + wx, y - 1 + wy, t);
+      break;
     case 'j_xmas': {
       // a warm glow, a sagging ring of coloured lamps, and snow of its own
       const cx = x + wx, cy = y - 1 + wy;

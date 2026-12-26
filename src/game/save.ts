@@ -284,7 +284,27 @@ export function priceOf(cat: ShopCat, id: string) {
 }
 
 /** what a fallen king left behind: a relic (new, or one level up), or gold once both of its relics are complete */
-export interface Spoil { king: number; cat?: 'gun' | 'sword'; id?: string; lv: number; gold: number }
+export interface Spoil { king: number; stage?: number; cat?: 'gun' | 'sword' | 'job'; id?: string; lv: number; gold: number }
+
+/** a stage with relics of its own, cleared: one it has not given yet, else its gun or sword grows, else gold */
+export function claimStage(stage: number): Spoil[] {
+  const of = <T extends { stage?: number }>(l: T[]) => l.filter((d) => d.stage === stage);
+  const all = [
+    ...of(GUNS).map((d) => ({ cat: 'gun' as const, id: d.id, lv: save.guns[d.id] ?? -1 })),
+    ...of(SWORDS).map((d) => ({ cat: 'sword' as const, id: d.id, lv: save.swords[d.id] ?? -1 })),
+    ...of(JOBS).map((d) => ({ cat: 'job' as const, id: d.id, lv: save.jobs.includes(d.id) ? ENHANCE_MAX : -1 })),
+  ];
+  if (!all.length) return [];
+  const open = all.filter((w) => w.lv < ENHANCE_MAX);
+  if (!open.length) {
+    save.gold += 6000;
+    return [{ king: -1, stage, lv: 0, gold: 6000 }];
+  }
+  const low = Math.min(...open.map((w) => w.lv)), best = open.filter((w) => w.lv === low), w = best[Math.floor(Math.random() * best.length)];
+  if (w.cat === 'job') save.jobs.push(w.id);
+  else (w.cat === 'gun' ? save.guns : save.swords)[w.id] = w.lv + 1;
+  return [{ king: -1, stage, cat: w.cat, id: w.id, lv: w.lv + 1, gold: 0 }];
+}
 
 /** `done[i]`: king i of the last world fell this run. Unowned relics come first, then the lesser of the two grows */
 export function claimRelics(done: boolean[]): Spoil[] {

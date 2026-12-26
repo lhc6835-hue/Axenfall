@@ -4,7 +4,7 @@ import { askAgain, cloud, initCloud, submitScore } from './net/cloud';
 import { sfx, type Track } from './engine/audio';
 import { clamp, hex } from './engine/math';
 import { GUNS, SWORDS, gunById, skinById, swordById, type GunDef, type JobDef, type SkinDef, type Upgrade, type SwordDef } from './game/data';
-import { claimRelics, masteryLv, myJob, persist, restockAfter, save } from './game/save';
+import { claimRelics, claimStage, masteryLv, myJob, persist, restockAfter, save } from './game/save';
 import { jobRef } from './game/advance';
 import { masteryGain, masteryOf } from './game/mastery';
 import { Run, type Loadout, type RunResult } from './game/run';
@@ -502,7 +502,7 @@ function finishRun(r: RunResult) {
   }
   save.gold += r.gold + bonus;
   // the kings of the last world leave their relics behind, even when the run is lost afterwards
-  const spoils = r.world === LAST_WORLD ? claimRelics(run.bossDone.map((d, i) => d || (r.won && i === run.bossDone.length - 1))) : [];
+  const spoils = r.world === LAST_WORLD ? claimRelics(run.bossDone.map((d, i) => d || (r.won && i === run.bossDone.length - 1))) : r.won ? claimStage(r.world) : [];
   // the event: candy is kept whatever the end; its world gives one of its three things to whoever opened the way
   save.xmas.candy += r.candy;
   let prize: Prize | null = null;

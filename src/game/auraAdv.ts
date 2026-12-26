@@ -1,5 +1,6 @@
 // The auras of the advanced classes: larger than the base ones and built round a figure of light behind the cube,
 // so the way a job went can be read at a glance. Flat, and always behind, like everything else about a job.
+import { architectAura, maestroAura } from './arcadeJob';
 import { lightTree, snowing } from './yuleJob';
 import type { Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, hash2, mix } from '../engine/math';
@@ -643,6 +644,12 @@ export function drawAdvanced(g: Gfx, def: JobDef, x: number, y: number, t: numbe
       spark4(g, lx, ly, 8 * b, 0xffffff, 1);
       return true;
     }
+    case 'j_arcade.1':
+      maestroAura(g, x + wx * 0.7, y - 1 + wy * 0.7, t);
+      return true;
+    case 'j_arcade.2':
+      architectAura(g, x + wx * 0.7, y - 1 + wy * 0.7, t);
+      return true;
     case 'j_xmas.1': {
       // the lord of the winter night: his tree of light stands behind him, a star on it, snow blowing round
       const cx = x + wx * 0.6, cy = y + 9 + wy * 0.4, sway = sin(t * 1.3) * 0.6;

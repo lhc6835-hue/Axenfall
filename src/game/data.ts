@@ -29,6 +29,8 @@ export interface Edge {
   drain?: number;
   /** a relic: which king of the last world leaves it behind (0..3) */
   king?: number;
+  /** a relic won by clearing one stage outright: that stage's play code */
+  stage?: number;
   /** set on the awakened form of a weapon (awaken.ts) */
   awake?: Awaken;
   /** once the last world is open, the shop always has one of these in stock */
@@ -43,7 +45,7 @@ export type GunKind =
 export type GunLook =
   | GunKind
   | 'mpistol' | 'flare' | 'nailgun' | 'crossbow' | 'harpoon' | 'blunder' | 'tesla' | 'drum' | 'dragon' | 'nova' | 'void'
-  | 'slayer' | 'leech' | 'meteor' | 'lord' | 'dusk' | 'rime' | 'origin' | 'hyeon' | 'gift';
+  | 'slayer' | 'leech' | 'meteor' | 'lord' | 'dusk' | 'rime' | 'origin' | 'hyeon' | 'gift' | 'arcade';
 
 export interface GunDef extends Edge {
   id: string;
@@ -249,6 +251,12 @@ export const GUNS: GunDef[] = [
     desc: '황금 조각을 쏩니다. 적의 몸에 네 조각이 맞물리면 한꺼번에 무너져 내립니다.', hold: '두 손 · 조각 맞물림',
     dmg: 38, rate: 4.6, mag: 28, reload: 1.45, range: 360, spread: 0.03, pellets: 1, pierce: 0, crit: 0.18, knock: 60, stop: 0.03, shake: 2.4, tracer: 0xffd86a,
   },
+  // ---- World Arcade's own, won by clearing its last stage
+  {
+    id: 'g_arcade', kind: 'pistol', look: 'arcade', name: '하이스코어', rarity: 'relic', price: 150000, stage: 14, boss: 1.5,
+    desc: '탄이 날아가지 않습니다. 조준한 적에게 표적이 뜨는 순간 바로 맞고, 이어서 맞힌 횟수가 쌓입니다.', hold: '한 손 · 즉시 명중 · 10번째마다 보너스 폭발',
+    dmg: 57, rate: 4.4, mag: 30, reload: 1.2, range: 360, spread: 0, pellets: 1, pierce: 0, crit: 0.18, knock: 60, stop: 0.02, shake: 1.6, tracer: 0x5ae8ff,
+  },
   // ---- the Christmas event's own, given for clearing its world
   {
     id: 'g_xmas', kind: 'cannon', look: 'gift', name: '성야의 선물포', rarity: 'limited', price: 0, boss: 1.5,
@@ -271,7 +279,7 @@ export type SwordKind =
 export type SwordLook =
   | SwordKind
   | 'tanto' | 'gladius' | 'axe' | 'halberd' | 'hammer' | 'flamberge' | 'chainsword' | 'glaive' | 'voidblade' | 'starblade'
-  | 'mace' | 'fang' | 'thunder' | 'lordblade' | 'duskblade' | 'rimespear' | 'originblade' | 'carolblade';
+  | 'mace' | 'fang' | 'thunder' | 'lordblade' | 'duskblade' | 'rimespear' | 'originblade' | 'carolblade' | 'arcadeblade';
 
 export interface SwordDef extends Edge {
   /** extra stance a parry with this blade breaks off a risen king */
@@ -284,7 +292,7 @@ export interface SwordDef extends Edge {
   /** each cut also lets loose something for this share of the blade's damage */
   wave?: number;
   /** what it lets loose: a delayed rift that splits the space ahead, or homing star shards */
-  waveKind?: 'rift' | 'stars' | 'bolt' | 'blocks' | 'moons' | 'spikes' | 'line' | 'notes';
+  waveKind?: 'rift' | 'stars' | 'bolt' | 'blocks' | 'moons' | 'spikes' | 'line' | 'notes' | 'command';
   name: string;
   rarity: Rarity;
   price: number;
@@ -467,6 +475,11 @@ export const SWORDS: SwordDef[] = [
     dmg: 62, reach: 36, arc: 2.6, windup: 0.04, swing: 0.08, hold_: 0.03, recover: 0.16, cooldown: 0.42, parry: 0.3, knock: 130, stop: 0.055, color: 0xffe08a,
   },
   {
+    id: 's_arcade', kind: 'saber', look: 'arcadeblade', name: '커맨드 블레이드', rarity: 'relic', price: 150000, stage: 14, boss: 1.5, poise: 1, mend: 4, wave: 0.7, waveKind: 'command',
+    desc: '벨 때마다 커맨드가 입력되고, 연속 베기의 마지막에 기술이 나갑니다. 파동, 승천, 선풍이 차례로 이어집니다.', hold: '한 손 · 커맨드 기술 세 가지 · 자세 파괴',
+    dmg: 64, reach: 36, arc: 2.6, windup: 0.03, swing: 0.075, hold_: 0.03, recover: 0.15, cooldown: 0.38, parry: 0.3, knock: 130, stop: 0.05, color: 0x8af0ff,
+  },
+  {
     id: 's_xmas', kind: 'longsword', look: 'carolblade', name: '캐럴 블레이드', rarity: 'limited', price: 0, boss: 1.5, poise: 1, mend: 4, wave: 0.7, waveKind: 'notes',
     desc: '벨 때마다 캐럴 한 음이 울려 소리의 물결이 앞으로 퍼집니다. 네 번째 음은 종소리가 되어 사방을 때립니다.', hold: '한 손 · 소리의 물결 · 네 번째는 종소리 · 자세 파괴',
     dmg: 68, reach: 37, arc: 2.6, windup: 0.04, swing: 0.08, hold_: 0.03, recover: 0.16, cooldown: 0.41, parry: 0.3, knock: 130, stop: 0.05, color: 0xffd8b0,
@@ -540,6 +553,8 @@ export interface JobDef {
   starter?: boolean;
   /** which of its two ways it has advanced along (see advance.ts) */
   adv?: 1 | 2;
+  /** won by clearing this stage */
+  stage?: number;
 }
 
 export const JOBS: JobDef[] = [
@@ -637,6 +652,14 @@ export const JOBS: JobDef[] = [
     skills: [
       { name: '블랙홀', icon: '흑', desc: '적을 빨아들인 뒤 초신성으로 폭발합니다', cd: 15 },
       { name: '유성우', icon: '유', desc: '유성 16개가 적에게 쏟아집니다', cd: 20 },
+    ],
+  },
+  {
+    id: 'j_arcade', name: '오락실의 제왕', rarity: 'relic', price: 120000, stage: 14, a: 0x5ae8ff, b: 0xffe04a, desc: '동전 하나면 충분합니다.',
+    trait: { name: '콘티뉴', desc: '판마다 한 번, 쓰러질 피해를 받으면 체력 40%로 되살아나며 주위를 날려 버립니다. 4초 안에 처치를 이어 갈 때마다 피해 +1% (최대 +20%)' },
+    skills: [
+      { name: '강철 공', icon: '공', desc: '묵직한 강철 공이 5초간 화면 안을 튕겨 다닙니다. 부딪칠 때마다 빨라지고, 끝나면 터집니다', cd: 11 },
+      { name: '네온 미로', icon: '미', desc: '적이 가장 몰린 곳을 빛의 벽 세 겹으로 가두고 감전시킨 뒤, 벽이 좁혀 들며 터집니다', cd: 13 },
     ],
   },
   {

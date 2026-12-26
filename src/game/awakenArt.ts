@@ -498,6 +498,23 @@ export function drawGunOf(x: Xf, def: GunDef, p: GunPose, time: number) {
       x.glow(9, -3.1, 11, aw.c, 0.24 + p.heat * 0.2);
       break;
     }
+    case 'g_arcade': {
+      // a second barrel beneath, a marquee of lamps along the top, a wide square lens
+      x.q(4, -1.2, 12.6, 3.4, 0x0e0c16);
+      x.q(4, -0.8, 12.2, 2.6, m);
+      x.q(4, -0.8, 12.2, 0.9, l);
+      x.q(16.2, -8.4, 3.4, 11, 0x0e0c16);
+      x.q(16.6, -8, 2.6, 10.2, l);
+      x.q(18.4, -6.6, 1.2, 3, s);
+      x.q(18.4, -1, 1.2, 2.4, s);
+      x.q(-5.2, -11, 15.4, 2.6, 0x0e0c16);
+      for (let i = 0; i < 7; i++) x.q(-4.8 + i * 2.1, -10.6, 1.6, 1.8, (i + Math.floor(time * 10)) % 3 ? [0xff5ad0, 0xffe04a][i % 2] : 0xffffff);
+      x.q(-9, -6.4, 3.2, 2, m); // fins in steps at the back
+      x.q(-7.6, -4.2, 2, 1.6, d);
+      x.glow(19, -3, 11, aw.c, 0.3 + 0.2 * beat);
+      x.glow(3, -10, 9, 0xff5ad0, 0.16);
+      break;
+    }
     case 'g_xmas': {
       // longer mouth with a bell hung under it, sled runners beneath, a star on the lid
       x.q(21, -6, 4.4, 4.8, d);
@@ -907,6 +924,24 @@ export function drawSwordOf(x: Xf, def: SwordDef, time: number, sheathed = false
       x.tri(33, -1.4, 33, 1.4, 43, 0, 0xffffff);
       x.glow(24, 0, 13, aw.c, 0.3 + 0.12 * beat);
       break;
+    case 's_arcade': {
+      // squares of light keep step with the blade on both sides, and the tip has doubled
+      x.q(-1.4, -8, 4.6, 2.4, d);
+      x.q(-1, -7.6, 3.8, 1.6, 0xff5ad0);
+      x.q(-1.4, 5.6, 4.6, 2.4, d);
+      x.q(-1, 6, 3.8, 1.6, 0x5ae8ff);
+      for (let i = 0; i < 5; i++) {
+        const on = (i + Math.floor(time * 9)) % 5, h = on === 0 ? 2.6 : 1.8;
+        x.q(5 + i * 4, -3.4 - h, 2.8, h, on === 0 ? 0xffffff : i % 2 ? 0xff5ad0 : l);
+        x.q(5 + i * 4, 3.4, 2.8, h, on === 0 ? 0xffffff : i % 2 ? l : 0x5ae8ff);
+      }
+      x.q(24, -3.6, 3, 7.2, m);
+      x.q(27, -2.4, 3, 4.8, l);
+      x.q(30, -1.2, 3, 2.4, s);
+      x.glow(18, 0, 14, aw.c, 0.2 + 0.1 * beat);
+      x.glow(29, 0, 9, 0xffe04a, 0.25);
+      break;
+    }
     case 's_xmas': {
       // a clock face for a guard, its hands turning; the blade grows a second edge of light
       x.disc(0.6, 0, 5.2, d);

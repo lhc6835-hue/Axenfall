@@ -718,6 +718,7 @@ def ui():
     maze()
     pinball()
     counter()
+    cabinet()
 
 
 def jingle(at=0, n=4, gap=.09, g=.5, seed=900):
@@ -946,3 +947,35 @@ def counter():
     r('warn_zero', lambda: [*bleep([1175, 1175, 1568], .075, .6, dec=.05), T(98, 147, .34, .6, dec=.2, wave='saw')], .14)
     r('shot_zero', lambda: [*boom(140, .9, 0, .3), T(1568, 392, .16, .6, dec=.07, wave='sq'), bell(1175, .4, 0, .3, 124)], .16)
 
+
+def cabinet():
+    """what World Arcade gives: a light gun, a command blade, a job"""
+    r('shot_arcade', lambda: [T(2600, 520, .09, .8, dec=.035, wave='sq'), T(1300, 260, .08, .5, dec=.03, wave='saw'), N(.04, .7, lp=6500, dec=.012, seed=2600), *boom(150, .5, 0, .14)], .15)
+    r('arc_hit', lambda: [T(1568, 1568, .035, .7, dec=.02, wave='sq'), T(2349, 2349, .07, .6, at=.028, dec=.03, wave='sq'), N(.05, .5, hp=2600, dec=.014, seed=2601)], .12)
+    r('arc_bonus', lambda: [*bleep([1047, 1319, 1568, 2093, 2637], .034, .55, dec=.07), *boom(105, 1, 0, .4), N(.24, .8, lp=5200, dec=.07, seed=2602), bell(3136, .5, .16, .4, 130)], .19, room=(.25, .5))
+    r('arc_key', lambda: [N(.016, .9, hp=1400, dec=.005, seed=2603), T(520, 300, .04, .6, dec=.014, wave='sq'), T(1047, 1047, .05, .4, at=.015, dec=.025, wave='sq')], .12)
+    r('sw_arcadeblade1', lambda: [air(.2, 1, 1500, 5200, seed=31), T(740, 1480, .13, .4, dec=.07, wave='sq')], .15)
+    r('sw_arcadeblade2', lambda: [air(.2, 1, 1900, 6000, seed=32), T(988, 1976, .13, .4, dec=.07, wave='sq')], .15)
+    r('arc_surge', lambda: [*boom(130, .9, 0, .4), T(220, 880, .22, .7, dec=.14, wave='saw'), T(880, 440, .34, .4, at=.08, dec=.16, wave='tri', vib=.05, vibr=26), air(.4, .9, 500, 3000, seed=33)], .18, room=(.2, .5))
+    r('arc_rise', lambda: [T(196, 1568, .24, .8, dec=.18, wave='sq'), *boom(110, .8, 0, .35), N(.24, .7, sweep=(700, 6500), dec=.12, seed=2604)], .17)
+    r('arc_whirl', lambda: [x for i in range(5) for x in (air(.15, .9, 1100 + i * 260, 4200 + i * 300, at=i * .1, seed=34 + i), T(392 + i * 98, 784 + i * 196, .09, .4, at=i * .1, dec=.05, wave='sq'))], .16)
+    r('arc_stage', lambda: [T(240, 3600, .42, .5, dec=.4, wave='sq', vib=.02, vibr=30), *bleep([784, 988, 1175, 1568], .07, .5, dec=.09), N(.42, .4, sweep=(900, 7000), dec=.35, a=.1, seed=2605)], .16, room=(.25, .6))
+    r('arc_lock', lambda: [T(1760, 1760, .03, .8, dec=.016, wave='sq'), N(.012, .5, hp=3000, dec=.004, seed=2606)], .11)
+    r('arc_salvo', lambda: [*boom(84, 1, 0, .8), *[T(2600 - i * 90, 420, .09, .5, at=i * .022, dec=.035, wave='sq') for i in range(12)], N(.45, .9, lp=6400, dec=.15, seed=2607)], .23, room=(.3, .7), fo=.3)
+    r('arc_super', lambda: [T(110, 1760, .22, .6, dec=.2, wave='saw'), *boom(70, 1, .05, .9), bell(2093, .8, .03, 1.0, 131), bell(3136, .6, .05, 1.0, 132), N(.3, .6, sweep=(6000, 500), dec=.15, seed=2608)], .22, room=(.4, 1), fo=.4)
+    r('arc_blow', lambda: [*boom(170, 1, 0, .16), N(.07, 1, lp=4600, dec=.02, seed=2609), T(620, 210, .07, .7, dec=.03, wave='sq')], .17)
+    r('arc_ko', lambda: [*boom(56, 1, 0, 1.4), N(.7, 1, lp=6200, dec=.2, seed=2610), *[x for f in (196, 294, 392) for x in choir(f, 1.1, .5)], T(880, 110, .5, .6, dec=.24, wave='sq'), bell(1568, .6, .02, 1.2, 133)], .25, room=(.45, 1.3), fo=.5)
+    r('arc_launch', lambda: [N(.1, .8, lp=2400, dec=.03, seed=2611), T(150, 620, .16, .8, dec=.09, wave='saw'), B([740, 1490, 2630], .5, .7, at=.1, dec=.12, seed=2612), *boom(120, .8, .1, .3)], .18)
+    r('arc_ball', lambda: [B([1180, 2410, 3900], .32, .8, dec=.07, seed=2613), N(.03, .8, lp=5200, dec=.009, seed=2614), *boom(210, .6, 0, .13)], .15)
+    r('arc_bump', lambda: [T(330, 990, .09, .8, dec=.05, wave='sq'), bell(1760, .8, .01, .5, 134), bell(2637, .5, .05, .4, 135), *boom(140, .8, 0, .2)], .17)
+    r('arc_burst', lambda: [*boom(76, 1, 0, .8), N(.4, 1, lp=5600, dec=.11, seed=2615), *bleep([1568, 1047, 784, 523], .04, .4, dec=.06)], .22, room=(.3, .7), fo=.3)
+    r('arc_reel', lambda: [x for i in range(20) for x in (N(.012, .7, hp=1300, at=i * .045, dec=.004, seed=2620 + i), T(700 + (i % 3) * 170, 700, .02, .4, at=i * .045, dec=.01, wave='sq'))], .12)
+    r('arc_stop', lambda: [*boom(180, .9, 0, .18), bell(1319, .8, .01, .45, 136), N(.04, .8, lp=3600, dec=.012, seed=2616)], .17)
+    r('arc_jackpot', lambda: [*bleep([784, 988, 1175, 1568, 1175, 1568, 1976, 2349], .06, .5, dec=.1), *[bell(f, .5, .3 + i * .05, .8, 137 + i) for i, f in enumerate((1568, 2349, 3136))], *boom(90, 1, 0, .7), N(.5, .5, hp=3200, dec=.3, am=.8, amr=22, seed=2617)], .2, room=(.35, .9), fo=.35)
+    r('arc_coin', lambda: [B([2093, 3320, 4980], .45, .8, dec=.1, seed=2618), *boom(170, .7, 0, .16), N(.05, .5, lp=4200, dec=.014, seed=2619)], .15)
+    r('arc_maze', lambda: [*[T(f, f, .5 - i * .07, .45, at=i * .08, dec=.2, wave='sq') for i, f in enumerate((294, 440, 587))], T(110, 220, .5, .6, dec=.35, wave='saw'), N(.5, .4, sweep=(600, 5200), dec=.25, a=.05, seed=2640), *boom(94, .7, 0, .4)], .17, room=(.25, .6))
+    r('arc_hum', lambda: [T(98, 104, .26, .9, dec=.12, wave='saw', vib=.02, vibr=50), T(1175, 880, .12, .35, dec=.05, wave='sq'), N(.16, .5, hp=2400, dec=.05, am=.9, amr=60, seed=2641)], .14)
+    r('arc_run', lambda: [T(160, 480, .5, .8, dec=.4, wave='saw', vib=.015, vibr=44), T(320, 960, .5, .35, dec=.35, wave='sq'), air(.5, .7, 800, 4200, seed=40)], .17)
+    r('arc_resume', lambda: [bell(1976, .8, 0, .3, 140), bell(2637, .8, .08, .7, 141), *bleep([523, 659, 784, 1047, 1319, 1568], .055, .5, at=.28, dec=.12), *boom(62, 1, .3, 1.0), N(.5, .8, at=.3, lp=6000, dec=.14, seed=2642)], .22, room=(.35, .9), fo=.4)
+    r('rl_coin_out', lambda: [N(.03, .8, hp=1500, dec=.01, seed=2643), T(420, 260, .06, .5, dec=.025, wave='sq')], .12)
+    r('rl_coin_in', lambda: [B([2093, 3320, 4980], .4, .7, dec=.09, seed=2644), N(.05, .8, at=.07, lp=2600, dec=.015, seed=2645), T(988, 988, .05, .45, at=.1, dec=.03, wave='sq'), T(1319, 1319, .12, .45, at=.15, dec=.05, wave='sq')], .14)
