@@ -169,7 +169,9 @@ export function doorsShow(e: Enemy) {
 }
 const DOOR_HUE = [0x5ad0ff, 0xffa03a];
 
-const TURN_V = [205, 240], LEGS = [7, 9];
+/** how long it stands at a corner, the next lane already marked, before it runs */
+const CORNER = [0.34, 0.28];
+const TURN_V = [205, 230], LEGS = [6, 8];
 /** the walking room: half its side, how long it shows its way, how long it walks, how fast */
 export const ROOM = 43;
 const TELL = [0.42, 0.34], WALK = [0.62, 0.6], ROOM_V = [80, 94], STEPS = [5, 7];
@@ -325,19 +327,19 @@ function lockStrike(e: Enemy, run: Run, dt: number, d: number, toP: number, q: n
         e.sub++;
         e.t = 0;
         e.atk = wide ? (s > 0 ? 0 : Math.PI) : s > 0 ? Q : -Q;
-        e.homeX = L / TURN_V[q] + 0.12;
+        e.homeX = L / TURN_V[q] + CORNER[q] + 0.02;
         e.homeY = L;
         e.struck = false;
-        run.zone({ k: TRAIL, x: e.x, y: e.y, a: e.atk, n: L, v: TURN_V[q], w: 0.1, d: 2.6, dmg: e.dmg * 0.6, c: LIME });
+        run.zone({ k: TRAIL, x: e.x, y: e.y, a: e.atk, n: L, v: TURN_V[q], w: CORNER[q], d: 2.6, dmg: e.dmg * 0.45, c: LIME });
       }
-      if (e.t < 0.1) return;
-      if (e.t - 0.1 < e.homeY / TURN_V[q]) {
+      if (e.t < CORNER[q]) return;
+      if (e.t - CORNER[q] < e.homeY / TURN_V[q]) {
         e.x += Math.cos(e.atk) * TURN_V[q] * dt;
         e.y += Math.sin(e.atk) * TURN_V[q] * dt;
       }
       if (!e.struck && d < e.r + 6) {
         e.struck = true;
-        run.meleeStrike(e, e.dmg * 0.9, e.x + Math.cos(toP) * e.r, e.y + Math.sin(toP) * e.r);
+        run.meleeStrike(e, e.dmg * 0.6, e.x + Math.cos(toP) * e.r, e.y + Math.sin(toP) * e.r);
       }
       return;
     }

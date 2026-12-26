@@ -368,8 +368,9 @@ export function drawRiddle(g: Gfx, z: Zone, clock: number, top: boolean, px: num
     }
     case TRAIL: {
       if (top) return;
-      const L = Math.min(z.n, t * z.v), c = Math.cos(z.a), s = Math.sin(z.a), f = clamp((z.d - t) / 0.3, 0, 1);
+      const L = clamp(t * z.v, 0, z.n), c = Math.cos(z.a), s = Math.sin(z.a), f = clamp((z.d - t) / 0.3, 0, 1);
       if (L < z.n) dashed(g, z.x + c * L, z.y + s * L, z.x + c * z.n, z.y + s * z.n, RED, 0.8, clock * 60);
+      if (t < 0) return g.beam(z.x, z.y, z.x + c * z.n, z.y + s * z.n, 34, RED, 0.26);
       g.beam(z.x, z.y, z.x + c * L, z.y + s * L, 7, mix(z.c, 0x000000, 0.55), 0.8 * f);
       g.beam(z.x, z.y, z.x + c * L, z.y + s * L, 5, z.c, f);
       g.beam(z.x, z.y, z.x + c * L, z.y + s * L, 1.5, 0xffffff, f);
