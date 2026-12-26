@@ -82,8 +82,8 @@ interface EnemyHost {
   clearSky(): void;
   bossFell(e: Enemy): void;
   meleeStrike(e: Enemy, dmg: number, hx: number, hy: number): void;
-  shake(a: number): void;
-  hitstop(t: number): void;
+  shake(a: number, sure?: boolean): void;
+  hitstop(t: number, sure?: boolean): void;
 }
 
 /** effects belong to the screens, not the room: every call on it does nothing */

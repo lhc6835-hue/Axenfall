@@ -49,7 +49,7 @@ export function updateZones(run: Run, dt: number) {
     if (z.k === DROP) {
       if (!lands) continue;
       sfx.cue('origin_block');
-      run.shake(3.5);
+      run.shake(3.5, true);
       let on = false;
       for (const [cx, cy] of cells(z)) {
         run.fx.dust(cx, cy + 5, 2);
@@ -62,7 +62,7 @@ export function updateZones(run: Run, dt: number) {
     } else if (z.k === LINE) {
       if (!lands) continue;
       sfx.cue('origin_clear');
-      run.shake(4);
+      run.shake(4, true);
       const off = (p.x - z.x) * -Math.sin(z.a) + (p.y - z.y) * Math.cos(z.a);
       if (can && Math.abs(off) < z.v + 3) run.hazard(z.dmg, z.a + (off > 0 ? -Math.PI / 2 : Math.PI / 2));
     } else {

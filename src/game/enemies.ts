@@ -643,7 +643,7 @@ export class Enemy {
               const a = (i / 22) * TAU;
               run.fx.flame(this.x + Math.cos(a) * 14, this.y + 8 + Math.sin(a) * 9, Math.cos(a) * 110, Math.sin(a) * 75, rand(0.3, 0.55), rand(4, 6), Fuel.Fire, { floor: true, drag: 3.5 });
             }
-            run.shake(7);
+            run.shake(7, true);
             sfx.cue('slam_golem');
             run.wave(this.x, this.y, this.r, 95 + this.sub * 10, 210, this.dmg * 0.7, 0xff8a3a);
             if (d < this.r + 14) run.meleeStrike(this, this.dmg, this.x + Math.cos(toP) * this.r, this.y + Math.sin(toP) * this.r);
@@ -657,7 +657,7 @@ export class Enemy {
             run.fx.crescent(this.x, this.y, 60, this.atk - 1.8, this.atk + 1.8, 5, 0xffb070, 0.22);
             run.fx.crescent(this.x, this.y, 48, this.atk - 1.6, this.atk + 1.6, 3, 0xffffff, 0.12);
             run.fx.sparks(this.x + Math.cos(this.atk) * 50, this.y + Math.sin(this.atk) * 50, this.atk, 1.2, 10, 160, 0xffa050, 0xffffff, 0.25);
-            run.shake(5);
+            run.shake(5, true);
             sfx.cue('cut_golem');
             if (d < 66 && Math.abs(angleTo(this.atk, toP)) < 1.85) run.meleeStrike(this, this.dmg, p.x, p.y);
           }
@@ -1030,8 +1030,8 @@ export class Enemy {
             run.fx.ring(this.x, this.y, 6, 40, 0.3, 0xe0ffff, 3, 0.6);
             run.fx.shards(this.x, this.y, 12, 0xbfefff, 0x3a6a8a, 1.1);
             run.fx.light(this.x, this.y, 80, s.color, 1, 0.22);
-            run.shake(7);
-            run.hitstop(0.04);
+            run.shake(7, true);
+            run.hitstop(0.04, true);
             sfx.cue('slam_crystal');
             run.wave(this.x, this.y, this.r, 115, 48, this.dmg * 0.3, 0x9af0ff);
             if (Math.hypot(p.x - this.x, p.y - this.y) < SLAM_R) run.meleeStrike(this, this.dmg * 0.6, this.x, this.y);
@@ -1145,7 +1145,7 @@ export class Enemy {
           if (this.sub < waves && this.t >= this.sub * 0.5) {
             run.fx.ring(this.x, this.y, 6, 40, 0.3, 0xe8f0ff, 3, 0.6);
             run.fx.light(this.x, this.y, 80, 0xb0d8ff, 1, 0.22);
-            run.shake(5);
+            run.shake(5, true);
             sfx.cue('slam_crown');
             run.wave(this.x, this.y, this.r, 120, 150, this.dmg * 0.6, 0xc8e0ff);
             const n = enraged ? 16 : 12;
@@ -1308,8 +1308,8 @@ export class Enemy {
           run.fx.ring(this.x, this.y, 6, 52, 0.4, 0xffd0a0, 3, 0.6);
           run.fx.dust(this.x, this.y, 24);
           run.fx.shards(this.x, this.y, 12, 0x5a5068, 0x2a2438, 1.2);
-          run.shake(9);
-          run.hitstop(0.05);
+          run.shake(9, true);
+          run.hitstop(0.05, true);
           sfx.cue(this.type === 'overlord' ? 'slam_overlord' : 'slam_warden');
           if (Math.hypot(p.x - this.x, p.y - this.y) < 46) run.meleeStrike(this, this.dmg, this.x, this.y);
           if (this.state === 'air') this.toRecover(1.0);

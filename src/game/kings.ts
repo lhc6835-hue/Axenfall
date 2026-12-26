@@ -485,7 +485,7 @@ export class KingShow {
         run.fx.pop(e.x, e.y - e.r - 14, '자세 붕괴!', '#ffe46a', 1.7, true);
         fx.ring(e.x, e.y, 6, 58, 0.4, 0xffe0a0, 3);
         fx.shards(e.x, e.y, 14, 0xf0c050, 0x7a4e18, 1.5);
-        run.shake(7);
+        run.shake(7, true);
         sfx.cue('guard_break');
       }
     }
@@ -495,8 +495,8 @@ export class KingShow {
     if (e.scene() === AWAKE) {
       if (at(0)) {
         run.flash(0.4);
-        run.hitstop(0.14);
-        run.shake(7);
+        run.hitstop(0.14, true);
+        run.shake(7, true);
         sfx.cue('fin_crack');
       }
       if (now < BURST && Math.random() < 0.6) {
@@ -505,7 +505,7 @@ export class KingShow {
       }
       if (at(BURST)) {
         run.flash(0.55, 0xffe8d0);
-        run.shake(11);
+        run.shake(11, true);
         for (let i = 0; i < 3; i++) fx.ring(e.x, e.y, 8 + i * 8, 100 + i * 40, 0.5 + i * 0.12, i ? hue : 0xffffff, 4 - i);
         fx.sparks(e.x, e.y, 0, Math.PI, 34, 260, hue, 0xffffff, 0.5);
         fx.shards(e.x, e.y, 18, 0xf0c050, 0x7a4e18, 2);
@@ -537,7 +537,7 @@ export class KingShow {
       if (e.pattern === 0 && more) {
         fx.ring(e.x, e.y, e.r, e.r + 22, 0.25, hue, 3);
         fx.light(e.x, e.y, 70, hue, 0.8, 0.15);
-        run.shake(2);
+        run.shake(2, true);
         sfx.cue('shot_overlord', 1, 0.95 + sub * 0.04);
       } else if (e.pattern === 1) {
         if (at(0) || more) {
@@ -553,7 +553,7 @@ export class KingShow {
         fx.dust(e.x, e.y, 26);
         fx.shards(e.x, e.y, 14, 0xf0b848, 0x5c0c20, 1.5);
         fx.light(e.x, e.y, 100, hue, 1, 0.25);
-        run.shake(10);
+        run.shake(10, true);
         sfx.cue('slam_overlord');
       } else if (e.pattern === 3 && more && sub % 3 === 0) {
         fx.light(e.x, e.y, 50, hue, 0.5, 0.12);
@@ -563,7 +563,7 @@ export class KingShow {
       if (e.pattern === 0 && more) {
         slash(sub === COMBO[ph].length ? 38 : 30, sub % 2 ? 1 : -1);
         fx.sparks(e.x + Math.cos(e.atk) * 26, e.y + Math.sin(e.atk) * 26, e.atk, 1, 6, 180, hue, 0xffffff, 0.2);
-        run.shake(sub === COMBO[ph].length ? 5 : 2);
+        run.shake(sub === COMBO[ph].length ? 5 : 2, true);
         sfx.cue('cut_duelist', 1, 0.92 + (sub % 3) * 0.08);
       } else if (e.pattern === 1 && more) {
         slash(20, sub % 2 ? 1 : -1);
@@ -571,7 +571,7 @@ export class KingShow {
       } else if (e.pattern === 2 && more) {
         slash(50, 1, 1.6);
         fx.ring(e.x, e.y, 10, 72, 0.35, hue, 3);
-        run.shake(7);
+        run.shake(7, true);
         sfx.cue('cut_duelist', 1.2, 0.8);
       } else if (e.pattern === 3 && more) sfx.cue('shot_duelist');
       else if (e.pattern === 4 && more) {
@@ -590,7 +590,7 @@ export class KingShow {
         fx.ring(e.x, e.y, 6, 48, 0.3, 0xe8f0ff, 3);
         fx.shards(e.x, e.y, 6, 0xd0ecff, 0x5a7ab0, 1);
         fx.light(e.x, e.y, 90, hue, 1, 0.22);
-        run.shake(5);
+        run.shake(5, true);
         sfx.cue('slam_crown', 1, 1 + sub * 0.03);
       } else if (e.pattern === 2) {
         const k = e.t - sub * step;
@@ -603,7 +603,7 @@ export class KingShow {
         if (this.cut < sub + 1 && k >= step * 0.36 + 0.22) {
           this.cut = sub + 1;
           slash(34, sub % 2 ? 1 : -1);
-          run.shake(3);
+          run.shake(3, true);
           sfx.cue('cut_crown', 1, 0.95 + (sub % 3) * 0.07);
         }
       } else if (e.pattern === 3 && more) sfx.cue('shot_crown');

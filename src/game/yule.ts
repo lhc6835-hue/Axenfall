@@ -484,7 +484,7 @@ function foeShow(run: Run, e: Enemy, at: (T: number) => boolean) {
       fx.ring(cx, cy, 4, COOKIE + 3, 0.3, 0xffe0b0, 3, 0.7);
       fx.shards(cx, cy, 9, 0xc88040, 0xfff0e0, 1);
       fx.dust(cx, cy, 10);
-      run.shake(3);
+      run.shake(3, true);
       sfx.cue('foe_cookie');
     } else if (e.type === 'cane' && at(0)) sfx.cue('foe_cane');
     else if (e.type === 'bell') {
@@ -520,14 +520,14 @@ export function kingly(run: Run, e: Enemy, q: Seen, fresh: boolean, at: (T: numb
     fx.pop(e.x, e.y - e.r - 14, '자세 붕괴!', '#ffe46a', 1.7, true);
     fx.ring(e.x, e.y, 6, 58, 0.4, 0xffe0a0, 3);
     fx.shards(e.x, e.y, 14, 0xffd070, hue, 1.5);
-    run.shake(7);
+    run.shake(7, true);
     sfx.cue('guard_break');
   }
   if (e.scene() !== AWAKE) return false;
   if (at(0)) {
     run.flash(0.35);
-    run.hitstop(0.14);
-    run.shake(7);
+    run.hitstop(0.14, true);
+    run.shake(7, true);
     sfx.cue('fin_crack');
   }
   if (e.t < 0.95 && Math.random() < 0.7) {
@@ -536,7 +536,7 @@ export function kingly(run: Run, e: Enemy, q: Seen, fresh: boolean, at: (T: numb
   }
   if (at(0.95)) {
     run.flash(0.5, 0xfff0d8);
-    run.shake(11);
+    run.shake(11, true);
     for (let i = 0; i < 3; i++) fx.ring(e.x, e.y, 8 + i * 8, 110 + i * 40, 0.5 + i * 0.12, i === 1 ? hue : i ? 0xffd070 : 0xffffff, 4 - i);
     for (const c of lights) fx.sparks(e.x, e.y, 0, Math.PI, 9, 270, c, 0xffffff, 0.55);
     fx.shards(e.x, e.y, 18, hue, 0xffd070, 2);
@@ -560,7 +560,7 @@ function bossShow(run: Run, e: Enemy, q: Seen, fresh: boolean, at: (T: number) =
     fx.crescent(e.x, e.y, R - 8, e.atk - SWING_W * side, e.atk + SWING_W * side, end ? 6 : 4, 0xffffff, 0.15);
     fx.crescent(e.x, e.y, R, e.atk - SWING_W * 0.9 * side, e.atk + SWING_W * 0.9 * side, 3, hue, 0.22);
     fx.light(e.x, e.y, 60, hue, 0.8, 0.14);
-    run.shake(end ? 6 : 3);
+    run.shake(end ? 6 : 3, true);
     return sfx.cue(`cut_${t === 'bigbell' ? 'bigbell' : 'xtree'}`, 1, 0.94 + (sub % 3) * 0.07);
   }
   if (t === 'bigbox') {
@@ -572,7 +572,7 @@ function bossShow(run: Run, e: Enemy, q: Seen, fresh: boolean, at: (T: number) =
         fx.dust(e.x, e.y + 10, 24);
         fx.shards(e.x, e.y, 12, 0xd8283c, 0xffd36a, 1.4);
         fx.light(e.x, e.y, 90, 0xffa060, 1, 0.22);
-        run.shake(9);
+        run.shake(9, true);
         sfx.cue('slam_bigbox');
       }
     } else if (more) {
@@ -585,7 +585,7 @@ function bossShow(run: Run, e: Enemy, q: Seen, fresh: boolean, at: (T: number) =
     if (e.pattern === 0 && more) {
       fx.ring(e.x, e.y, 8, 54, 0.35, 0xfff0c0, 4);
       fx.light(e.x, e.y, 110, 0xffc860, 1, 0.35);
-      run.shake(6);
+      run.shake(6, true);
       sfx.cue('slam_bigbell', 1, 1 - (sub - 1) * 0.02);
     } else if (e.pattern === 2 && more && sub % 3 === 0) sfx.cue('shot_bigbell', 0.9, NOTES[(sub / 3) % NOTES.length | 0]);
     else if (e.pattern === 4 && more) {

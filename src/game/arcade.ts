@@ -496,7 +496,7 @@ function foeShow(run: Run, e: Enemy, q: Seen, at: (T: number) => boolean) {
       const [x, y] = slamAt(e);
       fx.shards(x, y, 8, NEON[6], 0xffe0b0, 1);
       fx.dust(x, y + 4, 10);
-      run.shake(3);
+      run.shake(3, true);
       sfx.cue('foe_crate');
     } else if (e.type === 'wall' && Math.floor(e.sub) > q.sub) {
       fx.light(e.x + ca * 8, e.y + sa * 8, 30, NEON[2], 0.7, 0.16);
@@ -510,7 +510,7 @@ function foeShow(run: Run, e: Enemy, q: Seen, at: (T: number) => boolean) {
     if (at(RISE + HANG + CRUSH - 0.03)) {
       fx.sparks(e.tx, e.ty, 0, Math.PI, 8, 130, NEON[1], 0xffffff, 0.28);
       fx.dust(e.tx, e.ty + 4, 8);
-      run.shake(2.5);
+      run.shake(2.5, true);
       sfx.cue('foe_fall');
     }
   }
@@ -532,7 +532,7 @@ function bossShow(run: Run, e: Enemy, q: Seen, fresh: boolean, at: (T: number) =
     fx.dust(e.x, e.y + 10, 20);
     fx.shards(e.x, e.y, 12, c, 0xffffff, 1.4);
     fx.light(e.x, e.y, 90, c, 1, 0.22);
-    run.shake(8);
+    run.shake(8, true);
     sfx.cue(cue);
   };
   if (t === 'press') {
@@ -552,7 +552,7 @@ function bossShow(run: Run, e: Enemy, q: Seen, fresh: boolean, at: (T: number) =
   }
   if (e.pattern === 0) {
     const T = RUN_AIM[w] + RUN_GO;
-    for (let i = 0; i < RUNS[w]; i++) if (at(i * T + RUN_AIM[w])) sfx.cue('dash_tetra', 1, 1 + i * 0.05), run.shake(3);
+    for (let i = 0; i < RUNS[w]; i++) if (at(i * T + RUN_AIM[w])) sfx.cue('dash_tetra', 1, 1 + i * 0.05), run.shake(3, true);
     if (e.t % T > RUN_AIM[w]) trail(NEON[0], 3);
   } else if (e.pattern === 1) {
     for (let i = 0; i < LEAPS[w]; i++) {
@@ -564,7 +564,7 @@ function bossShow(run: Run, e: Enemy, q: Seen, fresh: boolean, at: (T: number) =
     fx.crescent(e.x, e.y, CUT_R - 8, e.atk - CUT_W * side, e.atk + CUT_W * side, end ? 6 : 4, 0xffffff, 0.15);
     fx.crescent(e.x, e.y, CUT_R, e.atk - CUT_W * 0.9 * side, e.atk + CUT_W * 0.9 * side, 3, c, 0.22);
     fx.light(e.x, e.y, 60, c, 0.8, 0.14);
-    run.shake(end ? 6 : 3);
+    run.shake(end ? 6 : 3, true);
     sfx.cue('cut_tetra', 1, 0.94 + (sub % 3) * 0.08);
   } else if (more) {
     fx.light(e.x, e.y, 60, NEON[formOf(e)], 0.7, 0.14);

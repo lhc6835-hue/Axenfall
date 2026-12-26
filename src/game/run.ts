@@ -226,17 +226,30 @@ export class Run {
   }
 
   // ---------------- juice ----------------
-  hitstop(t: number) {
+  /** how used the eye has become to shaking, to beats of stillness and to shoves of the view (each in its own unit) */
+  private worn = { shake: 0, stop: 0, kick: 0 };
+  /** the first jolt lands in full; the same one over and over fades to a tremble, while a much bigger one still shows */
+  private fresh(k: 'shake' | 'stop' | 'kick', a: number) {
+    const w = this.worn[k];
+    if (a <= 0) return 0;
+    if (a > w) this.worn[k] += (a - w) * 0.5;
+    return a * (1 - 0.95 * Math.min(1, w / a) ** 1.5);
+  }
+  /** `sure`: a parry, a wound, a boss: felt in full however much is going off around it */
+  hitstop(t: number, sure = false) {
+    if (!sure) t = this.fresh('stop', t);
     // in co-op the others' world runs on meanwhile: the further behind this screen is, the shorter the beat
     if (this.coop) t *= this.coop.leisure();
     this.freeze = Math.min(0.28, Math.max(this.freeze, t));
   }
-  shake(a: number) {
+  shake(a: number, sure = false) {
+    if (!sure) a = this.fresh('shake', a);
     this.shakeAmp = Math.min(12, Math.max(this.shakeAmp, a));
   }
   /** the view is shoved away from the line of fire */
   camKick(aim: number, amt: number) {
     if (this.demo) return;
+    amt = this.fresh('kick', amt);
     this.kickX = Math.max(-10, Math.min(10, this.kickX - Math.cos(aim) * amt));
     this.kickY = Math.max(-10, Math.min(10, this.kickY - Math.sin(aim) * amt));
   }
@@ -346,9 +359,9 @@ export class Run {
       this.fx.pop(e.x, e.y - e.r - 8, '가드 브레이크!', '#ffe46a', 1.6, true);
       this.fx.ring(e.x, e.y, 4, 40, 0.35, 0xd8c8ff, 3);
       this.fx.sparks(e.x, e.y, 0, Math.PI, 20, 220, 0xd8c8ff, 0xffffff, 0.35);
-      this.hitstop(0.14);
+      this.hitstop(0.14, true);
       this.flash(0.3, 0xe8dcff);
-      this.shake(6);
+      this.shake(6, true);
       sfx.cue('guard_break');
     }
     e.lose(dmg);
@@ -434,10 +447,10 @@ export class Run {
     if (this.coop) {
       // drops, shards and boss results are the room's business
       if (e.boss) {
-        this.hitstop(0.28);
+        this.hitstop(0.28, true);
         this.slowmo(1.2, 0.25);
         this.flash(0.7);
-        this.shake(12);
+        this.shake(12, true);
       }
       return;
     }
@@ -469,10 +482,10 @@ export class Run {
     }
     if (e.elite || (Math.random() < 0.006 && !this.demo)) this.drop(e.x, e.y, 'heal', 25);
     if (e.boss) {
-      this.hitstop(0.28);
+      this.hitstop(0.28, true);
       this.slowmo(1.2, 0.25);
       this.flash(0.7);
-      this.shake(12);
+      this.shake(12, true);
       this.boss = null;
       const W = this.world, i = W.bosses.findIndex((b) => b.type === e.type), B = W.bosses[i];
       this.waves = [];
@@ -554,10 +567,10 @@ export class Run {
     for (let i = 0; i < (perfect ? 8 : 4); i++)
       fx.spawn(PK.Star, x + rand(-10, 10), y + rand(-10, 10), rand(-20, 20), rand(-30, 0), rand(0.3, 0.6), 0xffe46a, { s: rand(1, 3) });
     fx.light(x, y, perfect ? 110 : 70, 0xffe0a0, perfect ? 1.5 : 1, perfect ? 0.35 : 0.22);
-    this.hitstop(perfect ? 0.2 : 0.12);
+    this.hitstop(perfect ? 0.2 : 0.12, true);
     this.slowmo(perfect ? 0.5 : 0.28, perfect ? 0.3 : 0.5);
     this.flash(perfect ? 0.55 : 0.3, perfect ? 0xfff4d0 : 0xffffff);
-    this.shake(perfect ? 8 : 5);
+    this.shake(perfect ? 8 : 5, true);
     this.g.mono = perfect ? 0.6 : 0.3;
     sfx.parry(perfect);
     if (this.clock - this.lastParryText > 0.15) {
@@ -637,8 +650,8 @@ export class Run {
     fx.sparks(s.x, s.y, a, 0.8, perfect ? 12 : 7, 200, s.c, 0xffffff, 0.25);
     fx.ring(s.x, s.y, 1, perfect ? 18 : 12, 0.2, s.c, 2);
     fx.light(s.x, s.y, 40, s.c, 0.8, 0.15);
-    this.hitstop(perfect ? 0.1 : 0.05);
-    this.shake(perfect ? 4 : 2);
+    this.hitstop(perfect ? 0.1 : 0.05, true);
+    this.shake(perfect ? 4 : 2, true);
     sfx.reflect();
     if (perfect) {
       sfx.parry(true, true);
@@ -808,8 +821,8 @@ export class Run {
     p.hurtFlash = 0.3;
     p.vx -= Math.cos(fromAng) * 160;
     p.vy -= Math.sin(fromAng) * 160;
-    this.hitstop(0.07);
-    this.shake(6);
+    this.hitstop(0.07, true);
+    this.shake(6, true);
     this.g.hurt = 0.8;
     sfx.hurt();
     this.fx.pop(p.x, p.y - 12, '-' + Math.round(dmg), '#ff5a6a', 1.3);
@@ -1003,6 +1016,10 @@ export class Run {
     this.g.flash = Math.max(0, this.g.flash - realDt * 3.5);
     this.g.hurt = Math.max(0, this.g.hurt - realDt * 2.2);
     this.g.mono = Math.max(0, this.g.mono - realDt * 2.5);
+    const rest = Math.exp(-realDt * 0.6);
+    this.worn.shake *= rest;
+    this.worn.stop *= rest;
+    this.worn.kick *= rest;
     this.shakeAmp *= Math.exp(-realDt * 9);
     const sa = this.shakeAmp;
     this.shakeX = (Math.random() * 2 - 1) * sa;

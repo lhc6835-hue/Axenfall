@@ -101,7 +101,7 @@ export class Finale {
     this.mood.dark = 0;
     run.enemies.forEach((o) => o !== e && !o.dead && this.shatter(o));
     run.flash(1, 0xfff4d8);
-    run.shake(12);
+    run.shake(12, true);
     const fx = run.fx;
     for (let i = 0; i < 4; i++) fx.ring(e.x, e.y, 4 + i * 6, 130 + i * 70, 0.9 + i * 0.35, i % 2 ? 0xfff0c8 : 0xffc85a, 4 - i * 0.7);
     fx.sparks(e.x, e.y, 0, Math.PI, 60, 340, 0xffd070, 0xffffff, 0.9);
@@ -192,7 +192,7 @@ export class Finale {
         fx.ring(x, y, 3, 24, 0.35, KING_C[i], 2);
         fx.dust(x, y + 4, 6);
         fx.light(x, y, 60, KING_C[i], 1, 0.4);
-        run.shake(4);
+        run.shake(4, true);
         sfx.cue('fin_seal', 1, 1 + i * 0.12);
       });
       if (at(MEET)) {
@@ -200,7 +200,7 @@ export class Finale {
         fx.ring(b.x, b.y, 70, 2, 0.3, 0xffe0a0, 3);
         fx.ring(b.x, b.y, 4, 90, 0.5, 0xffffff, 2);
         run.flash(0.4, 0xfff0d0);
-        run.shake(6);
+        run.shake(6, true);
         sfx.cue('fin_join');
       }
       for (let i = 0; i < 8; i++) {
@@ -209,13 +209,13 @@ export class Finale {
         fx.dust(b.x + q.mx, b.y + q.my + 8, 5);
         fx.sparks(b.x + q.mx, b.y + q.my, 0, Math.PI, 7, 130, c, 0xffffff, 0.25);
         fx.light(b.x + q.mx, b.y + q.my, 46, 0xffe0a0, 0.7, 0.2);
-        run.shake(3 + i * 0.6);
+        run.shake(3 + i * 0.6, true);
         sfx.cue('fin_lock', 0.8 + i * 0.04, 0.9 + i * 0.05);
       }
       if (at(OPEN - 0.42)) sfx.cue('fin_rise');
       if (at(OPEN)) {
         run.flash(0.9, 0xfff0c8);
-        run.shake(12);
+        run.shake(12, true);
         for (let i = 0; i < 3; i++) fx.ring(b.x, b.y, 10 + i * 10, 150 + i * 60, 0.7 + i * 0.2, i ? 0xffc85a : 0xffffff, 4 - i);
         fx.sparks(b.x, b.y, 0, Math.PI, 44, 300, 0xffd070, 0xffffff, 0.6);
         fx.light(b.x, b.y, 240, 0xffd890, 1.5, 0.8);
@@ -225,13 +225,13 @@ export class Finale {
     } else if (sc === SHIFT) {
       if (at(0)) {
         run.flash(0.5);
-        run.hitstop(0.16);
-        run.shake(8);
+        run.hitstop(0.16, true);
+        run.shake(8, true);
         sfx.cue('fin_crack');
       }
       if (at(POP)) {
         run.flash(0.6, 0xffe8b8);
-        run.shake(11);
+        run.shake(11, true);
         fx.ring(b.x, b.y, 12, 170, 0.6, 0xffd078, 4);
         fx.ring(b.x, b.y, 6, 110, 0.45, 0xffffff, 2);
         for (let i = 0; i < 8; i++) fx.shards(b.x + PIECES[i].mx, b.y + PIECES[i].my, 3, 0xffd070, 0x5a3a14, 1.6, Math.atan2(PIECES[i].my, PIECES[i].mx), 0.5);
@@ -248,9 +248,9 @@ export class Finale {
     } else if (sc === FALL) {
       if (at(0)) {
         run.flash(0.9);
-        run.hitstop(0.28);
+        run.hitstop(0.28, true);
         run.slowmo(0.7, 0.35);
-        run.shake(12);
+        run.shake(12, true);
         fx.ring(b.x, b.y, 10, 130, 0.6, 0xffffff, 3);
         sfx.cue('fin_crack', 1, 0.8);
       }
@@ -266,7 +266,7 @@ export class Finale {
         fx.flare(x, y, 12, 0xffffff, 0.1);
         fx.ring(x, y, 4, 34, 0.35, 0xffd078, 2);
         fx.light(x, y, 70, 0xffd890, 1, 0.25);
-        run.shake(5);
+        run.shake(5, true);
         sfx.cue('fin_break', 0.9, 0.85 + i * 0.07);
       }
       if (at(OUT)) sfx.cue('fin_void');
@@ -286,7 +286,7 @@ export class Finale {
           const who = b.marks[sub - 1] ?? 0;
           fx.ring(b.x, b.y, 20, 60, 0.35, KING_C[who], 3);
           fx.light(b.x, b.y, 110, KING_C[who], 0.9, 0.3);
-          run.shake(4);
+          run.shake(4, true);
           sfx.cue('shot_origin', 1, [1, 1.25, 0.8][who]);
         }
         if (b.pattern === 3 && prev.startsWith('air') && at(0)) {
@@ -294,7 +294,7 @@ export class Finale {
           fx.dust(b.x, b.y, 30);
           fx.shards(b.x, b.y, 16, 0xffd070, 0x2a2438, 1.6);
           fx.light(b.x, b.y, 120, 0xffd890, 1, 0.3);
-          run.shake(11);
+          run.shake(11, true);
           sfx.cue('slam_origin');
         }
         if (b.pattern === 5) {
