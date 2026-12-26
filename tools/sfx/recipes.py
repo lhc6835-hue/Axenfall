@@ -717,6 +717,7 @@ def ui():
     arcade()
     maze()
     pinball()
+    counter()
 
 
 def jingle(at=0, n=4, gap=.09, g=.5, seed=900):

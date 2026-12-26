@@ -17,7 +17,7 @@ export const WAVE = 80, PICK = 20, HOLD = 0.9, LAST_WAIT = 5.5;
 /** half the size of the pad before a machine: a cube on it is playing */
 export const PAD_X = 20, PAD_Y = 10;
 /** the second machine's master is tougher than the first's, whichever they are */
-const RISE = { hp: [52000, 76000, 104000], dmg: [74, 82, 90] };
+const RISE = { hp: [54000, 84000, 116000], dmg: [74, 82, 90] };
 
 export interface HallHost {
   cubes: { x: number; y: number }[];

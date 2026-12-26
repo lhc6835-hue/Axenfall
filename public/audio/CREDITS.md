@@ -14,7 +14,8 @@ All clips were trimmed, normalised and re-encoded to MP3 for this game.
 
 - **World Arcade** — `bgm/battle_blocks.mp3`, `bgm/boss_press.mp3`, `bgm/boss_tetra.mp3`,
   `bgm/battle_maze.mp3`, `bgm/boss_lock.mp3`, `bgm/boss_laby.mp3`,
-  `bgm/battle_palace.mp3`, `bgm/boss_chrome.mp3`, `bgm/boss_jackpot.mp3`: written for this game and made from
+  `bgm/battle_palace.mp3`, `bgm/boss_chrome.mp3`, `bgm/boss_jackpot.mp3`,
+  `bgm/battle_over.mp3`, `bgm/boss_zero.mp3`: written for this game and made from
   nothing but computed waves (`tools/music/chip.py`).
 
 ## Sound effects
