@@ -1,5 +1,7 @@
 // Accounts and cloud saves, talking to the Cloudflare Pages Function in functions/api.
 import { letIn } from '../game/xmas';
+import { masterKey } from '../game/realms';
+import { ADMINS } from './goods';
 import { onPersist, persist, progressOf, replaceProgress, save, type Save } from '../game/save';
 import { ENHANCE_MAX } from '../game/data';
 
@@ -110,6 +112,7 @@ function deliver() {
 function set(s: CloudStatus) {
   status = s;
   letIn(!!user && TESTERS.includes(nameHash(user.toLowerCase())));
+  masterKey(ADMINS.includes(user));
   if (s === 'idle') deliver();
   listeners.forEach((f) => f());
 }

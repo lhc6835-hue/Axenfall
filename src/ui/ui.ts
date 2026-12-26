@@ -25,7 +25,7 @@ import { ADVANCE_LV, MASTERY_MAX, advanceCost, masteryBonus, masteryOf } from '.
 import { hex } from '../engine/math';
 import { GUEST_NAME, SEAT_COLORS } from '../net/coop/protocol';
 import { LAST_WORLD, worldById } from '../game/worlds';
-import { hasBeaten, isBuilt, REALMS, realmOf, realmOpen, stageLabel, stageNo, stageOpen, type Realm } from '../game/realms';
+import { hasBeaten, hasMasterKey, isBuilt, REALMS, realmOf, realmOpen, stageLabel, stageNo, stageOpen, type Realm } from '../game/realms';
 import { miniPlanet, mountPlanets, spotOf } from './planet';
 import type { TutView } from '../game/tutorial';
 import { AUTO_PRESETS, autoPick, type AutoUp } from '../game/auto';
@@ -476,6 +476,16 @@ export class UI {
     mountLogo(w.querySelector<HTMLElement>('.logo h1')!);
     this.mountAccount(w);
     mountDrill(w.querySelector<HTMLElement>('[data-a=drill]')!, this);
+    // the account is known a moment after the lobby stands: more gates may be open then
+    let key = hasMasterKey();
+    const off = cloud.subscribe(() => {
+      if (!w.isConnected) return off();
+      if (key === hasMasterKey()) return;
+      key = hasMasterKey();
+      this.app.pickWorld(save.world);
+      this.stageRow(w.querySelector<HTMLElement>('.worlds')!);
+      this.realmLine(w.querySelector<HTMLElement>('[data-a=realms]')!);
+    });
     mountFriendLine(w.querySelector<HTMLElement>('.frline')!, this);
     const xc = w.querySelector<HTMLElement>('.xcard');
     if (xc) {

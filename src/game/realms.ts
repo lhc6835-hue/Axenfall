@@ -35,11 +35,15 @@ export const realmOf = (id: number) => REALMS.find((r) => r.stages.some((s) => s
 export const stageNo = (id: number) => realmOf(id).stages.findIndex((s) => s.id === id) + 1;
 export const isBuilt = (id: number) => WORLDS.some((w) => w.id === id);
 export const hasBeaten = (p: Progress, id: number) => (id <= REALMS[0].stages.length ? id <= p.cleared : p.beaten.includes(id));
-export const realmOpen = (p: Progress, r: Realm) => !r.after || hasBeaten(p, r.after);
+/** the makers' account walks through every gate; what it has beaten stays as it is */
+let master = false;
+export const masterKey = (on: boolean) => { master = on; };
+export const hasMasterKey = () => master;
+export const realmOpen = (p: Progress, r: Realm) => master || !r.after || hasBeaten(p, r.after);
 /** a stage can be played once its world is open and the one before it has been beaten */
 export function stageOpen(p: Progress, id: number) {
   const r = realmOf(id), i = r.stages.findIndex((s) => s.id === id);
-  return i >= 0 && isBuilt(id) && realmOpen(p, r) && (i === 0 || hasBeaten(p, r.stages[i - 1].id));
+  return i >= 0 && isBuilt(id) && realmOpen(p, r) && (master || i === 0 || hasBeaten(p, r.stages[i - 1].id));
 }
 /** the next one after it in the same world, if it can be played already */
 export const nextStage = (id: number) => {
