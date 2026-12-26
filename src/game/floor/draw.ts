@@ -6,6 +6,7 @@ import { DEEP, rnd, S, type Chunk } from './common';
 import { bakeCity, CITY } from './factory';
 import { bakeMelt, MOLTEN } from './forge';
 import { bakeDeep } from './ice';
+import { bakeWarren } from './maze';
 
 const KEEP = 320;
 
@@ -18,7 +19,7 @@ const asked = new Set<number>();
 const keyOf = (world: number, cx: number, cy: number) => ((cx + 32768) * 65536 + (cy + 32768)) * 16 + world;
 /** bare ground, shown for the moment before a square is ready */
 const bare = (c: number): Chunk => ({ px: new Uint32Array(S * S).fill(c >>> 0), vein: new Uint16Array(0), phase: new Float32Array(0), grain: [] });
-const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f) };
+const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 7: bare(0x111128), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f) };
 
 function keep(k: number, c: Chunk) {
   asked.delete(k);
@@ -442,21 +443,22 @@ function drawRise(g: Gfx, clock: number, mood: Mood = CALM) {
 
 // ---------------- World Arcade, stage 1: the factory's grid ----------------
 /** which ground a stage lies on; the numbers from 9 to 12 are the classic four at Christmas */
-export const floorOf = (stage: number) => ({ 11: 6 } as Record<number, number>)[stage] ?? stage;
+export const floorOf = (stage: number) => ({ 11: 6, 12: 7 } as Record<number, number>)[stage] ?? stage;
 const PIPES = [0x3ad8f4, 0xc06aff, 0x5a8cff, 0xff5a9a];
-let city: Uint32Array | null = null;
+let city: Uint32Array | null = null, warren: Uint32Array | null = null;
 /** where the glass is this frame and how clear, so that what falls beneath it can be drawn after it */
 let clear = new Uint8Array(0);
 /** traffic: a soft line with bright spots that run along it */
 const CARS = Uint8Array.from({ length: 256 }, (_, i) => (i === 0 ? 255 : 74 + 181 * Math.max(0, 1 - Math.min(i, 256 - i) / 26)));
 const FALL = [[0, 0, 1, 0, 2, 0, 3, 0], [0, 0, 1, 0, 0, 1, 1, 1], [0, 0, 1, 0, 2, 0, 1, 1], [1, 0, 2, 0, 0, 1, 1, 1], [0, 0, 1, 0, 1, 1, 2, 1], [0, 0, 0, 1, 1, 1, 2, 1], [2, 0, 0, 1, 1, 1, 2, 1]];
 const FALL_HUE = [0x38dcff, 0xffcc3c, 0xb45cff, 0x54ec80, 0xff4c6c, 0x5c84ff, 0xff9636];
-function drawFactory(g: Gfx, clock: number) {
-  const { w, h, ox, oy, col, L } = g, under = (city ??= bakeCity()), M = CITY - 1;
+/** a floor partly of glass, with another place moving far below it */
+function overGlass(g: Gfx, world: number, under: Uint32Array, clock: number, run: [number, number, number]) {
+  const { w, h, ox, oy, col, L } = g, M = CITY - 1;
   if (clear.length < w * h) clear = new Uint8Array(w * h);
-  // the city lies far down, so it moves less than the floor
+  // what is below lies far down, so it moves less than the floor
   const dx = Math.round(ox * 0.62), dy = Math.round(oy * 0.62), t = Math.floor(clock * 46);
-  squares(g, 6, (c, bx, by, ax, ay, ex, ey) => {
+  squares(g, world, (c, bx, by, ax, ay, ex, ey) => {
     for (let y = ay; y < ey; y++) {
       const src = (y - by) * S - bx, row = y * w, dr = ((y - dy) & M) * CITY;
       for (let x = ax; x < ex; x++) {
@@ -467,7 +469,7 @@ function drawFactory(g: Gfx, clock: number) {
         } else if (a < 128) {
           const d = under[dr + ((x - dx) & M)], ph = d >>> 24, k = (a * (ph ? CARS[(ph - t) & 255] : 255)) >> 7;
           clear[i] = a;
-          // the city stops at 220 and the glass itself at 26: no channel can run over
+          // what is below stops at 220 and the glass itself at 26: no channel can run over
           col[i] = (p & 0xffffff) + (((((d & 0xff00ff) * k) >>> 8) & 0xff00ff) | ((((d & 0xff00) * k) >>> 8) & 0xff00));
         } else {
           col[i] = p & 0xffffff;
@@ -480,8 +482,22 @@ function drawFactory(g: Gfx, clock: number) {
         }
       }
     }
-    runLight(g, c, bx, by, clock * 4.2, 0.3, 0.5, 0.78);
+    runLight(g, c, bx, by, clock * 4.2, ...run);
   });
+}
+/** wide pools of coloured light from signs somewhere above */
+function pools(g: Gfx, clock: number, hues: number[], k: number) {
+  const { w, h, ox, oy } = g, C = 180, R = 130;
+  for (let j = Math.floor((-oy - R) / C); j <= Math.floor((h - oy + R) / C); j++)
+    for (let i = Math.floor((-ox - R) / C); i <= Math.floor((w - ox + R) / C); i++) {
+      const q = rnd(i, j, 720);
+      if (q > 0.8) continue;
+      g.glow((i + 0.2 + rnd(i, j, 721) * 0.6) * C, (j + 0.2 + rnd(i, j, 722) * 0.6) * C, R * (0.75 + q * 0.35), hues[Math.floor(q * 97) % hues.length], k + 0.04 * Math.sin(clock * (0.7 + q) + q * 40));
+    }
+}
+function drawFactory(g: Gfx, clock: number) {
+  overGlass(g, 6, (city ??= bakeCity()), clock, [0.3, 0.5, 0.78]);
+  const { w, h, ox, oy, col } = g;
   // pieces dropped from the hall sink towards the city and are lost in its haze
   for (let n = 0; n < 16; n++) {
     const life = clock * (0.07 + rnd(n, 1, 735) * 0.05) + rnd(n, 2, 735), at = life % 1, turn = Math.floor(life), q = Math.floor(rnd(n, turn, 736) * 7), cell = Math.round(15 - at * 11), k = Math.min(1, at * 6) * (1 - at) * 0.62;
@@ -498,14 +514,25 @@ function drawFactory(g: Gfx, clock: number) {
         }
     }
   }
-  // wide pools of coloured light from signs somewhere above
-  const C = 180, R = 130;
-  for (let j = Math.floor((-oy - R) / C); j <= Math.floor((h - oy + R) / C); j++)
-    for (let i = Math.floor((-ox - R) / C); i <= Math.floor((w - ox + R) / C); i++) {
-      const q = rnd(i, j, 720);
-      if (q > 0.8) continue;
-      g.glow((i + 0.2 + rnd(i, j, 721) * 0.6) * C, (j + 0.2 + rnd(i, j, 722) * 0.6) * C, R * (0.75 + q * 0.35), PIPES[Math.floor(q * 97) % 4], 0.2 + 0.04 * Math.sin(clock * (0.7 + q) + q * 40));
+  pools(g, clock, PIPES, 0.2);
+}
+// ---------------- World Arcade, stage 2: the maze ----------------
+const TUBES = [0x4a7cff, 0x30c8ff, 0xa85aff, 0xff50a8];
+function drawMaze(g: Gfx, clock: number) {
+  overGlass(g, 7, (warren ??= bakeWarren()), clock, [0.42, 0.5, 0.8]);
+  pools(g, clock, TUBES, 0.17);
+}
+/** sparks that wander the lanes: straight on, then round a corner */
+function drawStray(g: Gfx, clock: number) {
+  const W = g.w + 60, H = g.h + 60;
+  for (let i = 0; i < 22; i++) {
+    const v = 16 + rnd(i, 1, 840) * 22, t = clock * v + rnd(i, 2, 840) * 500, leg = 40 + Math.floor(rnd(i, 3, 840) * 3) * 22, n = Math.floor(t / (leg * 2)), q = t - n * leg * 2, f = rnd(i, 4, 840) > 0.5 ? 1 : -1;
+    for (let k = 0; k < 5; k++) {
+      const u = q - k * 2, along = Math.min(Math.max(u, 0), leg), across = Math.max(u - leg, 0);
+      const x = wrap(rnd(i, 5, 840) * W + (n * leg + along) * f + g.ox, W) - 30 - g.ox, y = wrap(rnd(i, 6, 840) * H + n * leg + across + g.oy, H) - 30 - g.oy;
+      g.blend(x, y, TUBES[i % 4], 0.55 - k * 0.1);
     }
+  }
 }
 /** single lost pixels drifting up in steps, never bright */
 function drawBits(g: Gfx, clock: number) {
@@ -519,6 +546,7 @@ function drawBits(g: Gfx, clock: number) {
 export function drawGround(g: Gfx, world: number, clock: number, festive: boolean, mood?: Mood) {
   yule = world < 6 ? +festive : 0;
   if (world === 6) return drawFactory(g, clock);
+  if (world === 7) return drawMaze(g, clock);
   if (world === 4) {
     drawThrone(g, clock, mood);
     if (yule) drawCandles(g, 4, clock);
@@ -536,6 +564,7 @@ export function drawGround(g: Gfx, world: number, clock: number, festive: boolea
 /** what floats in the air just above it */
 export function drawAir(g: Gfx, world: number, clock: number, mood?: Mood) {
   if (world === 6) return drawBits(g, clock);
+  if (world === 7) return drawStray(g, clock);
   if (yule) {
     if (world === 1) drawFlurry(g, clock, 44, 0xd8dcff, 0x8c92d0);
     else if (world === 2) drawFlurry(g, clock, 40, 0xf0e8e4, 0xa09aa4, true);

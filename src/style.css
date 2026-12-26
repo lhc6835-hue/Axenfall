@@ -512,7 +512,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 24px; border: 0; bord
 /* ---------- result ---------- */
 .box.result { width: 500px; }
 /* the way out never scrolls off */
-.result .btnrow { position: sticky; bottom: 0; z-index: 2; margin: 0 -18px -18px; padding: 8px 18px 18px; background: var(--bg1); flex: none; }
+.result .btnrow { position: sticky; bottom: -18px; z-index: 2; margin: 0 -18px -18px; padding: 8px 18px 18px; background: var(--bg1); flex: none; }
 .res { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; text-align: left; }
 .res div { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 2px solid var(--bg2); }
 .res i { color: var(--dim); }
@@ -751,7 +751,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 24px; border: 0; bord
   .set-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .box.small.set-box { width: 640px; }
   .box.result { width: 660px; }
-  .result .btnrow { margin: 0 -14px -12px; padding: 8px 14px 12px; }
+  .result .btnrow { bottom: -12px; margin: 0 -14px -12px; padding: 8px 14px 12px; }
   .result .headline { padding-top: 8px; }
   .result .res { grid-template-columns: repeat(3, 1fr); }
   .result .res div { padding: 3px 0; }

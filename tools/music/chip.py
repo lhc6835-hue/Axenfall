@@ -4,8 +4,11 @@ clean mix around them.
     blocks   stage 1, the block factory: a driving march in D minor that opens into F major
     press    the block press: slow iron, low riffs, hammers on the beat
     tetra    the piece that is all seven: fast, seven short turns, each in another mood
+    maze     stage 2, the neon maze: a sly walk in E minor over a hopping bass, that finds its way out into G major
+    lock     the triple bolt: clockwork in G minor, with bars where everything stops dead
+    laby     the labyrinth: a chase in B minor whose turns keep landing in other keys
 
-    python3 tools/music/chip.py blocks|press|tetra OUT.wav        needs: numpy
+    python3 tools/music/chip.py blocks|press|tetra|maze|lock|laby OUT.wav        needs: numpy
 
 A section is a chord a bar (or two, 'Dm/Bb') and a melody; the players below make their parts from those.
 """
@@ -13,7 +16,7 @@ import sys, wave
 import numpy as np
 
 SR = 44100
-PC = {'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'Eb': 3, 'E': 4, 'F': 5, 'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8, 'A': 9, 'Bb': 10, 'B': 11}
+PC = {'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3, 'E': 4, 'F': 5, 'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11}
 Q = {'': (0, 4, 7), 'm': (0, 3, 7), '7': (0, 4, 7, 10), 'm7': (0, 3, 7, 10), 'dim': (0, 3, 6), 'sus': (0, 5, 7), 'maj7': (0, 4, 7, 11)}
 rng = np.random.default_rng(11)
 
@@ -368,5 +371,83 @@ F5:.5 A5:.5 C6:.5 F6:.5 A6:1 F6:1 | G6:1 F6:1 D6:1 B5:1 | E6:1.5 D6:.5 B5:1 G#5:
     s.mix(dict(lead=.42, harm=.18, arp=.16, bass=.37, sub=.26, pad=.15, drum=.47, hat=.09, metal=.1), path)
 
 
+def maze(path):
+    W = [0, None, 12, 0, None, 7, 0, 10]
+    A1 = '''E5:.5 r:.5 G5:.5 B5:.5 r:.5 A5:.5 G5:.5 F#5:.5 | G5:1 E5:.5 B4:1.5 r:1
+C5:.5 r:.5 E5:.5 G5:.5 r:.5 F#5:.5 E5:.5 D5:.5 | D#5:1 F#5:.5 B5:1.5 r:1
+E5:.5 r:.5 G5:.5 B5:.5 r:.5 D6:.5 C6:.5 B5:.5 | C6:1 A5:.5 E5:1.5 G5:1
+F#5:.5 A5:.5 G5:.5 F#5:.5 E5:.5 D#5:.5 F#5:.5 A5:.5 | G5:1 E5:2 r:1'''
+    A2 = A1.replace('G5:1 E5:2 r:1', 'E5:1 B5:1 D6:2')
+    B = '''B5:1.5 D6:.5 G6:1 F#6:1 | E6:1.5 D6:.5 B5:2 | C6:1.5 E6:.5 G6:1 E6:1 | D6:3 B5:1
+B5:1.5 D6:.5 G6:1 A6:1 | F#6:1.5 D6:.5 B5:2 | C6:1 E6:1 D6:1 C6:1 | B5:2 D#6:2'''
+    C = '''A4:1 C5:1 E5:1.5 D5:.5 | C5:1 B4:1 A4:2 | G4:1 B4:1 E5:1.5 D5:.5 | B4:4
+A4:1 C5:1 E5:1.5 G5:.5 | F#5:1 E5:1 C5:2 | B4:1 D#5:1 F#5:1 A5:1 | B5:3 r:1'''
+    a, b = ['Em', 'Em', 'C', 'B7', 'Em', 'Am', 'B7', 'Em'], ['G', 'Em', 'C', 'G/D', 'G', 'Bm', 'Am/D', 'B7']
+    s = Song(144, 60)
+    s.section(['Em', 'Em', 'C', 'B7'], None, bass='riff', riff=W, drums='tick', arp='wave')
+    s.section(a, A1, bass='riff', riff=W, drums='four', arp='wave', duty=.25)
+    s.section(a, A2, bass='riff', riff=W, drums='rush', arp='gate', arpup=12, pad=1, third=1)
+    s.section(b, B, bass='eight', drums='four', arp='up', pad=1, third=1, duty=.5)
+    s.section(['Am', 'Am', 'Em', 'Em', 'Am', 'F#dim', 'B7', 'B7'], C, bass='hold', drums='half', arp='fall', arpup=12, pad=1, duty=.5)
+    s.section(a, A1, bass='riff', riff=W, drums='rush', arp='gate', arpup=12, high=1, pad=1)
+    s.section(b, B, bass='drive', drums='rush', arp='up', arpup=12, third=1, high=1, pad=1)
+    s.section(a, A2.replace('E5:1 B5:1 D6:2', 'E5:3 r:1'), bass='drive', drums='rush', arp='wave', third=1, high=1, pad=1)
+    s.echo('lead', .75, .5, .28)
+    s.echo('arp', .75, .5, .38)
+    s.echo('harm', .75, .4, .2)
+    s.mix(dict(lead=.41, harm=.17, arp=.18, bass=.38, sub=.27, pad=.15, drum=.45, hat=.09, metal=.1), path)
+
+
+def bolt(path):
+    K1 = [0, 0, None, 0, 12, None, 0, 3]
+    K2 = [0, None, 0, 1, 0, None, 7, 6]
+    M1 = '''G5:.5 r:.5 D5:.5 r:.5 Bb5:1 A5:.5 G5:.5 | F#5:1 A5:1 D5:1 r:1 | G5:.5 r:.5 D5:.5 r:.5 C6:1 Bb5:.5 A5:.5 | Bb5:1 G5:1 D5:1 r:1
+Eb5:.5 r:.5 G5:.5 r:.5 Bb5:1 Eb6:1 | D6:1 C6:.5 Bb5:.5 A5:1 G5:1 | F#5:.5 G5:.5 A5:1 C6:1 Eb6:1 | D6:3 r:1'''
+    M2 = '''Bb5:1 D6:1 G6:1.5 F6:.5 | Eb6:1 D6:1 C6:2 | A5:1 C6:1 F6:1.5 Eb6:.5 | D6:1 C6:1 Bb5:2
+G5:1 Bb5:1 Eb6:1.5 D6:.5 | C6:1 Bb5:1 A5:1 G5:1 | F#5:1 A5:1 C6:1 Eb6:1 | D6:2 F#6:2'''
+    a, b = ['Gm', 'D7', 'Gm', 'Gm', 'Eb', 'Gm', 'D7', 'D7'], ['Gm', 'Cm', 'F', 'Bb', 'Eb', 'Cm', 'D7', 'D7']
+    s = Song(140, 48)
+    s.section(['Gm', 'Gm', 'Gm', 'D7'], None, bass='riff', riff=K1, drums='tick', arp='gate')
+    s.section(a, M1, bass='riff', riff=K1, drums='four', arp='gate', duty=.5)
+    # go, stop: two bars run, half a bar stands still
+    for c, m, st in ((['Gm', 'Gm'], 'G5:.5 A5:.5 Bb5:.5 C6:.5 D6:.5 C6:.5 Bb5:.5 A5:.5 | G5:.5 A5:.5 Bb5:.5 G5:.5 r:2', 'iron2'), (['Eb', 'D7'], 'Eb6:.5 D6:.5 C6:.5 Bb5:.5 C6:.5 D6:.5 Eb6:.5 G6:.5 | F#6:.5 D6:.5 A5:.5 F#5:.5 r:2', 'iron2')):
+        s.section(c, m, bass='riff', riff=[0, 0, 12, 0, 0, 12, 0, 0, 0, 0, 12, 0, None, None, None, None], drums=st, fill=False, third=1)
+    s.section(b, M2, bass='drive', drums='rush', arp='up', pad=1, third=1)
+    s.section(['Cm', 'Gm', 'Eb', 'D7'], 'C5:1 Eb5:1 G5:2 | Bb5:1 A5:1 G5:2 | Eb5:1 G5:1 Bb5:1 Eb6:1 | D6:2 A5:1 F#5:1', bass='hold', drums='half', arp='wave', arpup=12, pad=1, duty=.5)
+    s.section(a, M1, bass='riff', riff=K2, drums='iron2', arp='fall', arpup=12, pad=1, third=1, high=1)
+    s.section(b, M2, bass='drive', drums='iron2', arp='up', arpup=12, pad=1, third=1, high=1)
+    s.section(['Gm', 'Gm', 'Eb', 'D7'], None, bass='riff', riff=K1, drums='iron', arp='gate', arpup=12, pad=1)
+    s.echo('lead', .75, .4, .24)
+    s.echo('arp', .75, .5, .35)
+    s.mix(dict(lead=.38, harm=.16, arp=.15, bass=.42, sub=.3, pad=.16, drum=.5, hat=.09, metal=.14), path)
+
+
+def laby(path):
+    s = Song(172, 72)
+    A = '''B5:.5 C#6:.5 D6:.5 F#6:.5 E6:1 D6:.5 C#6:.5 | D6:.5 B5:.5 F#5:.5 B5:.5 D6:2 | G6:.5 F#6:.5 E6:.5 D6:.5 E6:1 B5:1 | C#6:1 A#5:1 F#5:2
+B5:.5 C#6:.5 D6:.5 F#6:.5 A6:1 G6:.5 F#6:.5 | G6:1 E6:1 B5:1 E6:1 | D6:.5 C#6:.5 B5:.5 D6:.5 C#6:.5 B5:.5 A#5:.5 C#6:.5 | B5:3 r:1'''
+    ca = ['Bm', 'Bm', 'G', 'F#7', 'Bm', 'Em', 'G/F#7', 'Bm']
+    # the same path, but the corner comes out somewhere else: up a fourth, up a semitone
+    B = '''D6:2 A5:1 F#5:1 | G5:1 A5:1 B5:2 | E6:2 C#6:1 A5:1 | D6:3 r:1 | F6:2 C6:1 A5:1 | Bb5:1 C6:1 D6:2 | G6:2 E6:1 C#6:1 | F#6:2 A#5:2'''
+    cb = ['D', 'G', 'A', 'D', 'F', 'Bb', 'A7', 'F#7']
+    C = '''F#5:.5 r:.5 F#5:.5 G5:.5 F#5:1 D5:1 | F#5:.5 r:.5 F#5:.5 A5:.5 G5:1 E5:1 | G5:.5 r:.5 G5:.5 A#5:.5 G5:1 E5:1 | F#5:2 C#6:2'''
+    s.section(['Bm', 'Bm', 'G', 'F#7'], None, arp='fall', arpup=12, bass='hold', drums='tick', pad=1)
+    s.section(ca, A, bass='drive', drums='rush', arp='wave', pad=1)
+    s.section(cb, B, bass='eight', drums='four', arp='up', arpup=12, pad=1, third=1, duty=.5)
+    s.section(['Bm', 'Bm', 'Em', 'F#7'], C, bass='riff', riff=[0, None, 0, 1, None, 0, 12, 0], drums='iron2', duty=.125, third=1)
+    s.section(['Em', 'Am', 'D7', 'G', 'C', 'F#dim', 'F#7', 'F#7'], '''E6:1.5 F#6:.5 G6:1 E6:1 | C6:1.5 B5:.5 A5:2 | F#5:1 A5:1 C6:1 D6:1 | B5:4 | E6:1.5 D6:.5 C6:1 G5:1 | A5:1 C6:1 E6:2 | C#6:1 E6:1 A#5:1 C#6:1 | F#6:2 E6:1 C#6:1''', bass='hold', drums='half', arp='wave', arpup=12, pad=1, duty=.5, high=1)
+    s.section(ca, A, bass='drive', drums='rush', arp='gate', arpup=12, pad=1, third=1, high=1)
+    s.section(['Cm', 'Cm', 'Ab', 'G7', 'Cm', 'Fm', 'Ab/G7', 'F#7'], '''C6:.5 D6:.5 Eb6:.5 G6:.5 F6:1 Eb6:.5 D6:.5 | Eb6:.5 C6:.5 G5:.5 C6:.5 Eb6:2 | Ab6:.5 G6:.5 F6:.5 Eb6:.5 F6:1 C6:1 | D6:1 B5:1 G5:2
+C6:.5 D6:.5 Eb6:.5 G6:.5 Bb6:1 Ab6:.5 G6:.5 | Ab6:1 F6:1 C6:1 F6:1 | Eb6:.5 D6:.5 C6:.5 Eb6:.5 D6:.5 C6:.5 B5:.5 D6:.5 | C#6:1 E6:1 F#6:2''', bass='drive', drums='rush', arp='gate', arpup=12, pad=1, third=1)
+    s.section(cb, B, bass='drive', drums='rush', arp='up', arpup=12, pad=1, third=1, high=1)
+    s.section(['Bm', 'Bm', 'Em', 'F#7'], C, bass='riff', riff=[0, 0, 12, 1, 0, 0, 12, 0], drums='iron2', arp='fall', arpup=12, third=1, high=1)
+    s.section(ca, A, bass='drive', drums='rush', arp='wave', arpup=12, pad=1, third=1, high=1, duty=.5)
+    s.section(['G', 'F#7', 'G', 'F#7'], 'B5:.5 D6:.5 G6:1 F#6:1 D6:1 | C#6:.5 E6:.5 A#5:1 C#6:2 | B5:.5 D6:.5 G6:1 B6:1 G6:1 | F#6:2 C#6:1 A#5:1', bass='eight', drums='rush', arp='fall', arpup=12, pad=1, third=1)
+    s.echo('lead', .75, .4, .22)
+    s.echo('arp', .75, .5, .32)
+    s.echo('harm', .75, .4, .2)
+    s.mix(dict(lead=.41, harm=.18, arp=.16, bass=.38, sub=.27, pad=.15, drum=.47, hat=.09, metal=.12), path)
+
+
 if __name__ == '__main__':
-    {'blocks': blocks, 'press': press, 'tetra': tetra}[sys.argv[1]](sys.argv[2])
+    {'blocks': blocks, 'press': press, 'tetra': tetra, 'maze': maze, 'lock': bolt, 'laby': laby}[sys.argv[1]](sys.argv[2])

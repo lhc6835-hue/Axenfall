@@ -13,6 +13,8 @@ import { isYule, YULE_BOSSES, yuleFloor, yuleUpdate, yuleWind } from './yule';
 import { drawYule } from './yuleArt';
 import { ARCADE_BOSSES, arcadeFloor, arcadeUpdate, arcadeWind, isArcade } from './arcade';
 import { drawArcade } from './arcadeArt';
+import { MAZE_BOSSES, isMazer, mazeFloor, mazeUpdate, mazeWind } from './mazers';
+import { drawMazer } from './mazersArt';
 
 export type EType =
   | 'grunt' | 'runner' | 'archer' | 'dasher' | 'brute' | 'caster' | 'warden' | 'overlord' | 'dummy'
@@ -20,7 +22,8 @@ export type EType =
   | 'blinker' | 'orbiter' | 'prism' | 'frost' | 'crystal' | 'crown'
   | 'origin'
   | 'snow' | 'cookie' | 'cane' | 'box' | 'bell' | 'bulb' | 'sled' | 'bigbox' | 'bigbell' | 'xtree'
-  | 'mino' | 'bar' | 'fall' | 'wall' | 'crate' | 'crane' | 'press' | 'tetra';
+  | 'mino' | 'bar' | 'fall' | 'wall' | 'crate' | 'crane' | 'press' | 'tetra'
+  | 'pip' | 'elbow' | 'racer' | 'lamp' | 'post' | 'vault' | 'lock' | 'laby';
 type EState = 'chase' | 'windup' | 'strike' | 'recover' | 'stun' | 'air';
 
 interface Spec {
@@ -85,11 +88,20 @@ export const SPECS: Record<EType, Spec> = {
   crane: { r: 7, hp: 28, spd: 28, dmg: 11, range: 185, windup: 0.9, color: 0x38c08a, xp: 3, gold: 0.55, mass: 1.2 },
   press: { r: 20, hp: 4800, spd: 30, dmg: 28, range: 50, windup: 0.6, color: 0xffb03a, xp: 100, gold: 300, mass: 40 },
   tetra: { r: 18, hp: 9800, spd: 36, dmg: 30, range: 50, windup: 0.6, color: 0x5ae0ff, xp: 180, gold: 700, mass: 40 },
+  // ---- World Arcade, the neon maze (mazers.ts) ----
+  pip: { r: 6, hp: 17, spd: 50, dmg: 10, range: 46, windup: 0.42, color: 0xffe24a, xp: 1, gold: 0.25, mass: 1 },
+  elbow: { r: 7, hp: 32, spd: 48, dmg: 11, range: 120, windup: 0.72, color: 0xff7a5c, xp: 3, gold: 0.45, mass: 1.3 },
+  racer: { r: 7, hp: 30, spd: 52, dmg: 9, range: 120, windup: 0.46, color: 0x6ae0ff, xp: 3, gold: 0.5, mass: 1.1 },
+  lamp: { r: 7, hp: 32, spd: 30, dmg: 8, range: 150, windup: 1, color: 0xffa84a, xp: 3, gold: 0.55, mass: 1.4 },
+  post: { r: 7, hp: 42, spd: 30, dmg: 9, range: 120, windup: 0.9, color: 0xc8a8ff, xp: 3, gold: 0.55, mass: 1.8 },
+  vault: { r: 12, hp: 125, spd: 27, dmg: 15, range: 40, windup: 0.85, color: 0xa6ff6a, xp: 5, gold: 1, mass: 4 },
+  lock: { r: 21, hp: 5200, spd: 34, dmg: 30, range: 50, windup: 0.6, color: 0xd2ff52, xp: 110, gold: 330, mass: 40 },
+  laby: { r: 21, hp: 10400, spd: 36, dmg: 32, range: 50, windup: 0.6, color: 0xff62c8, xp: 190, gold: 760, mass: 40 },
 };
 
-const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin', ...YULE_BOSSES, ...ARCADE_BOSSES];
+const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin', ...YULE_BOSSES, ...ARCADE_BOSSES, ...MAZE_BOSSES];
 /** bosses that keep their stance through a parry, until it is broken */
-const STANCED: EType[] = [...YULE_BOSSES, ...ARCADE_BOSSES];
+const STANCED: EType[] = [...YULE_BOSSES, ...ARCADE_BOSSES, ...MAZE_BOSSES];
 /** blows grow with the foes' toughness but level off, so that late ones hurt without felling a fresh cube at once */
 const blowScale = (s: number) => 1 + ((s - 1) * 0.35) / (1 + (s - 1) * 0.035);
 /** how much more the risen can take */
@@ -298,6 +310,7 @@ export class Enemy {
     if (this.type === 'origin') return originUpdate(this, run, dt, d, toP);
     if (isYule(this.type)) return yuleUpdate(this, run, dt, d, toP);
     if (isArcade(this.type)) return arcadeUpdate(this, run, dt, d, toP);
+    if (isMazer(this.type)) return mazeUpdate(this, run, dt, d, toP);
     if (this.risen && this.boss) return kingUpdate(this, run, dt, d, toP);
     if (this.type === 'golem') return this.golemUpdate(run, dt, d, toP);
     if (this.type === 'crystal') return this.crystalUpdate(run, dt, d, toP);
@@ -1337,6 +1350,7 @@ export class Enemy {
     if (this.type === 'origin') return originFloor(g, this, time);
     if (isYule(this.type)) return yuleFloor(g, this, time);
     if (isArcade(this.type)) return arcadeFloor(g, this, time);
+    if (isMazer(this.type)) return mazeFloor(g, this, time);
     if (this.risen && this.boss) return kingFloor(g, this, time);
     const blink = Math.sin(time * 40) > 0;
     // the duelist's next cut is shown just before it lands
@@ -1469,8 +1483,8 @@ export class Enemy {
     const s = this.spec;
     const wind = this.state === 'windup';
     const king = this.risen && this.boss;
-    const yule = isYule(this.type), arcade = isArcade(this.type);
-    const k = king ? kingWind(this) : yule ? yuleWind(this) : arcade ? arcadeWind(this) : wind ? clamp(this.t / (s.windup * this.wuMul), 0, 1) : 0;
+    const yule = isYule(this.type), arcade = isArcade(this.type), mazer = isMazer(this.type);
+    const k = king ? kingWind(this) : yule ? yuleWind(this) : arcade ? arcadeWind(this) : mazer ? mazeWind(this) : wind ? clamp(this.t / (s.windup * this.wuMul), 0, 1) : 0;
     let c = s.color;
     if (this.state === 'stun') c = mix(c, 0x6a6a7a, 0.5);
     const flash = this.flash > 0;
@@ -1490,6 +1504,7 @@ export class Enemy {
     if (this.boss) drawBoss(g, this, { x, y, r, k, time, outline });
     else if (yule) drawYule(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else if (arcade) drawArcade(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
+    else if (mazer) drawMazer(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else switch (this.type) {
       case 'grunt': {
         const a = this.state === 'windup' || this.state === 'strike' ? this.atk : f;

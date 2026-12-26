@@ -8,6 +8,7 @@ import { SLAM_AT, type Enemy } from './enemies';
 import { eD, eId, noise, plate } from './floor/common';
 import { RISEN } from './kingsArt';
 import { press, tetra } from './arcadeArt';
+import { laby, lock } from './mazersArt';
 import { bigbell, bigbox, xtree } from './yuleArt';
 
 // ---------------- shapes shared with the lesser foes ----------------
@@ -382,4 +383,6 @@ const YULE_BODY: Partial<Record<Enemy['type'], Body>> = {
   get xtree() { return xtree; },
   get press() { return press; },
   get tetra() { return tetra; },
+  get lock() { return lock; },
+  get laby() { return laby; },
 };

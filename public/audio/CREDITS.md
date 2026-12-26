@@ -12,7 +12,8 @@ All clips were trimmed, normalised and re-encoded to MP3 for this game.
 - **FreePD.com** — "Kings Trailer" (`bgm/battle4.mp3`), "Epic Boss Battle" (`bgm/boss7.mp3`).
   Via the same collection; its files name no composer.
 
-- **World Arcade** — `bgm/battle_blocks.mp3`, `bgm/boss_press.mp3`, `bgm/boss_tetra.mp3`: written for this game and made from
+- **World Arcade** — `bgm/battle_blocks.mp3`, `bgm/boss_press.mp3`, `bgm/boss_tetra.mp3`,
+  `bgm/battle_maze.mp3`, `bgm/boss_lock.mp3`, `bgm/boss_laby.mp3`: written for this game and made from
   nothing but computed waves (`tools/music/chip.py`).
 
 ## Sound effects

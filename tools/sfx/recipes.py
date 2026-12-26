@@ -715,6 +715,7 @@ def ui():
         r(f'sk_arc{i}', lambda i=i: [crackle(.2, 1, rate_=260, dec=.07, seed=620 + i), S('k/impactPunch_heavy_001', .7, 1.05, d=.25), T(1500 + 300 * i, 240, .12, .5, wave='sq', dec=.03), T(160, 50, .18, .8, dec=.06)], .18, snap=.006)
     christmas()
     arcade()
+    maze()
 
 
 def jingle(at=0, n=4, gap=.09, g=.5, seed=900):
@@ -808,3 +809,49 @@ def arcade():
     r('cut_tetra', lambda: [S('kit/whoosh-medium-hard', .8, 1.15), T(1250, 420, .16, .6, dec=.07, wave='sq'), S('k/impactMetal_light_002', .4, 1.4, d=.2)], .16)
     r('shot_tetra', lambda: [*bleep([784, 1047, 1319], .03, .55, dec=.05), S('sk/pop-lip-cork', .4, 1.2, d=.1)], .12)
     r('wake_tetra', lambda: [S('kit/cinematic-slam-massive', .8, 1.0, d=2.2), *bleep([440, 523, 659, 880, 1047, 1319, 1760], .07, .5, at=.04, dec=.16), T(1760, 1760, 1.0, .35, at=.56, dec=.4, wave='sq'), S('kit/shimmer-long-bright', .6, 1.0, at=.3), S('sk/aggressive-braam', .4, 1.1, d=1.8)], .25, room=(.4, 1.2), fo=.5)
+
+
+def boom(f=90, g=1., at=0, d=.55):
+    """a deep drop with a click on it: this stage is made from tones alone"""
+    return [T(f, f * .32, d, g, at=at, dec=d / 3), T(f * 2, f * .7, d * .5, g * .5, at=at, dec=d / 7, wave='tri'), N(.12, g * .4, at=at, lp=2600, dec=.03, seed=int(f * 10))]
+
+
+def air(d=.3, g=.7, a=900, b=3400, at=0, seed=0):
+    return N(d, g, at=at, sweep=(a, b), dec=d / 2.4, a=d * .25, seed=2100 + seed)
+
+
+def maze():
+    r('start_12', lambda: [*bleep([330, 392, 494, 659, 494, 659, 784, 988], .06, .5, dec=.09), T(1319, 1319, .8, .4, at=.48, dec=.32, wave='sq'), T(659, 659, .8, .4, at=.48, dec=.3, wave='tri'), *boom(100, .8, .48)], .19, room=(.3, .8), fo=.4)
+    # ---- foes
+    r('foe_pip', lambda: [*bleep([740, 988], .028, .6, dec=.03), T(1480, 980, .06, .3, at=.05, dec=.02)], .1)
+    r('foe_elbow', lambda: [T(420, 1050, .16, .6, dec=.09, wave='saw'), air(.2, .6, 700, 2600, seed=1), *bleep([523], .03, .5, dec=.04)], .13)
+    r('foe_racer', lambda: [T(310, 720, .34, .5, dec=.2, wave='saw', vib=.03, vibr=42), T(155, 360, .34, .5, dec=.2, wave='sq'), air(.32, .5, 1200, 4200, seed=2)], .12)
+    r('foe_lamp', lambda: [T(2100, 520, .24, .6, dec=.1, wave='tri', vib=.05, vibr=55), B([1568, 2349, 3136], .3, .4, dec=.09, seed=2111), N(.12, .3, hp=3500, dec=.04, seed=2112)], .13)
+    r('foe_post', lambda: [T(120, 122, .5, .7, a=.02, dec=.3, wave='saw', vib=.02, vibr=60), crackle(.4, .7, rate_=70, hp=2600, dec=.25, seed=2113), T(1900, 1400, .06, .4, dec=.02, wave='sq')], .13)
+    r('foe_vault', lambda: [*boom(150, 1, 0, .4), B([311, 507, 822, 1243], .5, .6, dec=.14, seed=2114), N(.18, .5, lp=5000, dec=.05, seed=2115)], .17)
+    # ---- the dangers they set (riddles.ts)
+    r('rd_go', lambda: [*bleep([784, 1175], .07, .6, dec=.1), T(1175, 1175, .3, .3, at=.07, dec=.12, wave='tri')], .13, room=(.15, .3))
+    r('rd_stop', lambda: [*[T(f, f, .34, .6, dec=.2, wave='sq') for f in (233, 247)], T(116, 110, .34, .7, dec=.2, wave='saw')], .17)
+    r('rd_key', lambda: [B([1319, 2637, 3951], .5, .8, dec=.14, seed=2120), *bleep([1319, 1760], .04, .45, dec=.06)], .14)
+    r('rd_open', lambda: [*bleep([659, 831, 988, 1319], .055, .55, dec=.12), B([2637, 3951, 5274], .8, .4, at=.22, dec=.25, seed=2121)], .17, room=(.3, .7), fo=.3)
+    r('rd_flash', lambda: [N(.7, .9, lp=7000, dec=.2, seed=2122), T(2400, 300, .5, .5, dec=.16, wave='saw'), *boom(110, .9, 0, .6)], .21, room=(.3, .8), fo=.3)
+    r('rd_beam', lambda: [T(1760, 440, .32, .6, dec=.12, wave='saw', vib=.02, vibr=70), T(880, 220, .32, .5, dec=.12, wave='sq'), N(.2, .4, hp=2400, dec=.07, seed=2123)], .15)
+    r('rd_wake', lambda: [T(220, 440, .4, .6, a=.12, dec=.25, wave='tri', vib=.06, vibr=9), T(330, 660, .4, .4, at=.06, a=.12, dec=.22, wave='sin', vib=.06, vibr=11), air(.4, .3, 500, 1500, seed=3)], .13, room=(.4, .7))
+    r('rd_dark', lambda: [T(520, 55, .9, .7, dec=.4, wave='saw'), T(260, 40, .9, .8, dec=.4), air(.9, .5, 3200, 240, seed=4)], .17, room=(.35, .9), fo=.4)
+    r('rd_spot', lambda: [*bleep([1245, 1245], .085, .6, dec=.07), T(622, 622, .2, .4, dec=.1, wave='saw')], .15)
+    r('rd_maze', lambda: [*[x for i in range(6) for x in (T(180 + 55 * i, 90 + 40 * i, .12, .7, at=i * .075, dec=.05, wave='sq'), N(.07, .4, at=i * .075, lp=4200, dec=.02, seed=2130 + i))], *boom(90, .8, .45)], .18, room=(.2, .5))
+    r('rd_door', lambda: [T(980, 190, .22, .6, dec=.1, wave='tri'), T(490, 95, .22, .5, dec=.1, wave='sq'), B([740, 1109], .2, .4, at=.05, dec=.06, seed=2140)], .14)
+    # ---- the triple bolt
+    r('in_lock', lambda: [*[x for i, t in enumerate((0, .45, .9)) for x in (*boom(120 - 14 * i, .9, t, .5), B([392 / (1 + .19 * i), 830 / (1 + .19 * i), 1420, 2210], .7, .6, at=t, dec=.16, seed=2150 + i))], *[T(f, f, 1.2, .4, at=.95, a=.03, dec=.5, wave='saw') for f in (98, 147, 196, 294)], *bleep([784, 932, 1175], .09, .4, at=1.0, dec=.2)], .24, room=(.4, 1.1), fo=.5)
+    r('warn_lock', lambda: [*bleep([466, 392, 466], .06, .55, dec=.05), B([932, 1661], .2, .45, dec=.05, seed=2154)], .13)
+    r('dash_lock', lambda: [air(.28, .9, 500, 3600, seed=5), T(130, 420, .22, .6, dec=.12, wave='saw'), *bleep([698], .03, .35, dec=.03)], .16)
+    r('slam_lock', lambda: [*boom(98, 1, 0, .6), B([220, 415, 690, 1180], .8, .7, dec=.2, seed=2155), N(.3, .5, lp=3800, dec=.08, seed=2156)], .22, room=(.25, .6))
+    r('shot_lock', lambda: [*bleep([587, 784], .035, .6, dec=.05), B([1568, 2794], .16, .4, dec=.04, seed=2157)], .12)
+    r('wake_lock', lambda: [*boom(120, 1, 0, .9), B([196, 392, 784, 1175], 1.4, .6, dec=.4, seed=2158), *bleep([1175, 932, 784, 587, 784, 932, 1175, 1568], .055, .5, at=.1, dec=.12), *[T(f, f * 1.06, 1.1, .4, at=.1, a=.05, dec=.5, wave='saw') for f in (147, 220, 294)]], .25, room=(.4, 1.1), fo=.5)
+    # ---- the labyrinth
+    r('in_laby', lambda: [*bleep([494, 587, 740, 988, 932, 740, 587, 466, 494, 740, 988, 1480], .075, .45, dec=.12), *[T(f, f, 1.6, .4, at=.5, a=.25, dec=.7, wave='saw', vib=.006, vibr=6) for f in (123.5, 185, 247, 294)], *boom(110, 1, .9, .9), B([988, 1480, 1976, 2960], 1.4, .4, at=.9, dec=.4, seed=2160)], .24, room=(.45, 1.2), fo=.5)
+    r('warn_laby', lambda: [*bleep([740, 932, 740], .05, .55, dec=.06), T(370, 466, .2, .4, dec=.1, wave='tri')], .12)
+    r('dash_laby', lambda: [T(240, 130, .4, .6, a=.03, dec=.2, wave='saw', vib=.03, vibr=26), air(.36, .6, 300, 1100, seed=6), *bleep([494], .03, .35, dec=.04)], .15)
+    r('slam_laby', lambda: [*boom(84, 1, 0, .7), *bleep([370, 247, 185], .04, .55, dec=.08), N(.35, .5, lp=3000, dec=.09, seed=2161)], .22, room=(.25, .7))
+    r('shot_laby', lambda: [*bleep([988, 1480], .03, .55, dec=.05), T(2200, 900, .12, .4, dec=.05, wave='tri')], .12)
+    r('wake_laby', lambda: [*boom(130, 1, 0, .9), *bleep([494, 740, 587, 880, 740, 1109, 988, 1480, 1976], .06, .5, at=.05, dec=.14), *[T(f, f, 1.3, .4, at=.15, a=.06, dec=.6, wave='saw', vib=.008, vibr=6) for f in (123.5, 233, 370)], B([1976, 2960, 3951], 1.2, .4, at=.58, dec=.4, seed=2162)], .25, room=(.45, 1.2), fo=.5)

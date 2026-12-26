@@ -172,6 +172,31 @@ WORLDS.push({
   swarm: [['mino', 'bar'], ['mino', 'fall']],
 });
 
+/** World Arcade, stage 2 */
+WORLDS.push({
+  id: 12,
+  name: '네온 미로',
+  sub: '빛의 벽이 끝없이 이어지는 미로',
+  hp: 2.35,
+  gold: 2.8,
+  bosses: [
+    { at: 240, type: 'lock', name: '삼중 빗장', color: '#ecffb0', bar: '#d2ff52', hp: 18000, music: 'boss_lock', dmg: 64 },
+    { at: 480, type: 'laby', name: '라비린스', color: '#ffc0ea', bar: '#ff62c8', hp: 35000, music: 'boss_laby', dmg: 78 },
+  ],
+  battle: 'battle_maze',
+  swarms: [165, 385],
+  pools: [[
+    ['pip', 0, 10, 0],
+    ['elbow', 20, 3.2, 0.6],
+    ['racer', 45, 2, 0.45],
+    ['lamp', 80, 1.2, 0.35],
+    ['vault', 120, 1.2, 0.4],
+    ['post', 160, 1.1, 0.35],
+  ]],
+  elites: (t) => (t > 200 ? ['vault', 'lamp', 'racer', 'elbow', 'post'] : t > 90 ? ['elbow', 'racer', 'vault'] : ['pip', 'elbow']),
+  swarm: [['pip', 'elbow'], ['pip', 'racer']],
+});
+
 /** open only during the Christmas event, and no step on the way to the last world */
 export const YULE: WorldDef = {
   id: EVENT_WORLD,

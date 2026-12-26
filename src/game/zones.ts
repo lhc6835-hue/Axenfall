@@ -6,7 +6,7 @@ import { sfx } from '../engine/audio';
 import type { Run } from './run';
 import { drawMachine, lasts, stepMachine } from './machines';
 
-/** kinds 3 and up are the arcade's: machines.ts */
+/** kinds 3 and up are the arcade's: machines.ts, and from 12 on riddles.ts */
 export const DROP = 0, LINE = 1, SWEEP = 2;
 
 export interface Zone {
@@ -28,6 +28,8 @@ export interface Zone {
   hit: boolean;
   /** until it can touch the player again */
   cd: number;
+  /** what this screen has worked out or noted down for it (riddles.ts) */
+  mem?: number[];
 }
 
 const CELL = 15;
