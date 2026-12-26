@@ -14,6 +14,19 @@ import { el, fmt, head, type UI } from './ui';
 import type { RunResult } from '../game/run';
 
 export const mayDrill = () => ADMINS.includes(cloud.user);
+/** the lobby's button: there as soon as the account is known, gone when it signs out */
+export function mountDrill(b: HTMLElement, ui: UI) {
+  const paint = () => {
+    if (!b.isConnected) return off();
+    b.style.display = mayDrill() ? '' : 'none';
+  };
+  b.onclick = () => {
+    sfx.cue('ui_open');
+    drillMenu(ui);
+  };
+  const off = cloud.subscribe(paint);
+  paint();
+}
 
 /** the choices stay as they were left for as long as the page is open */
 const plan: DrillPlan = { world: 1, boss: 0, safe: false, alone: true, half: false, grown: true };

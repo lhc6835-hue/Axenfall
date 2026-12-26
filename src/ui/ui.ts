@@ -6,7 +6,7 @@ import { Gfx, Xf } from '../engine/gfx';
 import { sfx } from '../engine/audio';
 import { BLADE_LEN, MUZZLE, blankPose, drawCube } from '../game/art';
 import { giftDesk, mayGift } from './gifts';
-import { drillMenu, mayDrill } from './drill';
+import { mountDrill } from './drill';
 import type { DrillPlan } from '../game/drill';
 import { ic } from './icons';
 import { friends, isAccount, mountFriendLine, profile } from './friends';
@@ -424,7 +424,7 @@ export class UI {
       <button class="chline" data-a="chars">${ic('chars')}<span>${worn ? escapeHtml(worn.name) : '내 캐릭터'}</span><em>${save.builds.length ? '바꾸기' : '저장'}</em></button>
       <button class="chline frline" data-a="friends"></button>
       <button data-a="realms"></button>
-      ${mayDrill() ? `<button class="chline drline" data-a="drill">${ic('sword')}<span>보스 연습</span><em>개발자</em></button>` : ''}
+      <button class="chline" data-a="drill" style="display:none">${ic('sword')}<span>보스 연습</span><em>개발자</em></button>
       </div>
       ${EVENT_ON ? `<div class="xlights" aria-hidden="true">${garland()}</div>` : ''}
       <div class="topbar"><span class="acct-slot"></span>${this.goldChip()}</div>
@@ -453,8 +453,6 @@ export class UI {
       </div>`;
     w.querySelector<HTMLElement>('[data-a=loadout2]')!.onclick = () => { sfx.cue('ui_open'); this.loadout(); };
     w.querySelector<HTMLElement>('[data-a=chars]')!.onclick = () => { sfx.cue('ui_open'); this.characters(); };
-    const dr = w.querySelector<HTMLElement>('[data-a=drill]');
-    if (dr) dr.onclick = () => { sfx.cue('ui_open'); drillMenu(this); };
     w.querySelector<HTMLElement>('[data-a=go]')!.onclick = () => { sfx.cue('ui_go'); this.app.startRun(); };
     w.querySelector<HTMLElement>('[data-a=tut]')!.onclick = () => { sfx.cue('ui_go'); this.app.startTutorial(); };
     w.querySelector<HTMLElement>('[data-a=coop]')!.onclick = () => { sfx.cue('ui_open'); this.coopMenu(); };
@@ -477,6 +475,7 @@ export class UI {
     root().appendChild(w);
     mountLogo(w.querySelector<HTMLElement>('.logo h1')!);
     this.mountAccount(w);
+    mountDrill(w.querySelector<HTMLElement>('[data-a=drill]')!, this);
     mountFriendLine(w.querySelector<HTMLElement>('.frline')!, this);
     const xc = w.querySelector<HTMLElement>('.xcard');
     if (xc) {
