@@ -15,7 +15,7 @@ const FILES = [
 /** more than this at once is noise, not sound */
 const VOICES = 22;
 
-export type Track = 'lobby' | 'lobby_town' | 'battle_carol' | 'carol_nave' | 'carol_oven' | 'carol_rink' | 'carol_throne' | `carol_${'warden' | 'overlord' | 'golem' | 'duelist' | 'crystal' | 'crown' | 'origin'}` | 'boss_box' | 'boss_bell' | 'boss_tree' | 'battle' | 'boss1' | 'boss2' | 'battle2' | 'boss3' | 'boss4' | 'battle3' | 'boss5' | 'boss6' | 'battle4' | 'boss7' | 'battle_blocks' | 'boss_press' | 'boss_tetra' | 'battle_maze' | 'boss_lock' | 'boss_laby' | 'battle_palace' | 'boss_chrome' | 'boss_jackpot';
+export type Track = 'lobby' | 'lobby_town' | 'battle_carol' | 'carol_nave' | 'carol_oven' | 'carol_rink' | 'carol_throne' | `carol_${'warden' | 'overlord' | 'golem' | 'duelist' | 'crystal' | 'crown' | 'origin'}` | 'boss_box' | 'boss_bell' | 'boss_tree' | 'battle' | 'boss1' | 'boss2' | 'battle2' | 'boss3' | 'boss4' | 'battle3' | 'boss5' | 'boss6' | 'battle4' | 'boss7' | 'battle_blocks' | 'boss_press' | 'boss_tetra' | 'battle_maze' | 'boss_lock' | 'boss_laby' | 'battle_palace' | 'boss_chrome' | 'boss_jackpot' | 'battle_over' | 'boss_zero';
 
 interface PlayOpts {
   vol?: number;
@@ -306,7 +306,7 @@ class Sfx {
     this.duckMusic(0.75, 2.4);
   }
   runStart(world: number) {
-    this.cue(world === 13 ? 'start_13' : world === 12 ? 'start_12' : world > 10 ? 'start_11' : world === 5 ? 'start_5' : world === 4 ? 'start_4' : world === 3 ? 'start_3' : world === 2 ? 'start_2' : 'start_1');
+    this.cue(world === 14 ? 'start_14' : world === 13 ? 'start_13' : world === 12 ? 'start_12' : world > 10 ? 'start_11' : world === 5 ? 'start_5' : world === 4 ? 'start_4' : world === 3 ? 'start_3' : world === 2 ? 'start_2' : 'start_1');
   }
   ui() {
     this.cue('ui_tap');

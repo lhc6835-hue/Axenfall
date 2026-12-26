@@ -3,11 +3,13 @@
 // the result. Each player owns their own cube: where it is, what their gun and blade hit, and whether
 // they parried a blow, all judged on their own screen and reported here. Runs in the Durable Object
 // and, for practice against a bot, in the browser.
+import { Halls } from '../../game/halls';
+import { isLast } from '../../game/last';
 import { BROKEN_T } from '../../game/kings';
 import { TAU, rand } from '../../engine/math';
 import { Enemy, SPECS, type EType } from '../../game/enemies';
 import type { Zone } from '../../game/zones';
-import { crowdCap, fallen, pickFoe, swarmOf, thin, worldById, type WorldDef } from '../../game/worlds';
+import { crowdCap, fallen, pickFoe, raised, swarmOf, thin, worldById, type WorldDef } from '../../game/worlds';
 import { ESTATES, ETYPES, MAX_PLAYERS, SPOTS, r1, type CMsg, type ESnap, type Ev, type Loadout, type PSnap, type Snap } from './protocol';
 
 
@@ -102,6 +104,7 @@ export class CoopSim {
   boss: Enemy | null = null;
   bossDone: boolean[];
   private bossRest = 0;
+  private halls: Halls | null = null;
   over = false;
   won = false;
   private spawnAcc = 0;
@@ -118,6 +121,7 @@ export class CoopSim {
     this.world = worldById(worldId);
     this.bossDone = this.world.bosses.map(() => false);
     this.swarms = this.world.swarms.slice();
+    if (this.world.halls) this.halls = new Halls(this.world, () => this.bossDone);
     for (let i = 0; i < MAX_PLAYERS; i++) this.seats.push(null);
     const sim = this;
     this.host = {
@@ -317,7 +321,7 @@ export class CoopSim {
       if (!B) return;
       this.bossDone[i] = true;
       this.bossRest = W.rest ?? 0;
-      if (i < W.bosses.length - 1) this.emit({ k: 'banner', t: 0, text: `${B.name} 격파`, sub: W.toTheEnd ? `봉인 ${fallen(this.bossDone)} / ${W.bosses.length - 1}` : '보상 골드 획득', color: B.color });
+      if (i < W.bosses.length - 1) this.emit({ k: 'banner', t: 0, text: `${B.name} 격파`, sub: W.toTheEnd ? `${W.halls ? '코인' : '봉인'} ${fallen(this.bossDone)} / ${W.bosses.length - 1}` : '보상 골드 획득', color: B.color });
       else {
         if (!W.toTheEnd) this.emit({ k: 'banner', t: 0, text: `${B.name} 격파`, sub: '승리', color: '#ffd25a' });
         this.finish(true);
@@ -384,9 +388,33 @@ export class CoopSim {
     if (sx === undefined || sy === undefined) {
       [sx, sy] = this.offstage();
     }
-    const e = new Enemy(type, sx, sy, this.scale(), elite, !!this.world.toTheEnd);
+    const e = new Enemy(type, sx, sy, this.scale(), elite, raised(this.world, type));
     this.enemies.push(e);
     return e;
+  }
+
+  /** a boss enters */
+  private bring(B: WorldDef['bosses'][number], last: boolean, hp: number, dmg?: number) {
+    const ps = this.alive();
+    if (isLast(B.type)) {
+      // born in the midst of them; everything lesser is swept off the stage
+      const mx = ps.reduce((a, p) => a + p.x, 0) / ps.length, my = ps.reduce((a, p) => a + p.y, 0) / ps.length;
+      this.host.clearSky();
+      this.boss = this.spawn(B.type, false, mx, my - (B.type === 'zero' ? 74 : 58));
+    } else this.boss = this.spawn(B.type);
+    this.boss.hp = this.boss.max = hp * (1 + this.level * 0.03) * this.team('boss');
+    if (dmg) this.boss.dmg = dmg;
+    this.emit({ k: 'banner', t: 0, text: last ? '최종 보스' : '보스 출현', sub: B.name, color: B.color, boss: B.type });
+  }
+  private surround(kinds: EType[]) {
+    for (const p of this.alive()) {
+      const m = this.team('swarm');
+      for (let i = 0; i < m; i++) {
+        const a = (i / m) * TAU;
+        this.spawn(kinds[i % 3 === 0 ? 1 : 0], false, p.x + Math.cos(a) * 150, p.y + Math.sin(a) * 150);
+      }
+    }
+    this.emit({ k: 'banner', t: 0, text: '포위', sub: '사방에서 몰려옵니다', color: '#ff8a5a' });
   }
 
   private director(dt: number) {
@@ -394,41 +422,42 @@ export class CoopSim {
     const W = this.world;
     const ps = this.alive();
     if (!ps.length) return;
+    if (this.halls) {
+      if (this.boss?.scene()) return;
+      this.halls.step(dt, {
+        cubes: ps,
+        boss: this.boss,
+        foes: this.enemies.length,
+        cap: crowdCap(W, t, this.boss?.type) * this.team('cap'),
+        rate: (0.75 + t / 50) * thin(W, this.boss?.type) * this.team('rate'),
+        spawn: (k, elite) => void this.spawn(k, elite),
+        surround: (k) => this.surround(k),
+        bring: (i, hp, dmg) => this.bring(W.bosses[i], i === 3, hp, dmg),
+        clear: () => {
+          this.host.clearSky();
+          this.enemies = this.enemies.filter((e) => e.boss);
+        },
+      });
+      return;
+    }
     const n = fallen(this.bossDone), B = W.bosses[n];
     this.bossRest -= dt;
     if (!this.boss && B && t >= B.at && this.bossRest <= 0) {
-      const last = n === W.bosses.length - 1;
-      if (B.type === 'origin') {
-        // born in the midst of them; everything lesser is swept off the stage
-        const mx = ps.reduce((a, p) => a + p.x, 0) / ps.length, my = ps.reduce((a, p) => a + p.y, 0) / ps.length;
-        this.host.clearSky();
-        this.boss = this.spawn(B.type, false, mx, my - 58);
-      } else this.boss = this.spawn(B.type);
-      this.boss.hp = this.boss.max = B.hp * (1 + this.level * 0.03) * this.team('boss');
-      if (B.dmg) this.boss.dmg = B.dmg;
-      this.emit({ k: 'banner', t: 0, text: last ? '최종 보스' : '보스 출현', sub: B.name, color: B.color, boss: B.type });
+      this.bring(B, n === W.bosses.length - 1, B.hp, B.dmg);
     }
     if (this.boss?.scene()) return;
-    if (this.boss?.type === 'origin') this.swarms = [];
+    if (isLast(this.boss?.type)) this.swarms = [];
     if (this.swarms.length && t >= this.swarms[0]) {
       this.swarms.shift();
-      const kinds = swarmOf(W, n);
-      for (const p of ps) {
-        const m = this.team('swarm');
-        for (let i = 0; i < m; i++) {
-          const a = (i / m) * TAU;
-          this.spawn(kinds[i % 3 === 0 ? 1 : 0], false, p.x + Math.cos(a) * 150, p.y + Math.sin(a) * 150);
-        }
-      }
-      this.emit({ k: 'banner', t: 0, text: '포위', sub: '사방에서 몰려옵니다', color: '#ff8a5a' });
+      this.surround(swarmOf(W, n));
     }
     this.eliteT -= dt;
-    if (this.eliteT <= 0 && this.boss?.type !== 'origin') {
+    if (this.eliteT <= 0 && !isLast(this.boss?.type)) {
       this.eliteT = W.toTheEnd || W.busy ? rand(22, 30) : rand(40, 55);
       const types = W.elites(t, n);
       this.spawn(types[Math.floor(Math.random() * types.length)], true);
     }
-    const cap = this.boss?.type === 'origin' ? 22 : crowdCap(W, t, this.boss?.type) * this.team('cap');
+    const cap = isLast(this.boss?.type) ? 22 : crowdCap(W, t, this.boss?.type) * this.team('cap');
     if (this.enemies.length > cap) return;
     const rate = (0.75 + t / 50) * thin(W, this.boss?.type) * this.team('rate');
     this.spawnAcc += rate * dt;
@@ -581,7 +610,7 @@ export class CoopSim {
       const on = q.down || !q.online ? 0 : Math.min(120, Math.max(0, this.now() - q.at)) / 1000;
       p.push({ s: q.s, x: r1(q.x + q.vx * on), y: r1(q.y + q.vy * on), vx: r1(q.vx), vy: r1(q.vy), a: r1(q.a * 100) / 100, w: r1(q.w * 100) / 100, hp: Math.ceil(q.hp), mx: q.mx, dn: q.down ? 1 : 0, rv: r1(q.rv), on: q.online ? 1 : 0, n: q.n });
     }
-    return { k: 'snap', t: this.now(), mt: r1(this.time), e, p, lv: this.level, xp: r1(this.xp), xn: this.xpNeed, b: this.boss?.id ?? 0, bd: this.bossDone };
+    return { k: 'snap', t: this.now(), mt: r1(this.time), e, p, lv: this.level, xp: r1(this.xp), xn: this.xpNeed, b: this.boss?.id ?? 0, bd: this.bossDone, h: this.halls?.pack() };
   }
 }
 

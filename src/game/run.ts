@@ -16,11 +16,15 @@ import { arcadeShow, isArcade } from './arcade';
 import { isMazer, mazeShow } from './mazers';
 import { isPinball, pinShow } from './pinballers';
 import { drawCane } from './yuleArt';
-import { crowdCap, bossInfo, fallen, pickFoe, swarmOf, thin, worldById, type WorldDef } from './worlds';
+import { crowdCap, bossInfo, fallen, pickFoe, raised, swarmOf, thin, worldById, type WorldDef } from './worlds';
 import { Finale } from './finale';
+import { Halls } from './halls';
+import { isLast } from './last';
+import { Overtime } from './overtime';
 import { BROKEN_T, OPENED } from './kings';
 import { drawZones, updateZones, type Zone } from './zones';
 import { ballComing } from './tricks';
+import { countFacing } from './counts';
 import type { Tutorial } from './tutorial';
 import type { CoopDriver } from './coop';
 import { SEAT_COLORS } from '../net/coop/protocol';
@@ -142,7 +146,9 @@ export class Run {
   zones: Zone[] = [];
   rifts: Rift[] = [];
   /** the last world's staging on this screen */
-  finale: Finale | null = null;
+  finale: Finale | Overtime | null = null;
+  /** World Arcade's last stage runs by its machines instead of the clock */
+  halls: Halls | null = null;
   /** co-op: the room drives the enemies and this screen drives its own cube */
   coop: CoopDriver | null = null;
   /** a scripted lesson in place of the normal run */
@@ -224,7 +230,8 @@ export class Run {
     this.world = worldById(load.world ?? 1);
     this.bossDone = this.world.bosses.map(() => false);
     this.swarms = this.world.swarms.slice();
-    if (this.world.toTheEnd && !demo) this.finale = new Finale(this);
+    if (this.world.halls && !demo) this.halls = new Halls(this.world, () => this.bossDone);
+    if (this.world.toTheEnd && !demo) this.finale = this.world.id > 10 ? new Overtime(this) : new Finale(this);
     if (load.job) JobCtl.mods(load.job, this.mods, load.jobLv);
     if (load.tree && !demo) growInto(load.tree, this.mods);
     this.player = new Player(this, load.gun, load.gunLvl, load.sword, load.swordLvl, load.skin, load.job);
@@ -289,7 +296,7 @@ export class Run {
     let best = -1, ang = fallback;
     // a ball in play comes before everything else
     for (const z of this.zones) {
-      const a = ballComing(z, x, y);
+      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y);
       if (a !== null) return a;
     }
     for (const s of this.shots) {
@@ -470,7 +477,7 @@ export class Run {
       const n = (e.elite ? 3 : 2) + (e.risen ? 1 : 0);
       for (let i = 0; i < n; i++) {
         const sa = a + Math.PI / 2 + (i / n) * TAU;
-        const sh = new Enemy('shard', e.x + Math.cos(sa) * 4, e.y + Math.sin(sa) * 4, this.scale() * this.world.hp, false, !!this.world.toTheEnd);
+        const sh = new Enemy('shard', e.x + Math.cos(sa) * 4, e.y + Math.sin(sa) * 4, this.scale() * this.world.hp, false, raised(this.world, 'shard'));
         sh.spawnT = 0;
         sh.kx = Math.cos(sa) * 120;
         sh.ky = Math.sin(sa) * 120;
@@ -504,13 +511,13 @@ export class Run {
       if (!B) return;
       this.bossDone[i] = true;
       this.bossRest = W.rest ?? 0;
-      if (this.drill && B.type !== 'origin') {
+      if (this.drill && !isLast(B.type)) {
         this.hooks?.banner(`${B.name} 격파`, '보스 연습', B.color);
         this.endRun(true);
         this.overT = 2.2;
         return;
       }
-      if (i < W.bosses.length - 1) this.hooks?.banner(`${B.name} 격파`, this.finale ? `봉인 ${fallen(this.bossDone)} / ${W.bosses.length - 1}` : '보상 골드 획득', B.color);
+      if (i < W.bosses.length - 1) this.hooks?.banner(`${B.name} 격파`, this.finale ? `${W.halls ? '코인' : '봉인'} ${fallen(this.bossDone)} / ${W.bosses.length - 1}` : '보상 골드 획득', B.color);
       else {
         this.won = true;
         if (!this.finale) this.hooks?.banner(`${B.name} 격파`, '승리', '#ffd25a');
@@ -933,52 +940,79 @@ export class Run {
 
   spawn(type: EType, elite = false, x?: number, y?: number) {
     const [sx, sy] = x === undefined ? this.spawnPos() : [x, y!];
-    const e = new Enemy(type, sx, sy, this.scale() * this.world.hp, elite, !!this.world.toTheEnd);
+    const e = new Enemy(type, sx, sy, this.scale() * this.world.hp, elite, raised(this.world, type));
     this.enemies.push(e);
     return e;
+  }
+
+  /** a boss enters */
+  private bring(B: WorldDef['bosses'][number], last: boolean, hp: number, dmg?: number) {
+    const e = (this.boss = isLast(B.type) ? this.spawn(B.type, false, this.player.x, this.player.y - (B.type === 'zero' ? 74 : 58)) : this.spawn(B.type));
+    e.hp = e.max = hp * (1 + this.level * 0.03);
+    if (dmg) e.dmg = dmg;
+    if (this.drill) {
+      this.drill.since = this.time;
+      if (this.drill.half) e.hp *= 0.5;
+    }
+    if (isLast(B.type)) this.finale?.open(e);
+    else {
+      this.hooks?.banner(last ? '최종 보스' : '보스 출현', B.name, B.color);
+      sfx.bossAppear(B.type);
+    }
+  }
+  /** fourteen at once, from every side */
+  private surround(kinds: EType[]) {
+    const m = 14, R = 150;
+    for (let i = 0; i < m; i++) {
+      const a = (i / m) * TAU;
+      this.spawn(kinds[i % 3 === 0 ? 1 : 0], false, this.player.x + Math.cos(a) * R, this.player.y + Math.sin(a) * R);
+    }
+    this.hooks?.banner('포위', '사방에서 몰려옵니다', '#ff8a5a');
   }
 
   private director(dt: number) {
     const t = this.time;
     const W = this.world;
+    if (this.halls) {
+      const alone = !!this.drill?.alone;
+      if (this.boss?.scene()) return;
+      this.halls.step(dt, {
+        cubes: [this.player],
+        boss: this.boss,
+        foes: alone ? 1e9 : this.enemies.length,
+        cap: crowdCap(W, t, this.boss?.type),
+        rate: (0.75 + t / 50) * thin(W, this.boss?.type),
+        spawn: (k, elite) => void (!alone && this.spawn(k, elite)),
+        surround: (k) => void (!alone && this.surround(k)),
+        bring: (i, hp, dmg) => this.bring(W.bosses[i], i === 3, hp, dmg),
+        clear: () => {
+          for (const e of this.enemies) if (!e.boss) e.dead = true;
+          this.clearSky();
+        },
+      });
+      return;
+    }
     const n = fallen(this.bossDone), B = W.bosses[n];
     this.bossRest -= dt;
     if (!this.boss && B && t >= B.at && this.bossRest <= 0) {
       const last = n === W.bosses.length - 1;
       // the last one is born a little ahead of the player, out of the seal
-      this.boss = B.type === 'origin' ? this.spawn(B.type, false, this.player.x, this.player.y - 58) : this.spawn(B.type);
-      this.boss.hp = this.boss.max = B.hp * (1 + this.level * 0.03);
-      if (B.dmg) this.boss.dmg = B.dmg;
-      if (this.drill) {
-        this.drill.since = t;
-        if (this.drill.half) this.boss.hp *= 0.5;
-      }
-      if (B.type === 'origin') this.finale?.open(this.boss);
-      else {
-        this.hooks?.banner(last ? '최종 보스' : '보스 출현', B.name, B.color);
-        sfx.bossAppear(B.type);
-      }
+      this.bring(B, last, B.hp, B.dmg);
     }
     if (this.boss?.scene() || this.drill?.alone) return;
-    if (this.boss?.type === 'origin') this.swarms = [];
+    if (isLast(this.boss?.type)) this.swarms = [];
     if (this.swarms.length && t >= this.swarms[0]) {
       this.swarms.shift();
-      const m = 14, kinds = swarmOf(W, n);
-      const R = 150;
-      for (let i = 0; i < m; i++) {
-        const a = (i / m) * TAU;
-        this.spawn(kinds[i % 3 === 0 ? 1 : 0], false, this.player.x + Math.cos(a) * R, this.player.y + Math.sin(a) * R);
-      }
-      this.hooks?.banner('포위', '사방에서 몰려옵니다', '#ff8a5a');
+      this.surround(swarmOf(W, n));
     }
     this.eliteT -= dt;
-    if (this.eliteT <= 0 && this.boss?.type !== 'origin') {
+    if (this.eliteT <= 0 && !isLast(this.boss?.type)) {
       this.eliteT = W.toTheEnd || W.busy ? rand(26, 36) : rand(50, 70);
       const types: EType[] = W.elites(t, n);
       this.spawn(types[Math.floor(Math.random() * types.length)], true);
     }
     const alive = this.enemies.length;
-    const cap = this.boss?.type === 'origin' ? 16 : crowdCap(W, t, this.boss?.type);
+    const cap = isLast(this.boss?.type) ? 16 : crowdCap(W, t, this.boss?.type);
     if (alive > cap) return;
     const rate = (0.75 + t / 50) * thin(W, this.boss?.type);
     this.spawnAcc += rate * dt;
@@ -1589,7 +1623,7 @@ export class Run {
   private drawFloor() {
     const g = this.g;
     // at the event's hour the ground itself turns; the lobby stands in the world that is picked, and in the event's square until then
-    const open = isOpen(), id = this.demo && EVENT_ON && !open && this.world.id < 10 ? EVENT_WORLD : floorOf(this.world.id), hot = id === 2;
+    const open = isOpen(), id = this.demo && EVENT_ON && !open && this.world.id < 10 ? EVENT_WORLD : floorOf(this.finale instanceof Overtime ? this.finale.stage() : this.world.id), hot = id === 2;
     const ice = id === 3 || id >= EVENT_WORLD, gold = id === 4;
     drawGround(g, id, this.clock, open, this.finale?.mood);
     if (this.demo) {

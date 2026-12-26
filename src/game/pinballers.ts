@@ -125,7 +125,8 @@ function foeUpdate(e: Enemy, run: Run, dt: number, d: number, toP: number) {
 
 // ---------------- the bosses: 0 as they come, 1 once they have woken ----------------
 const WIND: Record<Boss, number[]> = { chrome: [0.55, 0.6, 0.6, 0.6, 0.6], jackpot: [0.6, 0.6, 0.6, 0.6, 0.6] };
-const ph = (e: Enemy) => (e.phase ? 1 : 0);
+/** (come back in the last stage, it starts out awake) */
+const ph = (e: Enemy) => (e.phase || e.risen ? 1 : 0);
 
 /** how far the next blow is wound up, 0..1 */
 export function pinWind(e: Enemy) {

@@ -7,6 +7,7 @@ import { bakeCity, CITY } from './factory';
 import { bakeMelt, MOLTEN } from './forge';
 import { bakeDeep } from './ice';
 import { bakeWarren } from './maze';
+import { bakeSky } from './overtime';
 import { bakeWorks } from './palace';
 
 const KEEP = 320;
@@ -20,7 +21,7 @@ const asked = new Set<number>();
 const keyOf = (world: number, cx: number, cy: number) => ((cx + 32768) * 65536 + (cy + 32768)) * 16 + world;
 /** bare ground, shown for the moment before a square is ready */
 const bare = (c: number): Chunk => ({ px: new Uint32Array(S * S).fill(c >>> 0), vein: new Uint16Array(0), phase: new Float32Array(0), grain: [] });
-const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 7: bare(0x111128), 8: bare(0x22102a), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f) };
+const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 7: bare(0x111128), 8: bare(0x22102a), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f), 13: bare(0x15122e) };
 
 function keep(k: number, c: Chunk) {
   asked.delete(k);
@@ -444,9 +445,9 @@ function drawRise(g: Gfx, clock: number, mood: Mood = CALM) {
 
 // ---------------- World Arcade, stage 1: the factory's grid ----------------
 /** which ground a stage lies on; the numbers from 9 to 12 are the classic four at Christmas */
-export const floorOf = (stage: number) => ({ 11: 6, 12: 7, 13: 8 } as Record<number, number>)[stage] ?? stage;
+export const floorOf = (stage: number) => ({ 11: 6, 12: 7, 13: 8, 14: 13 } as Record<number, number>)[stage] ?? stage;
 const PIPES = [0x3ad8f4, 0xc06aff, 0x5a8cff, 0xff5a9a];
-let city: Uint32Array | null = null, warren: Uint32Array | null = null, works: Uint32Array | null = null;
+let city: Uint32Array | null = null, warren: Uint32Array | null = null, works: Uint32Array | null = null, beyond: Uint32Array | null = null;
 /** where the glass is this frame and how clear, so that what falls beneath it can be drawn after it */
 let clear = new Uint8Array(0);
 /** traffic: a soft line with bright spots that run along it */
@@ -541,6 +542,21 @@ function drawPalace(g: Gfx, clock: number) {
   overGlass(g, 8, (works ??= bakeWorks()), clock, [0.8, 0.62, 0.42]);
   pools(g, clock, CHANDELIERS, 0.17);
 }
+// ---------------- World Arcade, stage 4: the last screen ----------------
+const SIGNS = [0x4a8cff, 0xb050ff, 0x30d8ff, 0xff4ab0], ALARM = [0xff5a3a, 0xffa040, 0xff3a70, 0xffd060];
+function drawLast(g: Gfx, clock: number, mood: Mood = CALM) {
+  overGlass(g, 13, (beyond ??= bakeSky()), clock, [0.5 + mood.heat * 0.4, 0.55, 0.85 - mood.heat * 0.35]);
+  // the nearer the end, the warmer the light over the deck; when it is over, every colour at once
+  pools(g, clock, mood.dawn > 0.5 ? [...SIGNS, ...ALARM] : mood.heat > 0.8 ? ALARM : mood.heat > 0.5 ? [SIGNS[1], SIGNS[3], ALARM[2], SIGNS[0]] : SIGNS, 0.17 + mood.dawn * 0.22);
+}
+/** squares that have come loose from the picture, rising; faster and warmer towards the end */
+function drawSquares(g: Gfx, clock: number, mood: Mood = CALM) {
+  const W = g.w + 40, H = g.h + 40;
+  for (let i = 0; i < 40; i++) {
+    const v = (5 + rnd(i, 1, 1160) * 12), x = wrap(rnd(i, 2, 1160) * W + g.ox, W) - 20 - g.ox, y = wrap(rnd(i, 3, 1160) * H - Math.floor(clock * v / 2) * 2 + g.oy, H) - 20 - g.oy, s = i % 9 === 0 ? 4 : i % 3 === 0 ? 2 : 1;
+    g.rectBlend(x, y, s, s, (i % 10) / 10 < mood.heat ? ALARM[i % 4] : SIGNS[i % 4], (0.24 + 0.2 * Math.sin(clock * 1.7 + i * 1.9)) * (1 - mood.dark * 0.6) + mood.dawn * 0.3);
+  }
+}
 /** gilt dust and slips of foil, turning as they sink */
 function drawFoil(g: Gfx, clock: number) {
   const W = g.w + 40, H = g.h + 40;
@@ -564,6 +580,7 @@ export function drawGround(g: Gfx, world: number, clock: number, festive: boolea
   if (world === 6) return drawFactory(g, clock);
   if (world === 7) return drawMaze(g, clock);
   if (world === 8) return drawPalace(g, clock);
+  if (world === 13) return drawLast(g, clock, mood);
   if (world === 4) {
     drawThrone(g, clock, mood);
     if (yule) drawCandles(g, 4, clock);
@@ -578,11 +595,16 @@ export function drawGround(g: Gfx, world: number, clock: number, festive: boolea
   if (yule) drawCandles(g, world, clock);
   if (yule && world !== 2) drawLamps(g, world, clock, world === 3);
 }
+/** ask for the squares of a floor that is about to be stood on */
+export function prewarm(g: Gfx, world: number) {
+  squares(g, world, () => undefined);
+}
 /** what floats in the air just above it */
 export function drawAir(g: Gfx, world: number, clock: number, mood?: Mood) {
   if (world === 6) return drawBits(g, clock);
   if (world === 7) return drawStray(g, clock);
   if (world === 8) return drawFoil(g, clock);
+  if (world === 13) return drawSquares(g, clock, mood);
   if (yule) {
     if (world === 1) drawFlurry(g, clock, 44, 0xd8dcff, 0x8c92d0);
     else if (world === 2) drawFlurry(g, clock, 40, 0xf0e8e4, 0xa09aa4, true);

@@ -901,3 +901,47 @@ def pinball():
     r('warn_jackpot', lambda: [*bleep([988, 1319, 988, 1319], .045, .5, dec=.04), bell(1976, .4, .1, .3, 45)], .12)
     r('shot_jackpot', lambda: [B([2349, 3520, 5274], .22, .6, dec=.06, seed=2402), *bleep([1175, 1568], .03, .45, dec=.04)], .12)
     r('wake_jackpot', lambda: [*boom(110, 1, 0, .9), *[B([2100 + (i * 377) % 1500, 3300 + (i * 691) % 1900], .3, .5, at=.1 + i * .055, dec=.08, seed=2410 + i) for i in range(15)], *bleep([784, 988, 1175, 1568, 1175, 1568, 1976, 2349], .07, .45, at=.05, dec=.14)], .22, room=(.4, 1.1), fo=.5)
+
+
+def choir(f, d, g, at=0, seed=0):
+    """many voices on one note, coming up slowly"""
+    return [T(f * (1 + o), f * (1 + o), d, g * .3, at=at, a=d * .22, dec=d * .8, wave='saw', vib=.004, vibr=5 + i * .4, fo=d * .3) for i, o in enumerate((-.007, -.003, .003, .008))]
+
+
+def counter():
+    r('start_14', lambda: [*boom(82, 1, 0, 1.1), *[x for f in (131, 196, 262, 311) for x in choir(f, 1.6, .5)], *bleep([1047, 988, 784, 622, 523, 392, 311, 262], .075, .45, at=.1, dec=.1)], .22, room=(.4, 1.2), fo=.5)
+    # ---- the games (counts.ts)
+    r('ct_note', lambda: [T(1319, 1319, .16, .6, dec=.06, wave='sq'), bell(2637, .6, 0, .25, 101), N(.03, .6, hp=3000, dec=.01, seed=2501)], .14)
+    r('ct_win', lambda: [*bleep([523, 659, 784, 1047, 1319, 1568, 2093], .05, .55, dec=.14), *boom(130, .9, .3, .5), *[bell(f, .5, .34, .8, 102 + i) for i, f in enumerate((1047, 1568, 2093))]], .2, room=(.35, .8), fo=.35)
+    r('ct_pen', lambda: [T(180, 900, .34, .6, dec=.24, wave='saw', vib=.03, vibr=40), T(360, 1800, .34, .3, dec=.24, wave='sq')], .11)
+    r('ct_claim', lambda: [*boom(96, 1, 0, .7), *bleep([392, 523, 784, 1047, 1568], .032, .5, dec=.06), N(.4, .8, lp=5200, dec=.11, seed=2502)], .22, room=(.3, .7), fo=.3)
+    r('ct_wall', lambda: [x for i in range(5) for x in (*boom(120 - i * 6, .7, i * .13, .2), N(.05, .6, at=i * .13, lp=2400, dec=.02, seed=2503 + i))], .17)
+    r('ct_brick', lambda: [N(.09, 1, lp=4200, dec=.028, seed=2510), T(420, 170, .1, .8, dec=.04, wave='sq'), N(.14, .4, at=.03, hp=2600, dec=.05, seed=2511)], .15)
+    r('ct_step', lambda: [T(784, 1175, .09, .7, dec=.05, wave='sq'), T(1568, 1568, .14, .4, at=.05, dec=.05, wave='tri')], .13)
+    r('ct_miss', lambda: [T(196, 92, .34, .9, dec=.15, wave='sq'), T(185, 88, .34, .7, dec=.15, wave='saw')], .16)
+    r('ct_twin', lambda: [T(523, 1047, .3, .5, dec=.16, wave='tri'), T(1047, 523, .3, .5, dec=.16, wave='tri'), bell(2093, .5, .22, .5, 110)], .14)
+    r('ct_save', lambda: [N(.025, .8, hp=1800, dec=.008, seed=2512), T(880, 880, .07, .6, at=.02, dec=.05, wave='sq'), T(1319, 1319, .2, .6, at=.1, dec=.09, wave='sq')], .14)
+    r('ct_burn', lambda: [*boom(108, 1, 0, .5), N(.34, .9, lp=6200, dec=.1, seed=2513)], .19)
+    r('ct_load', lambda: [T(2200, 240, .2, .6, dec=.14, wave='saw'), T(240, 1500, .2, .6, at=.12, dec=.1, wave='sq'), *boom(92, 1, .16, .6), N(.3, .6, at=.16, lp=5000, dec=.1, seed=2514)], .21)
+    r('ct_freeze', lambda: [T(1200, 300, .5, .6, dec=.25, wave='tri', vib=.02, vibr=9), *[bell(f, .5, i * .08, .6, 111 + i) for i, f in enumerate((2093, 1760, 1397))]], .14, room=(.35, .8), fo=.3)
+    r('ct_down', lambda: [*boom(150, 1, 0, .24), T(660, 330, .12, .7, dec=.05, wave='sq'), bell(1319, .5, .01, .35, 115)], .18)
+    r('ct_zero', lambda: [*boom(64, 1, 0, 1.2), T(110, 41, .9, .9, dec=.4, wave='saw'), N(.8, 1, lp=3400, dec=.24, seed=2515)], .25, room=(.35, 1), fo=.4)
+    r('ct_squeeze', lambda: [T(70, 140, .9, .9, dec=.7, wave='saw', vib=.02, vibr=13), N(.9, .6, sweep=(400, 2600), dec=.6, a=.2, seed=2516), *boom(74, 1, .7, .5)], .2)
+    r('ct_tick', lambda: [T(988, 988, .05, .7, dec=.022, wave='sq'), *boom(190, .6, 0, .12)], .14)
+    r('ct_push', lambda: [*boom(170, .9, 0, .2), T(300, 620, .12, .6, dec=.06, wave='saw'), N(.08, .7, hp=1500, dec=.025, seed=2517)], .16)
+    # ---- the last machine and its scenes (overtime.ts)
+    r('ov_mark', lambda: [bell(1568, .7, 0, .7, 116), bell(2349, .5, .06, .7, 117), T(784, 784, .12, .4, dec=.05, wave='sq')], .16, room=(.35, .8), fo=.3)
+    r('ov_coin', lambda: [B([1976, 3136, 4699], .9, .8, dec=.25, seed=2518), T(1976, 1976, .08, .5, dec=.05, wave='sq'), T(2637, 2637, .55, .5, at=.08, dec=.2, wave='sq')], .17, room=(.35, .9), fo=.3)
+    r('ov_slot', lambda: [N(.05, .8, lp=4200, dec=.015, seed=2519), B([720, 1510, 2620], .3, .6, at=.05, dec=.07, seed=2520), *boom(72, 1, .2, 1.1), T(55, 110, .8, .5, at=.2, dec=.5, wave='saw')], .2, room=(.3, .9), fo=.4)
+    r('ov_bar', lambda: [*boom(92, 1, 0, .6), B([392, 1040, 2090], .5, .6, dec=.14, seed=2521), N(.12, .9, lp=4600, dec=.035, seed=2522)], .21, room=(.35, .9), fo=.3)
+    r('ov_shut', lambda: [*boom(70, 1, 0, .9), B([262, 700, 1480, 2660], .8, .8, dec=.24, seed=2523), N(.2, 1, lp=5200, dec=.05, seed=2524), air(.4, .5, 3000, 700, seed=30)], .23, room=(.35, 1), fo=.4)
+    r('ov_count', lambda: [T(880, 880, .07, .8, dec=.035, wave='sq'), T(440, 440, .07, .5, dec=.035, wave='sq'), *boom(160, .5, 0, .1)], .15)
+    r('ov_glitch', lambda: [*[x for i in range(12) for x in (T(180 + (i * 977) % 1700, 90 + (i * 631) % 900, .045, .7, at=i * .042, dec=.03, wave='sq' if i & 1 else 'saw'),)], *boom(100, 1, 0, .6), N(.5, .5, hp=2600, dec=.2, am=.9, amr=34, seed=2525)], .2)
+    r('ov_burst', lambda: [*boom(60, 1, 0, 1.3), N(.9, 1, lp=6400, dec=.22, seed=2526), *[x for f in (131, 196, 311, 392) for x in choir(f, 1.4, .5)], T(1600, 100, .6, .5, dec=.25, wave='saw')], .25, room=(.4, 1.2), fo=.5)
+    r('ov_last', lambda: [*boom(58, 1, 0, 1.2), B([196, 523, 1110, 2030], 1.3, .8, dec=.4, seed=2527), N(.25, .8, lp=3600, dec=.07, seed=2528)], .25, room=(.45, 1.4), fo=.5)
+    r('ov_off', lambda: [T(5200, 60, .62, .7, dec=.5, wave='tri'), T(2600, 40, .62, .4, dec=.4, wave='sq'), N(.06, .9, hp=3000, dec=.02, seed=2529), *boom(80, .9, .4, .5)], .18, room=(.3, .9), fo=.3)
+    r('ov_clear', lambda: [*boom(66, 1, 0, 1.3), *[x for f in (131, 196, 262, 330, 392) for x in choir(f, 2.6, .5)], *bleep([523, 659, 784, 1047, 784, 1047, 1319, 1568], .1, .5, at=.1, dec=.16), *[bell(f, .5, .9 + i * .05, 1.2, 120 + i) for i, f in enumerate((1047, 1319, 1568, 2093))]], .25, room=(.45, 1.6), fo=.8)
+    r('in_zero', lambda: [*boom(52, 1, 0, 1.6), *[x for f in (131, 156, 196, 262, 311) for x in choir(f, 2.2, .55)], *bleep([1047, 784, 622, 523], .09, .5, dec=.16), B([131, 350, 740, 1480], 1.8, .7, dec=.6, seed=2530), N(.6, .7, lp=6000, dec=.16, seed=2531)], .25, room=(.45, 1.5), fo=.7)
+    r('warn_zero', lambda: [*bleep([1175, 1175, 1568], .075, .6, dec=.05), T(98, 147, .34, .6, dec=.2, wave='saw')], .14)
+    r('shot_zero', lambda: [*boom(140, .9, 0, .3), T(1568, 392, .16, .6, dec=.07, wave='sq'), bell(1175, .4, 0, .3, 124)], .16)
+

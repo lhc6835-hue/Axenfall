@@ -1,6 +1,7 @@
 // The arcade's own dangers: moving floors, walls with a hole in them, a magnet, bombs that go off crosswise, shades that
 // charge in the order they lit up, a board that turns, a stair that runs out and comes back, a hook to be torn off.
 // Like the dangers in zones.ts they have no body, and every screen judges its own cube against them.
+import { NOTES, countsFor, drawCount, stepCount } from './counts';
 import type { Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, mix } from '../engine/math';
 import { sfx } from '../engine/audio';
@@ -27,7 +28,7 @@ const SHAPE: [number, number][][] = [
 ];
 
 /** seconds it stays after its warning is over */
-export const lasts = (z: Zone) => (z.k >= RALLY ? tricksFor(z) : z.k >= SIGNAL ? staysFor(z) : z.k === BOMB ? 0.42 : z.k === LAMP ? 0 : z.k === BOARD ? 0.4 : z.d + (z.k === STAIR ? 0.35 : 0.25));
+export const lasts = (z: Zone) => (z.k >= NOTES ? countsFor(z) : z.k >= RALLY ? tricksFor(z) : z.k >= SIGNAL ? staysFor(z) : z.k === BOMB ? 0.42 : z.k === LAMP ? 0 : z.k === BOARD ? 0.4 : z.d + (z.k === STAIR ? 0.35 : 0.25));
 
 const into = (z: Zone, x: number, y: number, a = z.a): [number, number] => {
   const c = Math.cos(a), s = Math.sin(a), dx = x - z.x, dy = y - z.y;
@@ -56,6 +57,7 @@ export const boardKey = (cells: [number, number][]) => cells.reduce((s, [x, y], 
 const safeCells = (z: Zone) => [0, 1, 2].map((i) => Math.floor(z.n / 25 ** i) % 25).map((q): [number, number] => [(q % 5) - 2, Math.floor(q / 5) - 2]);
 
 export function stepMachine(run: Run, z: Zone, dt: number) {
+  if (z.k >= NOTES) return stepCount(run, z, dt);
   if (z.k >= RALLY) return stepTrick(run, z, dt);
   if (z.k >= SIGNAL) return stepRiddle(run, z, dt);
   const p = run.player, fx = run.fx, t = z.t - z.w, was = t - dt, can = !p.dead && !run.over, on = was < 0 && t >= 0;
@@ -176,6 +178,7 @@ function block(g: Gfx, x: number, y: number, a: number, s: number, c: number, fa
 }
 
 export function drawMachine(g: Gfx, z: Zone, clock: number, over: boolean, px: number, py: number) {
+  if (z.k >= NOTES) return drawCount(g, z, clock, over, px, py);
   if (z.k >= RALLY) return drawTrick(g, z, clock, over, px, py);
   if (z.k >= SIGNAL) return drawRiddle(g, z, clock, over, px, py);
   const k = clamp(z.t / z.w, 0, 1), t = z.t - z.w, blink = Math.sin(clock * 34) > 0, edge = k > 0.65 && blink ? 0xffffff : RED;

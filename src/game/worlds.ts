@@ -1,4 +1,5 @@
 // The stages (called worlds in the code; realms.ts groups them into the worlds players see): each one has its own floor (floor/), enemy mix, bosses and music. The last boss in the list is the final one.
+import { isLast } from './last';
 import type { EType } from './enemies';
 import type { Track } from '../engine/audio';
 import { EVENT_WORLD, TIERS, isEventCode, tierOfCode } from './event';
@@ -30,6 +31,8 @@ export interface WorldDef {
   battle: Track;
   /** surviving the clock is not enough here: the final boss has to fall */
   toTheEnd?: boolean;
+  /** no clock: a hall of machines, played in whatever order (halls.ts) */
+  halls?: boolean;
   /** the event's world only: which of its difficulties this is */
   tier?: number;
   /** foes come at you this many more at a time than elsewhere, with elites close behind each other */
@@ -222,6 +225,29 @@ WORLDS.push({
   swarm: [['marble', 'spring'], ['marble', 'flipper']],
 });
 
+/** World Arcade, stage 4: a hall with the three machines in it, and the counter they all ran on (`at` only sets the level for boss practice) */
+WORLDS.push({
+  id: 14,
+  name: '게임 오버',
+  sub: '모든 기계가 이어진 마지막 화면',
+  hp: 3.1,
+  gold: 3.6,
+  bosses: [
+    { at: 120, type: 'tetra', name: '테트라 EX', color: '#dcc8ff', bar: '#9a6aff', hp: 50000, music: 'boss_tetra', dmg: 74 },
+    { at: 240, type: 'laby', name: '라비린스 EX', color: '#c0ffe6', bar: '#3ad8a0', hp: 72000, music: 'boss_laby', dmg: 82 },
+    { at: 360, type: 'jackpot', name: '잭팟 EX', color: '#ffe490', bar: '#ffa83a', hp: 100000, music: 'boss_jackpot', dmg: 90 },
+    { at: 480, type: 'zero', name: '카운트 제로', color: '#c8f4ff', bar: '#4ae4ff', hp: 150000, music: 'boss_zero', dmg: 66 },
+  ],
+  battle: 'battle_over',
+  toTheEnd: true,
+  halls: true,
+  swarms: [],
+  // who comes, and when, is up to the machines
+  pools: [[['mino', 0, 1, 0]]],
+  elites: () => ['mino'],
+  swarm: [['mino', 'pip']],
+});
+
 /** open only during the Christmas event, and no step on the way to the last world */
 export const YULE: WorldDef = {
   id: EVENT_WORLD,
@@ -263,6 +289,8 @@ export const LAST_WORLD = 4;
 
 // ---------------- shared by the solo run and the co-op room ----------------
 export const bossInfo = (W: WorldDef, type: EType) => W.bosses.find((b) => b.type === type) ?? W.bosses[W.bosses.length - 1];
+/** whether it comes back lit up and meaner: in a hall of machines only their masters do */
+export const raised = (W: WorldDef, type: EType) => !!W.toTheEnd && (!W.halls || W.bosses.some((b) => b.type === type));
 export const fallen = (done: boolean[]) => done.filter(Boolean).length;
 const upTo = <T>(list: T[], n: number) => list[Math.min(n, list.length - 1)];
 
@@ -280,4 +308,4 @@ export const swarmOf = (W: WorldDef, n: number) => upTo(W.swarm, n);
 /** how many lesser foes may be about at once: in the last world they are fewer and meaner, so blows can still be read */
 export const crowdCap = (W: WorldDef, t: number, boss: EType | undefined) => (W.busy ? (boss ? 22 : 26 + t * 0.06) : !W.toTheEnd ? 22 + t * 0.11 : boss ? 24 : 24 + t * 0.045);
 /** how much the stream of lesser foes thins out while a boss stands */
-export const thin = (W: WorldDef, boss: EType | undefined) => (!boss ? 1 : boss === 'origin' ? 0.16 : 0.35);
+export const thin = (W: WorldDef, boss: EType | undefined) => (!boss ? 1 : isLast(boss) ? 0.16 : 0.35);

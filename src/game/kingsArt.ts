@@ -32,9 +32,12 @@ export function halo(g: Gfx, x: number, y: number, R: number, rot: number, n: nu
     g.line(x + Math.cos(q) * (R + 1), y + Math.sin(q) * (R + 1), x + Math.cos(q) * (R + 1 + l), y + Math.sin(q) * (R + 1 + l), shown(c, look), a);
   }
 }
+const isMachine = (t: string) => t === 'tetra' || t === 'laby' || t === 'jackpot';
 /** what is left of its stance, over its head */
 export function stance(g: Gfx, e: Enemy, x: number, y: number, up: number) {
   if (e.scene()) return;
+  // the machines come back with a sign on top
+  if (e.risen && isMachine(e.type)) up = Math.max(up, Math.round(e.r) + 47);
   const n = poiseOf(e.phase), w = n * 6 - 1, x0 = Math.round(x - w / 2), y0 = Math.round(y - up);
   for (let i = 0; i < n; i++) {
     g.rect(x0 + i * 6 - 1, y0 - 1, 6, 6, 0x0c0a14);

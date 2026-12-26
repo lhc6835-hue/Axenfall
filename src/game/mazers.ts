@@ -157,7 +157,8 @@ function foeUpdate(e: Enemy, run: Run, dt: number, d: number, toP: number) {
 
 // ---------------- the bosses: 0 as they come, 1 once they have woken ----------------
 const WIND: Record<Boss, number[]> = { lock: [0.65, 0.65, 0.75, 0.6, 0.6], laby: [0.75, 0.6, 0.65, 0.85, 0.6] };
-const ph = (e: Enemy) => (e.phase ? 1 : 0);
+/** (come back in the last stage, it starts out awake) */
+const ph = (e: Enemy) => (e.phase || e.risen ? 1 : 0);
 
 /** the lock's doors: a round takes this long; into one, unseen for a while, out of its fellow */
 const ROUND = [1.32, 1.1], ROUNDS = [3, 4], INTO = 0.34, HID = 0.72, BURST = 0.44, BURST_V = 370;

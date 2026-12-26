@@ -15,6 +15,12 @@ import { ARCADE_BOSSES, arcadeFloor, arcadeUpdate, arcadeWind, isArcade } from '
 import { drawArcade } from './arcadeArt';
 import { MAZE_BOSSES, isMazer, mazeFloor, mazeUpdate, mazeWind } from './mazers';
 import { drawMazer } from './mazersArt';
+import { isLast } from './last';
+import { BOMB } from './machines';
+import { QUARTER } from './riddles';
+import { MARCH } from './tricks';
+import { sizeOf, zeroFloor, zeroScene, zeroUpdate } from './zero';
+import { drawZero } from './zeroArt';
 import { PIN_BOSSES, isPinball, pinFloor, pinUpdate, pinWind } from './pinballers';
 import { drawPinball } from './pinballArt';
 
@@ -22,7 +28,7 @@ export type EType =
   | 'grunt' | 'runner' | 'archer' | 'dasher' | 'brute' | 'caster' | 'warden' | 'overlord' | 'dummy'
   | 'lancer' | 'shield' | 'sniper' | 'mortar' | 'splitter' | 'shard' | 'sawyer' | 'golem' | 'duelist'
   | 'blinker' | 'orbiter' | 'prism' | 'frost' | 'crystal' | 'crown'
-  | 'origin'
+  | 'origin' | 'zero'
   | 'snow' | 'cookie' | 'cane' | 'box' | 'bell' | 'bulb' | 'sled' | 'bigbox' | 'bigbell' | 'xtree'
   | 'mino' | 'bar' | 'fall' | 'wall' | 'crate' | 'crane' | 'press' | 'tetra'
   | 'pip' | 'elbow' | 'racer' | 'lamp' | 'post' | 'vault' | 'lock' | 'laby'
@@ -107,11 +113,12 @@ export const SPECS: Record<EType, Spec> = {
   spring: { r: 8, hp: 36, spd: 44, dmg: 8, range: 88, windup: 0.7, color: 0x6af0b0, xp: 3, gold: 0.5, mass: 1.3 },
   dicer: { r: 9, hp: 46, spd: 38, dmg: 12, range: 92, windup: 0.75, color: 0xfff0dc, xp: 3, gold: 0.6, mass: 1.8 },
   coiner: { r: 8, hp: 40, spd: 28, dmg: 6, range: 140, windup: 0.6, color: 0xffb03a, xp: 3, gold: 0.65, mass: 1.8 },
+  zero: { r: 30, hp: 9000, spd: 34, dmg: 40, range: 60, windup: 0.6, color: 0x4ae4ff, xp: 300, gold: 900, mass: 80 },
   chrome: { r: 21, hp: 5500, spd: 36, dmg: 32, range: 50, windup: 0.6, color: 0xff5a74, xp: 120, gold: 360, mass: 40 },
   jackpot: { r: 21, hp: 11000, spd: 36, dmg: 34, range: 50, windup: 0.6, color: 0xffc840, xp: 200, gold: 820, mass: 40 },
 };
 
-const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin', ...YULE_BOSSES, ...ARCADE_BOSSES, ...MAZE_BOSSES, ...PIN_BOSSES];
+const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin', 'zero', ...YULE_BOSSES, ...ARCADE_BOSSES, ...MAZE_BOSSES, ...PIN_BOSSES];
 /** bosses that keep their stance through a parry, until it is broken */
 const STANCED: EType[] = [...YULE_BOSSES, ...ARCADE_BOSSES, ...MAZE_BOSSES, ...PIN_BOSSES];
 /** blows grow with the foes' toughness but level off, so that late ones hurt without felling a fresh cube at once */
@@ -128,6 +135,21 @@ export const SLAM_AT = 0.76, SLAM_R = 26;
 
 /** the duelist's guard lasts this long before it answers with a cut */
 export const GUARD_T = 1.9;
+
+/** beside a machine that has come back, now and then, works the one that stood before it in its own hall */
+function partner(e: Enemy, run: Run, dt: number) {
+  if (!PARTNERED.includes(e.type)) return;
+  e.aid -= dt;
+  if (e.aid > 0 || e.state !== 'chase') return;
+  e.aid = e.phase ? 5 : 7.5;
+  const p = run.player, x = Math.round(p.x), y = Math.round(p.y), a = Math.atan2(p.y - e.y, p.x - e.x);
+  if (e.type === 'tetra') for (let i = 0; i < 2 + e.phase; i++) run.zone({ k: BOMB, x: x + (i ? Math.round(rand(-60, 60)) : 0), y: y + (i ? Math.round(rand(-44, 44)) : 0), a: i & 1 ? TAU / 8 : 0, n: 0, v: 60, w: 1.1 + i * 0.35, d: 0, dmg: e.dmg * 0.5, c: 0 });
+  else if (e.type === 'laby') for (let i = 0; i < 2 + e.phase; i++) run.zone({ k: QUARTER, x, y, a: 0, n: i % 2, v: 78, w: 0.95 + i * 0.6, d: 0.2, dmg: e.dmg * 0.5, c: 0xff6a8a });
+  else for (let i = 0; i < 1 + e.phase; i++) run.zone({ k: MARCH, x: Math.round(e.x), y: Math.round(e.y), a: a + (e.phase ? (i ? 0.35 : -0.35) : 0), n: 8, v: 24, w: 0.6, d: 2.6, dmg: e.dmg * 0.5, c: 0xffc040 });
+}
+const PARTNERED: EType[] = ['tetra', 'laby', 'jackpot'];
+/** one of the three kings of the classic world's last stage */
+const isKing = (e: Enemy) => e.risen && e.boss && !PARTNERED.includes(e.type);
 
 let NEXT_ID = 1;
 
@@ -185,6 +207,8 @@ export class Enemy {
   chain = 0;
   /** the sawyer's blade is out on the wing */
   sawOut = 0;
+  /** a machine come back: until its old partner steps in again */
+  aid = 5;
   /** tutorial controls: never attacks / never moves / fixed rest between attacks / slower windup */
   passive = false;
   still = false;
@@ -202,7 +226,7 @@ export class Enemy {
     this.homeX = x;
     this.homeY = y;
     this.elite = elite;
-    this.risen = risen && type !== 'origin' && type !== 'dummy';
+    this.risen = risen && !isLast(type) && type !== 'dummy';
     this.boss = BOSSES.includes(type);
     this.r = this.spec.r * (elite ? 1.35 : 1) * (!this.risen ? 1 : this.boss ? 1.28 : 1.12);
     this.max = this.hp = this.spec.hp * scale * (elite ? 4 : 1) * (this.risen ? RISEN_HP : 1);
@@ -214,7 +238,7 @@ export class Enemy {
       else this.wuMul = 0.8;
     }
     else if (this.stanced) this.poise = poiseOf(0);
-    if (type === 'origin') {
+    if (isLast(type)) {
       // it arrives by being born
       this.state = 'recover';
       this.pattern = BIRTH;
@@ -230,7 +254,7 @@ export class Enemy {
   /** the scene being played by the last boss, or by a king as it wakes; else 0 */
   scene() {
     if (this.risen || this.stanced) return this.boss && this.state === 'recover' && this.pattern === AWAKE ? AWAKE : 0;
-    return this.type === 'origin' && this.state === 'recover' && this.pattern >= BIRTH && this.pattern <= FALL ? this.pattern : 0;
+    return isLast(this.type) && this.state === 'recover' && this.pattern >= BIRTH && this.pattern <= FALL ? this.pattern : 0;
   }
   /** nothing can harm it now, and nothing should aim at it */
   untouchable() {
@@ -239,7 +263,7 @@ export class Enemy {
   /** life it cannot be taken below in one go: each of its changes has to be seen */
   least() {
     if (this.stanced) return this.phase ? -Infinity : this.max * 0.5;
-    return this.type !== 'origin' ? -Infinity : this.phase === 0 ? this.max * 0.67 : this.phase === 1 ? this.max * 0.34 : 1;
+    return !isLast(this.type) ? -Infinity : this.phase === 0 ? this.max * 0.67 : this.phase === 1 ? this.max * 0.34 : 1;
   }
   lose(d: number) {
     this.hp = Math.max(this.hp - d, Math.min(this.hp, this.least()));
@@ -253,6 +277,7 @@ export class Enemy {
     this.bob += dt * 6;
     this.guardCd -= dt;
     if (this.type === 'origin') this.r = radiusOf(this.phase);
+    else if (this.type === 'zero') this.r = sizeOf(this.phase);
   }
 
   get telegraph() {
@@ -302,7 +327,7 @@ export class Enemy {
     this.t += dt;
     this.guardCd -= dt;
 
-    if (this.type === 'origin' && originScene(this, run)) return;
+    if (this.type === 'origin' ? originScene(this, run) : this.type === 'zero' && zeroScene(this, run)) return;
     if (this.stanced && kingScene(this)) return;
     // a boss left far behind hurries after
     if (this.boss && d > 240 && this.stun <= 0) {
@@ -320,11 +345,13 @@ export class Enemy {
       return;
     }
     if (this.type === 'origin') return originUpdate(this, run, dt, d, toP);
+    if (this.type === 'zero') return zeroUpdate(this, run, dt, d, toP);
+    if (this.risen && this.boss) partner(this, run, dt);
     if (isYule(this.type)) return yuleUpdate(this, run, dt, d, toP);
     if (isArcade(this.type)) return arcadeUpdate(this, run, dt, d, toP);
     if (isMazer(this.type)) return mazeUpdate(this, run, dt, d, toP);
     if (isPinball(this.type)) return pinUpdate(this, run, dt, d, toP);
-    if (this.risen && this.boss) return kingUpdate(this, run, dt, d, toP);
+    if (isKing(this)) return kingUpdate(this, run, dt, d, toP);
     if (this.type === 'golem') return this.golemUpdate(run, dt, d, toP);
     if (this.type === 'crystal') return this.crystalUpdate(run, dt, d, toP);
     if (this.type === 'crown') return this.crownUpdate(run, dt, d, toP);
@@ -1358,14 +1385,16 @@ export class Enemy {
   drawFloor(g: Gfx, time: number) {
     // shadow + floor telegraphs
     if (this.scene() === BIRTH && this.t < 4.4) return;
+    if (this.type === 'zero' && this.scene() === FALL) return;
     const sh = this.boss ? 0.4 : 0.3;
     g.ellipse(this.x, this.y + this.r * 0.7, this.r * (this.z > 0 ? 1 - this.z / 140 : 1), this.r * 0.35, 0x000000, sh, true);
     if (this.type === 'origin') return originFloor(g, this, time);
+    if (this.type === 'zero') return zeroFloor(g, this, time);
     if (isYule(this.type)) return yuleFloor(g, this, time);
     if (isArcade(this.type)) return arcadeFloor(g, this, time);
     if (isMazer(this.type)) return mazeFloor(g, this, time);
     if (isPinball(this.type)) return pinFloor(g, this, time);
-    if (this.risen && this.boss) return kingFloor(g, this, time);
+    if (isKing(this)) return kingFloor(g, this, time);
     const blink = Math.sin(time * 40) > 0;
     // the duelist's next cut is shown just before it lands
     if (this.type === 'duelist' && this.state === 'strike' && this.pattern === 0) {
@@ -1493,10 +1522,11 @@ export class Enemy {
   }
 
   draw(g: Gfx, time: number) {
+    if (this.type === 'zero') return drawZero(g, this, time);
     if (this.type === 'origin') return drawOrigin(g, this, windOf(this), time, 0x0c0a14);
     const s = this.spec;
     const wind = this.state === 'windup';
-    const king = this.risen && this.boss;
+    const king = isKing(this);
     const yule = isYule(this.type), arcade = isArcade(this.type), mazer = isMazer(this.type), pin = isPinball(this.type);
     const k = king ? kingWind(this) : yule ? yuleWind(this) : arcade ? arcadeWind(this) : mazer ? mazeWind(this) : pin ? pinWind(this) : wind ? clamp(this.t / (s.windup * this.wuMul), 0, 1) : 0;
     let c = s.color;

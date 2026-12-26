@@ -10,7 +10,7 @@ export const MAX_PLAYERS = 4;
 /** each seat's own colour: name, bar, map dot, edge badge */
 export const SEAT_COLORS = [0x6ac8ff, 0xffb35a, 0x7af0a0, 0xd8a0ff];
 /** both ends of the line have to speak the same version */
-export const PROTO = 8;
+export const PROTO = 9;
 /** what a player without an account is called */
 export const GUEST_NAME = '플레이어';
 /** where each seat starts, around the middle of the arena */
@@ -25,7 +25,7 @@ export const ETYPES: EType[] = [
   'snow', 'cookie', 'cane', 'box', 'bell', 'bulb', 'sled', 'bigbox', 'bigbell', 'xtree',
   'mino', 'bar', 'fall', 'wall', 'crate', 'crane', 'press', 'tetra',
   'pip', 'elbow', 'racer', 'lamp', 'post', 'vault', 'lock', 'laby',
-  'marble', 'flipper', 'popper', 'spring', 'dicer', 'coiner', 'chrome', 'jackpot',
+  'marble', 'flipper', 'popper', 'spring', 'dicer', 'coiner', 'chrome', 'jackpot', 'zero',
 ];
 export const ESTATES = ['chase', 'windup', 'strike', 'recover', 'stun', 'air'] as const;
 
@@ -80,6 +80,8 @@ export interface Snap {
   b: number;
   /** which bosses have fallen */
   bd: boolean[];
+  /** the hall of machines, where there is one (game/halls.ts) */
+  h?: number[];
 }
 
 export type Ev =

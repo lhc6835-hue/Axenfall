@@ -2,10 +2,12 @@
 // the past, replays the room's events (blows, shots, kills, level-ups) on that same timeline so every
 // telegraph lines up with what lands, and reports what this player's cube did: hits, parries,
 // reflections, shots taken, going down. In practice mode it also plays the bot in the second seat.
+import { isLast } from './last';
+import { raised } from './worlds';
 import { Gfx } from '../engine/gfx';
 import { TAU, angDiff, clamp, lerp, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
-import { Enemy, SLAM_R } from './enemies';
+import { Enemy, SLAM_R, type EType } from './enemies';
 import { Player } from './player';
 import { drawCube } from './art';
 import { jobByRef } from './advance';
@@ -130,7 +132,7 @@ export class CoopDriver {
       let e = this.puppets.get(id);
       const fresh = !e;
       if (!e) {
-        e = new Enemy(ETYPES[row[1]], row[2] / 10, row[3] / 10, 1, !!(row[10] & 1), !!run.world.toTheEnd);
+        e = new Enemy(ETYPES[row[1]], row[2] / 10, row[3] / 10, 1, !!(row[10] & 1), raised(run.world, ETYPES[row[1]]));
         e.id = id;
         e.jumps = ra[13];
         this.puppets.set(id, e);
@@ -209,7 +211,8 @@ export class CoopDriver {
     const had = run.boss;
     run.boss = b.b ? this.puppets.get(b.b) ?? null : null;
     run.bossDone = b.bd;
-    if (run.boss && run.boss !== had && run.boss.type === 'origin') run.finale?.open(run.boss);
+    if (b.h) run.halls?.load(b.h);
+    if (run.boss && run.boss !== had && isLast(run.boss.type)) run.finale?.open(run.boss);
     // teammates
     const pa = new Map<number, PSnap>();
     for (const q of a.p) pa.set(q.s, q);
@@ -413,7 +416,7 @@ export class CoopDriver {
         break;
       case 'banner':
         // the last one brings its own title
-        if (ev.boss === 'origin') break;
+        if (isLast(ev.boss as EType)) break;
         run.hooks?.banner(ev.text, ev.sub, ev.color);
         if (ev.boss) sfx.bossAppear(ev.boss);
         break;

@@ -6,6 +6,8 @@ import { SEAT_COLORS } from '../net/coop/protocol';
 import type { Run } from '../game/run';
 import { bossInfo, fallen } from '../game/worlds';
 import type { Finale } from '../game/finale';
+import { isLast } from '../game/last';
+import type { Overtime } from '../game/overtime';
 import { drawCoin, drawIcon } from './icons';
 
 // Everything here is laid out in whole HUD pixels; one HUD pixel is PX device pixels.
@@ -174,9 +176,13 @@ const PIPS = [
   ['.......', '.#####.', '.#####.', '.#####.', '.#####.', '.#####.', '.......'],
   ['...#...', '..###..', '.#####.', '.#####.', '.#####.', '..###..', '...#...'],
   ['..#.#..', '.#####.', '#######', '.#####.', '#######', '.#####.', '..#.#..'],
+  // the arcade's: a piece, a way in, a seven
+  ['.......', '..###..', '..###..', '#######', '#######', '.......', '.......'],
+  ['#######', '......#', '#####.#', '#...#.#', '#.###.#', '#.....#', '#######'],
+  ['#######', '#######', '....##.', '...##..', '..##...', '..##...', '..##...'],
 ];
 function pip(ctx: CanvasRenderingContext2D, x: number, y: number, kind: number, on: boolean) {
-  const c = on ? ['#ff5a6e', '#b08aff', '#9ae4ff'][kind] : '#3a3160';
+  const c = on ? ['#ff5a6e', '#b08aff', '#9ae4ff', '#b08aff', '#5af0c0', '#ffc840'][kind] : '#3a3160';
   PIPS[kind].forEach((row, j) => {
     for (let i = 0; i < 7; i++) {
       if (row[i] !== '#') continue;
@@ -187,7 +193,7 @@ function pip(ctx: CanvasRenderingContext2D, x: number, y: number, kind: number, 
 }
 
 /** black bars and the titles written between them */
-function drawScene(ctx: CanvasRenderingContext2D, f: Finale, W: number, H: number) {
+function drawScene(ctx: CanvasRenderingContext2D, f: Finale | Overtime, W: number, H: number) {
   const h = 26 * ease.inOutSine(f.bars);
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, h);
@@ -201,12 +207,12 @@ function drawScene(ctx: CanvasRenderingContext2D, f: Finale, W: number, H: numbe
   const ch = [...T.text], ws = ch.map((c) => ctx.measureText(c).width), full = ws.reduce((q, w) => q + w + gap, -gap);
   let x = W / 2 - full / 2;
   ch.forEach((c, i) => {
-    txt(ctx, c, x + ws[i] / 2, y, size, '#ffe2a0', 'center');
+    txt(ctx, c, x + ws[i] / 2, y, size, f.tint[0], 'center');
     x += ws[i] + gap;
   });
   // a rule on either side, drawn outward
   const len = 46 * inn;
-  ctx.fillStyle = '#e0a848';
+  ctx.fillStyle = f.tint[1];
   if (T.big) {
     ctx.fillRect(W / 2 - full / 2 - 12 - len, y - 0.5, len, 1);
     ctx.fillRect(W / 2 + full / 2 + 12, y - 0.5, len, 1);
@@ -260,6 +266,14 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
     gauge(ctx, x, y, 20, 2, p.gun.rt / p.gun.rdur, '#ffd25a');
   }
 
+  // what stands about on the stage and has a name
+  if (run.finale && 'labels' in run.finale) for (const q of run.finale.labels()) {
+    const [x, y] = toS(q.x, q.y);
+    ctx.globalAlpha = q.a;
+    txt(ctx, q.text, x, y, 6, q.c, 'center');
+    ctx.globalAlpha = 1;
+  }
+
   // XP strip across the very top, notched every tenth
   ctx.fillStyle = '#07050e';
   ctx.fillRect(0, 0, W + 1, 4);
@@ -285,18 +299,20 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
   // a lesson has its own card up here instead
   if (!run.tutorial) {
     let next = '';
-    const W0 = run.world, n = fallen(run.bossDone), B = W0.bosses[n], left = B ? B.at - run.time : 0;
-    if (B && !run.boss && left > 0) next = `${n === W0.bosses.length - 1 ? '최종 보스' : '보스'}까지 ${mmss(left)}`;
+    const W0 = run.world, n = fallen(run.bossDone), B = W0.bosses[n], H0 = run.halls, left = H0 ? H0.left() : B ? B.at - run.time : 0;
+    if (H0) next = run.boss || left <= 0 ? '' : H0.at === 0 ? '' : H0.at < 4 ? `보스까지 ${mmss(left)}` : '';
+    else if (B && !run.boss && left > 0) next = `${n === W0.bosses.length - 1 ? '최종 보스' : '보스'}까지 ${mmss(left)}`;
     const soon = !!next && left < 10;
     const cw = next ? Math.max(56, textW(ctx, next, 4.6) + 12) : 56, ch = next ? 23 : 15;
     panel(ctx, mid - (cw >> 1), 7, cw, ch, soon ? '#ff6a7a' : undefined);
     txt(ctx, mmss(run.time), mid, 14.5, 9, '#ffffff', 'center', false);
     if (next) txt(ctx, next, mid, 24, 4.6, soon ? '#ff9aa8' : '#aca2d2', 'center', false);
-    if (run.finale) {
+    // (in the hall the machines themselves show which are done)
+    if (run.finale && H0?.at !== 0) {
       // the kings' emblems, set one by one
       const y = 7 + ch + 1;
       panel(ctx, mid - 18, y, 36, 11);
-      run.finale.pips().forEach((on, i) => pip(ctx, mid - 14 + i * 10 + (i ? i - 1 : 0), y + 2, i, on));
+      run.finale.pips().forEach((on, i) => pip(ctx, mid - 14 + i * 10 + (i ? i - 1 : 0), y + 2, i + run.finale!.pipSet, on));
     }
   }
 
@@ -397,7 +413,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
     } else txt(ctx, info.name, x + w / 2, y + 7.5, 5, info.color, 'center', false);
     gauge(ctx, x + 4, y + 14, w - 8, 7, b.hp / b.max, info.bar);
     ctx.fillStyle = '#0c0a18';
-    if (b.type === 'origin' || b.risen) for (const q of b.risen ? [0.5] : [0.34, 0.67]) ctx.fillRect(Math.round(x + 4 + (w - 8) * q), y + 13, 1, 9);
+    if (isLast(b.type) || b.risen) for (const q of b.risen ? [0.5] : [0.34, 0.67]) ctx.fillRect(Math.round(x + 4 + (w - 8) * q), y + 13, 1, 9);
   }
 
   // co-op: the connection, the teammate, and being down

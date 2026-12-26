@@ -37,6 +37,7 @@ export function startDrill(run: Run, plan: DrillPlan) {
   run.drill = { ...plan, lost: 0, since: -1 };
   run.time = B.at - 2.5;
   run.bossDone = W.bosses.map((_, i) => i < plan.boss);
+  run.halls?.jump(plan.boss, 2.5);
   run.swarms = plan.alone ? [] : W.swarms.filter((t) => t > run.time);
   if (!plan.grown) return;
   run.level = levelAt(B.at);

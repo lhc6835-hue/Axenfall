@@ -197,7 +197,8 @@ const shadeAt = (q: number, i: number) => 0.15 + SHADES[q] * LIT + AFTER + i * S
 const BOARDS = [2, 3], BOARD_W = [2.2, 1.8];
 /** the piece tetra takes the form of for each attack */
 export const formOf = (e: Enemy) => [0, 1, 2, e.phase ? 4 : 3, 6][e.pattern] ?? 1;
-const ph = (e: Enemy) => (e.phase ? 1 : 0);
+/** (come back in the last stage, it starts out awake) */
+const ph = (e: Enemy) => (e.phase || e.risen ? 1 : 0);
 
 /** how far the next blow is wound up, 0..1 */
 export function arcadeWind(e: Enemy) {

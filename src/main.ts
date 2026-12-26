@@ -422,7 +422,7 @@ function beginRun(tutorial = false, coop: CoopLink | null = null, drill: DrillPl
   if (coop) {
     run.coop = new CoopDriver(run, coop);
     const wd = run.world;
-    banner = { text: wd.id === EVENT_WORLD ? `협동 · ${wd.name}` : `협동 · ${stageLabel(wd.id)}`, sub: wd.id === EVENT_WORLD ? '세 보스를 모두 쓰러뜨리세요 · 쓰러진 동료는 곁에서 일으킵니다' : wd.toTheEnd ? '세 왕을 넘어 최종 보스까지 · 쓰러진 동료는 곁에서 일으킵니다' : '8분에 나오는 최종 보스까지 · 쓰러진 동료는 곁에서 일으킵니다', color: '#8ff3ff', t: 2.4 };
+    banner = { text: wd.id === EVENT_WORLD ? `협동 · ${wd.name}` : `협동 · ${stageLabel(wd.id)}`, sub: wd.id === EVENT_WORLD ? '세 보스를 모두 쓰러뜨리세요 · 쓰러진 동료는 곁에서 일으킵니다' : wd.halls ? '기계 세 대를 깨고 최종 보스까지 · 쓰러진 동료는 곁에서 일으킵니다' : wd.toTheEnd ? '세 왕을 넘어 최종 보스까지 · 쓰러진 동료는 곁에서 일으킵니다' : '8분에 나오는 최종 보스까지 · 쓰러진 동료는 곁에서 일으킵니다', color: '#8ff3ff', t: 2.4 };
     sfx.music(tuneNow(wd.battle));
     sfx.runStart(wd.id);
     return;
@@ -442,7 +442,7 @@ function beginRun(tutorial = false, coop: CoopLink | null = null, drill: DrillPl
     sfx.music(tuneNow(wd.battle));
     return;
   }
-  banner = { text: wd.id === EVENT_WORLD ? wd.name : `${stageLabel(wd.id)} · ${wd.name}`, sub: wd.id === EVENT_WORLD ? '선물, 종, 거목 · 세 보스를 모두 쓰러뜨리세요' : wd.toTheEnd ? '세 왕이 다시 일어섭니다 · 모두 쓰러뜨리세요' : '8분에 나오는 최종 보스를 쓰러뜨리세요', color: wd.id === EVENT_WORLD ? '#ffb0a4' : wd.id === 4 ? '#ffd98a' : wd.id === 3 ? '#bff4ff' : wd.id === 2 ? '#ffb070' : wd.id > 10 ? '#7ff0ff' : '#ffe46a', t: 2.4 };
+  banner = { text: wd.id === EVENT_WORLD ? wd.name : `${stageLabel(wd.id)} · ${wd.name}`, sub: wd.id === EVENT_WORLD ? '선물, 종, 거목 · 세 보스를 모두 쓰러뜨리세요' : wd.halls ? '기계를 하나 골라 다가가세요' : wd.toTheEnd ? '세 왕이 다시 일어섭니다 · 모두 쓰러뜨리세요' : '8분에 나오는 최종 보스를 쓰러뜨리세요', color: wd.id === EVENT_WORLD ? '#ffb0a4' : wd.id === 4 ? '#ffd98a' : wd.id === 3 ? '#bff4ff' : wd.id === 2 ? '#ffb070' : wd.id > 10 ? '#7ff0ff' : '#ffe46a', t: 2.4 };
   touchLayer.classList.toggle('on', isTouch);
   sfx.music(tuneNow(wd.battle));
   sfx.runStart(wd.id);
@@ -651,7 +651,7 @@ function step(now: number) {
   }
   if (mode === 'play' && !run.over && !run.tutorial) {
     const wd = run.world;
-    sfx.music(run.finale?.silent() ? null : tuneNow(run.boss ? bossInfo(wd, run.boss.type).music : wd.battle));
+    sfx.music(run.finale?.silent() ? null : tuneNow(run.boss ? bossInfo(wd, run.boss.type).music : run.halls ? run.halls.tune() : wd.battle));
   }
   sfx.update(dt);
 

@@ -10,8 +10,10 @@ clean mix around them.
     palace   stage 3, the pinball palace: a swinging show tune in C with a walking bass
     chrome   the great bumper: quick and bright in E minor, always off the wall again
     jackpot  the last machine: brass in F minor whose stake is raised by a semitone
+    over     stage 4, the last screen: the three stages' tunes meet over timpani and a choir, D minor
+    zero     the counter: choir, brass and bells in C minor, a scale that counts down, and a last round a semitone up
 
-    python3 tools/music/chip.py blocks|press|tetra|maze|lock|laby|palace|chrome|jackpot OUT.wav        needs: numpy
+    python3 tools/music/chip.py blocks|press|tetra|maze|lock|laby|palace|chrome|jackpot|over|zero OUT.wav        needs: numpy
 
 A section is a chord a bar (or two, 'Dm/Bb') and a melody; the players below make their parts from those.
 """
@@ -290,6 +292,75 @@ class Song:
         print(f'{path}: {self.n / SR:.1f} s, rms {20 * np.log10(np.sqrt((out ** 2).mean())):.1f} dB', file=sys.stderr)
 
 
+# ---------------------------------------------------------------- the great hall: what the old console never had
+class Hall(Song):
+    """a choir, a row of brass, timpani and a tolling bell round the console, for the last stage"""
+
+    def voice(self, name, at, d, p, g, pan, bright, a, seed):
+        n = int(d * self.beat * SR)
+        f = 440 * 2 ** ((p - 69) / 12)
+        t = np.arange(n) / SR
+        x = sum(osc('saw', f * 2 ** (o / 1200), n, vib=11 if name == 'choir' else 5) for o in ((-13, -5, 6, 12) if name == 'choir' else (-6, 5)))
+        X, fr = np.fft.rfft(x), np.fft.rfftfreq(n, 1 / SR)
+        if name == 'choir':
+            # an open 'ah': three humps in the spectrum
+            w = sum(k * np.exp(-((fr - c) / b) ** 2) for c, b, k in ((700, 260, 1), (1150, 260, .7), (2700, 500, .28))) + .5 * np.exp(-(fr / 420) ** 2)
+        else:
+            w = 1 / (1 + (fr / bright) ** 3)
+        x = np.fft.irfft(X * w, n)
+        e = np.clip(t / a, 0, 1) * (1 if name == 'choir' else .72 + .28 * np.exp(-t * 5))
+        k = min(n, int(.12 * SR))
+        e[n - k:] *= np.linspace(1, 0, k)
+        self.put(name, at, x * e, g, pan)
+
+    def grand(self, chords, mel=None, choir=1, brass=1, timp='x...x.x.', toll=0, up=0):
+        t0 = self.bar * 4
+        half = []
+        for c in chords:
+            two = c.split('/')
+            half += [chord(two[0]), chord(two[-1])]
+        if choir:
+            h = 0
+            while h < len(half):
+                # a chord that lasts is held, not sung twice
+                w = 2 if h % 2 == 0 and half[h] == half[h + 1] else 1
+                r, pcs = half[h]
+                for j, c in enumerate(sorted(set(p % 12 for p in pcs))):
+                    for o in (48, 60):
+                        self.voice('choir', t0 + h * 2, w * 2 + .1, o + c + (12 if c < 4 else 0), .5 if o == 48 else .38, (-.6, .1, .6, -.2)[j % 4], 0, .16, j)
+                h += w
+        if brass and mel:
+            b = 0.
+            for p, d in tune(mel):
+                if p is not None:
+                    self.voice('brass', t0 + b, max(.2, d * .96), p + up - 12, .7, -.25, 1900, .03, 0)
+                    self.voice('brass', t0 + b, max(.2, d * .96), p + up - 24, .5, .3, 1300, .03, 1)
+                b += d
+        for i in range(len(chords) * 8):
+            if timp and timp[i % len(timp)] == 'x':
+                r, _ = half[int(i / 4) % len(half)]
+                f = 440 * 2 ** ((36 + (r if r < 7 else r - 12) + 5 - 69) / 12)
+                n = int(.9 * SR)
+                t = np.arange(n) / SR
+                self.put('timp', t0 + i / 2, (np.sin(2 * np.pi * np.cumsum(f * (1 + .25 * np.exp(-t * 40))) / SR) + .35 * np.sin(2 * np.pi * f * 1.5 * t) * np.exp(-t * 9)) * np.exp(-t * 4.4) + lp(rng.normal(0, 1, n), 700) * np.exp(-t * 40) * .8, 1 if i % 8 == 0 else .7)
+        for b in range(0, len(chords), toll or 10 ** 6):
+            r, _ = half[b * 2]
+            f = 440 * 2 ** ((60 + r - 69) / 12)
+            n = int(3.4 * SR)
+            t = np.arange(n) / SR
+            self.put('toll', t0 + b * 4, sum(k * np.sin(2 * np.pi * f * m * t) * np.exp(-t * q) for m, k, q in ((.5, .7, .8), (1, 1, 1.1), (1.19, .6, 1.5), (1.5, .45, 2), (2, .6, 2.4), (2.74, .3, 4), (4.1, .2, 7))), 1, .15)
+
+
+def steps(chords, n):
+    """the same chords, n semitones up"""
+    names = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
+
+    def one(c):
+        k = 2 if len(c) > 1 and c[1] in '#b' else 1
+        return names[(PC[c[:k]] + n) % 12] + c[k:]
+    return ['/'.join(one(q) for q in c.split('/')) for c in chords]
+
+
 # ---------------------------------------------------------------- the tunes
 def blocks(path):
     A1 = '''D5:.5 r:.25 D5:.25 F5:.5 A5:1 G5:.5 F5:.5 E5:.5 | F5:1.5 D5:.5 Bb4:1 D5:1
@@ -527,5 +598,90 @@ C#6:1 A5:.5 F#5:.5 C#6:1 F#6:1 | G#6:1 F6:.5 C#6:.5 B5:1 G#5:1 | A6:1 F#6:.5 D6:
     s.mix(dict(lead=.41, harm=.19, arp=.15, bass=.4, sub=.28, pad=.17, drum=.5, hat=.09, metal=.13), path)
 
 
+def over(path):
+    """the last screen: each stage's tune comes past once more, in one key and with a choir behind it"""
+    BL = '''D5:.5 r:.25 D5:.25 F5:.5 A5:1 G5:.5 F5:.5 E5:.5 | F5:1.5 D5:.5 Bb4:1 D5:1
+E5:.5 r:.25 E5:.25 G5:.5 C6:1 Bb5:.5 A5:.5 G5:.5 | A5:2 E5:1 C5:.5 E5:.5'''
+    MZ = '''D5:.5 r:.5 F5:.5 A5:.5 r:.5 G5:.5 F5:.5 E5:.5 | F5:1 D5:.5 A4:1.5 r:1
+Bb4:.5 r:.5 D5:.5 F5:.5 r:.5 E5:.5 D5:.5 C5:.5 | C#5:1 E5:.5 A5:1.5 r:1'''
+    PL = '''C6:.75 A5:.25 C6:.5 F6:.5 E6:.5 D6:.5 C6:1 | D6:.75 Bb5:.25 D6:.5 G6:.5 F6:.5 D6:.5 Bb5:1
+E6:.75 C6:.25 E6:.5 G6:.5 Bb6:1 G6:1 | A6:.75 G6:.25 F6:.5 C6:.5 A5:2'''
+    T = '''D5:2 A5:1.5 G5:.5 | F5:2 E5:1 D5:1 | Bb5:2 A5:1 G5:1 | A5:4
+D6:2 C6:1 A5:1 | Bb5:1.5 A5:.5 G5:1 F5:1 | E5:1 G5:1 C6:1 Bb5:1 | A5:2 C#6:2'''
+    ct = ['Dm', 'Bb', 'Gm', 'A', 'Dm', 'Bb', 'C', 'A7']
+    s = Hall(152, 64)
+    s.grand(['Dm', 'Bb', 'Gm', 'A7'], timp='x...x...x.x.xxxx', toll=1)
+    s.section(['Dm', 'Bb', 'Gm', 'A7'], None, arp='wave', bass='hold', drums='tick')
+    s.grand(['Dm', 'Bb', 'C', 'A7'] * 2, None, timp='x.......')
+    s.section(['Dm', 'Bb', 'C', 'A7'], BL, bass='drive', drums='four', arp='gate')
+    s.section(['Dm', 'Bb', 'C', 'A7'], BL, bass='drive', drums='rush', arp='gate', third=1)
+    s.grand(ct, T, timp='x..xx...', toll=4)
+    s.section(ct, T, bass='drive', drums='rush', arp='up', third=1)
+    s.grand(['Dm', 'Dm', 'Bb', 'A7'] * 2, None, brass=0, timp='')
+    s.section(['Dm', 'Dm', 'Bb', 'A7'], MZ, bass='riff', riff=[0, None, 12, 0, None, 7, 0, 10], drums='four', arp='wave', arpup=12)
+    s.section(['Dm', 'Dm', 'Bb', 'A7'], MZ, bass='riff', riff=[0, None, 12, 0, None, 7, 0, 10], drums='rush', arp='gate', arpup=12, third=1, high=1)
+    s.grand(['F', 'Bb', 'C7', 'F'] * 2, None, timp='x...x...')
+    s.section(['F', 'Bb', 'C7', 'F'], PL, bass='riff', riff=[0, 7, 12, 7, 0, 4, 7, 9], drums='four', arp='up', arpup=12)
+    s.section(['F', 'Bb', 'C7', 'A7'], PL.replace('A6:.75 G6:.25 F6:.5 C6:.5 A5:2', 'A6:1 G6:1 E6:1 C#6:1'), bass='riff', riff=[0, 7, 12, 7, 0, 4, 7, 9], drums='rush', arp='up', arpup=12, third=1)
+    H = 'Bb5:2 D6:2 | C6:2 E6:2 | F6:2 E6:1 D6:1 | A5:4 | Bb5:1 D6:1 G6:2 | F6:1 E6:1 D6:2 | E6:2 G6:2 | A6:2 C#6:2'
+    ch = ['Bb', 'C', 'Dm', 'Dm', 'Gm', 'Bb', 'C', 'A7']
+    s.grand(ch, H, timp='x.....x.', toll=2)
+    s.section(ch, H, bass='hold', drums='half', arp='wave', arpup=12, duty=.5)
+    s.grand(ct, T, timp='x..xx.x.', toll=4)
+    s.section(ct, T, bass='drive', drums='iron2', arp='gate', arpup=12, third=1, high=1)
+    s.grand(ch, H, timp='x..xx.xx', toll=2)
+    s.section(ch, H, bass='drive', drums='rush', arp='up', arpup=12, third=1)
+    s.section(['Dm', 'Bb', 'Gm', 'A7'], 'D6:.5 A5:.5 F5:.5 A5:.5 D6:1 F6:1 | Bb5:.5 F5:.5 D5:.5 F5:.5 Bb5:1 D6:1 | G5:.5 Bb5:.5 D6:.5 G6:.5 F6:1 D6:1 | E6:1 C#6:1 A5:2', bass='drive', drums='rush', arp='fall', arpup=12, third=1)
+    s.echo('lead', .75, .45, .24)
+    s.echo('arp', .75, .5, .35)
+    for k in ('choir', 'brass', 'toll', 'timp'):
+        s.echo(k, 1, .5, .3)
+    s.mix(dict(lead=.32, harm=.14, arp=.13, bass=.33, sub=.25, drum=.42, hat=.08, metal=.08, choir=.3, brass=.27, timp=.26, toll=.13), path)
+
+
+def zero(path):
+    """nine, eight, seven: a scale that runs down through everything, until the last round lifts it a semitone"""
+    A = '''G5:1.5 C6:.5 Eb6:1 D6:1 | C6:1.5 Bb5:.5 G5:2 | Ab5:1.5 C6:.5 F6:1 Eb6:1 | D6:2 B5:1 G5:1
+C6:1.5 Eb6:.5 G6:1 F6:1 | Eb6:1 D6:1 C6:2 | Ab5:1 C6:1 Eb6:1 D6:1 | B5:2 D6:2'''
+    ca = ['Cm', 'Eb', 'Fm', 'G7', 'Cm', 'Ab', 'Fm', 'G7']
+    B = '''C6:2 Eb6:1 Ab6:1 | G6:1.5 F6:.5 D6:2 | Eb6:1 G6:1 C7:1.5 Bb6:.5 | G6:3 Eb6:1
+Ab6:2 G6:1 F6:1 | D6:1 F6:1 Bb6:2 | G6:1 F6:1 D6:1 B5:1 | G6:4'''
+    cb = ['Ab', 'Bb', 'Cm', 'Eb', 'Ab', 'Bb', 'G', 'G7']
+    # the count: ten steps down, begun again each time a little higher
+    N = '''Eb6:.5 D6:.5 C6:.5 Bb5:.5 Ab5:.5 G5:.5 F5:.5 Eb5:.5 | D5:.5 C5:.5 r:1 G5:.5 r:.5 G5:.5 r:.5
+F6:.5 Eb6:.5 Db6:.5 C6:.5 Bb5:.5 Ab5:.5 G5:.5 F5:.5 | E5:.5 Db5:.5 r:1 Ab5:.5 r:.5 Ab5:.5 r:.5
+G6:.5 F6:.5 Eb6:.5 D6:.5 C6:.5 B5:.5 Ab5:.5 G5:.5 | F5:.5 Eb5:.5 r:1 B5:.5 r:.5 D6:.5 r:.5'''
+    cn = ['Cm', 'Cm', 'Db', 'Db', 'G7', 'G7']
+    C = 'F5:2 Ab5:1 C6:1 | Eb6:3 D6:1 | Db6:2 F6:1 Ab6:1 | G6:4 | Ab5:2 C6:1 F6:1 | Eb6:2 G6:2 | F6:1 Eb6:1 Db6:1 F6:1 | D6:2 B5:2'
+    cc = ['Fm', 'Cm', 'Db', 'Eb', 'Fm', 'Cm', 'Db', 'G7']
+    s = Hall(160, 74)
+    s.grand(['Cm', 'Ab', 'Db', 'G7'], 'C5:2 G5:2 | Ab5:2 Eb5:2 | F5:2 Ab5:2 | G5:4', timp='x...x...x.x.xxxx', toll=1)
+    s.section(['Cm', 'Ab', 'Db', 'G7'], None, bass='hold', drums='tick', arp='fall')
+    s.grand(ca, A, timp='x..xx...', toll=4)
+    s.section(ca, A, bass='drive', drums='rush', arp='gate', duty=.5)
+    s.grand(cn, None, brass=0, timp='x.xxx.xx')
+    s.section(cn, N, bass='riff', riff=[0, 0, 12, 0, 0, 12, 0, 7], drums='iron2', third=1, fill=False)
+    s.grand(cb, B, timp='x...x.x.', toll=2)
+    s.section(cb, B, bass='drive', drums='rush', arp='up', arpup=12, third=1)
+    s.grand(cc, C, timp='x.......', toll=2)
+    s.section(cc, C, bass='hold', drums='half', arp='wave', arpup=12, duty=.5)
+    s.grand(ca, A, timp='x..xx.x.', toll=4)
+    s.section(ca, A, bass='drive', drums='iron2', arp='gate', arpup=12, third=1, high=1)
+    s.grand(cn, N, choir=1, timp='xxx.xxx.')
+    s.section(cn, N, bass='riff', riff=[0, 0, 12, 0, 0, 12, 0, 7], drums='iron2', arp='fall', arpup=12, third=1, high=1)
+    # the last round
+    s.grand(steps(cb, 1), B, up=1, timp='x..xx.xx', toll=2)
+    s.section(steps(cb, 1), B, up=1, bass='drive', drums='rush', arp='up', arpup=12, third=1)
+    s.grand(steps(ca, 1), A, up=1, timp='x.xxx.xx', toll=2)
+    s.section(steps(ca, 1), A, up=1, bass='drive', drums='iron2', arp='wave', arpup=12, third=1, high=1, duty=.5)
+    s.grand(['A', 'B', 'Cm', 'Ab', 'Fm', 'G7'], 'E6:2 C#6:2 | F#6:2 D#6:2 | G6:3 Eb6:1 | Ab6:2 Eb6:2 | F6:1 Ab6:1 C7:2 | B6:2 G6:2', timp='x...x...x.x.x.xx', toll=1)
+    s.section(['A', 'B', 'Cm', 'Ab', 'Fm', 'G7'], 'E6:2 C#6:2 | F#6:2 D#6:2 | G6:3 Eb6:1 | Ab6:2 Eb6:2 | F6:1 Ab6:1 C7:2 | B6:2 G6:2', bass='eight', drums='four', arp='up', arpup=12)
+    s.echo('lead', .75, .4, .22)
+    s.echo('arp', .75, .5, .32)
+    for k in ('choir', 'brass', 'toll', 'timp'):
+        s.echo(k, 1, .5, .32)
+    s.mix(dict(lead=.3, harm=.14, arp=.11, bass=.34, sub=.26, drum=.44, hat=.08, metal=.11, choir=.36, brass=.32, timp=.28, toll=.16), path)
+
+
 if __name__ == '__main__':
-    {'blocks': blocks, 'press': press, 'tetra': tetra, 'maze': maze, 'lock': bolt, 'laby': laby, 'palace': palace, 'chrome': bumper, 'jackpot': jackpot}[sys.argv[1]](sys.argv[2])
+    {'blocks': blocks, 'press': press, 'tetra': tetra, 'maze': maze, 'lock': bolt, 'laby': laby, 'palace': palace, 'chrome': bumper, 'jackpot': jackpot, 'over': over, 'zero': zero}[sys.argv[1]](sys.argv[2])

@@ -7,6 +7,7 @@ import { BERRY, BULBS, HOLLY, SNOW, STAR, XMAS, bulb, candy } from './costume';
 import { SLAM_AT, type Enemy } from './enemies';
 import { eD, eId, noise, plate } from './floor/common';
 import { RISEN } from './kingsArt';
+import { ENCORE } from './encoreArt';
 import { press, tetra } from './arcadeArt';
 import { laby, lock } from './mazersArt';
 import { chrome, jackpot } from './pinballArt';
@@ -144,7 +145,7 @@ export interface Pose {
 
 export function drawBoss(g: Gfx, e: Enemy, p: Pose) {
   wear();
-  const body = (e.risen && RISEN[e.type]) || BODY[e.type] || YULE_BODY[e.type]!;
+  const body = (e.risen && (RISEN[e.type] ?? ENCORE[e.type])) || BODY[e.type] || YULE_BODY[e.type]!;
   const look: Look = { flash: e.flash > 0, stun: e.state === 'stun', outline: p.outline };
   body(g, e, p, look, clamp(1 - e.hp / e.max, 0, 1));
 }

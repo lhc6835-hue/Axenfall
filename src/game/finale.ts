@@ -43,6 +43,9 @@ export class Finale {
   /** letterbox, 0..1 */
   bars = 0;
   title: Title | null = null;
+  /** the colours of its titles, and which set of marks stands under the clock */
+  readonly tint = ['#ffe2a0', '#e0a848'];
+  readonly pipSet = 0;
   private flights: Flight[] = [];
   private boss: Enemy | null = null;
   private foes: Enemy[] = [];
