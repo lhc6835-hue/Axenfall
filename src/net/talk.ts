@@ -1,6 +1,8 @@
 // What may be said in the open chat. The server (mp/src/lobby.ts) decides; the client uses the same rules to answer at once.
 
 export const SAY_MAX = 80;
+/** in a co-op fight it has to be read at a glance */
+export const ROOM_SAY_MAX = 40;
 /** messages kept for whoever comes in later */
 export const LOG_MAX = 50;
 /** the least time between two messages, and how many fit into a longer stretch */
@@ -26,7 +28,7 @@ export const NO_TEXT: Record<No, string> = {
 };
 
 /** one plain line: no control or invisible characters, no towers of accents, no endless runs of one letter */
-export function tidy(raw: unknown) {
+export function tidy(raw: unknown, max = SAY_MAX) {
   const s = String(raw ?? '')
     .normalize('NFC')
     .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Co}\p{Cn}]/gu, ' ')
@@ -34,7 +36,7 @@ export function tidy(raw: unknown) {
     .replace(/(.)\1{9,}/gu, (_, c: string) => c.repeat(10))
     .replace(/\s+/g, ' ')
     .trim();
-  return [...s].slice(0, SAY_MAX).join('').trim();
+  return [...s].slice(0, max).join('').trim();
 }
 /** links, and numbers someone could be called on */
 export const hasLink = (s: string) => /https?:|www\.|[a-z0-9-]+\.(com|net|org|kr|io|gg|me|ly|app|dev|xyz|link|shop|site|tv|co)\b/i.test(s) || /0\s*1\s*[016789][\s.\-_]*\d{3,4}[\s.\-_]*\d{4}/.test(s) || /\d{2,3}[\s.\-]\d{3,4}[\s.\-]\d{4}/.test(s);

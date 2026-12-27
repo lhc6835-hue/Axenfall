@@ -1,3 +1,4 @@
+import { isTyping } from '../engine/input';
 import { EVENT_ON, EVENT_WORLD, PRIZE, PRIZES, SWAP, TICKET, WRAP, hasWrap, TIERS, odds, clockText, isOpen, mayEnter, prizeStage, untilOpen, type Prize, type PrizeCat } from '../game/xmas';
 import { drawPhotos } from '../game/hyeonGun';
 import { mountLogo } from './logo';
@@ -1301,6 +1302,7 @@ export class UI {
     m.style.pointerEvents = 'none';
     if (!live) setTimeout(() => (m.style.pointerEvents = ''), 250);
     const keys = (e: KeyboardEvent) => {
+      if (isTyping(e)) return;
       const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
       if (n >= 0 && choices[n] && !document.querySelector('.modal.auto')) choose(choices[n]);
     };

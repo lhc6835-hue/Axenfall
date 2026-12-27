@@ -22,6 +22,8 @@ import { Local, Online, mpHttp, newRoomCode, quickMatch, readResume, type CoopLi
 import { initMail, mail, type Opened } from './net/post';
 import { unwrapMail } from './ui/gifts';
 import { initSocial, social, type Invite } from './net/social';
+import { NO_TEXT } from './net/talk';
+import { TeamChat } from './ui/teamchat';
 import type { Where } from './net/lobby';
 import { inviteCard, isAccount } from './ui/friends';
 import { GUEST_NAME, MAX_PLAYERS, type Loadout as NetLoadout } from './net/coop/protocol';
@@ -297,6 +299,17 @@ function coopWaitView(l: CoopLink, status = '') {
   });
 }
 
+const team = new TeamChat(
+  () => mode === 'play' && !!run.coop && !run.coop.link.local && !run.over && !paused,
+  (x) => run.coop?.link.send({ k: 'say', x }),
+  () => {
+    // keys held down when the line opens would never be let go
+    input.keys.clear();
+    input.clearPresses();
+  },
+);
+input.onChat = () => team.toggle();
+
 function coopConnect(l: CoopLink) {
   link = l;
   const names: (string | null)[] = [];
@@ -319,6 +332,14 @@ function coopConnect(l: CoopLink) {
       });
       if (mode === 'lobby' && ui.current === 'coop-wait') coopWaitView(l);
       ui.coopVotes?.();
+    },
+    said(s) {
+      if (s !== l.seat && social.isBlocked(l.roster[s]?.name ?? '')) return false;
+      if (s !== l.seat && mode === 'play') sfx.cue('ui_open', 0.8);
+      return true;
+    },
+    refused(y) {
+      if (NO_TEXT[y]) ui.toast(NO_TEXT[y]);
     },
     status(t) {
       if (mode === 'lobby' && ui.current === 'coop-wait') coopWaitView(l, t);
@@ -419,7 +440,9 @@ function beginRun(tutorial = false, coop: CoopLink | null = null, drill: DrillPl
     },
   }, false, mouseWorld);
   touchLayer.classList.toggle('on', isTouch);
+  touchLayer.classList.toggle('team', !!coop && !coop.local);
   if (coop) {
+    coop.talk = [];
     run.coop = new CoopDriver(run, coop);
     const wd = run.world;
     banner = { text: wd.id === EVENT_WORLD ? `협동 · ${wd.name}` : `협동 · ${stageLabel(wd.id)}`, sub: wd.id === EVENT_WORLD ? '세 보스를 모두 쓰러뜨리세요 · 쓰러진 동료는 곁에서 일으킵니다' : wd.halls ? '기계 세 대를 깨고 최종 보스까지 · 쓰러진 동료는 곁에서 일으킵니다' : wd.toTheEnd ? '세 왕을 넘어 최종 보스까지 · 쓰러진 동료는 곁에서 일으킵니다' : '8분에 나오는 최종 보스까지 · 쓰러진 동료는 곁에서 일으킵니다', color: '#8ff3ff', t: 2.4 };
@@ -646,6 +669,7 @@ function step(now: number) {
     run.camX = off;
     run.camY = panelSide === 'right' ? 2 : 7;
   }
+  team.tick();
   if (banner) banner.t -= dt;
   eventClock();
   if (mode === 'play' && run.tutorial && !tutEnding) {

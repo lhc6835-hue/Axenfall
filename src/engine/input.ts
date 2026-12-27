@@ -15,6 +15,8 @@ export class Input {
   touchMode = false;
   stick = { id: -1, ox: 0, oy: 0, dx: 0, dy: 0 };
   slashHeld = false;
+  /** the talk button of a co-op fight */
+  onChat: () => void = () => {};
 
   constructor() {
     addEventListener('keydown', (e) => {
@@ -64,6 +66,7 @@ export class Input {
           if (target.id === 't-s1') { this.press('skill1'); continue; }
           if (target.id === 't-s2') { this.press('skill2'); continue; }
           if (target.id === 't-pause') { this.press('pause'); continue; }
+          if (target.id === 't-chat') { this.onChat(); continue; }
           if (this.stick.id < 0 && t.clientX < innerWidth * 0.55) {
             this.stick.id = t.identifier;
             this.stick.ox = t.clientX;
@@ -99,6 +102,7 @@ export class Input {
     );
     // a tablet with a mouse: the layer lies over the stage, so its buttons and a plain click work there too
     zone.addEventListener('mousedown', (e) => {
+      if ((e.target as HTMLElement).id === 't-chat') return this.onChat();
       const b = ({ 't-dash': 'dash', 't-s1': 'skill1', 't-s2': 'skill2', 't-pause': 'pause' } as Record<string, Btn>)[(e.target as HTMLElement).id] ?? 'slash';
       if (b === 'slash') this.mouseMovedAt = performance.now();
       if (e.button === 0 || b === 'slash') this.press(b);

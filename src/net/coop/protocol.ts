@@ -1,5 +1,6 @@
 // Wire format for co-op (two to four players). Shared by the server (Durable Object), the in-browser practice
 // room and the client. Times are server wall-clock milliseconds (Date.now on the server).
+import type { No } from '../talk';
 import type { EType } from '../../game/enemies';
 import type { Zone } from '../../game/zones';
 
@@ -122,6 +123,8 @@ export type CMsg =
   | { k: 'again' }
   /** the host: go with whoever is here */
   | { k: 'start' }
+  /** a word to the others in the room */
+  | { k: 'say'; x: string }
   | { k: 'leave' };
 
 /** room → client, besides snapshots and event batches */
@@ -132,6 +135,9 @@ export type SMsg =
   | { k: 'roster'; roster: (Loadout | null)[]; online: boolean[] }
   | { k: 'phase'; phase: Phase; again?: boolean[]; reason?: string }
   | { k: 'pong'; c: number; s: number }
+  /** seat s said x; chno: yours was not passed on */
+  | { k: 'said'; s: number; x: string }
+  | { k: 'chno'; y: No }
   | { k: 'error'; msg: string };
 
 export type Phase = 'waiting' | 'play' | 'over';

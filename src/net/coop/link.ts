@@ -2,6 +2,7 @@
 // the very same room in this browser for practice with a bot. Both expose one interface to the game:
 // a server clock, buffered snapshots and a queue of events stamped with server time.
 import { now as eventNow } from '../../game/xmas';
+import type { No } from '../talk';
 import { RoomCore } from './room';
 import { GUEST_NAME, MAX_PLAYERS, PROTO, SNAP_EVERY, TICK_HZ, type CMsg, type Ev, type Loadout, type Phase, type SMsg, type Snap } from './protocol';
 
@@ -39,6 +40,9 @@ export interface LinkHandlers {
   roster(): void;
   status(text: string): void;
   error(msg: string): void;
+  /** may this be heard? (someone blocked is not) */
+  said(seat: number): boolean;
+  refused(why: No): void;
 }
 
 /** guests all carry the same name: tell them apart by their seat */
@@ -68,6 +72,8 @@ export abstract class CoopLink {
   /** how far in the past the screen has to be so that the next snapshot is always already here */
   private need = 120;
   handlers: LinkHandlers | null = null;
+  /** the last things said in the room; at: performance.now() */
+  talk: { s: number; x: string; at: number }[] = [];
   readonly local: boolean = false;
 
   serverNow() {
@@ -150,6 +156,14 @@ export abstract class CoopLink {
         break;
       case 'ev':
         for (const e of m.e) this.events.push(e);
+        break;
+      case 'said':
+        if (this.handlers && !this.handlers.said(m.s)) break;
+        this.talk.push({ s: m.s, x: m.x, at: performance.now() });
+        if (this.talk.length > 12) this.talk.shift();
+        break;
+      case 'chno':
+        this.handlers?.refused(m.y);
         break;
       case 'error':
         this.handlers?.error(m.msg);

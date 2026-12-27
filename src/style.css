@@ -655,6 +655,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 24px; border: 0; bord
 .tbtn.big { --bc: var(--sword); right: 24px; bottom: 28px; width: 92px; height: 92px; font: var(--t3); }
 #t-dash { --bc: var(--body); right: 124px; bottom: 28px; }
 #t-pause { left: calc(50% + 62px); top: 8px; width: 44px; height: 44px; border-width: 2px; --bc: #aca2d2; }
+#t-chat { display: none; left: calc(50% + 114px); top: 8px; width: 44px; height: 44px; border-width: 2px; --bc: #7ad8ff; } #touch.team #t-chat { display: grid; }
 .tbtn .ic { pointer-events: none; }
 .tbtn.skill { --bc: #8379ad; width: 60px; height: 60px; align-content: center; gap: 0; color: var(--dim); overflow: hidden; }
 .tbtn.skill > * { position: relative; pointer-events: none; }
@@ -1125,3 +1126,13 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 24px; border: 0; bord
   .pz-log { padding: 4px 8px; }
 }
 @media (max-width: 600px) { .pz-body { grid-template-columns: 1fr; grid-template-rows: 32% minmax(0, 1fr); } }
+
+/* ---------- talking in a co-op fight ---------- */
+.tchat { position: fixed; left: 50%; bottom: 96px; z-index: 6; transform: translateX(-50%); display: grid; gap: 6px; width: min(520px, calc(100vw - 24px)); padding: 8px; background: rgba(13, 10, 24, .88); border: 2px solid var(--edge); clip-path: var(--cut); }
+.tq { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.tq button { min-height: 32px; padding: 2px 4px 4px; font: var(--t0); color: var(--ink); background: var(--bg2); border: 2px solid var(--line); white-space: nowrap; } .tq button:hover { border-color: var(--edge-hi); }
+.tchat form { display: grid; grid-template-columns: minmax(0, 1fr) 52px; gap: 6px; }
+.tchat input { min-height: 38px; padding: 4px 10px; font: var(--t2); color: var(--ink); background: var(--bg0); border: 2px solid var(--edge); outline: none; } .tchat input:focus { border-color: var(--gold); } .tchat input::placeholder { color: var(--faint); }
+.tchat form button { display: grid; place-items: center; color: #0b0915; background: var(--gold); border: 0; }
+/* on a phone the keyboard comes up from below */
+@media (max-height: 500px) { .tchat { top: 8px; bottom: auto; } }

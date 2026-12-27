@@ -71,6 +71,59 @@ function textW(ctx: CanvasRenderingContext2D, s: string, size: number) {
   return Math.ceil(ctx.measureText(s).width);
 }
 
+/** cut into lines no wider than w, at spaces where there are any */
+function lines(ctx: CanvasRenderingContext2D, s: string, size: number, w: number) {
+  const out: string[] = [];
+  let l = '';
+  for (const c of s) {
+    if (l && textW(ctx, l + c, size) > w) {
+      const cut = l.lastIndexOf(' ');
+      if (cut > l.length * 0.45) out.push(l.slice(0, cut)), (l = l.slice(cut + 1) + c);
+      else out.push(l), (l = c.trim());
+    } else l += c;
+  }
+  return l ? [...out, l] : out;
+}
+/** how long a line of talk stays, by its length (s) */
+const stays = (x: string) => 4 + x.length * 0.08;
+/** what the team says: a bubble over the one who says it, and the last few under the player card */
+function teamTalk(ctx: CanvasRenderingContext2D, run: Run, toS: (x: number, y: number) => [number, number], y0: number, W: number, touch: boolean) {
+  const co = run.coop!, L = co.link, now = performance.now();
+  const age = (q: (typeof L.talk)[number]) => (now - q.at) / 1000;
+  const log = L.talk.filter((q) => age(q) < stays(q.x) + 3).slice(-4);
+  let y = y0 + 6;
+  for (const q of log) {
+    const name = L.roster[q.s]?.name ?? '동료', nw = textW(ctx, name, 4.6), rows = lines(ctx, q.x, 4.6, Math.min(150, W * 0.4) - nw);
+    ctx.globalAlpha = Math.min(1, (stays(q.x) + 3 - age(q)) / 0.5);
+    txt(ctx, name, 6, y, 4.6, hex(mix(SEAT_COLORS[q.s], 0xffffff, 0.2)));
+    for (const r of rows) txt(ctx, r, 10 + nw, y, 4.6, '#ffffff'), (y += 8);
+    y += 1;
+  }
+  if (!log.length && !touch && !L.local && run.clock < 14 && !L.talk.length) txt(ctx, 'Enter 팀 채팅', 6, y, 4.6, '#aca2d2');
+  ctx.globalAlpha = 1;
+  // the newest word of each teammate, over their head (mine would only cover what I have to parry)
+  const up: [number, number, number, number][] = [];
+  for (let s = 0; s < co.mates.length; s++) {
+    const q = [...L.talk].reverse().find((t) => t.s === s), m = co.mates[s];
+    if (!q || !m || age(q) > stays(q.x)) continue;
+    const rows = lines(ctx, q.x, 4.6, 78), w = Math.max(...rows.map((r) => textW(ctx, r, 4.6))) + 8, h = rows.length * 7 + 4;
+    const [sx, sy] = toS(m.x, m.y - 18), pop = Math.round((1 - ease.outCubic(Math.min(1, age(q) / 0.14))) * 4);
+    const x = Math.round(sx - w / 2), c = hex(SEAT_COLORS[s]);
+    let top = Math.round(sy - h - 3) + pop;
+    // side by side: the later one sits on top of the other
+    for (const [ux, uy, uw, uh] of up) if (x < ux + uw + 2 && ux < x + w + 2 && top < uy + uh + 3 && uy < top + h + 3) top = uy - h - 4;
+    up.push([x, top, w, h]);
+    ctx.globalAlpha = Math.min(1, (stays(q.x) - age(q)) / 0.3);
+    panel(ctx, x, top, w, h, c, 'rgba(11,9,21,0.9)');
+    // its tail: two steps down to the one who speaks
+    ctx.fillStyle = c;
+    ctx.fillRect(Math.round(sx) - 2, top + h, 4, 1);
+    ctx.fillRect(Math.round(sx) - 1, top + h + 1, 2, 1);
+    rows.forEach((r, i) => txt(ctx, r, x + w / 2, top + 5.5 + i * 7, 4.6, '#ffffff', 'center', false));
+    ctx.globalAlpha = 1;
+  }
+}
+
 const EDGE = '#453a78';
 /** the HUD's card: a dark plate with a one-pixel edge whose corners are left out */
 function panel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, edge = EDGE, bg = 'rgba(11,9,21,0.8)') {
@@ -465,6 +518,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
       const ty = by + (ptr.sa > 0.4 ? -3 : ptr.sa < -0.4 ? 6 : 2);
       txt(ctx, label, bx, ty, 4.6, ptr.down ? '#ff8a9a' : hex(mix(SEAT_COLORS[ptr.s], 0xffffff, 0.55)), align);
     }
+    teamTalk(ctx, run, toS, 26 + row * MATE_H, W, touch);
     if (p.dead && !run.over) {
       txt(ctx, '쓰러졌습니다', mid, H * 0.36, 12, '#ff8a9a', 'center');
       txt(ctx, co.myRevive > 0 ? `동료가 일으키는 중 ${Math.round(co.myRevive * 100)}%` : '동료가 곁에 3초 서 있으면 일어납니다', mid, H * 0.36 + 14, 5, '#ffffff', 'center');

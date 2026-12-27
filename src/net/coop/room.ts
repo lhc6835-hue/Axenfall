@@ -4,6 +4,7 @@
 // with a bot in the second seat.
 import { EVENT_ON, OPENS, isEventCode } from '../../game/event';
 import { LAST_WORLD, WORLDS } from '../../game/worlds';
+import { ROOM_SAY_MAX, SAY_GAP, SAY_MANY, SAY_SPAN, hasLink, mask, tidy, type No } from '../talk';
 import { CoopSim } from './sim';
 import { MAX_PLAYERS, RECONNECT_MS, SNAP_EVERY, TICK_HZ, type CMsg, type Loadout, type Phase, type SMsg } from './protocol';
 
@@ -31,6 +32,8 @@ export class RoomCore {
   sim: CoopSim | null = null;
   seats: (SeatInfo | null)[] = Array.from({ length: MAX_PLAYERS }, () => null);
   again: boolean[] = Array.from({ length: MAX_PLAYERS }, () => false);
+  /** when each seat last spoke */
+  private spoke: number[][] = Array.from({ length: MAX_PLAYERS }, () => []);
   private ticks = 0;
   /** quick match: how many were sent here together (0 = friends, the host starts it) */
   private expect = 0;
@@ -132,11 +135,28 @@ export class RoomCore {
       this.countVotes();
       return;
     }
+    if (m.k === 'say') {
+      const y = this.say(seat, m.x);
+      if (y) this.send(seat, { k: 'chno', y });
+      return;
+    }
     if (m.k === 'start') {
       if (this.phase === 'waiting' && seat === this.hostSeat() && this.here() >= 2) this.start();
       return;
     }
     if (this.phase === 'play' && this.sim) this.sim.input(seat, m);
+  }
+
+  /** pass a word on to the room; answers why not */
+  private say(seat: number, raw: unknown): No | null {
+    const x = tidy(raw, ROOM_SAY_MAX), now = this.now();
+    if (!x || !this.seats[seat]) return 'empty';
+    if (hasLink(x)) return 'link';
+    const at = (this.spoke[seat] = this.spoke[seat].filter((t) => now - t < SAY_SPAN));
+    if (now - (at[at.length - 1] ?? 0) < SAY_GAP || at.length >= SAY_MANY) return 'fast';
+    at.push(now);
+    this.send(null, { k: 'said', s: seat, x: mask(x) });
+    return null;
   }
 
   /** everyone still connected wants another go */
