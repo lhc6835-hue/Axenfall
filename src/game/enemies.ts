@@ -31,6 +31,8 @@ import { LAND, PAST, WARD, duelFloor, duelScene, duelUpdate, isDuel, windOf as d
 import { drawArms } from './duelArt';
 import { drawChoir } from './choirArt';
 import { drawHeaven } from './heavensArt';
+import { isFolk } from './legacy';
+import { drawFolk } from './folkArt';
 
 export type EType =
   | 'grunt' | 'runner' | 'archer' | 'dasher' | 'brute' | 'caster' | 'warden' | 'overlord' | 'dummy'
@@ -44,7 +46,8 @@ export type EType =
   | 'mote' | 'plume' | 'halo' | 'hymn' | 'ray' | 'keystone' | 'porta' | 'aureola'
   | 'glim' | 'dewdrop' | 'briar' | 'gemini' | 'dial' | 'topiary' | 'flora' | 'selene'
   | 'taper' | 'chime' | 'quaver' | 'psalter' | 'lens' | 'pipe' | 'prisma' | 'cantor'
-  | 'foil' | 'sabre' | 'crest' | 'pennon' | 'herald' | 'rival' | 'seraph';
+  | 'foil' | 'sabre' | 'crest' | 'pennon' | 'herald' | 'rival' | 'seraph'
+  | 'slime' | 'goblin' | 'slinger' | 'boar' | 'rider' | 'orc' | 'grab' | 'hero';
 type EState = 'chase' | 'windup' | 'strike' | 'recover' | 'stun' | 'air';
 
 interface Spec {
@@ -163,6 +166,15 @@ export const SPECS: Record<EType, Spec> = {
   rival: { r: 9, hp: 12000, spd: 40, dmg: 40, range: 60, windup: 0.6, color: 0xe8f0ff, xp: 230, gold: 780, mass: 1e6 },
   seraph: { r: 9, hp: 20000, spd: 40, dmg: 42, range: 60, windup: 0.6, color: 0xf4f8ff, xp: 400, gold: 1800, mass: 1e6 },
   jackpot: { r: 21, hp: 11000, spd: 36, dmg: 34, range: 50, windup: 0.6, color: 0xffc840, xp: 200, gold: 820, mass: 40 },
+  // ---- world legacy ----
+  slime: { r: 7, hp: 30, spd: 40, dmg: 10, range: 52, windup: 0.6, color: 0x5ac8ff, xp: 1, gold: 0.25, mass: 1 },
+  goblin: { r: 6, hp: 38, spd: 62, dmg: 11, range: 28, windup: 0.5, color: 0xa8d84a, xp: 2, gold: 0.35, mass: 1.1 },
+  slinger: { r: 6, hp: 34, spd: 40, dmg: 9, range: 150, windup: 0.85, color: 0xc0dc58, xp: 2, gold: 0.4, mass: 1 },
+  boar: { r: 10, hp: 90, spd: 40, dmg: 13, range: 120, windup: 0.8, color: 0xb06a44, xp: 4, gold: 0.8, mass: 3 },
+  rider: { r: 10, hp: 85, spd: 62, dmg: 12, range: 118, windup: 0.75, color: 0x8a94b0, xp: 4, gold: 0.8, mass: 2 },
+  orc: { r: 11, hp: 170, spd: 34, dmg: 21, range: 42, windup: 0.8, color: 0x5aa05c, xp: 6, gold: 1.1, mass: 4.5 },
+  grab: { r: 22, hp: 7000, spd: 40, dmg: 30, range: 60, windup: 0.7, color: 0xa8d84a, xp: 140, gold: 500, mass: 1e6 },
+  hero: { r: 15, hp: 12000, spd: 40, dmg: 34, range: 60, windup: 0.7, color: 0xffd860, xp: 260, gold: 1000, mass: 1e6 },
 };
 
 const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin', 'zero', ...YULE_BOSSES, ...ARCADE_BOSSES, ...MAZE_BOSSES, ...PIN_BOSSES, ...HEAVEN_BOSSES, ...DUELISTS];
@@ -310,6 +322,8 @@ export class Enemy {
     return isLast(this.type) && this.state === 'recover' && this.pattern >= BIRTH && this.pattern <= FALL ? this.pattern : 0;
   }
   /** nothing can harm it now, and nothing should aim at it */
+  /** down a hole: nothing finds him there, but a knock on the head still counts */
+  get hidden() { return this.type === 'grab' && this.state === 'strike' && this.pattern === 0 && this.t > 0.3; }
   untouchable() {
     return this.scene() > 0;
   }
@@ -1464,7 +1478,7 @@ export class Enemy {
   drawFloor(g: Gfx, time: number) {
     // shadow + floor telegraphs
     if (this.type === 'seraph' ? (this.scene() === BIRTH && this.t < 2.6) || (this.scene() === FALL && this.t > PAST) : this.scene() === LAND ? this.t < 1 : this.scene() === BIRTH && this.t < 4.4) return;
-    if (this.type === 'zero' && this.scene() === FALL) return;
+    if ((this.type === 'zero' && this.scene() === FALL) || this.hidden) return;
     const sh = this.boss ? 0.4 : 0.3;
     if (!(this.boss && isDuelist(this.type))) g.ellipse(this.x, this.y + this.r * 0.7, this.r * (this.z > 0 ? 1 - this.z / 140 : 1), this.r * 0.35, 0x000000, sh, true);
     if (this.type === 'origin') return originFloor(g, this, time);
@@ -1633,6 +1647,7 @@ export class Enemy {
     else if (pin) drawPinball(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else if (isGarden(this.type)) drawGarden(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else if (isDuel(this.type)) drawArms(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
+    else if (isFolk(this.type)) drawFolk(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else if (isChoir(this.type)) drawChoir(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else if (heaven) drawHeaven(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else switch (this.type) {

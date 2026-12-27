@@ -178,6 +178,10 @@ button { cursor: pointer; }
 .world.w23 { --wc: #ffa8c8; --wb: #44244e; }
 .world.w24 { --wc: #e8f0ff; --wb: #24346e; }
 .world.w24 { --wc: #ffffff; --wb: #303a58; }
+.world.w31 { --wc: #ffe070; --wb: #1c5a34; }
+.world.w32 { --wc: #b8f070; --wb: #143c28; }
+.world.w33 { --wc: #ffa860; --wb: #4c2416; }
+.world.w34 { --wc: #ff6a84; --wb: #34122c; }
 .world i.wn { font: var(--t0); color: var(--wc); }
 .world b { font: var(--t2); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .world small { color: var(--faint); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -673,6 +677,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 24px; border: 0; bord
 .r-classic { --rc: #a898ff; --rb: #1c1640; }
 .r-arcade { --rc: #ff7ad8; --rb: #34104a; }
 .r-heaven { --rc: #ffe0a0; --rb: #24306c; }
+.r-legacy { --rc: #ffe890; --rb: #1c5a3c; }
 .mini-planet { display: block; image-rendering: pixelated; }
 .realm-btn { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 10px 6px 4px; text-align: left; color: var(--ink); background: var(--rb); border: 2px solid var(--rc); clip-path: var(--cut); box-shadow: var(--bevel); }
 .realm-btn:hover { background: color-mix(in srgb, var(--rb) 70%, var(--rc)); }

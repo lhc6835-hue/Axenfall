@@ -342,6 +342,31 @@ WORLDS.push({
   swarm: [['foil', 'sabre'], ['sabre', 'foil'], ['foil', 'crest']],
 });
 
+/** World Legacy, stage 1: the open country (legacy.ts). Two who fight on foot, by the rules of heavens.ts */
+WORLDS.push({
+  id: 31,
+  name: '시작의 들판',
+  sub: '모든 모험이 시작되는 햇살 가득한 초원',
+  hp: 2.2,
+  gold: 2.8,
+  bosses: [
+    { at: 240, type: 'grab', name: '두목 그랍', color: '#d8f090', bar: '#a8e04a', hp: 26000, music: 'boss_grab', dmg: 58 },
+    { at: 480, type: 'hero', name: '용사 카일', color: '#fff0c0', bar: '#ffd050', hp: 48000, music: 'boss_hero', dmg: 66 },
+  ],
+  battle: 'battle_meadow',
+  swarms: [165, 385],
+  pools: [[
+    ['slime', 0, 9, 0],
+    ['goblin', 0, 5, 1],
+    ['slinger', 40, 2.2, 0.4],
+    ['boar', 70, 2, 0.4],
+    ['orc', 110, 1.5, 0.45],
+    ['rider', 145, 1.8, 0.45],
+  ]],
+  elites: (t) => (t > 200 ? ['orc', 'rider', 'boar', 'slinger', 'goblin'] : t > 90 ? ['boar', 'goblin', 'slinger'] : ['goblin', 'slime']),
+  swarm: [['slime', 'goblin'], ['goblin', 'rider']],
+});
+
 /** World Arcade, stage 4: a hall with the three machines in it, and the counter they all ran on (`at` only sets the level for boss practice) */
 WORLDS.push({
   id: 14,

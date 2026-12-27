@@ -14,6 +14,7 @@ import { laby, lock } from './mazersArt';
 import { chrome, jackpot } from './pinballArt';
 import { flora, selene } from './gardenArt';
 import { cantor, prisma } from './choirArt';
+import { grab, hero } from './folkArt';
 import { aureola, porta } from './heavensArt';
 import { bigbell, bigbox, xtree } from './yuleArt';
 
@@ -399,6 +400,8 @@ const YULE_BODY: Partial<Record<Enemy['type'], Body>> = {
   get selene() { return selene; },
   get prisma() { return prisma; },
   get cantor() { return cantor; },
+  get grab() { return grab; },
+  get hero() { return hero; },
   get herald() { return swordsman; },
   get rival() { return swordsman; },
   get seraph() { return swordsman; },

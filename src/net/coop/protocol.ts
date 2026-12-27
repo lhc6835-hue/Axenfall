@@ -10,7 +10,7 @@ export const MAX_PLAYERS = 4;
 /** each seat's own colour: name, bar, map dot, edge badge */
 export const SEAT_COLORS = [0x6ac8ff, 0xffb35a, 0x7af0a0, 0xd8a0ff];
 /** both ends of the line have to speak the same version */
-export const PROTO = 15;
+export const PROTO = 16;
 /** what a player without an account is called */
 export const GUEST_NAME = '플레이어';
 /** where each seat starts, around the middle of the arena */
@@ -29,6 +29,7 @@ export const ETYPES: EType[] = [
   'mote', 'plume', 'halo', 'hymn', 'ray', 'keystone', 'porta', 'aureola',
   'glim', 'dewdrop', 'briar', 'gemini', 'dial', 'topiary', 'flora', 'selene',
   'taper', 'chime', 'quaver', 'psalter', 'lens', 'pipe', 'prisma', 'cantor', 'foil', 'sabre', 'crest', 'pennon', 'herald', 'rival', 'seraph', 'zero',
+  'slime', 'goblin', 'slinger', 'boar', 'rider', 'orc', 'grab', 'hero',
 ];
 export const ESTATES = ['chase', 'windup', 'strike', 'recover', 'stun', 'air'] as const;
 

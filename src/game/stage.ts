@@ -51,7 +51,7 @@ export class Stage {
   protected next(x: number, y: number, range: number, skip?: Set<Enemy>): Enemy | undefined {
     let b: Enemy | undefined, bd = range;
     for (const e of this.run.enemies) {
-      if (e.dead || skip?.has(e) || e.untouchable()) continue;
+      if (e.dead || skip?.has(e) || e.hidden || e.untouchable()) continue;
       const d = Math.hypot(e.x - x, e.y - y) - e.r;
       if (d < bd) {
         bd = d;

@@ -1,17 +1,17 @@
 // The worlds a player travels between. Each is a planet of four stages: three of its own and a last one where it all
-// comes together. (In the code a stage is still a `WorldDef` in worlds.ts, under the number its records are kept by.)
+// comes together. All of them are open from the start: a player goes where it pleases them. (In the code a stage is still a `WorldDef` in worlds.ts, under the number its records are kept by.)
 import { EVENT_WORLD, isEventCode } from './event';
 import { WORLDS } from './worlds';
 
 export interface Realm {
-  key: 'classic' | 'arcade' | 'heaven';
+  key: 'classic' | 'arcade' | 'heaven' | 'legacy';
   name: string;
   /** in front of a stage's number */
   short: string;
   sub: string;
   /** in order; one that isn't in worlds.ts yet is still being made */
   stages: { id: number; name: string }[];
-  /** the stage that has to be beaten before this world opens */
+  /** a stage that has to be beaten before this world opens (none does today) */
   after?: number;
 }
 export const REALMS: Realm[] = [
@@ -22,12 +22,14 @@ export const REALMS: Realm[] = [
   {
     key: 'arcade', name: '월드 아케이드', short: '아케이드', sub: '동전 하나로 켜진 네온의 별',
     stages: [{ id: 11, name: '블록 공장' }, { id: 12, name: '네온 미로' }, { id: 13, name: '핀볼 궁전' }, { id: 14, name: '게임 오버' }],
-    after: 2,
   },
   {
     key: 'heaven', name: '월드 헤븐', short: '헤븐', sub: '구름 위에 떠 있는 빛의 시험장',
     stages: [{ id: 21, name: '하늘의 문' }, { id: 22, name: '별의 정원' }, { id: 23, name: '빛의 성가대' }, { id: 24, name: '하얀 결투장' }],
-    after: 14,
+  },
+  {
+    key: 'legacy', name: '월드 레거시', short: '레거시', sub: '용사와 마왕이 사는 오래된 이야기 속',
+    stages: [{ id: 31, name: '시작의 들판' }, { id: 32, name: '고블린 숲' }, { id: 33, name: '오크 요새' }, { id: 34, name: '마왕성' }],
   },
 ];
 

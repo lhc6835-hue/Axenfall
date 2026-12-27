@@ -116,7 +116,7 @@ export function watch(list: Enemy[], dt: number) {
 export function marks(run: Run, x: number, y: number, range: number, lead: number, inView: boolean): Mark[] {
   const out: Mark[] = [], g = run.g, x0 = -g.ox, y0 = -g.oy, t = run.timeStop > 0 ? 0 : lead;
   for (const e of run.enemies) {
-    if (e.dead || e.z > 20 || e.spawnT > 0.2 + lead || e.untouchable()) continue;
+    if (e.dead || e.z > 20 || e.spawnT > 0.2 + lead || e.hidden || e.untouchable()) continue;
     let ex = e.x, ey = e.y;
     const s = t > 0 ? pace.get(e) : undefined;
     if (s) {

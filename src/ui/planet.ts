@@ -91,6 +91,19 @@ const paint: Record<Key, (u: number, v: number, x: number, y: number, z: number)
     if (r > 0.8 && d < 3) return [d < 1.5 ? 0xffffff : 0xffd070, 220];
     return [iu === 0 || iv === 0 ? 0xa8bcf8 : h > 0.62 ? 0x6a86e0 : h > 0.58 ? 0x4a62c4 : 0x3a4ca8, iu === 0 || iv === 0 ? 50 : 0];
   },
+  // the map in the front of an old book: meadows, deep woods, red hills, and the black land in a corner
+  legacy(u, v, x, y, z) {
+    const h = fbm(x * 2 + 71, y * 2.2 + 33, z * 2 + 52), pole = Math.abs(y) + (h - 0.5) * 0.25;
+    if (pole > 0.92) return [h > 0.5 ? 0xffffff : 0xc8e4f4, 30];
+    if (h < 0.47) return [h < 0.39 ? 0x1c62b0 : h < 0.44 ? 0x2a84cc : 0x52b4e4, 0];
+    if (h < 0.485) return [0xf0dc9a, 0];
+    const far = (u / TW) * 4 + (noise(x * 3 + 12, y * 3, z * 3) - 0.5) * 0.6, land = ((Math.floor(far) % 4) + 4) % 4, up = h > 0.6 ? 2 : h > 0.54 ? 1 : 0, dot = hash(u >> 1, v >> 1, 6), m = (u + (v >> 2) * 3) % 6, peak = up === 2 && Math.abs(m - 2.5) < (v & 3) * 0.8 + 0.5;
+    if (land === 0) return dot > 0.93 ? [0xffe070, 30] : [[0x6cc050, 0x54a848, 0x8cd45c][up], 0];
+    if (land === 1) return peak || dot > 0.62 ? [0x1c5c3a, 0] : [[0x3c8c48, 0x2c7440, 0x4a9c50][up], 0];
+    if (land === 2) return peak ? [(v & 3) < 2 ? 0xfff0e0 : 0x8a4a34, 0] : dot > 0.965 ? [0xffb040, 220] : [[0xd89858, 0xb87444, 0xe0a868][up], 0];
+    const vein = Math.abs(noise(x * 6 + 8, y * 6, z * 6) - 0.5);
+    return vein < 0.03 ? [0xff4a5a, 240] : [[0x3c2a48, 0x2c1e38, 0x584068][up], 0];
+  },
 };
 
 function skinOf(k: Key): Skin {
@@ -142,7 +155,7 @@ function ballOf(r: number): Ball {
 export interface Pin { lon: number; lat: number; state: 'on' | 'open' | 'done' | 'shut'; color: number }
 /** where stage i of a world lies on its map */
 export const spotOf = (i: number) => ({ lon: ((i + 0.5) / 4) * TAU, lat: [-0.28, 0.24, -0.2, 0.3][i] ?? 0 });
-const HALO: Record<Key, number> = { classic: 0x7a6aff, arcade: 0xff4ac8, heaven: 0xffc890 };
+const HALO: Record<Key, number> = { classic: 0x7a6aff, arcade: 0xff4ac8, heaven: 0xffc890, legacy: 0x8ae0ff };
 
 function putPx(px: Uint32Array, w: number, h: number, x: number, y: number, c: number) {
   if (x >= 0 && y >= 0 && x < w && y < h) px[y * w + x] = c;
@@ -184,6 +197,19 @@ function ring(px: Uint32Array, w: number, h: number, k: Key, cx: number, cy: num
       const lamp = i % 8 === 0, [x, y] = at(a, r * 1.36), [X, Y] = at(a, r * 1.5), c = front ? 0xffd070 : 0x8a6a68;
       rect(px, w, h, Math.round(x), Math.round(y), s + (r > 40 ? 1 : 0), s, shade(c));
       if (i % 2 === 0) rect(px, w, h, Math.round(X), Math.round(Y), lamp ? s + 1 : s, lamp ? s + 1 : 1, shade(lamp ? ((i >> 3) + Math.floor(t * 3)) % 3 ? 0xffffff : 0x9ad8ff : mix(c, 0xffffff, front ? 0.45 : 0.1)));
+    }
+    return;
+  }
+  if (k === 'legacy') {
+    // a long dragon on its way round the world, wings beating slowly
+    const N = 26, big = r > 40 ? 3 : r > 20 ? 2 : 1, a0 = t * 0.34, flap = Math.sin(t * 5);
+    for (let i = N - 1; i >= 0; i--) {
+      const a = a0 - i * 0.05, wave = Math.sin(t * 3 - i * 0.55) * r * 0.035;
+      if (Math.sin(a) > 0 !== front) continue;
+      const [x, y0] = at(a, r * 1.46), y = y0 + wave, s = i === 0 ? big + 2 : Math.max(1, Math.round(big + 1 - (i / N) * big)), X = Math.round(x), Y = Math.round(y), c = front ? (i & 1 ? 0xe04848 : 0xc03040) : 0x7a2c4c;
+      rect(px, w, h, X - (s >> 1), Y - (s >> 1), s, s, shade(c));
+      if (r > 20 && i === 7) for (let q = 1; q < 6 + big * 2; q++) for (const e of [-1, 1]) for (let b = 0; b < Math.max(1, 5 - q * 0.4); b++) putPx(px, w, h, X + b - Math.round(q * 0.5), Y + e * q - (e < 0 ? 1 : -1) * Math.round(flap * q * 0.4), shade(b ? 0xff8a5a : 0x9a2438));
+      if (i === 0 && r > 20) { putPx(px, w, h, X, Y - 1, rgb(0xffe070)); rect(px, w, h, X - 2, Y - (s >> 1) - 2, 1, 2, shade(0xffe0b0)); rect(px, w, h, X + 1, Y - (s >> 1) - 2, 1, 2, shade(0xffe0b0)); }
     }
     return;
   }
@@ -230,7 +256,7 @@ export function drawPlanet(px: Uint32Array, w: number, h: number, k: Key, cx: nu
       if (cloud) {
         const cm = row[q] * TW + ((((Math.floor(lon[q] + drift) % TW) + TW) % TW) | 0);
         if (cloud[cm] / 255 > 0.25 + dith(x, y) * 0.6) {
-          col = k === 'heaven' ? 0xfff6ec : 0xcfc8f4;
+          col = k === 'heaven' ? 0xfff6ec : k === 'legacy' ? 0xffffff : 0xcfc8f4;
           own = 0;
         }
       }
@@ -285,6 +311,18 @@ function backOf(k: Key, w: number, h: number) {
           const L = 30 + i * 16, top = h * (0.7 + i * 0.08) - Math.abs(Math.sin(x / L + i * 1.7)) * (9 + i * 3) - Math.abs(Math.sin(x / (L * 0.43) + i)) * 5;
           if (y > top) c = y < top + 1.5 ? [0xffe8d0, 0xf0b8b8, 0xc088b0, 0x9068a0][i] : mix([0xb06a9c, 0x94588e, 0x6c4684, 0x4c3874][i], [0x6e4888, 0x583c7c, 0x40306c, 0x2c2458][i], Math.max(0, Math.min(1, Math.floor((y - top) / (h * 0.13) * 4 + d) / 4)));
         }
+      } else if (k === 'legacy') {
+        // a clear morning over blue hills, the nearest already green, and a castle on the last of them
+        const ramp = [0x123a78, 0x1a549a, 0x2a76bc, 0x4a9cd4, 0x7ec4e4, 0xbce4e8, 0xfff0c4], f = y / h;
+        c = ramp[Math.max(0, Math.min(6, Math.floor(f ** 1.1 * 8.6 + d * 0.9 - 0.3)))];
+        const cl = fbm(x / 60 + 3, y / 17, 14);
+        if (cl > 0.56 + d * 0.05 && y < h * 0.7) c = mix(c, cl > 0.63 ? 0xffffff : 0xd8ecf8, 0.4 + f * 0.4);
+        for (let i = 0; i < 4; i++) {
+          const top = h * (0.72 + i * 0.075) - (fbm(x / (74 - i * 9) + i * 9, 3, i) - 0.5) * h * (0.3 - i * 0.03);
+          const cx = w * 0.84, X = Math.round(x - cx), T = i === 0 ? h * 0.7 - (Math.abs(X) < 3 ? 26 : Math.abs(Math.abs(X) - 9) < 3 ? 17 : Math.abs(X) < 12 ? 9 + ((X + 20) % 4 < 2 ? 2 : 0) : -99) : 1e9;
+          if (i === 0 && y > T && y < top + 4) c = Math.abs(X) < 2 && y > T + 5 && y < T + 9 ? 0xff5a6a : 0x3a4a88;
+          if (y > top) c = y < top + 1.4 ? [0x8ab8dc, 0x7ac8b0, 0x9ce080, 0xd0f088][i] : mix([0x5a90c4, 0x48a08c, 0x4c9c54, 0x3c8440][i], [0x3a6aa8, 0x2c7a74, 0x2c7444, 0x1c5434][i], Math.max(0, Math.min(1, Math.floor((y - top) / (h * 0.12) * 4 + d) / 4)));
+        }
       } else if (y < H) {
         const ramp = [0x0a0720, 0x120a30, 0x1f0e46, 0x34125a, 0x561868, 0x7c1f6c];
         c = ramp[Math.max(0, Math.min(5, Math.floor((y / H) ** 1.5 * 5.3 + d * 0.9)))];
@@ -316,6 +354,15 @@ function drawSky(px: Uint32Array, w: number, h: number, k: Key, t: number) {
         if (Math.sin(t * 2 + i) > -0.3) putPx(px, w, h, Math.round(x + Math.sin(t * 0.6 + i) * 5), y, rgb(b > 0.5 ? 0xffe8b8 : 0xffffff));
       }
     }
+    return;
+  }
+  if (k === 'legacy') {
+    // birds in loose lines, and down from the meadows
+    for (let q = 0; q < 3; q++) for (let i = 0; i < 5; i++) {
+      const x = Math.round((((hash(q, 21) * w + t * (7 + q * 2)) % (w + 60)) + w + 60) % (w + 60)) - 30 - Math.abs(i - 2) * 5, y = Math.round(h * (0.14 + q * 0.11) + (i - 2) * 4 + Math.sin(t + q) * 3), up = Math.sin(t * 6 + i + q * 2) > 0 ? 1 : 0, c = rgb(0x1c3c6c);
+      putPx(px, w, h, x, y, c); for (const e of [-1, 1]) { putPx(px, w, h, x + e, y - up, c); putPx(px, w, h, x + e * 2, y - up * 2 + (up ? 0 : 1), c); }
+    }
+    for (let i = 0; i < n / 5; i++) putPx(px, w, h, Math.floor((hash(i, 1) * w + t * (5 + (i % 5) * 2)) % w), Math.floor((hash(i, 2) * h + Math.sin(t * 0.7 + i) * 8 + h) % h), rgb(i % 3 ? 0xffffff : 0xfff0b0));
     return;
   }
   for (let i = 0; i < n; i++) {

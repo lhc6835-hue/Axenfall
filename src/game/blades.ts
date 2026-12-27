@@ -101,7 +101,7 @@ export const across = (z: Zone, x: number, y: number) => -(x - z.x) * Math.sin(z
 
 /** which way a blade should face for the sake of this game, or null */
 export function bladeFacing(z: Zone, run: Run, x: number, y: number): number | null {
-  if (z.k < TRADE || !near(z, x, y)) return null;
+  if (z.k < TRADE || z.k > TRADE + 7 || !near(z, x, y)) return null;
   const e = run.boss;
   return z.k === PASS ? (z.t < z.w ? Math.atan2(z.y - y, z.x - x) : null) : e ? Math.atan2(e.y - y, e.x - x) : Math.atan2(z.y - y, z.x - x);
 }

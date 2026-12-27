@@ -513,6 +513,15 @@ export class Xf {
     const [ax, ay] = this.pt(u0, v0), [bx, by] = this.pt(u1, v1), [cx, cy] = this.pt(u2, v2);
     this.g.tri(ax, ay, bx, by, cx, cy, Xf.grade ? Xf.grade(c) : c, a);
   }
+  /** a convex shape, corner by corner */
+  poly2(p: number[], c: number, a = 1) {
+    const q: number[] = [];
+    for (let i = 0; i < p.length; i += 2) q.push(...this.pt(p[i], p[i + 1]));
+    this.g.poly(q, Xf.grade ? Xf.grade(c) : c, a);
+  }
+  line2(u0: number, v0: number, u1: number, v1: number, c: number) {
+    this.g.line(...this.pt(u0, v0), ...this.pt(u1, v1), c);
+  }
   disc(u: number, v: number, r: number, c: number, a = 1) {
     const [x, y] = this.pt(u, v);
     this.g.disc(x, y, r, Xf.grade ? Xf.grade(c) : c, a);

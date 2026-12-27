@@ -30,6 +30,7 @@ import { carolFacing } from './carols';
 import { bloomFacing } from './blooms';
 import { hymnFacing } from './hymns';
 import { bladeFacing } from './blades';
+import { questFacing } from './quests';
 import { view as duelView } from './blades';
 import { WhiteDuel } from './whiteDuel';
 import { setWay } from './hymnsArt';
@@ -300,7 +301,7 @@ export class Run {
     // measured to its edge: a boss at arm's length is nearer than the small fry beside it
     let best: Enemy | null = null, bd = range;
     for (const e of this.enemies) {
-      if (e.dead || e === skip || e.spawnT > 0.2 || e.z > 20 || e.untouchable()) continue;
+      if (e.dead || e === skip || e.spawnT > 0.2 || e.z > 20 || e.untouchable() || e.hidden) continue;
       const d = Math.hypot(e.x - x, e.y - y) - e.r;
       if (d < bd) {
         bd = d;
@@ -315,7 +316,7 @@ export class Run {
     let best = -1, ang = fallback;
     // a ball in play comes before everything else
     for (const z of this.zones) {
-      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y) ?? graceFacing(z, x, y) ?? bloomFacing(z, x, y) ?? hymnFacing(z, x, y) ?? bladeFacing(z, this, x, y);
+      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y) ?? graceFacing(z, x, y) ?? bloomFacing(z, x, y) ?? hymnFacing(z, x, y) ?? bladeFacing(z, this, x, y) ?? questFacing(z, x, y);
       if (a !== null) return a;
     }
     for (const s of this.shots) {
@@ -331,7 +332,7 @@ export class Run {
       }
     }
     for (const e of this.enemies) {
-      if (e.dead) continue;
+      if (e.dead || e.hidden) continue;
       const dx = e.x - x, dy = e.y - y, d = Math.hypot(dx, dy);
       if (d > 90) continue;
       const score = (e.telegraph || e.state === 'strike' ? 260 : 120) - d;
@@ -346,7 +347,7 @@ export class Run {
   // ---------------- combat ----------------
   damageEnemy(e: Enemy, dmg: number, kx: number, ky: number, crit: boolean, src: 'gun' | 'sword' | 'parry' | 'shot' | 'skill', stun = 0): boolean {
     if (e.dead) return false;
-    if (e.z > 20 || e.untouchable()) return false;
+    if (e.z > 20 || e.untouchable() || (e.hidden && src !== 'parry')) return false;
     const duel = isDuelist(e.type);
     // the last duel is won with the sword or not at all
     if (e.type === 'seraph' && src !== 'sword' && src !== 'parry') return false;
