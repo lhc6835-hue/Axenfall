@@ -405,17 +405,23 @@ function drawSky(px: Uint32Array, w: number, h: number, k: Key, t: number) {
 }
 
 // ---------------- on the page ----------------
-const locked = (cv: HTMLCanvasElement, tick: (t: number, dt: number) => void) => {
-  let last = 0, seen = false;
+const locked = (cv: HTMLCanvasElement, tick: (t: number, dt: number) => void, fail?: (e: unknown) => void) => {
+  let last = 0, seen = false, dead = false;
   const f = (now: number) => {
-    if (seen && !cv.isConnected) return;
+    if (dead || (seen && !cv.isConnected)) return;
     if (cv.isConnected) seen = true;
     requestAnimationFrame(f);
     // thirty pictures a second are plenty for something this slow
     if (now - last < 30) return;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
-    tick(now / 1000, dt);
+    try {
+      tick(now / 1000, dt);
+    } catch (e) {
+      // a picture that can't be drawn must not take the buttons round it along
+      dead = true;
+      fail?.(e);
+    }
   };
   requestAnimationFrame(f);
 };
@@ -442,8 +448,8 @@ export interface PlanetView {
   /** the marks of the world in sight; the picked one is turned to the front */
   pins(list: Pin[], pick: number): void;
 }
-/** the whole screen: sky, planet, and the way from one to the next */
-export function mountPlanets(cv: HTMLCanvasElement, first: number, shut: (i: number) => boolean): PlanetView {
+/** the whole screen: sky, planet, and the way from one to the next; `fail` hears of it when it can't be drawn */
+export function mountPlanets(cv: HTMLCanvasElement, first: number, shut: (i: number) => boolean, fail: (e: unknown) => void): PlanetView {
   const N = REALMS.length, ctx = cv.getContext('2d')!;
   let img: ImageData | null = null, px = new Uint32Array(0), px2 = new Uint32Array(0), goal = first, p = first, rot = 0, turn = 0, marks: Pin[] = [];
   const mod = (i: number) => ((i % N) + N) % N;
@@ -473,7 +479,7 @@ export function mountPlanets(cv: HTMLCanvasElement, first: number, shut: (i: num
     }
     for (const i of f > 0 ? [a, a + 1] : [a]) drawPlanet(px, w, h, REALMS[mod(i)].key, w / 2 + (i - p) * w * 0.95, cy, r, rot, t, shut(mod(i)) ? 0.75 : 0, i === goal && f === 0 ? marks : []);
     ctx.putImageData(img!, 0, 0);
-  });
+  }, fail);
   return {
     go(i, way) {
       const from = mod(goal);

@@ -26,7 +26,7 @@ import { hex } from '../engine/math';
 import { GUEST_NAME, SEAT_COLORS } from '../net/coop/protocol';
 import { LAST_WORLD, worldById } from '../game/worlds';
 import { hasBeaten, hasMasterKey, isBuilt, REALMS, realmOf, realmOpen, stageLabel, stageNo, stageOpen, type Realm } from '../game/realms';
-import { miniPlanet, mountPlanets, spotOf } from './planet';
+import { miniPlanet, mountPlanets, spotOf, type PlanetView } from './planet';
 import type { TutView } from '../game/tutorial';
 import { AUTO_PRESETS, autoPick, type AutoUp } from '../game/auto';
 import { BUILD_MAX, NAME_MAX, type Build, activeBuild, copyBuild, freeName, missing, pathOf, sameBuild, suggest, wear, wornBuild } from '../game/builds';
@@ -542,7 +542,12 @@ export class UI {
       <button class="rgo prev" data-a="prev" aria-label="이전 월드">${ic('left')}</button><button class="rgo next" data-a="next" aria-label="다음 월드">${ic('right')}</button>
       <div class="rbot"><div class="rname"></div><button class="btn primary" data-a="go"></button></div>`;
     root().appendChild(m);
-    const view = mountPlanets(m.querySelector('canvas')!, i, (n) => !realmOpen(save, REALMS[n]));
+    // the picture is an extra: names, buttons and the way back work without it
+    let view: PlanetView | null = null;
+    const noPicture = (e: unknown, what = '행성을 그리지 못했습니다. 월드는 그대로 고를 수 있습니다') => {
+      view = null;
+      if (m.isConnected && !m.querySelector('.rfail')) m.appendChild(el('p', 'rfail', `<span>${what}</span><small>${escapeHtml(String(e).slice(0, 120))}</small>`));
+    };
     const go = m.querySelector<HTMLButtonElement>('[data-a=go]')!;
     const paint = () => {
       const r = REALMS[i], at = this.picked(), open = realmOpen(save, r), built = isBuilt(r.stages[0].id), n = r.stages.filter((s) => hasBeaten(save, s.id)).length;
@@ -550,13 +555,13 @@ export class UI {
       m.querySelector('.rname')!.innerHTML = `<h3>${open ? '' : ic('lock')}${r.name}</h3><p>${open ? r.sub : `${stageLabel(r.after!)} · ${stageName(r.after!)} 클리어 시 열립니다`}</p><span class="rdots">${REALMS.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</span><small>스테이지 ${n} / ${r.stages.length} 클리어</small>`;
       go.disabled = !open || !built;
       go.textContent = !built ? '준비 중' : open ? '입장' : '잠김';
-      view.pins(r.stages.map((s, k) => ({ ...spotOf(k), color: PIN[r.key][k], state: s.id === at ? 'on' : hasBeaten(save, s.id) ? 'done' : stageOpen(save, s.id) ? 'open' : 'shut' })), r.stages.findIndex((s) => s.id === at));
+      view?.pins(r.stages.map((s, k) => ({ ...spotOf(k), color: PIN[r.key][k], state: s.id === at ? 'on' : hasBeaten(save, s.id) ? 'done' : stageOpen(save, s.id) ? 'open' : 'shut' })), r.stages.findIndex((s) => s.id === at));
     };
     const step = (way: number) => {
       if (landing) return;
       sfx.cue('ui_tab');
       i = (i + way + REALMS.length) % REALMS.length;
-      view.go(i, way);
+      view?.go(i, way);
       paint();
     };
     // down to the ground: the planet fills the screen, then the lobby stands there
@@ -565,7 +570,18 @@ export class UI {
       landing = true;
       sfx.cue('ui_go');
       m.classList.add('landing');
-      window.setTimeout(() => { if (m.isConnected) this.enter(REALMS[i], stage); }, 520);
+      window.setTimeout(() => {
+        if (!m.isConnected) return;
+        try {
+          this.enter(REALMS[i], stage);
+        } catch (e) {
+          // never leave the player on an empty sky
+          landing = false;
+          m.classList.remove('landing');
+          if (!m.isConnected) root().appendChild(m);
+          noPicture(e, '월드에 들어가지 못했습니다. 다시 눌러 보세요');
+        }
+      }, 520);
     };
     const on = (a: string, f: () => void) => { m.querySelector<HTMLElement>(`[data-a=${a}]`)!.onclick = f; };
     on('close', () => { sfx.cue('ui_close'); this.lobby(); });
@@ -576,7 +592,7 @@ export class UI {
       sfx.cue('ui_open');
       this.allStages((r, stage) => {
         const to = REALMS.indexOf(r), way = to > i ? 1 : -1;
-        if (to !== i) view.go((i = to), way);
+        if (to !== i) view?.go((i = to), way);
         paint();
         if (stage) land(stage);
       });
@@ -598,6 +614,12 @@ export class UI {
       from = null;
     };
     paint();
+    try {
+      view = mountPlanets(sky, i, (n) => !realmOpen(save, REALMS[n]), noPicture);
+      paint();
+    } catch (e) {
+      noPicture(e);
+    }
   }
 
   /** every world with every stage, on one page: a world's name shows its planet, a stage goes straight there */

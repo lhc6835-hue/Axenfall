@@ -712,6 +712,8 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 24px; border: 0; bord
 .realms.landing .sky { animation: land .52s steps(13) both; }
 @keyframes land { 0% { transform: scale(1); filter: none; } 70% { filter: none; } 100% { transform: scale(4.2); filter: brightness(0); } }
 .realms .sky { transform-origin: 50% 41%; }
+.rfail { position: absolute; left: 50%; top: 41%; transform: translate(-50%, -50%); width: min(440px, calc(100% - 180px)); display: grid; gap: 6px; text-align: center; color: var(--ink); pointer-events: none; }
+.rfail small { color: var(--faint); }
 .rlist { display: grid; gap: 12px; }
 .rrow { display: grid; gap: 8px; padding: 8px; background: var(--bg1); border: 2px solid var(--line); clip-path: var(--cut); }
 .rhead { display: flex; align-items: center; gap: 10px; text-align: left; color: var(--ink); background: none; border: 0; }
@@ -1069,4 +1071,10 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 24px; border: 0; bord
   .dr-flags small { display: none; }
   .dr-flags button { padding: 3px 8px 5px; }
   .dr-boss canvas { width: 114px; }
+}
+
+/* ---------- very low windows (a phone's browser with its address bar): nothing may slide under the deck ---------- */
+@media (max-height: 370px) {
+  .who .eqline { display: none; }
+  .who [data-a=realms] { grid-row: 1; }
 }
