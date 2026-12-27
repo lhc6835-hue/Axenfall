@@ -18,6 +18,10 @@ Cut to a loop by `tools/music/loop.py`, via the same collection.
 - **HoliznaCC0** — "Unbeatable Arcade Machine" (`boss_tetra`), "Cyber Anxiety" (`battle_maze`), "Final Level" (`battle_over`).
 - **John Bartmann** — "Gameshow Brazz" (`boss_jackpot`).
 
+### World Heaven — CC0 1.0
+Cut to a loop by `tools/music/loop.py`, via the same collection; its files name no composer.
+- **FreePD.com** — "Epic Blockbuster 2" (`battle_heaven`), "Honor Bound" (`boss_porta`), "Strength of the Titans" (`boss_aureola`).
+
 ## Sound effects
 
 ### Single recordings
