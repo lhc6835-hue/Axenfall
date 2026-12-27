@@ -201,7 +201,7 @@ export const SPECS: Record<EType, Spec> = {
   dread: { r: 11, hp: 190, spd: 44, dmg: 16, range: 66, windup: 0.8, color: 0x9a7ae0, xp: 5, gold: 1.1, mass: 4 },
   witch: { r: 8, hp: 72, spd: 38, dmg: 12, range: 165, windup: 0.95, color: 0xa8f05a, xp: 4, gold: 0.8, mass: 1.2 },
   mimic: { r: 9, hp: 105, spd: 50, dmg: 15, range: 96, windup: 0.6, color: 0xffc850, xp: 5, gold: 2.2, mass: 1.8 },
-  gate: { r: 21, hp: 820, spd: 0, dmg: 0, range: 0, windup: 1, color: 0xc070ff, xp: 14, gold: 5, mass: 1e6 },
+  gate: { r: 21, hp: 820, spd: 0, dmg: 0, range: 0, windup: 1, color: 0xc070ff, xp: 100, gold: 5, mass: 1e6 },
   mortis: { r: 21, hp: 10000, spd: 40, dmg: 34, range: 60, windup: 0.7, color: 0xb07aff, xp: 200, gold: 800, mass: 1e6 },
   izak: { r: 20, hp: 12000, spd: 40, dmg: 36, range: 60, windup: 0.7, color: 0x5af0c8, xp: 260, gold: 1000, mass: 1e6 },
   valzer: { r: 22, hp: 15000, spd: 40, dmg: 40, range: 60, windup: 0.7, color: 0xff5a7a, xp: 400, gold: 1800, mass: 1e6 },

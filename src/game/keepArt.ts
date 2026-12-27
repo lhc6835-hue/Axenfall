@@ -232,7 +232,7 @@ const IZAK: Fig = {
 };
 /** the lord as he comes (0), burning (1), as he truly is (2) */
 const lord = (ph: number, fire: number, hue: number): Fig => ({
-  s: [38, 40, 47][ph], sx: 1.02, sy: 1.18, a: [0x6a4a7e, 0x74405e, 0x4c3480][ph], b: [0x34244a, 0x40203a, 0x241644][ph], h: [0xe8d0e0, 0xffc8b0, 0xd8b8ff][ph], arm: doom(fire, hue), len: [24, 84], both: ph === 2 ? undefined : -12, big: 2.8 + ph * 0.3, smear: mix(hue, 0xffffff, 0.45),
+  s: [38, 40, 47][ph], sx: 1.02, sy: 1.18, a: [0x6a4a7e, 0x74405e, 0x4c3480][ph], b: [0x34244a, 0x40203a, 0x241644][ph], h: [0x8672b0, 0xa06c86, 0x7a60c0][ph], arm: doom(fire, hue), len: [24, 84], both: ph === 2 ? undefined : -12, big: 2.8 + ph * 0.3, smear: mix(hue, 0xffffff, 0.45),
   back: (X, w, h, q, m) => {
     cloak(X, w, h, 36 + ph * 8, m, [0x8a2444, 0xa82a34, 0x5a1c78][ph], [0xd0385a, 0xff6a3a, 0xb050f0][ph], q, 7);
     // once he burns, so does the cloak's hem
@@ -291,7 +291,6 @@ export const izak: Body = (g, e, { x, y, k, time }, look, hurt) => {
   if (open) p = spentPose(F, R, time);
   else if (e.scene() || live) p = flung(e, F, R, cast(R, s, time));
   else if (k > 0) p = { a: -Q + s * 0.1, ha: lerp(Q - s * 1.2, -Q + s * 0.7, ease.outCubic(k)), hr: R + 6 * k, oa: lerp(Q + s * 0.9, -Q - s * 0.7, k), or: R + 4 * k, lean: -s * 0.1 * k };
-  void m;
   // pages go round him, flat, in one ring
   const page = (i: number) => { const a = time * 0.9 + (i * TAU) / 5, r = 41 + Math.sin(time * 2 + i) * 2, B = new Xf(g, x + Math.cos(a) * r, y - up + Math.sin(a) * r * 0.86, Math.sin(time * 1.6 + i) * 0.3); B.q(-6, -7, 12, 14, edge(0xe8d8a8)); B.q(-5, -6, 10, 12, 0xfff4d4); for (let j = 0; j < 3; j++) B.q(-3.4, -4 + j * 3.4, j === 2 ? 4 : 6.8, 1.2, 0xc89a78); };
   if (!open) for (let i = 0; i < 5; i++) page(i);
@@ -326,28 +325,24 @@ export const valzer: Body = (g, e, { x, y, k, time }, look, hurt) => {
   } else if (open) p = spentPose(F, R, time);
   else if (k > 0) p = ph === 2 ? { ...blow(F, 1, k, 0, R), oa: -Q - s * 0.8, or: R + 8 } : blow(F, 1, k, 0, R);
   else if (live) {
-    const q = e.phase ? 1 : 0;
     // he offers a hand; he waves his army on; he sets the beat with his blade; he only watches
     if (P === 0) { const u = Math.sin(time * 2.2) * 0.14; p = { a: Q, ha: Q - 1.1, hr: R - 2, oa: Q + 0.55 + u, or: R + 5, low: 0.03 }; }
     else if (P === 1) p = { a: Math.PI - 0.7 + Math.sin(time * 3) * 0.1, ha: Math.PI - 0.5, hr: R + 6, oa: Q + 0.5, or: R, low: Math.sin(time * 7.5) * 0.03 };
     else if (P === 2) p = every(Q - s * 0.3, t, 1.4, 1.5, R, 0.6);
     else p = flung(e, F, R, cast(R, s, time));
-    void q;
   }
-  const seat = sc === BIRTH && t < STANDS + 0.4, col = sc === BIRTH && t < STANDS ? 0 : 1;
-  void seat;
-  if (sc === FALL && t > EMBERS) {
+    if (sc === FALL && t > EMBERS) {
     // he goes from the feet up; what is left of him is drawn above the line only
     const f = clamp((t - EMBERS) / (GONE - EMBERS), 0, 1);
-    if (f < 1) { const T = g.oy; void T; figure(g, e, X0, Y - f * 10, time, { ...lord(ph, 0, hue), arm: undefined, len: undefined, both: undefined }, p, { ...look, flash: Math.sin(time * 30) > 0.9 - f * 1.6 }, 1 - ease.inCubic(f), false); }
+    if (f < 1) { figure(g, e, X0, Y - f * 10, time, { ...lord(ph, 0, hue), arm: undefined, len: undefined, both: undefined }, p, { ...look, flash: Math.sin(time * 30) > 0.9 - f * 1.6 }, 1 - ease.inCubic(f), false); }
   } else {
     const fig = lord(ph, fire, hue);
     figure(g, e, X0, Y, time, armed ? fig : { ...fig, arm: undefined, len: undefined, both: undefined }, p, L, grow, wink);
   }
-  void hurt; void col;
+  void hurt;
   // his own blade, standing in the floor before him, until it falls over
   if (sc === FALL && t > PLANT * 0.6) { const f = clamp((t - PLANT * 0.6) / (PLANT * 0.4), 0, 1), fall = ease.inCubic(clamp((t - TOPPLE) / 0.5, 0, 1)), W = new Xf(g, x + 2, y - 30 - (1 - f) * 20 + fall * 38, Q + fall * 1.4); doom(fire, hue)(W, (c) => c); }
-  if (sc === FALL && t < EMBERS + 0.8) { const n = CRACKS.filter((T) => t > T).length; for (let i = 0; i < n * 3; i++) { const a = i * 2.4 + 0.4, L0 = 62 + Math.sin(time * 9 + i) * 12, w = 0.05 + 0.02 * Math.sin(time * 7 + i); g.tri(x, y - 6, x + Math.cos(a - w) * L0, y - 6 + Math.sin(a - w) * L0, x + Math.cos(a + w) * L0, y - 6 + Math.sin(a + w) * L0, 0xffe8b0, 0.5, true); } g.glow(x, y - 6, 40 + n * 16, 0xffd890, 0.5 + n * 0.1); }
+  if (sc === FALL && t < EMBERS + 0.8) { const n = CRACKS.filter((T) => t > T).length; for (let i = 0; i < n * 3; i++) { const a = i * 2.4 + 0.4 + time * 0.12, L0 = 74 + ((i * 37) % 5) * 13 + Math.sin(time * 9 + i) * 8, c = Math.cos(a), u = Math.sin(a), w = 7 - (i % 3); for (const [r, z, al] of [[1, w, 0.28], [0.72, w * 0.5, 0.5]] as const) g.tri(x - u * z, y - 6 + c * z, x + u * z, y - 6 - c * z, x + c * L0 * r, y - 6 + u * L0 * r, 0xffe0a0, al, true); } g.glow(x, y - 6, 40 + n * 16, 0xffd890, 0.5 + n * 0.1); }
   if (sc) return;
   coat(g, e, x, y, [60, 62, 72][ph], hue, time, open);
   if (open) stars(g, x, y - 60, time);
