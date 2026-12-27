@@ -20,7 +20,7 @@ Cut to a loop by `tools/music/loop.py`, via the same collection.
 
 ### World Heaven — CC0 1.0
 Cut to a loop by `tools/music/loop.py`, via the same collection; its files name no composer.
-- **FreePD.com** — "Epic Blockbuster 2" (`battle_heaven`), "Honor Bound" (`boss_porta`), "Strength of the Titans" (`boss_aureola`), "Journey of Hope" (`battle_garden`), "Emotional Blockbuster 2" (`boss_flora`), "Behind the Sword" (`boss_selene`).
+- **FreePD.com** — "Epic Blockbuster 2" (`battle_heaven`), "Honor Bound" (`boss_porta`), "Strength of the Titans" (`boss_aureola`), "Journey of Hope" (`battle_garden`), "Emotional Blockbuster 2" (`boss_flora`), "Behind the Sword" (`boss_selene`), "Land of Pirates" (`battle_choir`), "The Crown" (`boss_prisma`), "Consecrated Ground" (`boss_cantor`).
 
 ## Sound effects
 

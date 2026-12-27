@@ -12,14 +12,15 @@ import type { Run } from './run';
 import { poiseOf } from './kings';
 import { BALANCE, CLOUDS, CUT_LEAD, DART, EXACT, FLOAT, HARP, LANCE, MEETING, ORBIT, PILLARS, RETORT, SCAR, SHADE, SHOVE, SPEAR_LEAD, THREAD } from './graces';
 import { floraStrike, gardenFloor, gardenShow, gardenUpdate, isGarden, leafWind, seleneStrike } from './garden';
+import { cantorStrike, choirFloor, choirShow, choirUpdate, isChoir, prismaStrike, songWind } from './choir';
 import { kingly, watch, type Seen } from './yule';
 import type { Zone } from './zones';
 
 type Foe = 'mote' | 'plume' | 'halo' | 'hymn' | 'ray' | 'keystone';
-type Boss = 'porta' | 'aureola' | 'flora' | 'selene';
+type Boss = 'porta' | 'aureola' | 'flora' | 'selene' | 'prisma' | 'cantor';
 const FOES: EType[] = ['mote', 'plume', 'halo', 'hymn', 'ray', 'keystone'];
-export const HEAVEN_BOSSES: EType[] = ['porta', 'aureola', 'flora', 'selene'];
-export const isHeaven = (t: EType) => FOES.includes(t) || isGarden(t) || HEAVEN_BOSSES.includes(t);
+export const HEAVEN_BOSSES: EType[] = ['porta', 'aureola', 'flora', 'selene', 'prisma', 'cantor'];
+export const isHeaven = (t: EType) => FOES.includes(t) || isGarden(t) || isChoir(t) || HEAVEN_BOSSES.includes(t);
 /** bosses that nothing moves */
 export const isAnchored = (t: EType) => HEAVEN_BOSSES.includes(t);
 /** what a blow is worth while the coat of light holds */
@@ -28,7 +29,7 @@ export const COAT = 0.2;
 export const FULL = 6, OWED = 3;
 
 export const TINT: Record<Foe, number> = { mote: 0xfff0a8, plume: 0xf4f8ff, halo: 0x8affc8, hymn: 0xffa8d8, ray: 0xffc85a, keystone: 0xc8d4ff };
-export const HUE: Record<Boss, number> = { porta: 0xffd070, aureola: 0xffe8b0, flora: 0xff9ac8, selene: 0xa8c8ff };
+export const HUE: Record<Boss, number> = { porta: 0xffd070, aureola: 0xffe8b0, flora: 0xff9ac8, selene: 0xa8c8ff, prisma: 0xbfefff, cantor: 0xffd890 };
 const LIGHTS = [0xffd870, 0xffffff, 0x8ad8ff, 0xffa8c0];
 
 // ---------------- the lesser foes ----------------
@@ -163,11 +164,11 @@ export const owed = (e: Enemy) => Math.min(FULL, e.marks[0] ?? 0);
 
 /** how far the next blow is wound up, 0..1 */
 export function heavenWind(e: Enemy) {
-  return e.state === 'windup' ? clamp(e.t / (e.boss ? WINDUP : isGarden(e.type) ? leafWind(e) : foeWind(e)), 0, 1) : 0;
+  return e.state === 'windup' ? clamp(e.t / (e.boss ? WINDUP : isGarden(e.type) ? leafWind(e) : isChoir(e.type) ? songWind(e) : foeWind(e)), 0, 1) : 0;
 }
 
 export function heavenUpdate(e: Enemy, run: Run, dt: number, d: number, toP: number) {
-  if (!e.boss) return isGarden(e.type) ? gardenUpdate(e, run, dt, d, toP) : foeUpdate(e, run, dt, d, toP);
+  if (!e.boss) return isGarden(e.type) ? gardenUpdate(e, run, dt, d, toP) : isChoir(e.type) ? choirUpdate(e, run, dt, d, toP) : foeUpdate(e, run, dt, d, toP);
   const t = e.type as Boss, q = ph(e);
   if (e.poise <= 0) e.poise = poiseOf(q);
   switch (e.state) {
@@ -194,7 +195,7 @@ export function heavenUpdate(e: Enemy, run: Run, dt: number, d: number, toP: num
       if (e.pattern === GIVE) giveBack(e, run, q);
       else if (t === 'porta') gateStrike(e, run, q);
       else if (t === 'aureola') haloStrike(e, run, q);
-      else (t === 'flora' ? floraStrike : seleneStrike)(e, run, q);
+      else ({ flora: floraStrike, selene: seleneStrike, prisma: prismaStrike, cantor: cantorStrike })[t](e, run, q);
       break;
     case 'recover':
       if (e.t < e.sub) break;
@@ -283,6 +284,7 @@ export function heavenFloor(g: Gfx, e: Enemy, time: number) {
     return;
   }
   if (isGarden(e.type)) return gardenFloor(g, e, time);
+  if (isChoir(e.type)) return choirFloor(g, e, time);
   if (e.type === 'halo' && (e.state === 'windup' || (e.state === 'strike' && e.t < 0.25))) {
     g.disc(e.x, e.y, MEND, TINT.halo, 0.05 + k * 0.07, true);
     g.ring(e.x, e.y, MEND * (e.state === 'strike' ? 1 : k), 1, TINT.halo, 0.7);
@@ -309,6 +311,8 @@ const WAKE: Record<Boss, [string, string, string]> = {
   aureola: ['후광이 타오릅니다', '이제 시험이 두 번씩 이어집니다', '#fff4d8'],
   flora: ['꽃이 붉게 물듭니다', '이제 시험이 두 번씩 이어집니다', '#ffd0e4'],
   selene: ['달이 붉게 물듭니다', '이제 시험이 두 번씩 이어집니다', '#d8e4ff'],
+  prisma: ['빛이 타오릅니다', '이제 시험이 두 번씩 이어집니다', '#e4f8ff'],
+  cantor: ['오르간이 울부짖습니다', '이제 시험이 두 번씩 이어집니다', '#ffe8c0'],
 };
 /** what each game asks of you, said the first time it comes */
 const GIVEN = '벤 만큼 돌아옵니다. 받아치세요';
@@ -317,13 +321,15 @@ const ASK: Record<Boss, string[]> = {
   aureola: ['열린 칸에 맞춰 안팎으로 움직이세요', '두 빛이 겹치는 곳에 서세요', '타는 칸을 피하고, 건드린 줄에서 떨어지세요', '빛과 그늘을 번갈아 밟으세요', '미리 멈춰서 고리에 내려앉으세요', GIVEN],
   flora: ['마지막 꽃잎이 말한 쪽에 서세요', '떨어지는 별을 봉오리로 유인하세요', '길 건너편, 꽃과 마주 보는 자리에 서세요', '금빛으로 익었을 때만 베세요', '흙을 밟아 꽃을 피우세요. 두 번 밟으면 시듭니다', GIVEN],
   selene: ['그림에서 빠진 별의 자리에 서세요', '방향이 뒤집힙니다. 반대로 움직이세요', '별은 등 뒤에서만 움직입니다', '달무리 안에 별을 들이지 마세요', '밝아지는 쪽으로 가서 숨은 별을 찾으세요', GIVEN],
+  prisma: ['빛줄기를 몸으로 가로막으세요', '섬광이 터질 때 등을 돌리세요', '빛은 내 몸에서 꺾입니다. 봉인을 맞히세요', '촛불이 꺼지기 전에 돌아가며 살리세요', '빛나는 선을 따라 걸으세요', GIVEN],
+  cantor: ['음표가 오는 줄에 맞춰 서세요', '박자마다 한 칸만 움직입니다', '세 건반이 함께 울리게 밟으세요', '사슬에 달린 향로로 깨뜨리세요', '걸으면 숨이 찹니다. 멈춰서 쉬세요', GIVEN],
 };
 const told = new WeakMap<Enemy, Set<number>>();
 const taught = new WeakSet<Enemy>();
 
 /** called every step for every foe of this stage, on every screen */
 export function heavenShow(run: Run, e: Enemy) {
-  watch(e, (q, fresh, at) => (e.boss ? bossShow(run, e, q, fresh, at) : isGarden(e.type) ? gardenShow(run, e, at) : foeShow(run, e, at)));
+  watch(e, (q, fresh, at) => (e.boss ? bossShow(run, e, q, fresh, at) : isGarden(e.type) ? gardenShow(run, e, at) : isChoir(e.type) ? choirShow(run, e, at) : foeShow(run, e, at)));
 }
 
 function foeShow(run: Run, e: Enemy, at: (T: number) => boolean) {

@@ -5,6 +5,7 @@ import { bakers, YULE } from './bakers';
 import { DEEP, rnd, S, type Chunk } from './common';
 import { bakeCity, CITY } from './factory';
 import { bakeMelt, MOLTEN } from './forge';
+import { bakeDawn } from './choir';
 import { bakeNebula } from './garden';
 import { bakeVault } from './heaven';
 import { bakeDeep } from './ice';
@@ -23,7 +24,7 @@ const asked = new Set<number>();
 const keyOf = (world: number, cx: number, cy: number) => ((cx + 32768) * 65536 + (cy + 32768)) * 64 + world;
 /** bare ground, shown for the moment before a square is ready */
 const bare = (c: number): Chunk => ({ px: new Uint32Array(S * S).fill(c >>> 0), vein: new Uint16Array(0), phase: new Float32Array(0), grain: [] });
-const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 7: bare(0x111128), 8: bare(0x22102a), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f), 13: bare(0x15122e), 14: bare(0x222c62), 15: bare(0x103240) };
+const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 7: bare(0x111128), 8: bare(0x22102a), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f), 13: bare(0x15122e), 14: bare(0x222c62), 15: bare(0x103240), 16: bare(0x2c2450) };
 
 function keep(k: number, c: Chunk) {
   asked.delete(k);
@@ -447,9 +448,9 @@ function drawRise(g: Gfx, clock: number, mood: Mood = CALM) {
 
 // ---------------- World Arcade, stage 1: the factory's grid ----------------
 /** which ground a stage lies on; the numbers from 9 to 12 are the classic four at Christmas */
-export const floorOf = (stage: number) => ({ 11: 6, 12: 7, 13: 8, 14: 13, 21: 14, 22: 15 } as Record<number, number>)[stage] ?? stage;
+export const floorOf = (stage: number) => ({ 11: 6, 12: 7, 13: 8, 14: 13, 21: 14, 22: 15, 23: 16 } as Record<number, number>)[stage] ?? stage;
 const PIPES = [0x3ad8f4, 0xc06aff, 0x5a8cff, 0xff5a9a];
-let city: Uint32Array | null = null, warren: Uint32Array | null = null, works: Uint32Array | null = null, beyond: Uint32Array | null = null, vault: Uint32Array | null = null, nebula: Uint32Array | null = null;
+let city: Uint32Array | null = null, warren: Uint32Array | null = null, works: Uint32Array | null = null, beyond: Uint32Array | null = null, vault: Uint32Array | null = null, nebula: Uint32Array | null = null, dawn: Uint32Array | null = null;
 /** where the glass is this frame and how clear, so that what falls beneath it can be drawn after it */
 let clear = new Uint8Array(0);
 /** traffic: a soft line with bright spots that run along it */
@@ -637,6 +638,28 @@ function drawFireflies(g: Gfx, clock: number) {
   }
 }
 
+// ---------------- World Heaven, stage 3: the choir of light ----------------
+function drawChoirFloor(g: Gfx, clock: number) {
+  overGlass(g, 16, (dawn ??= bakeDawn()), clock, [0.62, 0.46, 0.24]);
+  squares(g, 16, (c) => glints(g, c, clock, 0xffffff, 0xffe0b0));
+  // the light of windows far above, passing over
+  pools(g, clock, [0xffc070, 0xff80a8, 0x78b8ff, 0xb088ff], 0.17);
+}
+/** gold dust that turns in the light, and slow threads of incense */
+function drawIncense(g: Gfx, clock: number) {
+  const W = g.w + 60, H = g.h + 60;
+  for (let i = 0; i < 40; i++) {
+    const near = i % 6 === 0, par = near ? 1.15 : 1, k = 0.5 + 0.5 * Math.sin(clock * (0.8 + rnd(i, 4, 1550)) + i * 1.9);
+    const x = wrap(rnd(i, 2, 1550) * W + Math.sin(clock * 0.35 + i) * 12 + clock * 3 + g.ox * par, W) - 30 - g.ox, y = wrap(rnd(i, 3, 1550) * H - clock * (4 + rnd(i, 1, 1550) * 6) + g.oy * par, H) - 30 - g.oy;
+    g.blend(x, y, i % 3 ? 0xe8c890 : 0xc8c0f0, 0.16 + k * 0.4);
+    if (near && k > 0.7) { g.blend(x + 1, y, 0xd8b070, 0.3); g.blend(x, y + 1, 0xd8b070, 0.3); }
+  }
+  for (let i = 0; i < 4; i++) {
+    const x0 = wrap(rnd(i, 5, 1550) * W + clock * 2 + g.ox, W) - 30 - g.ox, y0 = wrap(rnd(i, 6, 1550) * H - clock * 5 + g.oy, H) - 30 - g.oy;
+    for (let q = 0; q < 44; q++) { const f = q / 44; g.blend(x0 + Math.sin(q * 0.16 + clock * 0.7 + i) * (2 + f * 8), y0 - q, 0xb0a8dc, Math.sin(f * Math.PI) * 0.17); }
+  }
+}
+
 export function drawGround(g: Gfx, world: number, clock: number, festive: boolean, mood?: Mood) {
   yule = world < 6 ? +festive : 0;
   if (world === 6) return drawFactory(g, clock);
@@ -645,6 +668,7 @@ export function drawGround(g: Gfx, world: number, clock: number, festive: boolea
   if (world === 13) return drawLast(g, clock, mood);
   if (world === 14) return drawHeaven(g, clock);
   if (world === 15) return drawGarden(g, clock);
+  if (world === 16) return drawChoirFloor(g, clock);
   if (world === 4) {
     drawThrone(g, clock, mood);
     if (yule) drawCandles(g, 4, clock);
@@ -671,6 +695,7 @@ export function drawAir(g: Gfx, world: number, clock: number, mood?: Mood) {
   if (world === 13) return drawSquares(g, clock, mood);
   if (world === 14) return drawMotes(g, clock);
   if (world === 15) return drawFireflies(g, clock);
+  if (world === 16) return drawIncense(g, clock);
   if (yule) {
     if (world === 1) drawFlurry(g, clock, 44, 0xd8dcff, 0x8c92d0);
     else if (world === 2) drawFlurry(g, clock, 40, 0xf0e8e4, 0xa09aa4, true);

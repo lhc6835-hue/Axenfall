@@ -26,6 +26,8 @@ import { drawPinball } from './pinballArt';
 import { COAT, FULL, HEAVEN_BOSSES, heavenFloor, heavenUpdate, heavenWind, isAnchored, isHeaven } from './heavens';
 import { isGarden } from './garden';
 import { drawGarden } from './gardenArt';
+import { isChoir } from './choir';
+import { drawChoir } from './choirArt';
 import { drawHeaven } from './heavensArt';
 
 export type EType =
@@ -38,7 +40,8 @@ export type EType =
   | 'pip' | 'elbow' | 'racer' | 'lamp' | 'post' | 'vault' | 'lock' | 'laby'
   | 'marble' | 'flipper' | 'popper' | 'spring' | 'dicer' | 'coiner' | 'chrome' | 'jackpot'
   | 'mote' | 'plume' | 'halo' | 'hymn' | 'ray' | 'keystone' | 'porta' | 'aureola'
-  | 'glim' | 'dewdrop' | 'briar' | 'gemini' | 'dial' | 'topiary' | 'flora' | 'selene';
+  | 'glim' | 'dewdrop' | 'briar' | 'gemini' | 'dial' | 'topiary' | 'flora' | 'selene'
+  | 'taper' | 'chime' | 'quaver' | 'psalter' | 'lens' | 'pipe' | 'prisma' | 'cantor';
 type EState = 'chase' | 'windup' | 'strike' | 'recover' | 'stun' | 'air';
 
 interface Spec {
@@ -139,6 +142,15 @@ export const SPECS: Record<EType, Spec> = {
   topiary: { r: 12, hp: 165, spd: 27, dmg: 16, range: 125, windup: 0.85, color: 0x4ad0a0, xp: 6, gold: 1.1, mass: 5 },
   flora: { r: 27, hp: 7000, spd: 40, dmg: 36, range: 60, windup: 0.7, color: 0xff9ac8, xp: 150, gold: 520, mass: 1e6 },
   selene: { r: 28, hp: 13000, spd: 40, dmg: 38, range: 60, windup: 0.7, color: 0xa8c8ff, xp: 260, gold: 1100, mass: 1e6 },
+  // ---- World Heaven, its choir (choir.ts) ----
+  taper: { r: 7, hp: 33, spd: 80, dmg: 11, range: 76, windup: 0.5, color: 0xffc878, xp: 1, gold: 0.3, mass: 0.9 },
+  chime: { r: 8, hp: 56, spd: 44, dmg: 12, range: 120, windup: 0.7, color: 0xffd870, xp: 3, gold: 0.65, mass: 1.5 },
+  quaver: { r: 7, hp: 48, spd: 42, dmg: 12, range: 175, windup: 0.7, color: 0xa8b4ff, xp: 3, gold: 0.65, mass: 1.1 },
+  psalter: { r: 9, hp: 62, spd: 38, dmg: 15, range: 165, windup: 0.75, color: 0xff9ab0, xp: 4, gold: 0.75, mass: 1.7 },
+  lens: { r: 8, hp: 52, spd: 40, dmg: 14, range: 185, windup: 0.8, color: 0x8ae8ff, xp: 4, gold: 0.75, mass: 1.3 },
+  pipe: { r: 12, hp: 185, spd: 26, dmg: 17, range: 118, windup: 0.9, color: 0xffe0a0, xp: 6, gold: 1.1, mass: 5 },
+  prisma: { r: 27, hp: 8000, spd: 40, dmg: 38, range: 60, windup: 0.7, color: 0xbfefff, xp: 160, gold: 580, mass: 1e6 },
+  cantor: { r: 29, hp: 14000, spd: 40, dmg: 40, range: 60, windup: 0.7, color: 0xffd890, xp: 280, gold: 1220, mass: 1e6 },
   jackpot: { r: 21, hp: 11000, spd: 36, dmg: 34, range: 50, windup: 0.6, color: 0xffc840, xp: 200, gold: 820, mass: 40 },
 };
 
@@ -1599,6 +1611,7 @@ export class Enemy {
     else if (mazer) drawMazer(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else if (pin) drawPinball(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else if (isGarden(this.type)) drawGarden(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
+    else if (isChoir(this.type)) drawChoir(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else if (heaven) drawHeaven(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else switch (this.type) {
       case 'grunt': {

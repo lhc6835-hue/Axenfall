@@ -6,7 +6,7 @@ import { sfx } from '../engine/audio';
 import type { Run } from './run';
 import { drawMachine, lasts, stepMachine } from './machines';
 
-/** kinds 3 and up are the arcade's: machines.ts, from 12 on riddles.ts, from 23 on tricks.ts, from 36 on counts.ts, from 45 on carols.ts, from 60 on graces.ts, from 75 on blooms.ts */
+/** kinds 3 and up are the arcade's: machines.ts, from 12 on riddles.ts, from 23 on tricks.ts, from 36 on counts.ts, from 45 on carols.ts, from 60 on graces.ts, from 75 on blooms.ts, from 90 on hymns.ts */
 export const DROP = 0, LINE = 1, SWEEP = 2;
 
 export interface Zone {
@@ -45,6 +45,7 @@ const armsAt = (z: Zone) => z.a + z.v * Math.max(0, z.t - z.w);
 
 export function updateZones(run: Run, dt: number) {
   const p = run.player;
+  if (p.hopping) p.hopping--;
   for (const z of run.zones) {
     const was = z.t;
     z.t += dt;

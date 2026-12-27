@@ -12,6 +12,7 @@ import { press, tetra } from './arcadeArt';
 import { laby, lock } from './mazersArt';
 import { chrome, jackpot } from './pinballArt';
 import { flora, selene } from './gardenArt';
+import { cantor, prisma } from './choirArt';
 import { aureola, porta } from './heavensArt';
 import { bigbell, bigbox, xtree } from './yuleArt';
 
@@ -395,4 +396,6 @@ const YULE_BODY: Partial<Record<Enemy['type'], Body>> = {
   get aureola() { return aureola; },
   get flora() { return flora; },
   get selene() { return selene; },
+  get prisma() { return prisma; },
+  get cantor() { return cantor; },
 };

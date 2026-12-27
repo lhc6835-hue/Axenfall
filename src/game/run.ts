@@ -28,6 +28,8 @@ import { ballComing } from './tricks';
 import { countFacing } from './counts';
 import { carolFacing } from './carols';
 import { bloomFacing } from './blooms';
+import { hymnFacing } from './hymns';
+import { setWay } from './hymnsArt';
 import { graceFacing } from './graces';
 import type { Tutorial } from './tutorial';
 import type { CoopDriver } from './coop';
@@ -300,7 +302,7 @@ export class Run {
     let best = -1, ang = fallback;
     // a ball in play comes before everything else
     for (const z of this.zones) {
-      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y) ?? graceFacing(z, x, y) ?? bloomFacing(z, x, y);
+      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y) ?? graceFacing(z, x, y) ?? bloomFacing(z, x, y) ?? hymnFacing(z, x, y);
       if (a !== null) return a;
     }
     for (const s of this.shots) {
@@ -1421,7 +1423,7 @@ export class Run {
         }
       // keep bodies off the player (no contact damage, only real attacks hurt)
       const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy), rr = e.r + 6;
-      if (d < rr && d > 0 && e.z < 5) {
+      if (d < rr && d > 0 && e.z < 5 && !p.hopping) {
         const push = rr - d, give = e.anchored ? 0 : 0.7;
         e.x += (dx / d) * push * give;
         e.y += (dy / d) * push * give;
@@ -1470,6 +1472,7 @@ export class Run {
     }
     if (!drawnPlayer && !p.dead) p.draw(g, this.clock);
     this.coop?.drawMates(g, this.clock);
+    setWay(this.player.moveAng);
     drawZones(g, this.zones, this.clock, true, this.player.x, this.player.y);
     this.drawShots();
     this.arms.draw(g);

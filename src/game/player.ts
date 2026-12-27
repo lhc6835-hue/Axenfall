@@ -36,6 +36,8 @@ export class Player {
   /** height above the floor while a skill carries the cube through the air */
   lift = 0;
   moveAng = 0;
+  /** steps left in which something else moves it and no body stands in its way */
+  hopping = 0;
   ghosts: Ghost[] = [];
   swordAim = 0;
   hurtFlash = 0;

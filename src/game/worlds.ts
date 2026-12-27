@@ -275,6 +275,31 @@ WORLDS.push({
   swarm: [['glim', 'dewdrop'], ['glim', 'dial']],
 });
 
+/** World Heaven, stage 3: the choir of light (choir.ts) */
+WORLDS.push({
+  id: 23,
+  name: '빛의 성가대',
+  sub: '빛이 노래하는 하늘의 대성당',
+  hp: 4.2,
+  gold: 5,
+  bosses: [
+    { at: 240, type: 'prisma', name: '프리즈마', color: '#e4f8ff', bar: '#8adcff', hp: 80000, music: 'boss_prisma', dmg: 74 },
+    { at: 480, type: 'cantor', name: '칸토르', color: '#ffe8c0', bar: '#ffc870', hp: 138000, music: 'boss_cantor', dmg: 82 },
+  ],
+  battle: 'battle_choir',
+  swarms: [160, 380],
+  pools: [[
+    ['taper', 0, 10, 0],
+    ['chime', 18, 2.2, 0.5],
+    ['quaver', 42, 1.9, 0.45],
+    ['psalter', 72, 1.8, 0.45],
+    ['lens', 105, 1.7, 0.4],
+    ['pipe', 140, 1.5, 0.45],
+  ]],
+  elites: (t) => (t > 200 ? ['pipe', 'psalter', 'lens', 'quaver', 'chime'] : t > 90 ? ['chime', 'quaver', 'psalter'] : ['taper', 'chime']),
+  swarm: [['taper', 'chime'], ['taper', 'quaver']],
+});
+
 /** World Arcade, stage 4: a hall with the three machines in it, and the counter they all ran on (`at` only sets the level for boss practice) */
 WORLDS.push({
   id: 14,
