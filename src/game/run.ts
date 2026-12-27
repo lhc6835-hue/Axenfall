@@ -20,6 +20,8 @@ import { drawCane } from './yuleArt';
 import { crowdCap, oneOnOne, bossInfo, fallen, pickFoe, raised, swarmOf, thin, worldById, type WorldDef } from './worlds';
 import { Finale } from './finale';
 import { Halls } from './halls';
+import { Castle } from './castle';
+import { Climb } from './climb';
 import { isDuelist, isLast } from './last';
 import { Overtime } from './overtime';
 import { BROKEN_T, OPENED } from './kings';
@@ -33,6 +35,7 @@ import { bladeFacing } from './blades';
 import { questFacing } from './quests';
 import { groveFacing } from './groves';
 import { siegeFacing } from './sieges';
+import { riteFacing } from './rites';
 import { view as duelView } from './blades';
 import { WhiteDuel } from './whiteDuel';
 import { setWay } from './hymnsArt';
@@ -161,9 +164,11 @@ export class Run {
   zones: Zone[] = [];
   rifts: Rift[] = [];
   /** the last world's staging on this screen */
-  finale: Finale | Overtime | WhiteDuel | null = null;
+  finale: Finale | Overtime | WhiteDuel | Castle | null = null;
   /** World Arcade's last stage runs by its machines instead of the clock */
   halls: Halls | null = null;
+  /** World Legacy's last stage goes by its gates */
+  climb: Climb | null = null;
   /** co-op: the room drives the enemies and this screen drives its own cube */
   coop: CoopDriver | null = null;
   /** a scripted lesson in place of the normal run */
@@ -246,7 +251,8 @@ export class Run {
     this.bossDone = this.world.bosses.map(() => false);
     this.swarms = this.world.swarms.slice();
     if (this.world.halls && !demo) this.halls = new Halls(this.world, () => this.bossDone);
-    if (this.world.toTheEnd && !demo) this.finale = this.world.id > 20 ? new WhiteDuel(this) : this.world.id > 10 ? new Overtime(this) : new Finale(this);
+    if (this.world.climb && !demo) this.climb = new Climb(this.world, () => this.bossDone);
+    if (this.world.toTheEnd && !demo) this.finale = this.world.climb ? new Castle(this) : this.world.id > 20 ? new WhiteDuel(this) : this.world.id > 10 ? new Overtime(this) : new Finale(this);
     if (load.job) JobCtl.mods(load.job, this.mods, load.jobLv);
     if (load.tree && !demo) growInto(load.tree, this.mods);
     this.player = new Player(this, load.gun, load.gunLvl, load.sword, load.swordLvl, load.skin, load.job);
@@ -321,7 +327,7 @@ export class Run {
     let best = -1, ang = fallback;
     // a ball in play comes before everything else
     for (const z of this.zones) {
-      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y) ?? graceFacing(z, x, y) ?? bloomFacing(z, x, y) ?? hymnFacing(z, x, y) ?? bladeFacing(z, this, x, y) ?? questFacing(z, x, y) ?? groveFacing(z, x, y) ?? siegeFacing(z, x, y);
+      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y) ?? graceFacing(z, x, y) ?? bloomFacing(z, x, y) ?? hymnFacing(z, x, y) ?? bladeFacing(z, this, x, y) ?? questFacing(z, x, y) ?? groveFacing(z, x, y) ?? siegeFacing(z, x, y) ?? riteFacing(z, x, y);
       if (a !== null) return a;
     }
     for (const s of this.shots) {
@@ -570,7 +576,7 @@ export class Run {
           this.won = true;
           this.endRun(true);
         }
-      } else if (i < W.bosses.length - 1) this.hooks?.banner(`${B.name} 격파`, this.finale ? `${W.halls ? '코인' : '봉인'} ${fallen(this.bossDone)} / ${W.bosses.length - 1}` : '보상 골드 획득', B.color);
+      } else if (i < W.bosses.length - 1) this.hooks?.banner(`${B.name} 격파`, this.finale ? W.climb ? '위층으로 가는 문이 열립니다' : `${W.halls ? '코인' : '봉인'} ${fallen(this.bossDone)} / ${W.bosses.length - 1}` : '보상 골드 획득', B.color);
       else {
         this.won = true;
         if (!this.finale) this.hooks?.banner(`${B.name} 격파`, '승리', '#ffd25a');
@@ -1058,6 +1064,24 @@ export class Run {
         spawn: (k, elite) => void (!alone && this.spawn(k, elite)),
         surround: (k) => void (!alone && this.surround(k)),
         bring: (i, hp, dmg) => this.bring(W.bosses[i], i === 3, hp, dmg),
+        clear: () => {
+          for (const e of this.enemies) if (!e.boss) e.dead = true;
+          this.clearSky();
+        },
+      });
+      return;
+    }
+    if (this.climb) {
+      const alone = !!this.drill?.alone;
+      if (this.boss?.scene()) return;
+      this.climb.step(dt, {
+        cubes: [this.player],
+        boss: this.boss,
+        foes: alone ? 1e9 : this.enemies.length,
+        cap: crowdCap(W, t, this.boss?.type),
+        rate: (0.75 + t / 50) * thin(W, this.boss?.type),
+        spawn: (k, elite, x, y) => this.spawn(k, elite, x, y),
+        bring: (i, hp, dmg) => this.bring(W.bosses[i], i === W.bosses.length - 1, hp, dmg),
         clear: () => {
           for (const e of this.enemies) if (!e.boss) e.dead = true;
           this.clearSky();
@@ -1558,7 +1582,7 @@ export class Run {
 
   /** screen-edge spot (world coords) toward a world point that is out of view, or null when it's visible.
    *  `margin` counts as visible slack; pads keep the spot clear of the HUD; `bob` pulls it inward. */
-  private edgeSpot(wx: number, wy: number, margin: number, padX: number, padT: number, padB: number, bob = 0) {
+  edgeSpot(wx: number, wy: number, margin: number, padX: number, padT: number, padB: number, bob = 0) {
     const g = this.g;
     const sx = wx + g.ox, sy = wy + g.oy;
     if (sx > -margin && sx < g.w + margin && sy > -margin && sy < g.h + margin) return null;
@@ -1701,7 +1725,7 @@ export class Run {
   private drawFloor() {
     const g = this.g;
     // at the event's hour the ground itself turns; the lobby stands in the world that is picked, and in the event's square until then
-    const open = isOpen(), id = this.demo && EVENT_ON && !open && this.world.id < 10 ? EVENT_WORLD : floorOf(this.finale instanceof Overtime ? this.finale.stage() : this.world.id), hot = id === 2;
+    const open = isOpen(), id = this.demo && EVENT_ON && !open && this.world.id < 10 ? EVENT_WORLD : floorOf(this.finale instanceof Overtime || this.finale instanceof Castle ? this.finale.stage() : this.world.id), hot = id === 2;
     const ice = id === 3 || id >= EVENT_WORLD, gold = id === 4;
     drawGround(g, id, this.clock, open, this.finale?.mood);
     if (this.demo) {

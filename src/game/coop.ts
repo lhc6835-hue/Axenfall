@@ -211,7 +211,7 @@ export class CoopDriver {
     const had = run.boss;
     run.boss = b.b ? this.puppets.get(b.b) ?? null : null;
     run.bossDone = b.bd;
-    if (b.h) run.halls?.load(b.h);
+    if (b.h) (run.halls ?? run.climb)?.load(b.h);
     if (run.boss && run.boss !== had && isLast(run.boss.type)) run.finale?.open(run.boss);
     // teammates
     const pa = new Map<number, PSnap>();

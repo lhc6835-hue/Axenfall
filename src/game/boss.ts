@@ -17,6 +17,7 @@ import { cantor, prisma } from './choirArt';
 import { grab, hero } from './folkArt';
 import { uga, warg } from './woodsArt';
 import { durgan, krom } from './fortsArt';
+import { izak, mortis, valzer } from './keepArt';
 import { aureola, porta } from './heavensArt';
 import { bigbell, bigbox, xtree } from './yuleArt';
 
@@ -408,6 +409,9 @@ const YULE_BODY: Partial<Record<Enemy['type'], Body>> = {
   get warg() { return warg; },
   get durgan() { return durgan; },
   get krom() { return krom; },
+  get mortis() { return mortis; },
+  get izak() { return izak; },
+  get valzer() { return valzer; },
   get herald() { return swordsman; },
   get rival() { return swordsman; },
   get seraph() { return swordsman; },

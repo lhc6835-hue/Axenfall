@@ -20,6 +20,7 @@ import { BOMB } from './machines';
 import { QUARTER } from './riddles';
 import { MARCH } from './tricks';
 import { sizeOf, zeroFloor, zeroScene, zeroUpdate } from './zero';
+import { girth, valzerScene } from './valzer';
 import { drawZero } from './zeroArt';
 import { PIN_BOSSES, isPinball, pinFloor, pinUpdate, pinWind } from './pinballers';
 import { drawPinball } from './pinballArt';
@@ -49,7 +50,8 @@ export type EType =
   | 'foil' | 'sabre' | 'crest' | 'pennon' | 'herald' | 'rival' | 'seraph'
   | 'slime' | 'goblin' | 'slinger' | 'boar' | 'rider' | 'orc' | 'grab' | 'hero'
   | 'pike' | 'thief' | 'barrel' | 'hexer' | 'shroom' | 'ent' | 'uga' | 'warg'
-  | 'bulwark' | 'axer' | 'bolter' | 'founder' | 'direwolf' | 'flail' | 'durgan' | 'krom';
+  | 'bulwark' | 'axer' | 'bolter' | 'founder' | 'direwolf' | 'flail' | 'durgan' | 'krom'
+  | 'bones' | 'imp' | 'garg' | 'dread' | 'witch' | 'mimic' | 'gate' | 'mortis' | 'izak' | 'valzer';
 type EState = 'chase' | 'windup' | 'strike' | 'recover' | 'stun' | 'air';
 
 interface Spec {
@@ -193,6 +195,16 @@ export const SPECS: Record<EType, Spec> = {
   flail: { r: 13, hp: 235, spd: 30, dmg: 16, range: 88, windup: 1, color: 0xc89ae8, xp: 6, gold: 1.4, mass: 5 },
   durgan: { r: 21, hp: 10000, spd: 40, dmg: 34, range: 60, windup: 0.7, color: 0xffa04a, xp: 180, gold: 700, mass: 1e6 },
   krom: { r: 26, hp: 15000, spd: 40, dmg: 38, range: 60, windup: 0.7, color: 0xff6a5a, xp: 300, gold: 1300, mass: 1e6 },
+  bones: { r: 8, hp: 66, spd: 54, dmg: 13, range: 50, windup: 0.65, color: 0xe8dcc8, xp: 2, gold: 0.4, mass: 1.2 },
+  imp: { r: 7, hp: 54, spd: 62, dmg: 12, range: 150, windup: 0.8, color: 0xff7a5a, xp: 3, gold: 0.5, mass: 1 },
+  garg: { r: 10, hp: 130, spd: 40, dmg: 16, range: 150, windup: 0.8, color: 0x9ab0d8, xp: 4, gold: 0.8, mass: 3 },
+  dread: { r: 11, hp: 190, spd: 44, dmg: 16, range: 66, windup: 0.8, color: 0x9a7ae0, xp: 5, gold: 1.1, mass: 4 },
+  witch: { r: 8, hp: 72, spd: 38, dmg: 12, range: 165, windup: 0.95, color: 0xa8f05a, xp: 4, gold: 0.8, mass: 1.2 },
+  mimic: { r: 9, hp: 105, spd: 50, dmg: 15, range: 96, windup: 0.6, color: 0xffc850, xp: 5, gold: 2.2, mass: 1.8 },
+  gate: { r: 21, hp: 820, spd: 0, dmg: 0, range: 0, windup: 1, color: 0xc070ff, xp: 14, gold: 5, mass: 1e6 },
+  mortis: { r: 21, hp: 10000, spd: 40, dmg: 34, range: 60, windup: 0.7, color: 0xb07aff, xp: 200, gold: 800, mass: 1e6 },
+  izak: { r: 20, hp: 12000, spd: 40, dmg: 36, range: 60, windup: 0.7, color: 0x5af0c8, xp: 260, gold: 1000, mass: 1e6 },
+  valzer: { r: 22, hp: 15000, spd: 40, dmg: 40, range: 60, windup: 0.7, color: 0xff5a7a, xp: 400, gold: 1800, mass: 1e6 },
 };
 
 const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin', 'zero', ...YULE_BOSSES, ...ARCADE_BOSSES, ...MAZE_BOSSES, ...PIN_BOSSES, ...HEAVEN_BOSSES, ...DUELISTS];
@@ -336,7 +348,7 @@ export class Enemy {
   /** the scene being played by the last boss, or by a king as it wakes; else 0 */
   scene() {
     if (this.pattern === LAND && this.boss && this.state === 'recover') return LAND;
-    if (this.risen || this.stanced) return this.boss && this.state === 'recover' && this.pattern === AWAKE ? AWAKE : 0;
+    if (this.risen || (this.stanced && !isLast(this.type))) return this.boss && this.state === 'recover' && this.pattern === AWAKE ? AWAKE : 0;
     return isLast(this.type) && this.state === 'recover' && this.pattern >= BIRTH && this.pattern <= FALL ? this.pattern : 0;
   }
   /** nothing can harm it now, and nothing should aim at it */
@@ -369,7 +381,7 @@ export class Enemy {
   }
   /** life it cannot be taken below in one go: each of its changes has to be seen */
   least() {
-    if (this.stanced) return this.phase ? -Infinity : this.max * 0.5;
+    if (this.stanced && !isLast(this.type)) return this.phase ? -Infinity : this.max * 0.5;
     return !isLast(this.type) ? -Infinity : this.phase === 0 ? this.max * 0.67 : this.phase === 1 ? this.max * 0.34 : 1;
   }
   lose(d: number) {
@@ -385,6 +397,7 @@ export class Enemy {
     this.guardCd -= dt;
     if (this.type === 'origin') this.r = radiusOf(this.phase);
     else if (this.type === 'zero') this.r = sizeOf(this.phase);
+    else if (this.type === 'valzer') this.r = girth(this.phase);
   }
 
   get telegraph() {
@@ -436,8 +449,8 @@ export class Enemy {
     this.t += dt;
     this.guardCd -= dt;
 
-    if (this.type === 'origin' ? originScene(this, run) : this.type === 'zero' ? zeroScene(this, run) : isDuelist(this.type) && this.boss && duelScene(this, run)) return;
-    if (this.stanced && kingScene(this)) return;
+    if (this.type === 'origin' ? originScene(this, run) : this.type === 'zero' ? zeroScene(this, run) : this.type === 'valzer' ? valzerScene(this, run) : isDuelist(this.type) && this.boss && duelScene(this, run)) return;
+    if (this.stanced && !isLast(this.type) && kingScene(this)) return;
     // a boss left far behind hurries after
     if (this.boss && d > 240 && this.stun <= 0) {
       this.x += Math.cos(toP) * 90 * dt;

@@ -4,6 +4,7 @@
 // they parried a blow, all judged on their own screen and reported here. Runs in the Durable Object
 // and, for practice against a bot, in the browser.
 import { Halls } from '../../game/halls';
+import { Climb } from '../../game/climb';
 import { isDuelist, isLast } from '../../game/last';
 import { BROKEN_T } from '../../game/kings';
 import { TAU, rand } from '../../engine/math';
@@ -106,6 +107,7 @@ export class CoopSim {
   bossDone: boolean[];
   private bossRest = 0;
   private halls: Halls | null = null;
+  private climb: Climb | null = null;
   over = false;
   won = false;
   private spawnAcc = 0;
@@ -123,6 +125,7 @@ export class CoopSim {
     this.bossDone = this.world.bosses.map(() => false);
     this.swarms = this.world.swarms.slice();
     if (this.world.halls) this.halls = new Halls(this.world, () => this.bossDone);
+    if (this.world.climb) this.climb = new Climb(this.world, () => this.bossDone);
     for (let i = 0; i < MAX_PLAYERS; i++) this.seats.push(null);
     const sim = this;
     this.host = {
@@ -326,7 +329,7 @@ export class CoopSim {
       this.bossRest = W.rest ?? 0;
       if (i < W.bosses.length - 1) {
         // (the white swordsman takes his leave in words of his own, and comes again)
-        if (!isDuelist(e.type)) this.emit({ k: 'banner', t: 0, text: `${B.name} 격파`, sub: W.toTheEnd ? `${W.halls ? '코인' : '봉인'} ${fallen(this.bossDone)} / ${W.bosses.length - 1}` : '보상 골드 획득', color: B.color });
+        if (!isDuelist(e.type)) this.emit({ k: 'banner', t: 0, text: `${B.name} 격파`, sub: W.climb ? '위층으로 가는 문이 열립니다' : W.toTheEnd ? `${W.halls ? '코인' : '봉인'} ${fallen(this.bossDone)} / ${W.bosses.length - 1}` : '보상 골드 획득', color: B.color });
       } else {
         if (!W.toTheEnd) this.emit({ k: 'banner', t: 0, text: `${B.name} 격파`, sub: '승리', color: '#ffd25a' });
         this.finish(true);
@@ -440,6 +443,23 @@ export class CoopSim {
         spawn: (k, elite) => void this.spawn(k, elite),
         surround: (k) => this.surround(k),
         bring: (i, hp, dmg) => this.bring(W.bosses[i], i === 3, hp, dmg),
+        clear: () => {
+          this.host.clearSky();
+          this.enemies = this.enemies.filter((e) => e.boss);
+        },
+      });
+      return;
+    }
+    if (this.climb) {
+      if (this.boss?.scene()) return;
+      this.climb.step(dt, {
+        cubes: ps,
+        boss: this.boss,
+        foes: this.enemies.length,
+        cap: crowdCap(W, t, this.boss?.type) * this.team('cap'),
+        rate: (0.75 + t / 50) * thin(W, this.boss?.type) * this.team('rate'),
+        spawn: (k, elite, x, y) => this.spawn(k, elite, x, y),
+        bring: (i, hp, dmg) => this.bring(W.bosses[i], i === W.bosses.length - 1, hp, dmg),
         clear: () => {
           this.host.clearSky();
           this.enemies = this.enemies.filter((e) => e.boss);
@@ -618,7 +638,7 @@ export class CoopSim {
       const on = q.down || !q.online ? 0 : Math.min(120, Math.max(0, this.now() - q.at)) / 1000;
       p.push({ s: q.s, x: r1(q.x + q.vx * on), y: r1(q.y + q.vy * on), vx: r1(q.vx), vy: r1(q.vy), a: r1(q.a * 100) / 100, w: r1(q.w * 100) / 100, hp: Math.ceil(q.hp), mx: q.mx, dn: q.down ? 1 : 0, rv: r1(q.rv), on: q.online ? 1 : 0, n: q.n });
     }
-    return { k: 'snap', t: this.now(), mt: r1(this.time), e, p, lv: this.level, xp: r1(this.xp), xn: this.xpNeed, b: this.boss?.id ?? 0, bd: this.bossDone, h: this.halls?.pack() };
+    return { k: 'snap', t: this.now(), mt: r1(this.time), e, p, lv: this.level, xp: r1(this.xp), xn: this.xpNeed, b: this.boss?.id ?? 0, bd: this.bossDone, h: (this.halls ?? this.climb)?.pack() };
   }
 }
 

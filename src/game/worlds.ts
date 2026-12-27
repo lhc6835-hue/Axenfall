@@ -33,6 +33,8 @@ export interface WorldDef {
   toTheEnd?: boolean;
   /** no clock: a hall of machines, played in whatever order (halls.ts) */
   halls?: boolean;
+  /** no clock either: floors that open once their gates and their master have fallen (climb.ts) */
+  climb?: boolean;
   /** the event's world only: which of its difficulties this is */
   tier?: number;
   /** foes come at you this many more at a time than elsewhere, with elites close behind each other */
@@ -417,6 +419,28 @@ WORLDS.push({
   ]],
   elites: (t) => (t > 200 ? ['flail', 'founder', 'bolter', 'direwolf', 'bulwark'] : t > 90 ? ['bulwark', 'axer', 'direwolf'] : ['axer', 'orc']),
   swarm: [['orc', 'axer'], ['axer', 'direwolf']],
+});
+
+/** World Legacy, stage 4: the demon lord's castle, climbed floor by floor (`at` only sets the level for boss practice) */
+WORLDS.push({
+  id: 34,
+  name: '마왕성',
+  sub: '달빛조차 숨을 죽인 밤, 마왕의 옥좌로',
+  hp: 3.2,
+  gold: 3.7,
+  bosses: [
+    { at: 160, type: 'mortis', name: '검은 기사단장 모르티스', color: '#e4d4ff', bar: '#b07aff', hp: 62000, music: 'boss_mortis', dmg: 74 },
+    { at: 320, type: 'izak', name: '금서의 마도사 이자크', color: '#c8ffee', bar: '#5af0c8', hp: 92000, music: 'boss_izak', dmg: 80 },
+    { at: 480, type: 'valzer', name: '마왕 발제르', color: '#ffd4dc', bar: '#ff5a7a', hp: 190000, music: 'boss_valzer', dmg: 78 },
+  ],
+  battle: 'battle_castle',
+  toTheEnd: true,
+  climb: true,
+  swarms: [],
+  // who comes, and when, is up to the floor (climb.ts)
+  pools: [[['bones', 0, 1, 0]]],
+  elites: () => ['dread'],
+  swarm: [['bones', 'imp']],
 });
 
 /** World Arcade, stage 4: a hall with the three machines in it, and the counter they all ran on (`at` only sets the level for boss practice) */

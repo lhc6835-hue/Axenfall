@@ -33,6 +33,7 @@ export const ETYPES: EType[] = [
   'slime', 'goblin', 'slinger', 'boar', 'rider', 'orc', 'grab', 'hero',
   'pike', 'thief', 'barrel', 'hexer', 'shroom', 'ent', 'uga', 'warg',
   'bulwark', 'axer', 'bolter', 'founder', 'direwolf', 'flail', 'durgan', 'krom',
+  'bones', 'imp', 'garg', 'dread', 'witch', 'mimic', 'gate', 'mortis', 'izak', 'valzer',
 ];
 export const ESTATES = ['chase', 'windup', 'strike', 'recover', 'stun', 'air'] as const;
 
@@ -87,7 +88,7 @@ export interface Snap {
   b: number;
   /** which bosses have fallen */
   bd: boolean[];
-  /** the hall of machines, where there is one (game/halls.ts) */
+  /** the hall of machines, where there is one (game/halls.ts), or how far up the castle they are (game/climb.ts) */
   h?: number[];
 }
 

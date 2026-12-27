@@ -119,6 +119,8 @@ export const THROWS: Partial<Record<EType, number[][]>> = {
   warg: [[2.7, 2.2], [], [1.9, 1.55], [0, 2.4], []],
   durgan: [[0, 2.6], [2.4, 1.9], [], [0, 2.8], []],
   krom: [[2.4, 1.9], [2.4, 1.9], [], [], []],
+  mortis: [[], [], [2.4, 1.9]],
+  valzer: [[], [], [], [2.6, 2.2]],
 };
 export const throwGap = (e: Enemy) => THROWS[e.type]?.[e.pattern]?.[e.phase || e.risen ? 1 : 0] ?? 0;
 function throws(e: Enemy, run: Run, lead: number, c: number) {
