@@ -75,7 +75,7 @@ export interface Pin { x: number; y: number; vx: number; vy: number; down: numbe
 export interface Lane { pins: Pin[]; x: number; y: number; vx: number; vy: number; go: number; left: number; wait: number }
 const lanes = new WeakMap<Zone, Lane>();
 export const laneOf = (z: Zone) => lanes.get(z);
-export const teeOf = (z: Zone): P2 => [z.x, z.y + 44];
+export const teeOf = (z: Zone): P2 => [z.x, z.y + 20];
 
 // ---------------- the keeper of books ----------------
 /** the shelf: how high each book stands, left to right. It should climb */
@@ -141,7 +141,13 @@ export const rinkOf = memo((z): Rink => {
         if (past.length && !how.has(end)) { how.set(end, [...w, d]); queue.push(end); }
       }
     }
-    for (const [j, way] of first) if (j !== from && (!best || Math.abs(way.length - want) < Math.abs(best.way.length - want))) best = { block, from, out: j, way };
+    // no square one can come to rest on may be without a way out
+    const ends = [...how.keys()], safe = (out: number) => {
+      const ok = new Set<number>();
+      for (let more = true; more; ) { more = false; for (const i of ends) if (!ok.has(i) && [0, 1, 2, 3].some((d) => { const { end, past } = slide(block, i, d); return past.includes(out) || (past.length > 0 && ok.has(end)); })) { ok.add(i); more = true; } }
+      return ends.every((i) => ok.has(i));
+    };
+    for (const [j, way] of first) if (j !== from && (!best || Math.abs(way.length - want) < Math.abs(best.way.length - want)) && safe(j)) best = { block, from, out: j, way };
     if (best && best.way.length === want) break;
   }
   return best!;
@@ -161,9 +167,9 @@ export const PAD = 34, PAD_AT = 54;
 export const yesSide = (z: Zone, r: number) => (at(z, 40 + r) < 0.5 ? -1 : 1);
 
 /** the march: five ranks across the way, each its own pace, and a strip of quiet ground at either end */
-export const RANKS = 5, RANK = 22, FILE = 46, EVERY = [128, 112], MARCH_X = 200;
+export const RANKS = 5, RANK = 22, FILE = 46, EVERY = [130, 120], MARCH_X = 200;
 export const rankY = (z: Zone, i: number) => z.y + (i - (RANKS - 1) / 2) * RANK;
-export const rankV = (z: Zone, i: number) => (i & 1 ? -1 : 1) * (52 + at(z, 20 + i) * 34 + z.a * 12);
+export const rankV = (z: Zone, i: number) => (i & 1 ? -1 : 1) * (52 + at(z, 20 + i) * 32 + z.a * 7);
 /** the middles of the blocks of soldiers in a rank */
 export function filesAt(z: Zone, i: number, t: number) {
   const P = EVERY[z.a], s = mod(at(z, 30 + i) * P + rankV(z, i) * t, P), out: number[] = [];
@@ -201,11 +207,11 @@ export interface Feast { power: number; souls: Soul[] }
 const feasts = new WeakMap<Zone, Feast>();
 export const feastOf = (z: Zone) => feasts.get(z);
 const FED = [2, 3];
-const menu = (z: Zone) => { let sum = FED[z.a]; const out: number[] = []; for (let i = 0; i < z.n; i++) { const v = i === z.n - 1 ? sum : Math.max(1, Math.round(sum * (0.5 + at(z, 60 + i) * 0.5))); out.push(v); sum += v; } return out; };
+const menu = (z: Zone) => { let sum = FED[z.a]; const out: number[] = []; for (let i = 0; i < z.n; i++) { const v = i === z.n - 1 ? Math.round(sum * 0.8) : Math.max(1, Math.round(sum * (0.45 + at(z, 60 + i) * 0.35))); out.push(v); sum += v; } return out; };
 export const soulR = (v: number, big: boolean) => (big ? 17 : 8 + Math.min(6, Math.log2(v + 1)));
 
 /** the bat: how far up and down it may fly, how fast, and the stakes that come on */
-export const BAT_X = -70, BAT_H = 60, BAT_V = 96, WALL_V = [104, 118], WALL_FROM = 150, HOLE = [25, 22];
+export const BAT_X = -70, BAT_H = 60, BAT_V = 104, WALL_V = [104, 116], WALL_FROM = 150, HOLE = [26, 24];
 export const holeAt = (z: Zone, i: number) => { const q = at(z, 20 + i), was = i ? at(z, 19 + i) : 0.5; return z.a && q > 0.4 && q < 0.6 ? 0 : (q < 0.5 ? -1 : 1) * (Math.abs(q - was) < 0.08 ? -1 : 1) * 36; };
 export const wallX = (z: Zone, i: number, t: number) => z.x + WALL_FROM - (t - i * z.v) * WALL_V[z.a];
 
@@ -230,7 +236,6 @@ export function stepRite(run: Run, z: Zone, dt: number) {
   const p = run.player, fx = run.fx, t = z.t - z.w, was = t - dt, can = !p.dead && !run.over, on = was < 0 && t >= 0, first = !z.mem, here = can && near(z, p.x, p.y);
   /** (each hit of one game weighs less than the last: see graces.ts) */
   const smite = (dmg: number, a: number) => { const hit = blow(run, dmg, a); if (hit) z.dmg *= 0.8; return hit; };
-  const pass = (T: number) => was < T && t >= T;
   const say = (s: string, c = '#8affc0', n = 1.4) => fx.pop(p.x, p.y - 20, s, c, n, true);
   const burst = (x: number, y: number, c: number, n = 8) => {
     for (let i = 0; i < n; i++) { const a = (i * TAU) / n + Math.random(), v = 40 + Math.random() * 70; fx.spawn(PK.Chunk, x, y, Math.cos(a) * v, Math.sin(a) * v - 30, 0.5, i & 1 ? 0xffffff : c, { s: 2 }); }
@@ -298,7 +303,7 @@ export function stepRite(run: Run, z: Zone, dt: number) {
       const m = (z.mem ??= [0, p.sword.combo]);
       if (first) {
         const pins: Pin[] = [], rows = 3 + z.a, [X, Y] = teeOf(z);
-        for (let r = 0; r < rows; r++) for (let i = 0; i <= r; i++) pins.push({ x: z.x + (i - r / 2) * 18, y: z.y - 14 - r * 14, vx: 0, vy: 0, down: 0 });
+        for (let r = 0; r < rows; r++) for (let i = 0; i <= r; i++) pins.push({ x: z.x + (i - r / 2) * 18, y: z.y - 12 - r * 12, vx: 0, vy: 0, down: 0 });
         lanes.set(z, { pins, x: X, y: Y, vx: 0, vy: 0, go: 0, left: z.n, wait: 0 });
         sfx.cue('dc_pins');
       }
@@ -320,7 +325,7 @@ export function stepRite(run: Run, z: Zone, dt: number) {
           fell(q, (dx / d) * 90 + L.vx * 0.42, (dy / d) * 90 + L.vy * 0.42);
           L.vx -= (dx / d) * 26; L.vy -= (dy / d) * 12;
         }
-        if (Math.hypot(L.x - z.x, L.y - z.y) > 122) { [L.x, L.y] = teeOf(z); L.go = 0; L.wait = t + 0.25; if (L.left) { fx.ring(L.x, L.y, 20, 4, 0.25, 0xc0a0ff, 2); sfx.cue('dc_rattle', 0.7); } }
+        if (Math.hypot(L.x - z.x, L.y - z.y) > 104) { [L.x, L.y] = teeOf(z); L.go = 0; L.wait = t + 0.25; if (L.left) { fx.ring(L.x, L.y, 20, 4, 0.25, 0xc0a0ff, 2); sfx.cue('dc_rattle', 0.7); } }
       }
       // a pin that flies takes others with it
       for (const q of L.pins) if (q.down && t - q.down < 0.42) {
@@ -375,17 +380,17 @@ export function stepRite(run: Run, z: Zone, dt: number) {
       // how it ended, where it is, which way it slides (-1 stands), where to
       const K = rinkOf(z), m = (z.mem ??= [0, K.from % IC, Math.floor(K.from / IC), -1, 0, 0, 0]);
       if (first) sfx.cue('dc_freeze');
-      const put = () => { const [x, y] = iceAt(z, m[1], m[2]); p.x = x; p.y = y - 2; p.vx *= 0.4; p.vy *= 0.4; };
+      const put = () => { const [x, y] = iceAt(z, m[1], m[2]); p.x = x; p.y = y - 2; p.vx *= 0.5; p.vy *= 0.5; };
       if (t < 0) {
         // drawn to where one starts
         if (here && z.t > z.w * 0.45) { const [x, y] = iceAt(z, m[1], m[2]), f = Math.min(1, dt * 11); p.x += (x - p.x) * f; p.y += (y - 2 - p.y) * f; }
         return;
       }
-      if (on) m[6] = +here;
+      if (on) { m[6] = +here; p.vx = p.vy = 0; }
       if (!m[6] || m[0] || !can || t > z.d) return;
       if (m[3] < 0) {
         const sp = Math.hypot(p.vx, p.vy);
-        if (sp > 14) {
+        if (sp > 10) {
           const d = mod(Math.round(p.moveAng / (Math.PI / 2)), 4), i = Math.round(m[2]) * IC + Math.round(m[1]), { end, past } = slide(K.block, i, d);
           if (past.length) { m[3] = d; m[4] = end % IC; m[5] = Math.floor(end / IC); sfx.cue('dc_slide', 0.8, 0.95 + Math.random() * 0.1); }
         }
@@ -400,7 +405,7 @@ export function stepRite(run: Run, z: Zone, dt: number) {
           m[0] = 1; close(z, t, 0.9); win('빠져나왔습니다!'); fx.ring(p.x, p.y, 6, 46, 0.35, GREEN, 3);
           return;
         }
-        if (left <= step) { m[1] = m[4]; m[2] = m[5]; m[3] = -1; sfx.cue('dc_stop', 0.8); fx.dust(p.x + u * 8, p.y + v * 8 + 4, 3); run.shake(1.5, true); }
+        if (left <= step) { m[1] = m[4]; m[2] = m[5]; m[3] = -1; p.vx = p.vy = 0; sfx.cue('dc_stop', 0.8); fx.dust(p.x + u * 8, p.y + v * 8 + 4, 3); run.shake(1.5, true); }
       }
       put();
       if (t + dt >= z.d) { m[0] = 2; run.shake(5, true); lose('얼음에 갇혔습니다'); burst(p.x, p.y, 0xbfe8ff, 12); }
@@ -527,18 +532,22 @@ export function stepRite(run: Run, z: Zone, dt: number) {
       }
       const F = feasts.get(z);
       if (!F || t < 0 || m[0] || t > z.d) return;
+      // of the stronger ones only the nearest gives chase, so there is always a way round
+      let chaser: (typeof F.souls)[number] | null = null, near = 96;
+      for (const s of F.souls) if (!s.gone && s.v > F.power) { const d = Math.hypot(p.x - s.x, p.y - s.y) - soulR(s.v, s.big); if (d < near) { near = d; chaser = s; } }
       for (const s of F.souls) {
         if (s.gone) continue;
         const d = Math.hypot(p.x - s.x, p.y - s.y) || 1, food = s.v <= F.power, R = soulR(s.v, s.big);
-        // the weaker ones make off, the stronger ones come after you
-        const v = here && d < 120 ? (food ? -20 : 30 + z.a * 7) : 0;
+        // the weaker ones only drift, and never into a corner
+        const v = !here ? 0 : food ? 0 : s === chaser ? 28 + z.a * 8 : d < 60 ? -14 : 0;
         s.a += dt * 0.8;
         s.x += (((p.x - s.x) / d) * v + Math.cos(s.a * 1.3 + s.v) * 11) * dt; s.y += (((p.y - s.y) / d) * v + Math.sin(s.a + s.v) * 9) * dt;
         for (const o of F.souls) if (o !== s && !o.gone) { const q = Math.hypot(s.x - o.x, s.y - o.y) || 1, w = R + soulR(o.v, o.big) + 5; if (q < w) { s.x += ((s.x - o.x) / q) * (w - q) * 3 * dt; s.y += ((s.y - o.y) / q) * (w - q) * 3 * dt; } }
         const ox = s.x - z.x, oy = (s.y - z.y) / 0.78, o = Math.hypot(ox, oy);
-        if (o > 118) { s.x = z.x + (ox / o) * 118; s.y = z.y + (oy / o) * 118 * 0.78; }
+        const far = food ? 92 : 116;
+        if (o > far) { const T = o + (far - o) * Math.min(1, dt * 4); s.x = z.x + (ox / o) * T; s.y = z.y + (oy / o) * T * 0.78; }
         if (!here || d > R + 6) continue;
-        if (!food) { if (smite(z.dmg * 0.6, toward(s.x, s.y))) { sfx.cue('dc_fool', 0.7, 1.2); say('더 강한 영혼입니다', '#ffb0c0', 1.2); } continue; }
+        if (!food) { if (smite(z.dmg * 0.6, toward(s.x, s.y))) { s.x -= ((p.x - s.x) / d) * 34; s.y -= ((p.y - s.y) / d) * 34; sfx.cue('dc_fool', 0.7, 1.2); say('더 강한 영혼입니다', '#ffb0c0', 1.2); } continue; }
         s.gone = t + 0.001; F.power += s.v;
         sfx.cue('dc_gulp', 0.9, 0.85 + Math.min(0.6, F.souls.filter((q) => q.gone).length * 0.06));
         burst(s.x, s.y, 0x8affe0, 8); fx.tracer(s.x, s.y, p.x, p.y, 0xb0ffe8, 3, 0.12);
@@ -550,16 +559,19 @@ export function stepRite(run: Run, z: Zone, dt: number) {
     }
     case BAT: {
       // how it ended, the last cut, how far up or down, which way its weight goes, whether it flies, stakes passed, hits
-      const m = (z.mem ??= [0, p.sword.combo, 0, 1, 0, 0, 0]);
+      const m = (z.mem ??= [0, p.taps, 0, 1, 0, 0, 0]);
       if (first) sfx.cue('dc_bat');
       if (t < 0) {
         if (here && z.t > z.w * 0.45) { const f = Math.min(1, dt * 11); p.x += (z.x + BAT_X - p.x) * f; p.y += (z.y - p.y) * f; }
-        m[1] = p.sword.combo;
+        m[1] = p.taps;
         return;
       }
       if (on) { m[4] = +here; if (here) { burst(p.x, p.y, 0x8a5ad0, 12); fx.smoke(p.x, p.y, 5, 0x3a2458, 3, 0.4); } }
       if (!m[4] || m[0] || !can) return;
-      if (cut(p, m, 1) !== null) { m[3] = -m[3]; sfx.cue('dc_flip', 1, m[3] > 0 ? 0.9 : 1.1); fx.ring(p.x, p.y, 4, 22, 0.18, 0xd0a8ff, 2); }
+      // every press counts here, however slow the blade
+      const pressed = p.taps > m[1];
+      m[1] = p.taps;
+      if (pressed) { m[3] = -m[3]; sfx.cue('dc_flip', 1, m[3] > 0 ? 0.9 : 1.1); fx.ring(p.x, p.y, 4, 22, 0.18, 0xd0a8ff, 2); }
       m[2] = clamp(m[2] + m[3] * BAT_V * dt, -BAT_H, BAT_H);
       p.x = z.x + BAT_X; p.y = z.y + m[2]; p.vx = p.vy = 0; p.dashT = 0;
       for (let i = 0; i < z.n; i++) {
@@ -587,5 +599,4 @@ export function stepRite(run: Run, z: Zone, dt: number) {
       return;
     }
   }
-  void pass;
 }

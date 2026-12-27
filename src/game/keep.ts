@@ -137,17 +137,17 @@ export function valzerStrike(e: Enemy, run: Run, q: number) {
   enter(e);
   switch (e.pattern) {
     // half the world, for a word
-    case 0: { const n = [4, 5][q], v = [2.9, 2.5][q]; play(e, run, q, { k: TEMPT, a: q, n, v, w: 0.9, d: n * v + 0.05 }, 0.9); if (e.state === 'strike') aside(e, 0, -32, 0.9); return; }
+    case 0: { const n = [4, 5][q], v = [2.9, 2.5][q]; play(e, run, q, { k: TEMPT, a: q, n, v, w: 0.9, d: n * v + 0.05 }, 0.9); if (e.state === 'strike') aside(e, 0, -84, 0.9); return; }
     // his army goes by, and it does not stop for anybody
-    case 1: play(e, run, q, { k: TROOPS, a: q, n: [2, 3][q], w: 1, d: [11, 13][q] }, 0.85); if (e.state === 'strike') aside(e, 146, -92, 0.9); return;
+    case 1: play(e, run, q, { k: TROOPS, a: q, n: [2, 3][q], w: 1.4, d: [11, 13][q] }, 0.85); if (e.state === 'strike') aside(e, 146, -92, 0.9); return;
     // his tower wants another floor
     case 2: play(e, run, q, { k: TOWER, a: q, n: [5, 7][q], w: 0.9, d: [11, 13.5][q] }, 0.85); if (e.state === 'strike') aside(e, 132, 4, 0.9); return;
     // his soldiers walk to the crystal
     case 3: { const n = [8, 11][q], v = [1.15, 0.95][q]; play(e, run, q, { k: DEFEND, a: q, n, v, w: 0.9, d: (n - 1) * v + 9.2 }, 0.8); if (e.state === 'strike') aside(e, 156, 12, 0.9); return awake(e, run, CHARGE * 1.4, FIRE); }
     // eat or be eaten
-    case 4: play(e, run, q, { k: SWALLOW, a: q, n: [7, 9][q], w: 1, d: [11, 12.5][q] }, 0.9); if (e.state === 'strike') aside(e, 152, -30, 0.9); return;
+    case 4: play(e, run, q, { k: SWALLOW, a: q, n: [7, 8][q], w: 1, d: [12.5, 14][q] }, 0.9); if (e.state === 'strike') aside(e, 152, -30, 0.9); return;
     // a curse: the cube is a bat
-    default: { const n = [6, 9][q], v = [1.15, 0.98][q]; play(e, run, q, { k: BAT, a: q, n, v, w: 1.1, d: (WALL_FROM + 90) / WALL_V[q] + (n - 1) * v + 0.2 }, 0.85); if (e.state === 'strike') aside(e, 178, 0, 0.9); }
+    default: { const n = [6, 9][q], v = [1.2, 1.06][q]; play(e, run, q, { k: BAT, a: q, n, v, w: 1.1, d: (WALL_FROM + 90) / WALL_V[q] + (n - 1) * v + 0.2 }, 0.85); if (e.state === 'strike') aside(e, 178, 0, 0.9); }
   }
 }
 

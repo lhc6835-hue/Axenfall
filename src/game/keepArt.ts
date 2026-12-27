@@ -107,10 +107,10 @@ const WITCH: Fig = {
   s: 14.4, sx: 1, sy: 1.14, a: 0xa8c89a, b: 0x5a7a68, h: 0xc4e0b4, arm: vial,
   back: (X, w, h, q, m) => cloak(X, w, h, 8, m, 0x5a3a80, 0x7a54a8, q, 4),
   front: (X, w, h, q, m) => {
-    cutout(X, [-w - 0.6, h * 0.02, w + 0.6, h * 0.02, w + 3, h + 1, -w - 3, h + 1], [-w, h * 0.08, w, h * 0.08, w + 1.8, h, -w - 1.8, h], 0x6a4694, q); X.q(-w, h * 0.08, w * 2, 1.4, q(0xa07ad0)); X.q(-w, h * 0.42, w * 2, 2.4, q(0xa8f05a));
+    cutout(X, [-w - 0.6, h * 0.02, w + 0.6, h * 0.02, w + 3, h + 1, -w - 3, h + 1], [-w, h * 0.08, w, h * 0.08, w + 1.8, h, -w - 1.8, h], 0x6a4694, q); X.q(-w, h * 0.08, w * 2, 1.4, q(0xa07ad0)); X.q(-w, h * 0.42, w * 2, 2, q(0xe89a4a)); X.q(-2.4, h * 0.42 - 0.8, 4.8, 3.6, q(GOLD));
     // the hat: a broad brim, a tip that lags behind
     const f = m.cape * 9 + Math.sin(m.clock * 4) * 1.2, y = -h * 0.72;
-    cutout(X, [-w - 7, y + 1, w + 7, y + 1, w + 2, y - 4.6, -w - 2, y - 4.6], [-w - 5, y, w + 5, y, w + 1.4, y - 3.6, -w - 1.4, y - 3.6], 0x5a3a80, q); cutout(X, [-w + 0.6, y - 4, w - 0.6, y - 4, 4 + f * 0.5, y - 14, f + 1, y - 21, -3 + f * 0.4, y - 13], [-w + 1.8, y - 4, w - 1.8, y - 4, 3 + f * 0.5, y - 13.4, f + 0.8, y - 19, -2 + f * 0.4, y - 12.6], 0x7250a4, q); X.q(-w + 0.8, y - 7, w * 2 - 1.6, 3, q(0xa8f05a));
+    cutout(X, [-w - 7, y + 1, w + 7, y + 1, w + 2, y - 4.6, -w - 2, y - 4.6], [-w - 5, y, w + 5, y, w + 1.4, y - 3.6, -w - 1.4, y - 3.6], 0x5a3a80, q); cutout(X, [-w + 0.6, y - 4, w - 0.6, y - 4, 4 + f * 0.5, y - 14, f + 1, y - 21, -3 + f * 0.4, y - 13], [-w + 1.8, y - 4, w - 1.8, y - 4, 3 + f * 0.5, y - 13.4, f + 0.8, y - 19, -2 + f * 0.4, y - 12.6], 0x7250a4, q); X.q(-w + 0.8, y - 7, w * 2 - 1.6, 2.6, q(0xe89a4a)); X.q(-2.4, y - 7.8, 4.8, 4.2, q(GOLD)); X.q(-1, y - 6.6, 2, 1.8, q(0x5a3a80));
   },
 };
 
@@ -122,7 +122,7 @@ function mimic(g: Gfx, e: Enemy, x: number, y: number, k: number, time: number, 
   // the light inside, then the lid on its hinge
   if (open > 0.05) { X.poly2([-W + 2, -H * 0.4, W - 2, -H * 0.4, W - 1, -H * 0.4 - open * 11, -W + 1, -H * 0.4 - open * 11], q(0xffb030)); X.poly2([-W + 4, -H * 0.4, W - 4, -H * 0.4, W - 5, -H * 0.4 - open * 7, -W + 5, -H * 0.4 - open * 7], q(0xfff0a0)); X.glow(0, -H, 24 + open * 20, GOLD, open * 0.7); }
   X.q(-W, -H * 0.5, W * 2, H * 1.7, edge(q(WOOD))); X.q(-W + 1, -H * 0.5 + 1, W * 2 - 2, H * 1.7 - 2, q(0x9a5a48)); X.q(-W + 1, H * 0.3, W * 2 - 2, 1, q(WOOD)); X.q(-W + 1, -H * 0.5, W * 2 - 2, 2.4, q(GOLD)); for (const o of [-1, 1]) { X.q(o * W * 0.66 - 1.6, -H * 0.5, 3.2, H * 1.7, q(GOLD)); X.q(o * W * 0.66 - 1.6, -H * 0.5, 1, H * 1.7, q(0xffeeb0)); }
-  const [lx, ly] = X.pt(-W * s, -H * 0.5), L = new Xf(g, lx, ly, m.tilt - s * open * 0.7, s);
+  const [lx, ly] = X.pt(-W * s, -H * 0.5), L = new Xf(g, lx, ly, m.tilt - s * open * 0.7 + (s < 0 ? Math.PI : 0), s);
   L.poly2([0, 0, 0, -6, 3, -10, W * 2 - 3, -10, W * 2, -6, W * 2, 0], edge(q(WOOD))); L.poly2([1, -1, 1, -5.6, 3.4, -9, W * 2 - 3.4, -9, W * 2 - 1, -5.6, W * 2 - 1, -1], q(0xb87058)); L.q(1, -2.6, W * 2 - 2, 2, q(GOLD)); for (const u2 of [W * 0.34, W * 1.66]) L.q(u2 - 1.6, -9.6, 3.2, 9, q(GOLD)); L.q(3.4, -9, W * 2 - 6.8, 1.2, q(0xe0a088)); L.q(W - 3, -4, 6, 6, edge(q(GOLD))); L.q(W - 2, -3, 4, 4, q(0xffe49a));
 }
 function gate(g: Gfx, e: Enemy, x: number, y: number, time: number, look: Look, grow: number) {
@@ -141,7 +141,7 @@ function gate(g: Gfx, e: Enemy, x: number, y: number, time: number, look: Look, 
   }
   X.poly2([0, -h - 15, 6, -h - 7, 0, -h + 1, -6, -h - 7], edge(q(0xc070ff))); X.poly2([0, -h - 13, 4.6, -h - 7, 0, -h - 0.4, -4.6, -h - 7], q(0xe8b0ff)); X.glow(0, -h - 7, 16, 0xe0a0ff, 0.6);
   // cracks run through it as it gives way
-  if (hurt > 0.2) for (let i = 0; i < Math.floor(hurt * 7); i++) { const o = i & 1 ? 1 : -1, v = -h * 0.55 + i * 8; X.line2(o * w - 4, v, o * w, v + 4, q(0xffd0ff)); X.line2(o * w, v + 4, o * w + 4, v + 2, q(0xffd0ff)); }
+  if (hurt > 0.2) for (let i = 0; i < Math.floor(hurt * 7); i++) { const o = i & 1 ? 1 : -1, v = -h * 0.5 + (i * h * 0.5) / 4; X.line2(o * w - 4, v, o * w, v + 4, q(0xffd0ff)); X.line2(o * w, v + 4, o * w + 4, v + 2, q(0xffd0ff)); }
 }
 
 export function drawKeep(g: Gfx, e: Enemy, x: number, y: number, k: number, time: number, look: Look, wink: boolean, grow: number) {
@@ -221,8 +221,13 @@ const IZAK: Fig = {
     // a mitre of gold: tall, split, a green stone
     const b = Math.sin(m.clock * 3) * 0.6;
     cutout(X, [-w - 1.6, -h * 0.5, -w - 1.6, -h * 0.84, w + 1.6, -h * 0.84, w + 1.6, -h * 0.5], [-w - 0.6, -h * 0.55, -w - 0.6, -h * 0.8, w + 0.6, -h * 0.8, w + 0.6, -h * 0.55], GOLD, q); for (let i = 0; i < 5; i++) X.q(-w + 2 + i * ((w * 2 - 7) / 4), -h * 0.73, 3, 3, q(i === 2 ? 0x5af0c8 : 0xc05a7a));
-    for (const o of [-1, 1]) { X.poly2([o * -1, -h * 0.84, o * (w + 0.6), -h * 0.84, o * (w - 1), -h - 8 + b, o * (w * 0.42), -h - 21 + b, o * -1, -h - 9], edge(q(0xe0a840))); X.poly2([0, -h * 0.86, o * (w - 0.6), -h * 0.86, o * (w - 2.2), -h - 7.4 + b, o * (w * 0.42), -h - 18.6 + b, 0, -h - 8], q(o < 0 ? 0xffdc88 : 0xf0b84c)); }
-    X.poly2([0, -h - 8, 5, -h - 1, 0, -h + 5, -5, -h - 1], edge(q(0x2a9a86))); X.poly2([0, -h - 6, 3.6, -h - 1, 0, -h + 3.4, -3.6, -h - 1], q(0x8affe0)); X.glow(0, -h - 1, 16, 0x5af0c8, 0.5);
+    // one tall point, its back panel a shade darker behind it; a band of white and gold runs up the middle
+    X.poly2([-w * 0.7, -h * 0.86, w * 0.7, -h * 0.86, w * 0.86, -h - 12 + b, 0, -h - 21 + b, -w * 0.86, -h - 12 + b], edge(q(0xb87a30)));
+    cutout(X, [-w - 0.6, -h * 0.84, w + 0.6, -h * 0.84, w + 1.4, -h - 5 + b, 0, -h - 25 + b, -w - 1.4, -h - 5 + b], [-w + 0.6, -h * 0.86, w - 0.6, -h * 0.86, w + 0.2, -h - 4.6 + b, 0, -h - 23.2 + b, -w - 0.2, -h - 4.6 + b], 0xf0b84c, q);
+    X.poly2([-w + 0.6, -h * 0.86, -2, -h * 0.86, -2, -h - 21.4 + b, -w - 0.2, -h - 4.6 + b], q(0xffdc88));
+    X.q(-3, -h - 17 + b, 6, h * 0.14 + 17, q(0xe89a3c)); X.q(-2, -h - 18.5 + b, 4, h * 0.14 + 18.5, q(0xfff0d0));
+    X.line2(-w * 0.62, -h - 7 + b, -4, -h - 7 + b, q(0xc87e34)); X.line2(4, -h - 7 + b, w * 0.62, -h - 7 + b, q(0xc87e34));
+    X.poly2([0, -h - 14 + b, 6, -h - 7 + b, 0, -h + b, -6, -h - 7 + b], edge(q(0x2a9a86))); X.poly2([0, -h - 12 + b, 4.4, -h - 7 + b, 0, -h - 2 + b, -4.4, -h - 7 + b], q(0x8affe0)); X.glow(0, -h - 7 + b, 16, 0x5af0c8, 0.5);
   },
 };
 /** the lord as he comes (0), burning (1), as he truly is (2) */
@@ -239,9 +244,9 @@ const lord = (ph: number, fire: number, hue: number): Fig => ({
     for (let i = 0; i < 5; i++) { const u = -w + i * ((w * 2) / 5); X.poly2([u, h * 0.44, u + (w * 2) / 5, h * 0.44, u + (w * 2) / 5, h * 0.86, u + w / 5, h + 3, u, h * 0.86], edge(q(A))); X.poly2([u + 1, h * 0.44, u + (w * 2) / 5 - 1, h * 0.44, u + (w * 2) / 5 - 1, h * 0.82, u + w / 5, h + 1, u + 1, h * 0.82], q(i & 1 ? A : mix(A, 0xffffff, 0.14))); }
     X.q(-w, h * 0.36, w * 2, 5, q(DARK)); X.q(-w, h * 0.36, w * 2, 1.4, q(GOLD)); X.poly2([0, h * 0.28, 7, h * 0.44, 0, h * 0.62, -7, h * 0.44], edge(q(GOLD))); X.poly2([0, h * 0.32, 5, h * 0.44, 0, h * 0.57, -5, h * 0.44], q(hue));
     // the breast: two plates and the fire between them
-    for (const o of [-1, 1]) { X.poly2([o * 1.6, -h * 0.18, o * w * 0.84, -h * 0.26, o * w * 0.7, h * 0.32, o * 1.6, h * 0.24], edge(q(A))); X.poly2([o * 2.8, -h * 0.13, o * w * 0.78, -h * 0.2, o * w * 0.66, h * 0.27, o * 2.8, h * 0.18], q(A)); X.poly2([o * 2.8, -h * 0.13, o * w * 0.78, -h * 0.2, o * w * 0.74, -h * 0.08, o * 2.8, -h * 0.02], q(L)); }
+    for (const o of [-1, 1]) { X.poly2([o * 1.6, -h * 0.18, o * w * 0.84, -h * 0.26, o * w * 0.7, h * 0.32, o * 1.6, h * 0.24], edge(q(A))); X.poly2([o * 2.8, -h * 0.13, o * w * 0.78, -h * 0.2, o * w * 0.66, h * 0.27, o * 2.8, h * 0.18], q(A)); X.poly2([o * 2.8, -h * 0.13, o * 6, -h * 0.14, o * 5, h * 0.19, o * 2.8, h * 0.18], q(L)); }
     X.q(-1.4, -h * 0.16, 2.8, h * 0.4, q(hue)); X.q(-0.6, -h * 0.12, 1.2, h * 0.32, q(0xfff0d0)); X.glow(0, h * 0.04, 20 + ph * 8, hue, 0.4 + pulse(m.clock, 3) * 0.2);
-    if (ph) for (const [a, b, c, d] of [[-0.6, 0, -0.3, 0.2], [-0.3, 0.2, -0.44, 0.34], [0.56, -0.14, 0.3, 0.1], [0.3, 0.1, 0.46, 0.26]]) X.line2(a * w, b * h, c * w, d * h, q(mix(hue, 0xffffff, 0.3)));
+    if (ph) for (const [a, b, c, d] of [[0.74, -0.18, 0.44, -0.04], [0.44, -0.04, 0.52, 0.06], [0.52, 0.06, 0.06, 0.16], [-0.06, 0.16, -0.3, 0.24], [-0.3, 0.5, -0.42, 0.66], [-0.42, 0.66, -0.36, 0.8]]) X.line2(a * w, b * h, c * w, d * h, q(mix(hue, 0xffffff, 0.3)));
     for (const o of [-1, 1]) {
       const S = 1 + ph * 0.12;
       cutout(X, [o * (w - 9), -h * 0.6, o * (w + 5 * S), -h * 0.6, o * (w + 16 * S), -h * 0.2, o * (w + 10 * S), h * 0.06, o * (w - 9), h * 0.02], [o * (w - 8), -h * 0.55, o * (w + 4.4 * S), -h * 0.55, o * (w + 14 * S), -h * 0.2, o * (w + 9 * S), h * 0.01, o * (w - 8), -h * 0.03], A, q); X.poly2([o * (w - 8), -h * 0.55, o * (w + 4.4 * S), -h * 0.55, o * (w + 9 * S), -h * 0.38, o * (w - 8), -h * 0.38], q(L)); X.poly2([o * (w - 8), -h * 0.12, o * (w + 11 * S), -h * 0.1, o * (w + 9 * S), 0, o * (w - 8), -h * 0.03], q(GOLD));

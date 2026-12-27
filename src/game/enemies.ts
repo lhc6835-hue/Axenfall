@@ -450,7 +450,9 @@ export class Enemy {
     this.guardCd -= dt;
 
     if (this.type === 'origin' ? originScene(this, run) : this.type === 'zero' ? zeroScene(this, run) : this.type === 'valzer' ? valzerScene(this, run) : isDuelist(this.type) && this.boss && duelScene(this, run)) return;
-    if (this.stanced && !isLast(this.type) && kingScene(this)) return;
+    // as it wakes, the game it was playing is over
+    const was = this.phase;
+    if (this.stanced && !isLast(this.type) && kingScene(this)) { if (this.phase !== was) run.clearSky(); return; }
     // a boss left far behind hurries after
     if (this.boss && d > 240 && this.stun <= 0) {
       this.x += Math.cos(toP) * 90 * dt;

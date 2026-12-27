@@ -333,7 +333,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
   if (run.finale && 'labels' in run.finale) for (const q of run.finale.labels()) {
     const [x, y] = toS(q.x, q.y);
     ctx.globalAlpha = q.a;
-    txt(ctx, q.text, x, y, 6, q.c, 'center');
+    txt(ctx, q.text, x, y, 's' in q && typeof q.s === 'number' ? q.s : 6, q.c, 'center');
     ctx.globalAlpha = 1;
   }
 

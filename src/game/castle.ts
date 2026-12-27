@@ -95,19 +95,19 @@ export class Castle {
 
   /** the offers, their two answers and the strength of souls, for the HUD to write */
   labels() {
-    const out: { x: number; y: number; a: number; text: string; c: string }[] = [];
+    const out: { x: number; y: number; a: number; text: string; c: string; s?: number }[] = [];
     if (this.scene() || !Array.isArray(this.run.zones)) return out;
     for (const z of this.run.zones) {
       const t = z.t - z.w;
       if (t > z.d || !z.mem) continue;
       if (z.k === TEMPT && t > 0) {
         const r = clamp(Math.floor(t / z.v), 0, z.n - 1), u = t - r * z.v, a = clamp(u / 0.2, 0, 1), s = yesSide(z, r);
-        out.push({ x: z.x, y: z.y - 73.5, a, text: askOf(z, r)[0], c: '#fff0c8' }, { x: z.x + s * PAD_AT, y: z.y, a, text: '예', c: '#d8ecff' }, { x: z.x - s * PAD_AT, y: z.y, a, text: '아니요', c: '#ffe0f2' });
+        out.push({ x: z.x, y: z.y + 47.5, a, text: askOf(z, r)[0], c: '#fff0c8', s: 9 }, { x: z.x + s * PAD_AT, y: z.y + 17, a, text: '예', c: '#ffffff', s: 11 }, { x: z.x - s * PAD_AT, y: z.y + 17, a, text: '아니요', c: '#ffffff', s: 11 });
       }
       const F = z.k === SWALLOW ? feastOf(z) : undefined;
       if (F) {
-        for (const s of F.souls) if (!s.gone) out.push({ x: s.x, y: s.y, a: clamp(z.t / 0.4, 0, 1), text: `${s.v}`, c: '#ffffff' });
-        out.push({ x: this.run.player.x, y: this.run.player.y + 15, a: 1, text: `내 힘 ${F.power}`, c: '#b8ffe0' });
+        for (const s of F.souls) if (!s.gone) out.push({ x: s.x, y: s.y, a: clamp(z.t / 0.4, 0, 1), text: `${s.v}`, c: '#ffffff', s: s.big ? 11 : 8 });
+        out.push({ x: this.run.player.x, y: this.run.player.y + 17, a: 1, text: `내 힘 ${F.power}`, c: '#b8ffe0', s: 8 });
       }
     }
     return out;

@@ -134,12 +134,12 @@ export function drawRite(g: Gfx, z: Zone, clock: number, top: boolean, px: numbe
       const L = laneOf(z), [X, Y] = teeOf(z);
       if (!L) return;
       if (!top) {
-        const w = 104, h = 156, y0 = z.y - 4;
+        const w = 104, h = 132, y0 = z.y - 14;
         slab(g, z.x, y0, w, R(h * k), 0x40385e, 0xc89a4a, gone);
         for (let i = 0; i < 8; i++) g.rect(R(z.x - w / 2 + i * 13), R(y0 - (h * k) / 2), 12, R(h * k), i & 1 ? 0x4a4270 : 0x544a7c, gone);
         // where the pins stand, and the arrows of the lane
         g.ellipse(X, Y + 2, 15, 12, edge(VIOLET), gone); g.ellipse(X, Y + 2, 13, 10, 0x6a4aa8, gone);
-        for (let i = -2; i < 3; i++) { const A = new Xf(g, X + i * 13, Y - 26 - (2 - Math.abs(i)) * 5, -Q); A.tri(-3, -3, 4, 0, -3, 3, 0xc8b0ff, 0.6 * gone); }
+        for (let i = -2; i < 3; i++) { const A = new Xf(g, X + i * 13, Y - 20 - (2 - Math.abs(i)) * 3, -Q); A.tri(-3, -3, 4, 0, -3, 3, 0xc8b0ff, 0.6 * gone); }
         // the way it would run
         if (!L.go && L.left > 0 && t > L.wait) { const a = Math.atan2(L.y - py, L.x - px), d = Math.hypot(L.x - px, L.y - py); if (d < 47) for (let i = 2; i < 13; i++) g.rect(R(L.x + Math.cos(a) * i * 9 - 1), R(L.y + Math.sin(a) * i * 9 - 1), 2, 2, 0x8affc0, (0.95 - i * 0.05) * gone); }
         return;
@@ -224,7 +224,7 @@ export function drawRite(g: Gfx, z: Zone, clock: number, top: boolean, px: numbe
     }
     case TEMPT: {
       const r = clamp(Math.floor(t / z.v), 0, z.n - 1), u = t - r * z.v, s = yesSide(z, r), f = clamp(u / 0.25, 0, 1), end = u > z.v - 0.3;
-      if (top) { if (t > 0 && !end) left(z.y - 50, 1 - u / (z.v - 0.3), 80); return; }
+      if (top) { if (t > 0 && !end) left(z.y + 64, 1 - u / (z.v - 0.3), 80); return; }
       for (const o of [-1, 1]) {
         const x = z.x + o * PAD_AT, y = z.y, yes = o === s, c = yes ? 0x6ab4ff : 0xff9ad8, e = clamp((Math.abs(px - x) < PAD && Math.hypot(px - x, (py - y) / 0.8) < PAD ? 1 : 0) + 0, 0, 1), S = PAD * ease.outBack(clamp((z.t - 0.1) / 0.3, 0, 1)) * gone * (t > 0 && r ? 0.9 + 0.1 * f : 1);
         if (S < 2) continue;
@@ -235,7 +235,7 @@ export function drawRite(g: Gfx, z: Zone, clock: number, top: boolean, px: numbe
         if (e) corners(g, x, y, PAD + 3, 0xffffff, gone);
       }
       // the scroll his words are written on
-      if (t > -0.1) { const w = R(184 * f), y = z.y - 74; g.rect(R(z.x - w / 2) - 1, y - 10, w + 2, 20, edge(0x8a5a3a), gone); g.rect(R(z.x - w / 2), y - 9, w, 18, 0x2a1a34, gone); g.rect(R(z.x - w / 2), y - 9, w, 1, GOLD, gone); g.rect(R(z.x - w / 2), y + 8, w, 1, GOLD, gone); for (const o of [-1, 1]) { g.rect(R(z.x + (o * w) / 2) - 3, y - 12, 6, 24, edge(GOLD), gone); g.rect(R(z.x + (o * w) / 2) - 2, y - 11, 4, 22, GOLD, gone); g.rect(R(z.x + (o * w) / 2) - 2, y - 11, 1, 22, 0xfff0c0, gone); } }
+      if (t > -0.1) { const w = R(196 * f), y = z.y + 47; g.rect(R(z.x - w / 2) - 1, y - 10, w + 2, 20, edge(0x8a5a3a), gone); g.rect(R(z.x - w / 2), y - 9, w, 18, 0x2a1a34, gone); g.rect(R(z.x - w / 2), y - 9, w, 1, GOLD, gone); g.rect(R(z.x - w / 2), y + 8, w, 1, GOLD, gone); for (const o of [-1, 1]) { g.rect(R(z.x + (o * w) / 2) - 3, y - 12, 6, 24, edge(GOLD), gone); g.rect(R(z.x + (o * w) / 2) - 2, y - 11, 4, 22, GOLD, gone); g.rect(R(z.x + (o * w) / 2) - 2, y - 11, 1, 22, 0xfff0c0, gone); } }
       return;
     }
     case TROOPS: {
