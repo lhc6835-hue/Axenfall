@@ -20,7 +20,7 @@ Cut to a loop by `tools/music/loop.py`, via the same collection.
 
 ### World Heaven — CC0 1.0
 Cut to a loop by `tools/music/loop.py`, via the same collection; its files name no composer.
-- **FreePD.com** — "Heroic Adventure" (`battle_meadow`), "Jack The Lumberer" (`boss_grab`), "Video Game Blockbuster" (`boss_hero`), "Blacksmith" (`battle_woods`), "Blood Eagle" (`boss_uga`), "Kings Trailer" (`boss_warg`), "Epic Blockbuster 2" (`battle_heaven`), "Honor Bound" (`boss_porta`), "Strength of the Titans" (`boss_aureola`), "Journey of Hope" (`battle_garden`), "Emotional Blockbuster 2" (`boss_flora`), "Behind the Sword" (`boss_selene`), "Land of Pirates" (`battle_choir`), "The Crown" (`boss_prisma`), "Consecrated Ground" (`boss_cantor`), "Rulers of Our Lands" (`battle_duel`), "Novus Initium" (`boss_rival`), "Northur" (`boss_seraph`).
+- **FreePD.com** — "Heroic Adventure" (`battle_meadow`), "Jack The Lumberer" (`boss_grab`), "Video Game Blockbuster" (`boss_hero`), "Blacksmith" (`battle_woods`), "Blood Eagle" (`boss_uga`), "Kings Trailer" (`boss_warg`), "Action Strike" (`battle_fort`), "The Vikings" (`boss_durgan`), "Behind Enemy Lines" (`boss_krom`), "Epic Blockbuster 2" (`battle_heaven`), "Honor Bound" (`boss_porta`), "Strength of the Titans" (`boss_aureola`), "Journey of Hope" (`battle_garden`), "Emotional Blockbuster 2" (`boss_flora`), "Behind the Sword" (`boss_selene`), "Land of Pirates" (`battle_choir`), "The Crown" (`boss_prisma`), "Consecrated Ground" (`boss_cantor`), "Rulers of Our Lands" (`battle_duel`), "Novus Initium" (`boss_rival`), "Northur" (`boss_seraph`).
 
 ## Sound effects
 

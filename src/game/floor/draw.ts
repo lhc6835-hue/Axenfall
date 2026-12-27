@@ -788,7 +788,7 @@ function drawFort(g: Gfx, clock: number) {
     for (let i = 0; i < L.length; i += 3) {
       const x = L[i], y = L[i + 1], q = L[i + 2];
       for (let j = -1; j < 2; j++) { const f = 5 + Math.sin(clock * 11 + q + j * 2) * 2 - Math.abs(j) * 2; g.tri(x + j * 2.4 - 2, y - 1, x + j * 2.4 + 2, y - 1, x + j * 2 + Math.sin(clock * 8 + q + j) * 1.2, y - 2 - f, j ? 0xff8a34 : 0xffd866); }
-      g.glow(x, y - 3, 44, 0xffa048, 0.46 + 0.07 * Math.sin(clock * 6 + q) + 0.04 * Math.sin(clock * 15 + q));
+      g.glow(x, y - 3, 36, 0xffa048, 0.26 + 0.05 * Math.sin(clock * 6 + q) + 0.04 * Math.sin(clock * 15 + q));
     }
   });
   pools(g, clock, [0xffb868, 0xffd890, 0xff9a70, 0xffc880], 0.12);

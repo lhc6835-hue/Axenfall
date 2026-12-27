@@ -16,7 +16,7 @@ const SOIL: RGB[] = [[54, 40, 44], [78, 56, 48], [102, 74, 54]];
 const LEAF: RGB[] = [[48, 58, 52], [72, 86, 58], [102, 112, 68]];
 const RUG: RGB[] = [[36, 36, 70], [54, 60, 104], [78, 88, 138]];
 const GOLD: RGB = [204, 158, 84];
-const HOT: RGB[] = [[104, 38, 42], [172, 70, 42], [222, 140, 70]];
+const HOT: RGB[] = [[66, 32, 44], [104, 46, 46], [142, 76, 56]];
 const tone = (P: RGB[], k: number): RGB => { const q = Math.max(0, Math.min(P.length - 1.02, k)), n = Math.floor(q); return mix3(P[n], P[n + 1], Math.round((q - n) * 3) / 3); };
 const md = (a: number, n: number) => ((a % n) + n) % n;
 
@@ -98,7 +98,7 @@ function lay(x: number, y: number): [RGB, number] {
     const gw = Math.floor((w * 0.5 - 30) / 10) * 10, gh = Math.floor((h * 0.5 - 30) / 10) * 10, ix = gw - Math.abs(cx), iy = gh - Math.abs(cy), g = Math.min(ix, iy);
     if (g > -7) {
       if (g < 0) c = g < -5 ? IRON[0] : md(ix < iy ? cy : cx, 12) < 2 && g > -5 && g < -2 ? IRON[0] : tone([[96, 66, 50], [140, 100, 62], [176, 134, 80]], (g > -3 ? 0.7 : 1.3) + worn * 0.6 + grit);
-      else if (md(cx, 10) < 3 || md(cy, 10) < 3) { const l = md(cx, 10) === 0 || md(cy, 10) === 0; c = l ? IRON[3] : mix3(IRON[1], HOT[0], 0.35); }
+      else if (md(cx, 10) < 3 || md(cy, 10) < 3) { const l = md(cx, 10) === 0 || md(cy, 10) === 0; c = l ? IRON[2] : mix3(IRON[1], HOT[0], 0.35); }
       else { c = tone(HOT, 0.75 + noise(x / 26, y / 20, 2211) * 1.9); if (md(cy, 10) === 3 || md(cx, 10) === 3) c = mix3(c, IRON[0], 0.45); a = 40; }
     } else if (g > -30) c = mix3(c, HOT[1], (1 + g / 30) * 0.16);
   } else if (kind === HALL) {

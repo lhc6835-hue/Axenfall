@@ -116,11 +116,11 @@ export function durganStrike(e: Enemy, run: Run, q: number) {
     // turn the pipes before the metal runs
     case 0: { const v = [1.05, 0.85][q]; play(e, run, q, { k: PIPES, a: q, v, w: 0.9, d: LEAD[q] + (4 + q) * 3 * v + 1.2 }, 0.8); if (e.state === 'strike') aside(e, 0, -96, 0.9); return awake(e, run, 2, 0xffb060); }
     // every fire has two neighbours
-    case 1: play(e, run, q, { k: FIRES, a: q, w: 0.9, d: [10, 11.5][q] }, 0.85); if (e.state === 'strike') aside(e, 0, -112, 0.9); return awake(e, run, 1.8, 0xffb060);
+    case 1: play(e, run, q, { k: FIRES, a: q, w: 0.9, d: [10, 11.5][q] }, 0.85); if (e.state === 'strike') aside(e, 132, -24, 0.9); return awake(e, run, 1.8, 0xffb060);
     // two metals make a third
-    case 2: { const n = [4, 5][q], v = [3, 2.7][q]; play(e, run, q, { k: ALLOY, a: q, n, v, w: 0.9, d: n * v + 0.05 }, 0.8); if (e.state === 'strike') aside(e, 0, -108, 0.9); return; }
+    case 2: { const n = [4, 5][q], v = [3, 2.7][q]; play(e, run, q, { k: ALLOY, a: q, n, v, w: 0.9, d: n * v + 0.05 }, 0.8); if (e.state === 'strike') aside(e, 136, 0, 0.9); return; }
     // a plate bears a foot once
-    case 3: play(e, run, q, { k: TRACE, a: q, w: 1, d: [9, 10.5][q] }, 0.8); if (e.state === 'strike') aside(e, 0, [-90, -104][q], 0.9); return awake(e, run, 2, 0xffb060);
+    case 3: play(e, run, q, { k: TRACE, a: q, w: 1, d: [9, 10.5][q] }, 0.8); if (e.state === 'strike') aside(e, 122, 0, 0.9); return awake(e, run, 2, 0xffb060);
     // stand behind it and let go
     default: { const n = [6, 9][q], v = [1.35, 1.05][q]; play(e, run, q, { k: BALLISTA, a: q, n, v, w: 0.9, d: (n - 1) * v + [4.4, 3.9][q] + 0.9 }, 0.85); if (e.state === 'strike') aside(e, -92, -74, 0.9); }
   }
@@ -130,13 +130,13 @@ export function kromStrike(e: Enemy, run: Run, q: number) {
   enter(e);
   switch (e.pattern) {
     // sword, axe, spear
-    case 0: { const n = [4, 5][q], v = [2.6, 2.2][q]; play(e, run, q, { k: TRIAD, a: q, n, v, w: 0.9, d: n * v + 0.05 }, 0.85); if (e.state === 'strike') aside(e, 0, -112, 0.9); return awake(e, run, 1.6, 0xff8a70); }
+    case 0: { const n = [4, 5][q], v = [2.6, 2.2][q]; play(e, run, q, { k: TRIAD, a: q, n, v, w: 0.9, d: n * v + 0.05 }, 0.85); if (e.state === 'strike') aside(e, 134, -10, 0.9); return awake(e, run, 1.6, 0xff8a70); }
     // so many axes, and one wheel
-    case 1: play(e, run, q, { k: HURL, a: q, n: [6, 8][q], w: 0.9, d: [10, 11.5][q] }, 0.8); if (e.state === 'strike') aside(e, 0, -112, 0.9); return awake(e, run, 1.6, 0xff8a70);
+    case 1: play(e, run, q, { k: HURL, a: q, n: [6, 8][q], w: 0.9, d: [10, 11.5][q] }, 0.8); if (e.state === 'strike') aside(e, 138, -10, 0.9); return awake(e, run, 1.6, 0xff8a70);
     // out of the ring with them
-    case 2: { const n = [3, 5][q], v = [2.6, 1.9][q]; play(e, run, q, { k: SUMO, a: q, n, v, w: 0.8, d: [11, 13.5][q] }, 0.85); if (e.state === 'strike') aside(e, 0, -108, 0.9); return; }
+    case 2: { const n = [3, 5][q], v = [2.6, 1.9][q]; play(e, run, q, { k: SUMO, a: q, n, v, w: 0.8, d: [12.5, 15][q] }, 0.85); if (e.state === 'strike') aside(e, 142, -10, 0.9); return; }
     // whose floor is it?
-    case 3: play(e, run, q, { k: FLIP, a: q, w: 0.9, d: [9.2, 10.2][q] }, 0.85); if (e.state === 'strike') aside(e, 0, -98, 0.9); return;
+    case 3: play(e, run, q, { k: FLIP, a: q, w: 0.9, d: [9.2, 10.2][q] }, 0.85); if (e.state === 'strike') aside(e, 146, 0, 0.9); return;
     // never the head
     default: play(e, run, q, { k: TAIL, a: q, n: [5, 7][q], w: 0.9, d: [10.5, 12.5][q] }, 0.8); if (e.state === 'strike') aside(e, 0, -132, 0.9);
   }
