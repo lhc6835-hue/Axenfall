@@ -78,12 +78,25 @@ const paint: Record<Key, (u: number, v: number, x: number, y: number, z: number)
     }
     return hash(u >> 1, v >> 1, 5) > 0.86 ? [0xff4a4a, 230] : line ? [0x0c0a14, 0] : [r > 0.6 ? 0x3c3846 : 0x2a2734, 0];
   },
+  // a ball of evening cloud with islands of blue marble in it, laid with gold
+  heaven(u, v, x, y, z) {
+    const h = fbm(x * 2.1 + 31, y * 2.4 + 12, z * 2.1 + 17), band = fbm(x * 1.6 + 5, y * 6 + 3, z * 1.6 + 8);
+    if (h < 0.51) {
+      const k = Math.max(0, Math.min(4, Math.floor((band * 1.5 + (0.51 - h) * 1.2 - 0.32) * 5 + dith(u, v) * 0.8)));
+      return [[0x8a5a98, 0xc87a9c, 0xf0a898, 0xffd0a4, 0xfff0d4][k], k > 2 ? 60 : 0];
+    }
+    if (h < 0.528) return [0xffffff, 60];
+    if (h < 0.542) return [0xffd070, 200];
+    const S = 10, iu = u % S, iv = v % S, r = hash(Math.floor(u / S), Math.floor(v / S), 4), d = Math.abs(iu - 4.5) + Math.abs(iv - 4.5);
+    if (r > 0.8 && d < 3) return [d < 1.5 ? 0xffffff : 0xffd070, 220];
+    return [iu === 0 || iv === 0 ? 0xa8bcf8 : h > 0.62 ? 0x6a86e0 : h > 0.58 ? 0x4a62c4 : 0x3a4ca8, iu === 0 || iv === 0 ? 50 : 0];
+  },
 };
 
 function skinOf(k: Key): Skin {
   const had = skins[k];
   if (had) return had;
-  const c = new Uint32Array(TW * TH), lit = new Uint8Array(TW * TH), cloud = k === 'classic' ? new Uint8Array(TW * TH) : null;
+  const c = new Uint32Array(TW * TH), lit = new Uint8Array(TW * TH), cloud = k !== 'arcade' ? new Uint8Array(TW * TH) : null;
   for (let v = 0; v < TH; v++) {
     const la = ((v + 0.5) / TH - 0.5) * Math.PI, y = Math.sin(la), cl = Math.cos(la);
     for (let u = 0; u < TW; u++) {
@@ -129,7 +142,7 @@ function ballOf(r: number): Ball {
 export interface Pin { lon: number; lat: number; state: 'on' | 'open' | 'done' | 'shut'; color: number }
 /** where stage i of a world lies on its map */
 export const spotOf = (i: number) => ({ lon: ((i + 0.5) / 4) * TAU, lat: [-0.28, 0.24, -0.2, 0.3][i] ?? 0 });
-const HALO: Record<Key, number> = { classic: 0x7a6aff, arcade: 0xff4ac8 };
+const HALO: Record<Key, number> = { classic: 0x7a6aff, arcade: 0xff4ac8, heaven: 0xffc890 };
 
 function putPx(px: Uint32Array, w: number, h: number, x: number, y: number, c: number) {
   if (x >= 0 && y >= 0 && x < w && y < h) px[y * w + x] = c;
@@ -159,6 +172,18 @@ function ring(px: Uint32Array, w: number, h: number, k: Key, cx: number, cy: num
         const [X, Y] = at(a + 0.03, r * 1.55);
         rect(px, w, h, Math.round(X), Math.round(Y), 1, 1, shade(mix(c, 0x140a30, front ? 0.35 : 0.7)));
       }
+    }
+    return;
+  }
+  if (k === 'heaven') {
+    // two halos of gold plates, the outer one set with lamps
+    const N = Math.max(24, Math.round(r * 1.5)), s = r > 40 ? 2 : 1;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * TAU + t * 0.16;
+      if (Math.sin(a) > 0 !== front) continue;
+      const lamp = i % 8 === 0, [x, y] = at(a, r * 1.36), [X, Y] = at(a, r * 1.5), c = front ? 0xffd070 : 0x8a6a68;
+      rect(px, w, h, Math.round(x), Math.round(y), s + (r > 40 ? 1 : 0), s, shade(c));
+      if (i % 2 === 0) rect(px, w, h, Math.round(X), Math.round(Y), lamp ? s + 1 : s, lamp ? s + 1 : 1, shade(lamp ? ((i >> 3) + Math.floor(t * 3)) % 3 ? 0xffffff : 0x9ad8ff : mix(c, 0xffffff, front ? 0.45 : 0.1)));
     }
     return;
   }
@@ -205,7 +230,7 @@ export function drawPlanet(px: Uint32Array, w: number, h: number, k: Key, cx: nu
       if (cloud) {
         const cm = row[q] * TW + ((((Math.floor(lon[q] + drift) % TW) + TW) % TW) | 0);
         if (cloud[cm] / 255 > 0.25 + dith(x, y) * 0.6) {
-          col = 0xcfc8f4;
+          col = k === 'heaven' ? 0xfff6ec : 0xcfc8f4;
           own = 0;
         }
       }
@@ -250,6 +275,16 @@ function backOf(k: Key, w: number, h: number) {
         c = ramp[Math.max(0, Math.min(3, Math.floor(f * 3 + d)))];
         const neb = fbm(x / 58 + 4, y / 30 + x / 160, 9);
         if (neb > 0.58 + d * 0.13) c = mix(c, neb > 0.69 ? 0x5a3f9a : 0x33287a, 0.5);
+      } else if (k === 'heaven') {
+        // dusk from deep blue down to gold, and a floor of heaped cloud
+        const ramp = [0x141c50, 0x1e2a6a, 0x34388a, 0x5c4a9a, 0x9a62a0, 0xd88498, 0xffb890], f = y / h;
+        c = ramp[Math.max(0, Math.min(6, Math.floor(f ** 1.25 * 7 + d * 0.9 - 0.2)))];
+        const ray = Math.atan2(y - h * 0.41, x - w / 2), beam = Math.sin(ray * 12) > 0.35 && y < h * 0.82;
+        if (beam) c = mix(c, 0xffd8a0, 0.07 + (Math.floor(d * 3) / 3) * 0.06);
+        for (let i = 0; i < 4; i++) {
+          const L = 30 + i * 16, top = h * (0.7 + i * 0.08) - Math.abs(Math.sin(x / L + i * 1.7)) * (9 + i * 3) - Math.abs(Math.sin(x / (L * 0.43) + i)) * 5;
+          if (y > top) c = y < top + 1.5 ? 0xfff4e0 : mix([0xc8749c, 0xe08c9c, 0xf4ae9c, 0xffd0b0][i], [0x7a5098, 0x9a60a0, 0xc07aa0, 0xe098a0][i], Math.max(0, Math.min(1, Math.floor((y - top) / (h * 0.13) * 4 + d) / 4)));
+        }
       } else if (y < H) {
         const ramp = [0x0a0720, 0x120a30, 0x1f0e46, 0x34125a, 0x561868, 0x7c1f6c];
         c = ramp[Math.max(0, Math.min(5, Math.floor((y / H) ** 1.5 * 5.3 + d * 0.9)))];
@@ -268,6 +303,21 @@ const T4 = [[0, 0, 1, 0, 2, 0, 3, 0], [0, 0, 1, 0, 0, 1, 1, 1], [0, 0, 1, 0, 2, 
 function drawSky(px: Uint32Array, w: number, h: number, k: Key, t: number) {
   px.set(backOf(k, w, h));
   const n = Math.round((w * h) / 620), H = Math.round(h * 0.74);
+  if (k === 'heaven') {
+    // stars over the dusk, and motes of light going up through it
+    for (let i = 0; i < n; i++) {
+      const b = hash(i, 3), x = Math.floor(hash(i, 1) * w);
+      if (i % 3) {
+        const y = Math.floor(hash(i, 2) * h * 0.55), tw = Math.sin(t * (0.8 + b * 2) + i) * 0.5 + 0.5;
+        if (tw > 0.25) putPx(px, w, h, x, y, rgb(mix(0x34388a, 0xffffff, 0.2 + tw * 0.7 * (1 - y / (h * 0.75)))));
+        if (b > 0.94 && tw > 0.5) for (const [a, e] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) putPx(px, w, h, x + a, y + e, rgb(0x8a88d8));
+      } else {
+        const y = Math.round(h - ((hash(i, 2) * h + t * (4 + b * 8)) % h));
+        if (Math.sin(t * 2 + i) > -0.3) putPx(px, w, h, Math.round(x + Math.sin(t * 0.6 + i) * 5), y, rgb(b > 0.5 ? 0xffe8b8 : 0xffffff));
+      }
+    }
+    return;
+  }
   for (let i = 0; i < n; i++) {
     const x = Math.floor(hash(i, 1) * w), y = Math.floor(hash(i, 2) * (k === 'arcade' ? H * 0.72 : h)), b = hash(i, 3), tw = Math.sin(t * (0.8 + b * 2) + i) * 0.5 + 0.5;
     if (k === 'classic') {

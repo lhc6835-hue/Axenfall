@@ -5,6 +5,7 @@ import { bakers, YULE } from './bakers';
 import { DEEP, rnd, S, type Chunk } from './common';
 import { bakeCity, CITY } from './factory';
 import { bakeMelt, MOLTEN } from './forge';
+import { bakeVault } from './heaven';
 import { bakeDeep } from './ice';
 import { bakeWarren } from './maze';
 import { bakeSky } from './overtime';
@@ -18,10 +19,10 @@ let yule = 0;
 // ---------------- squares ----------------
 const chunks = new Map<number, Chunk>();
 const asked = new Set<number>();
-const keyOf = (world: number, cx: number, cy: number) => ((cx + 32768) * 65536 + (cy + 32768)) * 16 + world;
+const keyOf = (world: number, cx: number, cy: number) => ((cx + 32768) * 65536 + (cy + 32768)) * 64 + world;
 /** bare ground, shown for the moment before a square is ready */
 const bare = (c: number): Chunk => ({ px: new Uint32Array(S * S).fill(c >>> 0), vein: new Uint16Array(0), phase: new Float32Array(0), grain: [] });
-const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 7: bare(0x111128), 8: bare(0x22102a), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f), 13: bare(0x15122e) };
+const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 7: bare(0x111128), 8: bare(0x22102a), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f), 13: bare(0x15122e), 14: bare(0x222c62) };
 
 function keep(k: number, c: Chunk) {
   asked.delete(k);
@@ -445,9 +446,9 @@ function drawRise(g: Gfx, clock: number, mood: Mood = CALM) {
 
 // ---------------- World Arcade, stage 1: the factory's grid ----------------
 /** which ground a stage lies on; the numbers from 9 to 12 are the classic four at Christmas */
-export const floorOf = (stage: number) => ({ 11: 6, 12: 7, 13: 8, 14: 13 } as Record<number, number>)[stage] ?? stage;
+export const floorOf = (stage: number) => ({ 11: 6, 12: 7, 13: 8, 14: 13, 21: 14 } as Record<number, number>)[stage] ?? stage;
 const PIPES = [0x3ad8f4, 0xc06aff, 0x5a8cff, 0xff5a9a];
-let city: Uint32Array | null = null, warren: Uint32Array | null = null, works: Uint32Array | null = null, beyond: Uint32Array | null = null;
+let city: Uint32Array | null = null, warren: Uint32Array | null = null, works: Uint32Array | null = null, beyond: Uint32Array | null = null, vault: Uint32Array | null = null;
 /** where the glass is this frame and how clear, so that what falls beneath it can be drawn after it */
 let clear = new Uint8Array(0);
 /** traffic: a soft line with bright spots that run along it */
@@ -575,12 +576,49 @@ function drawBits(g: Gfx, clock: number) {
   }
 }
 
+// ---------------- World Heaven, stage 1: terraces over the evening clouds ----------------
+function drawHeaven(g: Gfx, clock: number) {
+  overGlass(g, 14, (vault ??= bakeVault()), clock, [0.75, 0.55, 0.28]);
+  squares(g, 14, (c) => glints(g, c, clock, 0xfff4d0, 0xc8b8f0));
+  pools(g, clock, [0xffb070, 0xff90a8, 0x90a8ff], 0.17);
+  // broad shafts of evening light that lie across everything and slowly wander
+  const { w, h, ox, oy, L } = g, P = 300;
+  for (let y = 0; y < h; y++) {
+    const s0 = -ox + (y - oy) * 0.62 + clock * 3;
+    for (let x = 0; x < w; x++) {
+      const u = wrap(x + s0, P) / P, q = u < 0.2 ? 1 - Math.abs(u - 0.1) * 10 : u > 0.52 && u < 0.62 ? 0.6 - Math.abs(u - 0.57) * 12 : 0;
+      if (q <= 0) continue;
+      const i = (y * w + x) * 3, k = q * 0.13;
+      L[i] += k;
+      L[i + 1] += k * 0.8;
+      L[i + 2] += k * 0.55;
+    }
+  }
+}
+/** motes of light rising, and now and then a feather rocking down */
+function drawMotes(g: Gfx, clock: number) {
+  const W = g.w + 40, H = g.h + 40;
+  for (let i = 0; i < 34; i++) {
+    const v = 5 + rnd(i, 1, 1360) * 9, par = i % 5 ? 1 : 1.2, k = 0.4 + 0.6 * Math.sin(clock * (1 + rnd(i, 4, 1360) * 2) + i);
+    if (k < 0.1) continue;
+    const x = wrap(rnd(i, 2, 1360) * W + Math.sin(clock * 0.7 + i * 2.1) * 9 + g.ox * par, W) - 20 - g.ox, y = wrap(rnd(i, 3, 1360) * H - clock * v + g.oy * par, H) - 20 - g.oy;
+    g.blend(x, y, i % 3 ? 0xffe8b0 : 0xc8d4ff, k * 0.75);
+    if (i % 4 === 0) g.glow(x, y, 5, 0xffd890, 0.2 * k);
+  }
+  for (let i = 0; i < 7; i++) {
+    const t = clock * (0.75 + rnd(i, 5, 1360) * 0.4) + i * 3, sw = Math.sin(t), x = wrap(rnd(i, 6, 1360) * W + sw * 13 + g.ox * 1.1, W) - 20 - g.ox, y = wrap(rnd(i, 7, 1360) * H + clock * (7 + i) - Math.abs(sw) * 5 + g.oy * 1.1, H) - 20 - g.oy, a = Math.cos(t) * 0.7;
+    // three pixels long, lying along its swing: far too small and dim for a foe's
+    for (let q = -2; q <= 2; q++) g.blend(x + q, y + q * a, q === 2 ? 0xc0a878 : 0xdce4ff, 0.5 - Math.abs(q) * 0.06);
+  }
+}
+
 export function drawGround(g: Gfx, world: number, clock: number, festive: boolean, mood?: Mood) {
   yule = world < 6 ? +festive : 0;
   if (world === 6) return drawFactory(g, clock);
   if (world === 7) return drawMaze(g, clock);
   if (world === 8) return drawPalace(g, clock);
   if (world === 13) return drawLast(g, clock, mood);
+  if (world === 14) return drawHeaven(g, clock);
   if (world === 4) {
     drawThrone(g, clock, mood);
     if (yule) drawCandles(g, 4, clock);
@@ -605,6 +643,7 @@ export function drawAir(g: Gfx, world: number, clock: number, mood?: Mood) {
   if (world === 7) return drawStray(g, clock);
   if (world === 8) return drawFoil(g, clock);
   if (world === 13) return drawSquares(g, clock, mood);
+  if (world === 14) return drawMotes(g, clock);
   if (yule) {
     if (world === 1) drawFlurry(g, clock, 44, 0xd8dcff, 0x8c92d0);
     else if (world === 2) drawFlurry(g, clock, 40, 0xf0e8e4, 0xa09aa4, true);

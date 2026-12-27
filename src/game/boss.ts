@@ -11,6 +11,7 @@ import { ENCORE } from './encoreArt';
 import { press, tetra } from './arcadeArt';
 import { laby, lock } from './mazersArt';
 import { chrome, jackpot } from './pinballArt';
+import { aureola, porta } from './heavensArt';
 import { bigbell, bigbox, xtree } from './yuleArt';
 
 // ---------------- shapes shared with the lesser foes ----------------
@@ -389,4 +390,6 @@ const YULE_BODY: Partial<Record<Enemy['type'], Body>> = {
   get laby() { return laby; },
   get chrome() { return chrome; },
   get jackpot() { return jackpot; },
+  get porta() { return porta; },
+  get aureola() { return aureola; },
 };

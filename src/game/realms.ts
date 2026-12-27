@@ -4,7 +4,7 @@ import { EVENT_WORLD, isEventCode } from './event';
 import { WORLDS } from './worlds';
 
 export interface Realm {
-  key: 'classic' | 'arcade';
+  key: 'classic' | 'arcade' | 'heaven';
   name: string;
   /** in front of a stage's number */
   short: string;
@@ -23,6 +23,11 @@ export const REALMS: Realm[] = [
     key: 'arcade', name: '월드 아케이드', short: '아케이드', sub: '동전 하나로 켜진 네온의 별',
     stages: [{ id: 11, name: '블록 공장' }, { id: 12, name: '네온 미로' }, { id: 13, name: '핀볼 궁전' }, { id: 14, name: '게임 오버' }],
     after: 2,
+  },
+  {
+    key: 'heaven', name: '월드 헤븐', short: '헤븐', sub: '구름 위에 떠 있는 빛의 시험장',
+    stages: [{ id: 21, name: '하늘의 문' }, { id: 22, name: '별의 정원' }, { id: 23, name: '빛의 성가대' }, { id: 24, name: '하얀 결투장' }],
+    after: 14,
   },
 ];
 

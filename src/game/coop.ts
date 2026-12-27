@@ -463,8 +463,8 @@ export class CoopDriver {
     else this.pending.set(id, [h]);
     return h.n;
   }
-  hit(e: Enemy, dmg: number, kx: number, ky: number, stun: number) {
-    this.link.send({ k: 'hit', n: this.owe(e.id, dmg), id: e.id, d: r1(dmg), kx: r1(kx), ky: r1(ky), st: stun || undefined });
+  hit(e: Enemy, dmg: number, kx: number, ky: number, stun: number, owed = false) {
+    this.link.send({ k: 'hit', n: this.owe(e.id, dmg), id: e.id, d: r1(dmg), kx: r1(kx), ky: r1(ky), st: stun || undefined, b: owed ? 1 : undefined });
   }
   predictKill(e: Enemy, kx: number, ky: number) {
     if (this.predicted.has(e.id)) return;

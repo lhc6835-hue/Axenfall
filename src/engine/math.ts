@@ -18,6 +18,7 @@ export const ease = {
   inQuad: (t: number) => t * t,
   inCubic: (t: number) => t * t * t,
   inOutCubic: (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2),
+  outSine: (t: number) => Math.sin((t * Math.PI) / 2),
   inOutSine: (t: number) => -(Math.cos(Math.PI * t) - 1) / 2,
   outBack: (t: number) => {
     const c1 = 1.70158, c3 = c1 + 1;

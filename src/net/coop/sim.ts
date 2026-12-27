@@ -71,6 +71,7 @@ interface HShot {
 /** what Enemy.update expects of a Run, pointed at the cube it is going after */
 interface EnemyHost {
   player: Seat;
+  enemies: Enemy[];
   fx: unknown;
   attackers(): number;
   attackCap(): number;
@@ -126,6 +127,7 @@ export class CoopSim {
     const sim = this;
     this.host = {
       player: null as unknown as Seat,
+      get enemies() { return sim.enemies; },
       fx: NO_FX,
       attackers: () => this.enemies.filter((e) => !e.dead && !e.boss && (e.state === 'windup' || e.state === 'strike')).length,
       attackCap: () => 3 + Math.floor(this.time / 150) + (this.world.toTheEnd ? 2 : this.world.busy ?? 0) + this.team('attackers'),
@@ -228,6 +230,7 @@ export class CoopSim {
         e.kx += m.kx / mass;
         e.ky += m.ky / mass;
         e.flash = 0.06;
+        if (m.b) e.owe();
         if (m.st) {
           e.stun = m.st;
           e.state = 'stun';
@@ -582,7 +585,7 @@ export class CoopSim {
       for (const p of this.seats) {
         if (!p || p.down) continue;
         const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy), rr = e.r + 6;
-        if (d < rr && d > 0 && e.z < 5) {
+        if (d < rr && d > 0 && e.z < 5 && !e.anchored) {
           e.x += (dx / d) * (rr - d);
           e.y += (dy / d) * (rr - d);
         }

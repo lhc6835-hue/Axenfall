@@ -2,6 +2,7 @@ import type { Chunk } from './common';
 import { festive, rest } from './festive';
 import { bakeFactory } from './factory';
 import { bakeForge } from './forge';
+import { bakeHeaven } from './heaven';
 import { bakeIce } from './ice';
 import { bakeMaze } from './maze';
 import { bakePalace } from './palace';
@@ -12,5 +13,5 @@ import { bakeYule } from './yule';
 
 /** a world's id plus this is the same world at Christmas */
 export const YULE = 8;
-export const bakers: Record<number, (cx: number, cy: number) => Chunk> = { 1: bakeStone, 2: bakeForge, 3: bakeIce, 4: bakeThrone, 5: rest(bakeYule, 40, 1.3, [0.9, 0.98, 1.25]), 6: bakeFactory, 7: bakeMaze, 8: bakePalace, 13: bakeOvertime };
+export const bakers: Record<number, (cx: number, cy: number) => Chunk> = { 1: bakeStone, 2: bakeForge, 3: bakeIce, 4: bakeThrone, 5: rest(bakeYule, 40, 1.3, [0.9, 0.98, 1.25]), 6: bakeFactory, 7: bakeMaze, 8: bakePalace, 13: bakeOvertime, 14: bakeHeaven };
 for (const id in festive) bakers[+id + YULE] = festive[id];

@@ -15,6 +15,7 @@ import { yuleShow } from './yule';
 import { arcadeShow, isArcade } from './arcade';
 import { isMazer, mazeShow } from './mazers';
 import { isPinball, pinShow } from './pinballers';
+import { heavenShow, isHeaven } from './heavens';
 import { drawCane } from './yuleArt';
 import { crowdCap, bossInfo, fallen, pickFoe, raised, swarmOf, thin, worldById, type WorldDef } from './worlds';
 import { Finale } from './finale';
@@ -26,6 +27,7 @@ import { drawZones, updateZones, type Zone } from './zones';
 import { ballComing } from './tricks';
 import { countFacing } from './counts';
 import { carolFacing } from './carols';
+import { graceFacing } from './graces';
 import type { Tutorial } from './tutorial';
 import type { CoopDriver } from './coop';
 import { SEAT_COLORS } from '../net/coop/protocol';
@@ -297,7 +299,7 @@ export class Run {
     let best = -1, ang = fallback;
     // a ball in play comes before everything else
     for (const z of this.zones) {
-      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y);
+      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y) ?? graceFacing(z, x, y);
       if (a !== null) return a;
     }
     for (const s of this.shots) {
@@ -357,10 +359,12 @@ export class Run {
     if (arm?.boss && e.boss) dmg *= arm.boss;
     if (arm?.drain && this.drainLeft > 0 && e.type !== 'dummy') this.drink(Math.min(this.drainLeft, dmg * arm.drain), e.x, e.y);
     // a broken stance is the time to hit a king
-    if (e.stanced && e.state === 'stun') dmg *= OPENED;
+    if (e.opened) dmg *= OPENED;
+    const coated = e.coated && src !== 'parry';
+    if (coated) dmg = e.coat(dmg, src === 'sword');
     let stunned = 0;
     // bosses shrug most of a stun off, and only fall for it now and then
-    if (stun > 0 && e.z <= 0 && e.type !== 'dummy' && (!e.boss || this.clock > this.bossStunAt)) {
+    if (stun > 0 && !coated && e.z <= 0 && e.type !== 'dummy' && (!e.boss || this.clock > this.bossStunAt)) {
       if (e.boss) this.bossStunAt = this.clock + (e.stanced ? 9 : 5);
       stunned = e.boss ? Math.min(0.9, stun * 0.35) : stun;
       e.stun = Math.max(e.stun, stunned);
@@ -397,7 +401,7 @@ export class Run {
     job.dealt(e, dmg, src);
     if (this.coop) {
       // the room keeps the score; this screen shows the hit at once
-      this.coop.hit(e, dmg, kx, ky, stunned);
+      this.coop.hit(e, dmg, kx, ky, stunned, coated && src === 'sword');
       if (e.hp <= 0) {
         this.coop.predictKill(e, kx, ky);
         return true;
@@ -1128,7 +1132,7 @@ export class Run {
     // the staging of the last world: while it holds the stage nobody moves and nobody is hurt
     this.finale?.update(dt);
     if (this.world.id === EVENT_WORLD) for (const e of this.enemies) if (!e.dead) yuleShow(this, e);
-    if (this.world.id > 10) for (const e of this.enemies) if (!e.dead) isArcade(e.type) ? arcadeShow(this, e) : isMazer(e.type) ? mazeShow(this, e) : isPinball(e.type) && pinShow(this, e);
+    if (this.world.id > 10) for (const e of this.enemies) if (!e.dead) isArcade(e.type) ? arcadeShow(this, e) : isMazer(e.type) ? mazeShow(this, e) : isPinball(e.type) ? pinShow(this, e) : isHeaven(e.type) && heavenShow(this, e);
     const still = this.finale?.holding() ?? false;
     if (this.finale?.scene()) p.inv = Math.max(p.inv, 0.3);
     if (still) this.input?.clearPresses();
@@ -1417,12 +1421,12 @@ export class Run {
       // keep bodies off the player (no contact damage, only real attacks hurt)
       const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy), rr = e.r + 6;
       if (d < rr && d > 0 && e.z < 5) {
-        const push = rr - d;
-        e.x += (dx / d) * push * 0.7;
-        e.y += (dy / d) * push * 0.7;
+        const push = rr - d, give = e.anchored ? 0 : 0.7;
+        e.x += (dx / d) * push * give;
+        e.y += (dy / d) * push * give;
         if (!this.demo) {
-          p.x -= (dx / d) * push * 0.3;
-          p.y -= (dy / d) * push * 0.3;
+          p.x -= (dx / d) * push * (1 - give);
+          p.y -= (dy / d) * push * (1 - give);
         }
       }
     }

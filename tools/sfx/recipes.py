@@ -721,6 +721,7 @@ def ui():
     counter()
     cabinet()
     carols()
+    heaven()
 
 
 def jingle(at=0, n=4, gap=.09, g=.5, seed=900):
@@ -1019,3 +1020,65 @@ def carols():
     r('cr_bulb_on', lambda: [S('k/switch7', 1, 1.1, d=.12)], .1)
     r('cr_bulb_off', lambda: [S('k/switch13', 1, .8, d=.12)], .1)
 
+
+
+def heaven():
+    """World Heaven: thunder and marble for the gate, harp, glass and bells for the halo. Recordings only."""
+    r('start_21', lambda: [S('sk/shimmering-harp-arpeggio', .9, 1, d=1.9, fo=.8), S('pl/level-up-3', .5, .9, .1), S('sk/reverse-bell-sweep', .5)], .2, room=(.4, 1.2), fo=.6)
+    # foes
+    r('foe_mote', lambda: [S('sk/sparkle-1', .8, 1.4, d=.25, fo=.1), S('woosh/Swish 5', .6, 1.5, d=.2)], .1)
+    r('foe_plume', lambda: [S('sk/fast-cloth-swish', 1, 1.3, d=.24, fo=.08), S('woosh/Classic Swish 2', .6, 1.3, d=.22)], .12)
+    r('foe_halo', lambda: [S('bell/steel1', .5, 1.6, d=.4, fo=.25), S('woosh/Twirl Smol 2', .7, 1.2, d=.35)], .11)
+    r('foe_hymn', lambda: [S('pl/enchant-2', .8, 1.2, d=.7, fo=.3), S('k/impactBell_heavy_002', .3, 1.7, d=.6, fo=.4)], .11, room=(.3, .8))
+    r('foe_ray', lambda: [S('pl/magic-missile-2', 1, 1.2), S('sk/quick-air-whoosh', .5, 1.5, d=.25)], .13)
+    r('foe_pillar', lambda: [S('pl/stone-drop-2', 1, .8, d=.5, fo=.2), S('bfh/rock_hit_01', .6, 1, d=.35, fo=.12)], .15)
+    # the gate
+    r('in_porta', lambda: [S('kit/cinematic-metal-massive', .8, .8, d=2, fo=.8), S('wm/metal_slam_01', .5, .55, .1, d=1), S('pl/thunder-far-2', .8, 1, d=2, fo=.8), S('sk/shimmering-harp-arpeggio', .35, .8, .5, d=1.8, fo=.8)], .24, room=(.45, 1.3), fo=.7)
+    r('warn_porta', lambda: [S('wm/metal_spring_01', .3, .6, d=.4, fo=.15), S('k/impactBell_heavy_004', .6, 1.1, d=.7, fo=.45), S('kit/reverse-whoosh-short-soft', .6, 1.1)], .14, room=(.3, .8))
+    r('shot_porta', lambda: [S('kit/cinematic-slam-big', .7, 1.2, d=.6, fo=.3), S('pl/rock-crumble-2', .5, .9, d=.4, fo=.15)], .18)
+    r('gr_gather', lambda: [S('pl/thunder-far-3', .9, 1.1, d=1.5, fo=.6), S('pl/wind-3', .5, .8, d=1.2, fo=.5)], .15)
+    r('gr_mark', lambda: [S('kit/tone-ding-high', .8, 1.2, d=.3, fo=.18), S('misc/Electric2', .4, 1.7, d=.14, fo=.05)], .12)
+    r('gr_bolt', lambda: [S('pl/thunder-crack-2', 1, 1.1, d=1.2, fo=.6), S('pl/lightning-3', .7, 1.2, d=.7, fo=.3), S('kit/impact-heavy-hard', .5)], .23, room=(.3, .9), fo=.4)
+    r('gr_sky', lambda: [S('kit/cinematic-thunder-massive', 1, 1, d=2, fo=.9), S('pl/thunder-crack-4', .8, .8, d=1.6, fo=.7), S('sk/cymbal-scrape', .2, .8, d=1.2, fo=.5)], .26, room=(.4, 1.2), fo=.6)
+    r('gr_part', lambda: [S('pl/wind-1', 1, 1.1, d=.9, fi=.03, fo=.35), S('k/cloth1', .5, .6), S('sk/airy-shimmer-riser', .3, 1.2, d=.9, fo=.3)], .14)
+    r('gr_puff', lambda: [S('mud/mud_05', .3, 1.7, d=.15), S('k/cloth4', .9, .9, d=.22, fo=.08)], .1)
+    r('gr_fall', lambda: [S('pl/wind-4', .9, 1.4, d=.6, fo=.3), S('kit/faller-1s-soft', .9, 1.2), S('retail/beefy thud 1', .8, .8, .42)], .19)
+    r('gr_quills', lambda: [S('woosh/Combo 2', .8, 1.2, d=.7, fo=.2), S('sk/bright-cloth-swish', .8, 1.1), S('pl/sparkle-4', .4)], .14)
+    r('gr_catch', lambda: [S('pl/sparkle-2', .8, 1, d=.45, fo=.2), S('kit/tone-ding-mid', .5, 1.3, d=.3, fo=.2)], .14)
+    r('gr_wrong', lambda: [S('pl/dispel-3', .7, .8, d=.6, fo=.3), S('k/impactGlass_heavy_003', .8, .8, d=.4, fo=.2)], .18)
+    r('gr_spin', lambda: [S('sk/reverse-mallet-riser', .3, 1.4, d=.8, fo=.3), S('woosh/Twirl 3', 1, .9, d=.7, fo=.25)], .14)
+    r('gr_whet', lambda: [S('knife/Big Knife - Scrape 4', 1, 1.2, d=.28, fo=.1)], .11)
+    r('gr_snip', lambda: [S('knife/Big Knife - Tap 2', .8, 1.5, d=.2), S('cello/A3 - Pluck 1', .7, 1.6, d=.4, fo=.2), S('pl/unlock-2', .5, 1.2, .03, d=.6, fo=.3)], .16)
+    r('gr_cut', lambda: [S('woosh/Slash', 1, .9), S('cello/D3 - Pluck 2', .5, .7, .02, d=.5, fo=.3), S('pl/glass-break-3', .4, 1.2, .02, d=.4, fo=.2)], .19)
+    r('gr_sun', lambda: [S('pl/spell-cast-2', .9, .9, d=1.1, fo=.4), S('sk/reverberant-synth-bell', .4, .8, d=1.4, fo=.8)], .15)
+    r('gr_aim', lambda: [S('kit/swish-soft', .7, 1.5), S('kit/tone-ding-low', .5, 1.6, d=.24, fo=.12)], .1)
+    r('gr_spear', lambda: [S('pl/spell-cast-4', .5, 1.4, d=.5, fo=.2), S('batt/swish_4', .8, .8), S('k/impactMetal_heavy_002', .7, .9, .05, d=.6, fo=.3)], .2)
+    r('wake_porta', lambda: [S('kit/cinematic-slam-massive', .9, .8, d=1.6, fo=.6), S('pl/rock-crumble-3', .5, .7, d=.6, fo=.2), S('sk/shimmering-harp-arpeggio', .5, 1.1, .25, d=1.6, fo=.8)], .24, room=(.4, 1.2), fo=.6)
+    r('wake_aureola', lambda: [S('sk/cymbal-reverse-riser', .4, 1.4, d=.7, fo=.1), S('kit/cinematic-drum-massive', .8, 1.2, .4, d=1.3, fo=.6), S('sk/crystalline-shimmer-sting', .7, .9, .4, d=1.7, fo=.8)], .24, room=(.45, 1.3), fo=.7)
+    # the halo
+    r('in_aureola', lambda: [S('sk/uplifting-success-stinger', .5, .8, d=2.2, fo=.9), S('kit/cinematic-drum-massive', .8, 1, d=1.6, fo=.6), S('k/impactBell_heavy_000', .7, .7, .05, d=1.8, fo=1), S('sk/crystal-shimmer', .5, .9, .3, d=1.8, fo=.8)], .24, room=(.5, 1.4), fo=.8)
+    r('warn_aureola', lambda: [S('sk/reverse-bell-sweep', .8, 1.2, d=.6), S('sk/bright-bell-chime', .5, .9, .1, d=.7, fo=.4)], .13, room=(.3, .8))
+    r('shot_aureola', lambda: [S('k/impactGlass_heavy_000', .8, .7, d=.5, fo=.25), S('pl/enchant-4', .6, 1.1, d=.6, fo=.3), S('retail/beefy thud 1', .5)], .17)
+    r('gr_lift', lambda: [S('pl/force-field-2', .8, .8, d=.9, fo=.35), S('kit/riser-1s-soft', .7, 1.1)], .14)
+    r('gr_turn', lambda: [S('smol/Ratchet Muted 2', .6, .8, d=.4, fo=.12), S('sk/metal-skimmer-whoosh', .8, .9, d=.6, fo=.2), S('kit/time-clock', .5, .8, d=.2)], .15)
+    r('gr_through', lambda: [S('kit/swish-medium', .7, 1.2), S('sk/glockenspiel-chime', .7, 1.2, .02, d=.5, fo=.25)], .14)
+    r('gr_crash', lambda: [S('pl/glass-break-1', .9, .8, d=.7, fo=.3), S('kit/impact-heavy-hard', .9, .9)], .21)
+    r('gr_lights', lambda: [S('pl/charge-up-2', .7, 1, d=.8, fo=.25), S('sk/glassy-shimmer', .7, 1, d=1.1, fo=.5)], .13)
+    r('gr_glide', lambda: [S('sk/light-rope-whoosh', 1, 1.1), S('kit/shimmer-short-soft', .5, 1.2, d=.35, fo=.15)], .11)
+    r('gr_flash', lambda: [S('pl/fireball-3', .5, 1.4, d=.5, fo=.2), S('sk/magic-shimmer-burst', .8, 1.1, d=.9, fo=.4), S('kit/cinematic-drum-big', .5, 1.3, d=.5, fo=.25)], .2)
+    r('gr_strum', lambda: [S('pl/harp-1', 1, .8), S('cello/C2 - Pluck 1', .5, 1, d=.7, fo=.4)], .16, room=(.35, .9), fo=.3)
+    r('gr_tone', lambda: [S('cello/D3 - Pluck 1', 1, 1, d=.55, fo=.3), S('sk/vibraphone-sting', .3, 1, d=.5, fo=.3)], .15, room=(.3, .8))
+    r('gr_chord', lambda: [S('cello/D3 - Pluck 1', 1, 1, d=.7, fo=.4), S('cello/G2 - Pluck 1', .8, 1, .02, d=.7, fo=.4), S('cello/A3 - Pluck 1', .7, 1, .04, d=.7, fo=.4), S('woosh/Slash', .5, 1.3)], .2, room=(.3, .8), fo=.2)
+    r('gr_pluck', lambda: [S('cello/A3 - Pluck 2', 1, 1.2, d=.4, fo=.2)], .13)
+    r('gr_answer', lambda: [S('pl/magic-missile-3', .8, .9), S('cello/A3 - Pluck 1', .6, .8, d=.4, fo=.2)], .14)
+    r('gr_dawn', lambda: [S('sk/uplifting-success-stinger', .3, .7, .1, d=1.3, fo=.6), S('pl/heal-2', .9, .8, d=1.4, fo=.5)], .15, room=(.35, .9), fo=.4)
+    r('gr_edge', lambda: [S('kit/time-timer', .8, .8, d=.1, fo=.04), S('kit/tone-ding-mid', .5, 1, d=.16, fo=.1)], .1)
+    r('gr_scorch', lambda: [S('pl/ignite-2', .8, .9, d=.7, fo=.3), S('rpg/spell_fire_07', .9, .8, d=.7, fo=.3)], .18)
+    r('gr_chill', lambda: [S('pl/ice-1', 1, .8, d=.8, fo=.3), S('pl/wind-2', .5, 1.1, d=.7, fo=.3)], .18)
+    r('gr_ray', lambda: [S('k/laserLarge_002', .5, .7, d=.6, fo=.25), S('pl/spell-cast-1', .7, 1.2, d=.8, fo=.35), S('kit/impact-medium-hard', .5)], .18)
+    r('gr_dart', lambda: [S('kit/swish-hard', 1, 1.5, d=.2, fo=.08)], .1)
+    # both: the blades returned, the shove, the coat coming off
+    r('gr_return', lambda: [S('knife/Big Knife - Unsheath 1', .9, 1, d=.6, fo=.2), S('pl/shield-on-3', .7, 1.2, d=.7, fo=.3), S('kit/reverse-whoosh-short-strong', .5)], .19)
+    r('gr_blade', lambda: [S('woosh/Slash', .9, 1.2), S('knife/Big Knife - Tap 1', .6, 1.3, .02, d=.25, fo=.1), S('kit/zip-out-hard', .4, 1.2)], .17)
+    r('gr_shove', lambda: [S('kit/boom-hit-strong', .9, 1.1, d=.7, fo=.3), S('pl/wind-2', .7, 1, d=.7, fo=.3)], .19)
+    r('gr_open', lambda: [S('pl/shield-off-2', .9, .8), S('pl/glass-break-4', .9, .9, .03, d=.8, fo=.35), S('k/impactBell_heavy_003', .6, .8, .03, d=1.2, fo=.7), S('kit/boom-hit-medium', .7)], .22, room=(.35, .9), fo=.4)

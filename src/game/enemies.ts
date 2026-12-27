@@ -23,6 +23,8 @@ import { sizeOf, zeroFloor, zeroScene, zeroUpdate } from './zero';
 import { drawZero } from './zeroArt';
 import { PIN_BOSSES, isPinball, pinFloor, pinUpdate, pinWind } from './pinballers';
 import { drawPinball } from './pinballArt';
+import { COAT, FULL, HEAVEN_BOSSES, heavenFloor, heavenUpdate, heavenWind, isAnchored, isHeaven } from './heavens';
+import { drawHeaven } from './heavensArt';
 
 export type EType =
   | 'grunt' | 'runner' | 'archer' | 'dasher' | 'brute' | 'caster' | 'warden' | 'overlord' | 'dummy'
@@ -32,7 +34,8 @@ export type EType =
   | 'snow' | 'cookie' | 'cane' | 'box' | 'bell' | 'bulb' | 'sled' | 'bigbox' | 'bigbell' | 'xtree'
   | 'mino' | 'bar' | 'fall' | 'wall' | 'crate' | 'crane' | 'press' | 'tetra'
   | 'pip' | 'elbow' | 'racer' | 'lamp' | 'post' | 'vault' | 'lock' | 'laby'
-  | 'marble' | 'flipper' | 'popper' | 'spring' | 'dicer' | 'coiner' | 'chrome' | 'jackpot';
+  | 'marble' | 'flipper' | 'popper' | 'spring' | 'dicer' | 'coiner' | 'chrome' | 'jackpot'
+  | 'mote' | 'plume' | 'halo' | 'hymn' | 'ray' | 'keystone' | 'porta' | 'aureola';
 type EState = 'chase' | 'windup' | 'strike' | 'recover' | 'stun' | 'air';
 
 interface Spec {
@@ -115,12 +118,21 @@ export const SPECS: Record<EType, Spec> = {
   coiner: { r: 8, hp: 40, spd: 28, dmg: 6, range: 140, windup: 0.6, color: 0xffb03a, xp: 3, gold: 0.65, mass: 1.8 },
   zero: { r: 30, hp: 9000, spd: 34, dmg: 40, range: 60, windup: 0.6, color: 0x4ae4ff, xp: 300, gold: 900, mass: 80 },
   chrome: { r: 21, hp: 5500, spd: 36, dmg: 32, range: 50, windup: 0.6, color: 0xff5a74, xp: 120, gold: 360, mass: 40 },
+  // ---- World Heaven, its gate (heavens.ts) ----
+  mote: { r: 6, hp: 26, spd: 74, dmg: 9, range: 66, windup: 0.46, color: 0xfff0a8, xp: 1, gold: 0.3, mass: 0.9 },
+  plume: { r: 7, hp: 42, spd: 50, dmg: 12, range: 96, windup: 0.62, color: 0xf4f8ff, xp: 3, gold: 0.55, mass: 1 },
+  halo: { r: 8, hp: 48, spd: 34, dmg: 0, range: 260, windup: 0.9, color: 0x8affc8, xp: 4, gold: 0.8, mass: 1.4 },
+  hymn: { r: 7, hp: 40, spd: 34, dmg: 10, range: 165, windup: 0.6, color: 0xffa8d8, xp: 3, gold: 0.65, mass: 1.3 },
+  ray: { r: 7, hp: 44, spd: 48, dmg: 13, range: 190, windup: 0.8, color: 0xffc85a, xp: 3, gold: 0.65, mass: 1.4 },
+  keystone: { r: 12, hp: 150, spd: 27, dmg: 15, range: 118, windup: 0.8, color: 0xc8d4ff, xp: 6, gold: 1.1, mass: 5 },
+  porta: { r: 23, hp: 6000, spd: 40, dmg: 34, range: 60, windup: 0.7, color: 0xffd070, xp: 140, gold: 460, mass: 1e6 },
+  aureola: { r: 24, hp: 12000, spd: 40, dmg: 36, range: 60, windup: 0.7, color: 0xffe8b0, xp: 240, gold: 980, mass: 1e6 },
   jackpot: { r: 21, hp: 11000, spd: 36, dmg: 34, range: 50, windup: 0.6, color: 0xffc840, xp: 200, gold: 820, mass: 40 },
 };
 
-const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin', 'zero', ...YULE_BOSSES, ...ARCADE_BOSSES, ...MAZE_BOSSES, ...PIN_BOSSES];
+const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin', 'zero', ...YULE_BOSSES, ...ARCADE_BOSSES, ...MAZE_BOSSES, ...PIN_BOSSES, ...HEAVEN_BOSSES];
 /** bosses that keep their stance through a parry, until it is broken */
-const STANCED: EType[] = [...YULE_BOSSES, ...ARCADE_BOSSES, ...MAZE_BOSSES, ...PIN_BOSSES];
+const STANCED: EType[] = [...YULE_BOSSES, ...ARCADE_BOSSES, ...MAZE_BOSSES, ...PIN_BOSSES, ...HEAVEN_BOSSES];
 /** blows grow with the foes' toughness but level off, so that late ones hurt without felling a fresh cube at once */
 const blowScale = (s: number) => 1 + ((s - 1) * 0.35) / (1 + (s - 1) * 0.035);
 /** how much more the risen can take */
@@ -260,6 +272,27 @@ export class Enemy {
   untouchable() {
     return this.scene() > 0;
   }
+  /** nothing pushes it off its place */
+  get anchored() {
+    return isAnchored(this.type);
+  }
+  /** it has spent itself, or its stance is broken: now blows count for more */
+  get opened() {
+    return this.stanced && (this.state === 'stun' || (this.anchored && this.state === 'recover' && !this.scene()));
+  }
+  /** a coat of light that turns most of every blow, until it stands open; cuts spent on it are remembered (heavens.ts) */
+  get coated() {
+    return this.anchored && this.state !== 'recover' && this.state !== 'stun';
+  }
+  /** what is left of a blow, `cut` if it was a blade's */
+  coat(dmg: number, cut: boolean) {
+    if (!this.coated) return dmg;
+    if (cut) this.owe();
+    return dmg * COAT;
+  }
+  owe() {
+    if (this.coated && this.pattern !== 5) this.marks = [Math.min(FULL, (this.marks[0] ?? 0) + 1)];
+  }
   /** life it cannot be taken below in one go: each of its changes has to be seen */
   least() {
     if (this.stanced) return this.phase ? -Infinity : this.max * 0.5;
@@ -310,6 +343,7 @@ export class Enemy {
     this.y += this.ky * dt;
     this.kx *= kd;
     this.ky *= kd;
+    if (this.anchored) this.kx = this.ky = 0;
     if (this.passive) {
       // a practice target: it just stands and takes it
       this.face = Math.atan2(p.y - this.y, p.x - this.x);
@@ -351,6 +385,7 @@ export class Enemy {
     if (isArcade(this.type)) return arcadeUpdate(this, run, dt, d, toP);
     if (isMazer(this.type)) return mazeUpdate(this, run, dt, d, toP);
     if (isPinball(this.type)) return pinUpdate(this, run, dt, d, toP);
+    if (isHeaven(this.type)) return heavenUpdate(this, run, dt, d, toP);
     if (isKing(this)) return kingUpdate(this, run, dt, d, toP);
     if (this.type === 'golem') return this.golemUpdate(run, dt, d, toP);
     if (this.type === 'crystal') return this.crystalUpdate(run, dt, d, toP);
@@ -1394,6 +1429,7 @@ export class Enemy {
     if (isArcade(this.type)) return arcadeFloor(g, this, time);
     if (isMazer(this.type)) return mazeFloor(g, this, time);
     if (isPinball(this.type)) return pinFloor(g, this, time);
+    if (isHeaven(this.type)) return heavenFloor(g, this, time);
     if (isKing(this)) return kingFloor(g, this, time);
     const blink = Math.sin(time * 40) > 0;
     // the duelist's next cut is shown just before it lands
@@ -1527,8 +1563,8 @@ export class Enemy {
     const s = this.spec;
     const wind = this.state === 'windup';
     const king = isKing(this);
-    const yule = isYule(this.type), arcade = isArcade(this.type), mazer = isMazer(this.type), pin = isPinball(this.type);
-    const k = king ? kingWind(this) : yule ? yuleWind(this) : arcade ? arcadeWind(this) : mazer ? mazeWind(this) : pin ? pinWind(this) : wind ? clamp(this.t / (s.windup * this.wuMul), 0, 1) : 0;
+    const yule = isYule(this.type), arcade = isArcade(this.type), mazer = isMazer(this.type), pin = isPinball(this.type), heaven = isHeaven(this.type);
+    const k = king ? kingWind(this) : yule ? yuleWind(this) : arcade ? arcadeWind(this) : mazer ? mazeWind(this) : pin ? pinWind(this) : heaven ? heavenWind(this) : wind ? clamp(this.t / (s.windup * this.wuMul), 0, 1) : 0;
     let c = s.color;
     if (this.state === 'stun') c = mix(c, 0x6a6a7a, 0.5);
     const flash = this.flash > 0;
@@ -1550,6 +1586,7 @@ export class Enemy {
     else if (arcade) drawArcade(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else if (mazer) drawMazer(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else if (pin) drawPinball(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
+    else if (heaven) drawHeaven(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else switch (this.type) {
       case 'grunt': {
         const a = this.state === 'windup' || this.state === 'strike' ? this.atk : f;
