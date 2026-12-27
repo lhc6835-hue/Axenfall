@@ -309,7 +309,7 @@ export class FX {
       const x0 = tr.x0 + (tr.x1 - tr.x0) * s * 0.85, y0 = tr.y0 + (tr.y1 - tr.y0) * s * 0.85;
       if (tr.w > 1.5) g.beam(x0, y0, tr.x1, tr.y1, tr.w * t + 0.5, tr.c, 1);
       g.line(x0, y0, tr.x1, tr.y1, t > 0.5 ? 0xffffff : tr.c);
-      g.glowLine(x0, y0, tr.x1, tr.y1, 3 + tr.w * 2, tr.c, 0.55 * t);
+      g.glowLine(x0, y0, tr.x1, tr.y1, 3 + tr.w * 2, tr.c, 0.55 * t * (0.25 + this.lamp * 0.75));
     }
     for (const f of this.flares) {
       const t = f.life / f.max;

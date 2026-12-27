@@ -5,6 +5,7 @@ import { sfx } from '../engine/audio';
 import type { Input } from '../engine/input';
 import { drawCube, handColor } from './art';
 import { JOBS, type GunDef, type JobDef, type SkinDef, type SwordDef } from './data';
+import { pace } from './counts';
 import { JobCtl } from './jobs';
 import { GunCtl, STOW, SwordCtl } from './weapons';
 import type { Run } from './run';
@@ -40,6 +41,9 @@ export class Player {
   hopping = 0;
   /** presses of the slash so far, whatever came of them */
   taps = 0;
+  /** when the last cut that met nothing began, and whether the one now under way followed it too soon to be a guard (blades.ts) */
+  swungAt = -9;
+  rash = false;
   /** steps left in which the sword lies elsewhere, and in which it is locked with another */
   bare = 0;
   gripped = 0;
@@ -159,6 +163,8 @@ export class Player {
     }
     if (this.slashWait > 0 && !this.dead && !this.bare && !this.gripped && this.sword.attack(aim)) {
       this.slashWait = 0;
+      this.rash = run.clock - this.swungAt < Math.max(0.5, Math.min(1, pace(run) * 1.12));
+      this.swungAt = run.clock;
       this.afterAttackStart();
       this.run.coop?.atk(aim);
     }

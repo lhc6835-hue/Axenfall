@@ -30,7 +30,7 @@ import { carolFacing } from './carols';
 import { bloomFacing } from './blooms';
 import { hymnFacing } from './hymns';
 import { bladeFacing } from './blades';
-import { stage as duelStage } from './duelArt';
+import { view as duelView } from './blades';
 import { WhiteDuel } from './whiteDuel';
 import { setWay } from './hymnsArt';
 import { graceFacing } from './graces';
@@ -382,17 +382,22 @@ export class Run {
     if (e.opened) dmg *= OPENED;
     const coated = e.coated && src !== 'parry';
     if (coated) dmg = e.coat(dmg, src === 'sword');
-    if (coated && duel && src === 'sword' && e.guardCd <= 0) {
-      // he turns the blow aside
+    if (coated && duel && src === 'sword') {
+      // he turns the blow aside, all of it: only what is won from him in an exchange opens him
+      if (e.guardCd > 0) return false;
       e.guardCd = 0.25;
-      duelStage.clash = this.clock;
-      const a = Math.atan2(this.player.y - e.y, this.player.x - e.x), bx = e.x + Math.cos(a) * 18, by = e.y + Math.sin(a) * 18;
+      const a = Math.atan2(this.player.y - e.y, this.player.x - e.x);
+      duelView.block = this.clock;
+      duelView.blockA = a;
+      duelView.blockS = -duelView.blockS;
+      const bx = e.x + Math.cos(a) * 18, by = e.y + Math.sin(a) * 18;
       this.fx.sparks(bx, by, a, 0.9, 9, 190, 0xffffff, 0xbcd4ff, 0.22);
       this.fx.flare(bx, by, 7, 0xffffff, 0.07);
       this.fx.pop(e.x, e.y - 30, '막힘', '#c8d8ff', 1);
       sfx.cue('dl_block');
-      this.player.vx += Math.cos(a) * 110;
-      this.player.vy += Math.sin(a) * 110;
+      this.player.vx += Math.cos(a) * 170;
+      this.player.vy += Math.sin(a) * 170;
+      return false;
     }
     let stunned = 0;
     // bosses shrug most of a stun off, and only fall for it now and then
@@ -624,21 +629,34 @@ export class Run {
   }
 
   parryFx(x: number, y: number, a: number, perfect: boolean) {
-    const fx = this.fx;
-    fx.flare(x, y, perfect ? 14 : 9, 0xfff0b0, perfect ? 0.14 : 0.09);
-    fx.ring(x, y, 2, perfect ? 34 : 22, perfect ? 0.35 : 0.25, perfect ? 0xffe46a : 0xffffff, 3);
-    if (perfect) fx.ring(x, y, 2, 60, 0.5, 0xffb03a, 2);
-    fx.sparks(x, y, a, 1.0, perfect ? 30 : 16, perfect ? 300 : 220, 0xffd04a, 0xffffff, perfect ? 0.45 : 0.3);
-    fx.sparks(x, y, a + Math.PI, 0.6, perfect ? 10 : 5, 120, 0xffffff, 0xffffff, 0.2);
-    for (let i = 0; i < (perfect ? 8 : 4); i++)
-      fx.spawn(PK.Star, x + rand(-10, 10), y + rand(-10, 10), rand(-20, 20), rand(-30, 0), rand(0.3, 0.6), 0xffe46a, { s: rand(1, 3) });
-    fx.light(x, y, perfect ? 110 : 70, 0xffe0a0, perfect ? 1.5 : 1, perfect ? 0.35 : 0.22);
-    this.hitstop(perfect ? 0.2 : 0.12, true);
-    this.slowmo(perfect ? 0.5 : 0.28, perfect ? 0.3 : 0.5);
-    this.flash(perfect ? 0.55 : 0.3, perfect ? 0xfff4d0 : 0xffffff);
-    this.shake(perfect ? 8 : 5, true);
-    this.g.mono = perfect ? 0.6 : 0.3;
-    sfx.parry(perfect);
+    const fx = this.fx, duel = fx.lamp < 1;
+    if (duel) {
+      // steel on steel: a hard short spark, and the exchange runs on
+      fx.flare(x, y, perfect ? 13 : 9, 0xfff0b0, 0.09);
+      fx.ring(x, y, 2, perfect ? 26 : 17, 0.2, perfect ? 0xffe46a : 0xffffff, 2);
+      fx.sparks(x, y, a + Math.PI / 2, 0.5, perfect ? 9 : 5, 260, 0xffd04a, 0xffffff, 0.3);
+      fx.sparks(x, y, a - Math.PI / 2, 0.5, perfect ? 9 : 5, 260, 0xffd04a, 0xffffff, 0.3);
+      this.hitstop(perfect ? 0.075 : 0.055, true);
+      if (perfect) this.slowmo(0.12, 0.45);
+      this.shake(perfect ? 5 : 3.5, true);
+      this.camKick(a + Math.PI, 2.5);
+      sfx.parry(perfect);
+    } else {
+      fx.flare(x, y, perfect ? 14 : 9, 0xfff0b0, perfect ? 0.14 : 0.09);
+      fx.ring(x, y, 2, perfect ? 34 : 22, perfect ? 0.35 : 0.25, perfect ? 0xffe46a : 0xffffff, 3);
+      if (perfect) fx.ring(x, y, 2, 60, 0.5, 0xffb03a, 2);
+      fx.sparks(x, y, a, 1.0, perfect ? 30 : 16, perfect ? 300 : 220, 0xffd04a, 0xffffff, perfect ? 0.45 : 0.3);
+      fx.sparks(x, y, a + Math.PI, 0.6, perfect ? 10 : 5, 120, 0xffffff, 0xffffff, 0.2);
+      for (let i = 0; i < (perfect ? 8 : 4); i++)
+        fx.spawn(PK.Star, x + rand(-10, 10), y + rand(-10, 10), rand(-20, 20), rand(-30, 0), rand(0.3, 0.6), 0xffe46a, { s: rand(1, 3) });
+      fx.light(x, y, perfect ? 110 : 70, 0xffe0a0, perfect ? 1.5 : 1, perfect ? 0.35 : 0.22);
+      this.hitstop(perfect ? 0.2 : 0.12, true);
+      this.slowmo(perfect ? 0.5 : 0.28, perfect ? 0.3 : 0.5);
+      this.flash(perfect ? 0.55 : 0.3, perfect ? 0xfff4d0 : 0xffffff);
+      this.shake(perfect ? 8 : 5, true);
+      this.g.mono = perfect ? 0.6 : 0.3;
+      sfx.parry(perfect);
+    }
     if (this.clock - this.lastParryText > 0.15) {
       this.lastParryText = this.clock;
       this.fx.pop(x, y - 10, perfect ? 'PERFECT!' : 'PARRY!', perfect ? '#ffe46a' : '#ffffff', perfect ? 1.9 : 1.4, true);
@@ -656,6 +674,8 @@ export class Run {
     }
     // riposte: the sword is ready again immediately
     p.sword.cd = 0;
+    p.swungAt = -9;
+    p.rash = false;
     p.job.onParry(perfect);
     if (this.mods.parryWave > 0) {
       const R = 40 + this.mods.parryWave * 14;
@@ -1463,7 +1483,7 @@ export class Run {
         }
       // keep bodies off the player (no contact damage, only real attacks hurt)
       const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy), rr = e.r + 6;
-      if (d < rr && d > 0 && e.z < 5 && !p.hopping) {
+      if (d < rr && d > 0 && e.z < 5 && !p.hopping && !(isDuelist(e.type) && (e.scene() || (e.state === 'strike' && e.pattern === 1)))) {
         const push = rr - d, give = e.anchored ? 0 : 0.7;
         e.x += (dx / d) * push * give;
         e.y += (dy / d) * push * give;

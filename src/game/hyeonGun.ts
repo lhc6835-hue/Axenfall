@@ -79,10 +79,12 @@ export function drawPhotos(c: CanvasRenderingContext2D, g: Gfx, k: number) {
 /** the sheet is drawn at 50 x 31 units; held, it is a little smaller, so that the cube behind it still shows */
 const Z = 0.8;
 /** all of it is cut out of one photograph; until that has arrived, a plain black and yellow one stands in */
+/** while set, the drawn stand-in is used: a photograph is never cut in two */
+export const drawn = { on: false };
 export function drawHyeonGun(x: Xf, p: GunPose) {
   load();
   const at = { x: x.x + x.g.ox, y: x.y + x.g.oy, ang: x.ang, fy: x.fy, u: -19 * Z + 5.5, w: 50 * Z, h: 31 * Z, lift: 0 };
-  if (!sheets.gun || !sheets.mag) {
+  if (drawn.on || !sheets.gun || !sheets.mag) {
     x.q(0, -4, 4, 7, HY.ink);
     x.q(-1.4, -17.6, 15, 14.8, HY.ink);
     x.q(-0.6, -16.8, 13.4, 13.2, HY.black);

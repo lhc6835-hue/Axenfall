@@ -1,23 +1,22 @@
 // The white swordsman, and the arms that go about his duelling ground without a hand to hold them. He is a cube like the
 // player's, only larger and of one colour, with nothing on him but a sword and a pair of wings: every feather is a flat
 // shape of its own, laid over the next in three rows.
-import type { Gfx } from '../engine/gfx';
+import { Xf, type Gfx } from '../engine/gfx';
 import { TAU, angDiff, clamp, ease, lerp, mix } from '../engine/math';
-import { drawCube } from './art';
+import { drawCube, hand } from './art';
 import { paint, solid, type Body, type Look } from './boss';
-import { LEAD, view } from './blades';
+import { THRUST, WIDE, view } from './blades';
 import type { SkinDef } from './data';
-import { APART, ARMS, BEATS, BREAKS, CUT, CUT_R, DOWN, DRAWS, FEINT, GONE, LAND, LAND_T, LUNGE_T, PAST, SHEATHED, TOUCH, UNFOLD, WARD, armWind, windOf } from './duel';
+import { ARMS, BEATS, CUT, CUT_R, FEINT, LAND, LUNGE_T, PAST, SPLITS, WARD, armWind } from './duel';
 import type { Enemy } from './enemies';
 import { DEEP, GILT, INK, PALE } from './heavensArt';
-import { BIRTH, FALL, SHIFT } from './origin';
+import { BIRTH, FALL } from './origin';
+import { CUTS, holdOf, lunge, power, stage, type Hold } from './swordplay';
+export { stage };
 
 const SKIN = { id: '', name: '', rarity: 'common', price: 0, kind: 'flat', a: 0xf2f6ff, b: 0x9db4f0, desc: '' } as SkinDef;
-const LINE = 0x4a5aa4, SHADE = 0xb4c6fa, WHITE = 0xffffff;
+const LINE = 0x4a5aa4, EDGE = 0x1c2454, SHADE = 0xb4c6fa, WHITE = 0xffffff;
 const Q = Math.PI / 2;
-
-/** what this screen's staging tells the drawing: which side he goes past on, when he was last hit on the blade */
-export const stage = { from: 1, clash: -9, near: 0 };
 
 // ---------------- wings ----------------
 /** one feather: root, direction, length, width */
@@ -29,12 +28,13 @@ export function quill(g: Gfx, x: number, y: number, a: number, L: number, w: num
   g.poly([...P(0, 0), ...P(1, 0), ...P(0.93, w * 0.62), ...P(0.74, w), ...P(0.3, w * 0.72)], mix(c, SHADE, 0.55), k);
 }
 /** both wings. open: 0 folded like a cloak, 1 spread; lift: -1 hanging, 1 raised; gone: how many of the feathers have left */
-export function wings(g: Gfx, x: number, y: number, size: number, open: number, lift: number, beat: number, k = 1, gone = 0, tint = WHITE) {
+export function wings(g: Gfx, x: number, y: number, size: number, open: number, lift: number, beat: number, k = 1, gone = 0, tint = WHITE, rot = 0) {
+  const cr = Math.cos(rot), sr = Math.sin(rot), spin = (px: number, py: number): [number, number] => [x + (px - x) * cr - (py - y) * sr, y + (px - x) * sr + (py - y) * cr];
   if (k <= 0 || size <= 0) return;
   const n = 9;
   // before somebody just as white, they fall into shade
-  if (stage.near > 0.01) tint = mix(tint, 0x44569e, stage.near);
-  const own = 0.35 + stage.near * 0.65;
+  if (stage.near > 0.01) tint = mix(tint, 0x3a4a90, stage.near);
+  const own = 0.6 + stage.near * 0.4;
   for (const s of [-1, 1]) {
     const sx = x + s * 5 * size, sy = y - 3 * size;
     // shoulder, elbow, wrist
@@ -44,7 +44,7 @@ export function wings(g: Gfx, x: number, y: number, size: number, open: number, 
     const at = (f: number): [number, number] => (f < 0.5 ? [lerp(wx, ex, f * 2), lerp(wy, ey, f * 2)] : [lerp(ex, sx, f * 2 - 1), lerp(ey, sy, f * 2 - 1)]);
     const go = (a: number) => (s > 0 ? a : Math.PI - a);
     const left = (i: number, row: number) => gone <= 0 || ((i * 0.381 + row * 0.27 + (s > 0 ? 0.13 : 0)) % 1) > gone;
-    const put = (i: number, row: number, px: number, py: number, a: number, L: number, w: number, c: number) => { if (left(i, row)) quill(g, px, py, go(a), L * size, w * size, mix(c, tint, own), k); };
+    const put = (i: number, row: number, px: number, py: number, a: number, L: number, w: number, c: number) => { if (left(i, row)) quill(g, ...spin(px, py), go(a) + rot, L * size, w * size, mix(c, tint, own), k); };
     // the long ones fan out from the wrist
     for (let i = n - 1; i >= 0; i--) {
       const f = i / (n - 1), a = lerp(lerp(1.28, 1.62, f), -0.98 - lift * 0.42 + f * (2.1 + lift * 0.28), open) + beat * (0.34 - f * 0.2), [px, py] = at(f * 0.3);
@@ -61,201 +61,161 @@ export function wings(g: Gfx, x: number, y: number, size: number, open: number, 
     }
     // the bone in front, thick at the wrist
     const kk = k * clamp(1.6 - gone * 1.6, 0, 1);
-    if (kk > 0) for (const [w, c] of [[4.4, LINE], [2.6, WHITE]] as const) { g.beam(sx, sy, ex, ey, w * size, c, kk); g.beam(ex, ey, wx, wy, (w + 0.6) * size, c, kk); g.disc(wx, wy, (w * 0.62 + 0.4) * size, c, kk); g.disc(ex, ey, w * 0.55 * size, c, kk); }
+    if (kk > 0) for (const [w, c] of [[4.4, LINE], [2.6, tint]] as const) { const S = spin(sx, sy), E = spin(ex, ey), W = spin(wx, wy); g.beam(...S, ...E, w * size, c, kk); g.beam(...E, ...W, (w + 0.6) * size, c, kk); g.disc(...W, (w * 0.62 + 0.4) * size, c, kk); g.disc(...E, w * 0.55 * size, c, kk); }
   }
 }
 
 /** a long straight sword, held at (x, y) and pointing along a; cut: how much of the blade is left */
 export function longsword(g: Gfx, x: number, y: number, a: number, s = 1, light = 0, left = 1, k = 1) {
   const u = Math.cos(a), v = Math.sin(a), P = (f: number, o: number): [number, number] => [x + (u * f - v * o) * s, y + (v * f + u * o) * s], L = 50 * left, tip = left < 1 ? 0 : 7;
-  g.glowLine(...P(6, 0), ...P(L, 0), (8 + light * 6) * s, 0x86a4ff, (0.26 + light * 0.4) * (1 - stage.near * 0.7));
-  g.poly([...P(3, -3.4), ...P(L - tip, -2.9), ...P(L + 2, 0), ...P(L - tip, 2.9), ...P(3, 3.4)], LINE, k);
+  g.glowLine(...P(6, 0), ...P(L, 0), (8 + light * 6) * s, 0x86a4ff, (0.14 + light * 0.22) * (1 - stage.near * 0.7));
+  g.poly([...P(3, -3.4), ...P(L - tip, -2.9), ...P(L + 2, 0), ...P(L - tip, 2.9), ...P(3, 3.4)], EDGE, k);
   g.poly([...P(4, -2.1), ...P(L - tip, -1.8), ...P(L, 0), ...P(4, 0)], WHITE, k);
   g.poly([...P(4, 0), ...P(L, 0), ...P(L - tip, 1.8), ...P(4, 2.1)], mix(0xa8bcf8, WHITE, light), k);
-  g.quad(x, y, a, -8 * s, -1.9 * s, 12 * s, 3.8 * s, LINE, k);
-  g.quad(x, y, a, -7 * s, -0.9 * s, 10 * s, 1.8 * s, 0xc8d6ff, k);
-  g.quad(x, y, a, 2 * s, -8 * s, 4 * s, 16 * s, LINE, k);
+  g.quad(x, y, a, -15 * s, -2.1 * s, 18 * s, 4.2 * s, EDGE, k);
+  g.quad(x, y, a, -14 * s, -1 * s, 17 * s, 2 * s, 0x8ea2ea, k);
+  g.quad(x, y, a, -16.5 * s, -2.4 * s, 3.4 * s, 4.8 * s, EDGE, k);
+  g.quad(x, y, a, -15.6 * s, -1.4 * s, 1.8 * s, 2.8 * s, WHITE, k);
+  g.quad(x, y, a, 2 * s, -8 * s, 4 * s, 16 * s, EDGE, k);
   g.quad(x, y, a, 3 * s, -7 * s, 2 * s, 14 * s, WHITE, k);
 }
 
-// ---------------- how he holds himself ----------------
-interface Hold { a: number; open: number; lift: number; dx: number; dy: number; tilt: number; light: number; left: number; far: number; crouch: number; body: number; gone: number; sword: number }
-const swing = (T: number, side: number) => { const f = ease.outCubic(clamp(T / 0.13, 0, 1)); return side * lerp(-1.75, 1.45, f); };
-function holdOf(e: Enemy, time: number): Hold {
-  const f = Number.isFinite(e.face) ? e.face : Q, right = Math.cos(f) >= 0 ? 1 : -1, t = e.t, breath = Math.sin(time * 2.1);
-  const big = e.type === 'seraph', h: Hold = { a: Q + right * 0.62 + breath * 0.03, open: big ? 0.72 + breath * 0.04 : 0, lift: 0, dx: 0, dy: 0, tilt: 0, light: 0, left: 1, far: 8.5, crouch: 0, body: 1, gone: 0, sword: 1 };
-  const sc = e.scene();
-  if (sc === LAND || sc === BIRTH) {
-    const [t0, t1] = sc === LAND ? [0, LAND_T - 0.5] : DOWN, d = ease.outCubic(clamp((t - t0) / (t1 - t0), 0, 1));
-    h.dy = -(1 - d) * 210;
-    h.a = Q + right * 0.2;
-    h.body = clamp((t - t0) / 0.3, 0, 1);
-    h.open = 0;
-    if (sc === LAND) { h.a = Q + right * lerp(0.2, 0.62, clamp((t - t1) / 0.4, 0, 1)); return h; }
-    const u = ease.outBack(clamp((t - UNFOLD) / 0.5, 0, 1));
-    h.open = u;
-    h.lift = u * 0.7 - 0.3 * clamp((t - UNFOLD - 0.6) / 1, 0, 1);
-    if (t > DRAWS) { const q = ease.inOutCubic(clamp((t - DRAWS) / 0.6, 0, 1)); h.a = lerp(Q + right * 0.2, f - right * 2.2, q); h.light = q; h.lift = 0.4 + q * 0.5; }
-    if (t > CUT) { h.a = f + swing(t - CUT, right); h.light = clamp(1 - (t - CUT) / 0.8, 0.1, 1); h.lift = 0.9 - clamp((t - CUT) / 1.4, 0, 1) * 0.8; }
-    return h;
-  }
-  if (sc === SHIFT) {
-    const u = Math.sin(clamp(t / 2.4, 0, 1) * Math.PI);
-    h.dy = -26 * u;
-    h.lift = 0.9 * u;
-    h.open = 0.72 + 0.35 * u;
-    h.a = lerp(h.a, -Q, ease.inOutCubic(clamp(t / 0.7, 0, 1)));
-    h.light = u;
-    if (t > 1.9) h.a = -Q + swing(t - 1.9, right) * 0.8 + right * 1.2;
-    return h;
-  }
-  if (sc === FALL) {
-    const F = stage.from, to = F > 0 ? 0 : Math.PI, q = ease.inOutCubic(clamp((t - 0.2) / APART, 0, 1));
-    // drawn back at his side, then past, then still
-    h.a = lerp(Q + right * 0.62, to + Math.PI + F * 0.5, q);
-    h.open = 0.72 - q * 0.42;
-    h.lift = -0.6 * q;
-    if (t > TOUCH) h.light = 1;
-    if (t > PAST) {
-      h.dx = F * 93 * ease.outExpo(clamp((t - PAST) / 0.2, 0, 1));
-      h.a = to + F * 0.35;
-      h.open = lerp(0.3, 0.95, ease.outCubic(clamp((t - PAST) / 0.3, 0, 1))) * (1 - 0.25 * clamp((t - SHEATHED) / 1, 0, 1));
-      h.lift = 0.5 - 0.9 * clamp((t - PAST - 0.4) / 1.6, 0, 1);
-      h.light = clamp(1 - (t - PAST) / 0.5, 0, 1);
-    }
-    if (t > SHEATHED) h.tilt = 0.24 * ease.inOutSine(clamp((t - SHEATHED) / 0.7, 0, 1)) * stage.from;
-    if (t > BREAKS) { h.left = 0.42; h.gone = clamp((t - BREAKS) / 1.3, 0, 1); h.a = lerp(h.a, Q, ease.outCubic(clamp((t - BREAKS) / 0.8, 0, 1))); h.body = clamp(1 - (t - BREAKS - 0.9) / (GONE - BREAKS - 0.9), 0, 1); }
-    return h;
-  }
-  const since = time - view.at;
-  if (e.state === 'windup') {
-    const k = windOf(e);
-    h.light = k * 0.7;
-    h.a = lerp(h.a, [f - view.side * -1.75, f - Math.PI + 0.3, f, -Q, f, -Q, f - 1.8, -Q][e.pattern] ?? h.a, ease.outCubic(k));
-    h.open += k * 0.16;
-    h.lift = [0.3, -0.4, 0.2, 0.9, 0.2, 1, 0.5, 1][e.pattern] * k;
-  } else if (e.state === 'strike') {
-    h.open += 0.12;
-    if (e.pattern === 1) {
-      // the sword stands out on the side it will cut
-      h.a = e.atk + Q * e.ty * 0.92;
-      h.lift = -0.5;
-      h.open = big ? 0.42 : 0;
-      h.tilt = 0.2 * right;
-      h.light = 0.7;
-      h.far = 10;
-      h.crouch = 1;
-      // gathered back on himself until he goes
-      if (Math.hypot(e.x - e.homeX, e.y - e.homeY) < 1) { h.dx = -Math.cos(e.atk) * 6; h.dy = -Math.sin(e.atk) * 6; }
-    } else if (e.pattern === 2 && time - view.lock < 0.1) { h.a = f - 0.62 * right + Math.sin(time * 60) * 0.03; h.light = 1; h.far = 11.5; h.lift = 0.6; h.tilt = 0.12 * right; }
-    else if (e.pattern === 5) { h.a = Q; h.lift = 0.25; h.open = big ? 1 : 0; h.light = 0.8; }
-    else if (e.pattern === 6) { h.a = (time - view.faceAt < 0.1 ? view.face : f) - 1.9; h.light = 0.8; h.lift = 0.5; }
-    else if (e.pattern === 7) { h.a = -Q; h.light = 0.9; h.lift = 0.9; }
-    else if (e.pattern === 3) { h.a = -Q - 0.5 * right; h.light = 0.7; h.lift = 0.7; }
-    else {
-      // the blade goes back as the blow draws near, further for a heavy one, and the body with it
-      const left = view.next - time, q = left > 0 && left < LEAD ? ease.inOutSine(1 - left / LEAD) : 0, big = view.heavy ? 1.6 : 1;
-      h.a = f + view.side * (1.15 + q * (view.heavy ? 1.6 : 0.75));
-      h.crouch = q * 0.7;
-      h.dx = -Math.cos(f) * 3 * q * big;
-      h.dy = -Math.sin(f) * 3 * q * big - (view.heavy ? 6 * q : 0);
-      h.tilt = view.side * 0.24 * q * big;
-      h.light = 0.3 + q * 0.5;
-      h.lift = 0.25 + q * 0.35;
-    }
-  } else if (e.state === 'recover') {
-    // spent: the point rests on the ground and the wings hang
-    const u = ease.outCubic(clamp(t / 0.4, 0, 1)) * clamp((e.sub - t) / 0.35, 0, 1);
-    h.a = lerp(h.a, Q + right * 0.12, u);
-    h.open = big ? lerp(0.72, 0.5, u) : 0;
-    h.lift = -0.95 * u;
-    h.tilt = 0.13 * u * right;
-    h.dy = u * 1.5;
-  }
-  if (since >= 0 && since < SWING && e.pattern !== 1) {
-    // body and blade go in together, and turn over whole behind a heavy blow
-    const go = Math.sin(clamp(since / 0.28, 0, 1) * Math.PI) * (view.gold ? 12 : 8);
-    h.dx = Math.cos(view.a) * go;
-    h.dy = Math.sin(view.a) * go;
-    h.tilt = view.gold ? 0 : view.side * 0.42 * Math.sin(clamp(since / 0.34, 0, 1) * Math.PI);
-    h.light = 1 - clamp((since - 0.2) / 0.2, 0, 1) * 0.5;
-    h.crouch = 0;
-  } else if (time - stage.clash < 0.2) { h.a = f + 0.5 * right; h.dx = -Math.cos(f) * 2; h.dy = -Math.sin(f) * 2; }
-  return h;
-}
-
 // ---------------- how he moves ----------------
-/** a swing from start to rest, in seconds */
-const SWING = 0.34;
 /**
  * He moves as the player's own cube does: leaning into a run, squashed by a stop and stretched by a dash, leaving
- * after-images behind; his blade is never put somewhere, it always travels there. Kept per screen, from picture to picture.
+ * after-images behind; his hand and his blade are never put somewhere, they always travel there, the blade on a spring so
+ * that it swings a little past and comes back. Kept per screen, from picture to picture.
  */
 interface Feel {
   clock: number; x: number; y: number; vx: number; vy: number;
-  dx: number; dy: number; tilt: number; crouch: number;
+  dx: number; dy: number; z: number; tilt: number; crouch: number; two: number; free: number;
   /** the sprung squash along dir */
   sq: number; sqv: number; dir: number;
-  a: number; far: number; light: number; open: number; lift: number; beat: number; flap: number; walk: number;
-  /** the swing under way: when it began and from which angle */
-  swing: number; from: number;
+  /** the blade, and the hand it is in */
+  a: number; av: number; ha: number; hr: number; light: number;
+  open: number; lift: number; rot: number; beat: number; flap: number; walk: number;
+  /** the stroke under way: when it began, which cut, from where the blade and hand came, the blow it belongs to */
+  s0: number; kind: number; side: number; aim: number; from: number; hfrom: number; far: number; blow: number;
+  /** the last time his blade was struck aside, and what is left of the jolt */
+  clash: number; jolt: number;
   ghosts: { x: number; y: number; a: number; t: number }[];
-  trail: { x: number; y: number; a: number; t: number }[];
+  trail: { x: number; y: number; a: number; t: number; w: number }[];
 }
 const feels = new WeakMap<Enemy, Feel>();
+const REST = 0.34, TRAIL = 0.14;
 function feel(e: Enemy, h: Hold, x: number, y: number, time: number): Feel {
   let m = feels.get(e);
   if (!m || time < m.clock || time - m.clock > 0.4) {
-    m = { clock: time, x, y, vx: 0, vy: 0, dx: h.dx, dy: h.dy, tilt: h.tilt, crouch: h.crouch, sq: 0, sqv: 0, dir: Q, a: h.a, far: h.far, light: h.light, open: h.open, lift: h.lift, beat: 0, flap: 2.3, walk: 0, swing: -9, from: 0, ghosts: [], trail: [] };
+    m = {
+      clock: time, x, y, vx: 0, vy: 0, dx: h.dx, dy: h.dy, z: h.z, tilt: h.tilt, crouch: h.crouch, two: h.two, free: h.free, sq: 0, sqv: 0, dir: Q,
+      a: h.a, av: 0, ha: h.ha, hr: h.hr, light: h.light, open: h.open, lift: h.lift, rot: h.rot, beat: 0, flap: 2.3, walk: 0,
+      s0: -9, kind: 0, side: 1, aim: 0, from: 0, hfrom: 0, far: 0, blow: view.at, clash: view.clash, jolt: 0, ghosts: [], trail: [],
+    };
     feels.set(e, m);
     return m;
   }
   const dt = Math.min(0.05, time - m.clock), M = m;
   m.clock = time;
   if (dt <= 0) return m;
-  const to = (k: 'dx' | 'dy' | 'tilt' | 'crouch' | 'far' | 'light' | 'open' | 'lift' | 'flap', v: number, rate: number) => { M[k] += (v - M[k]) * (1 - Math.exp(-dt * rate)); };
+  const to = (k: 'dx' | 'dy' | 'z' | 'tilt' | 'crouch' | 'hr' | 'two' | 'free' | 'light' | 'open' | 'lift' | 'rot' | 'flap', v: number, rate: number) => { M[k] += (v - M[k]) * (1 - Math.exp(-dt * rate)); };
+  const sc = e.scene();
   // the body: a short way behind where he is, less so the faster he goes
-  const X = m.x, Y = m.y, far = Math.hypot(x - X, y - Y), g = 1 - Math.exp(-dt * (20 + far * 3));
+  const X = m.x, Y = m.y, off = Math.hypot(x - X, y - Y), g = 1 - Math.exp(-dt * (20 + off * 3));
   m.x += (x - X) * g;
   m.y += (y - Y) * g;
-  const vx = (m.x - X) / dt, vy = (m.y - Y) / dt, jolt = Math.hypot(vx - m.vx, vy - m.vy), v = Math.hypot(vx, vy);
-  if (jolt > 60) { m.dir = Math.atan2(vy - m.vy, vx - m.vx); m.sqv += Math.min(3.2, jolt * 0.006); }
+  const vx = (m.x - X) / dt, vy = (m.y - Y) / dt, bump = Math.hypot(vx - m.vx, vy - m.vy), v = Math.hypot(vx, vy);
+  if (bump > 60) { m.dir = Math.atan2(vy - m.vy, vx - m.vx); m.sqv += Math.min(3.2, bump * 0.006); }
   m.vx += (vx - m.vx) * Math.min(1, dt * 24);
   m.vy += (vy - m.vy) * Math.min(1, dt * 24);
+  view.speed = Math.hypot(m.vx, m.vy);
+  if (view.speed > 20) view.way = Math.atan2(m.vy, m.vx);
   m.walk += Math.min(v, 130) * dt * 0.12;
   m.sqv += (-m.sq * 420 - m.sqv * 24) * dt;
   m.sq = clamp(m.sq + m.sqv * dt, -0.34, 0.34);
-  const swinging = view.at >= 0 && time - view.at < SWING && e.pattern !== 1, sc = e.scene();
-  to('dx', h.dx, sc ? 90 : swinging ? 45 : 16);
-  to('dy', h.dy, sc ? 90 : swinging ? 45 : 16);
-  to('tilt', h.tilt + clamp(m.vx / 240, -1, 1) * 0.3, swinging ? 30 : 12);
-  to('crouch', h.crouch, 14);
-  to('far', h.far, 16);
-  to('light', h.light, 14);
-  to('open', h.open, sc ? 26 : 9);
-  to('lift', h.lift - clamp(m.vy / 300, -0.4, 0.4), sc ? 20 : 8);
+
+  // a stroke begins a little before it lands, if it was seen coming, and at once if it was not
+  const face = Number.isFinite(e.face) ? e.face : Q, due = view.next - time, duel = e.state === 'strike' && !sc, meets = e.pattern === 0 || e.pattern === 3 || e.pattern === 4;
+  const begin = (kind: number, aim: number, at: number, d: number) => {
+    const K = CUTS[kind], S = view.side;
+    M.s0 = at - K.pre; M.kind = kind; M.side = S; M.aim = aim; M.blow = at; M.far = lunge(d, kind);
+    // it goes round the way it was drawn back, never the short way
+    const end = aim + S * K.to, least = Math.abs(K.from - K.to) * (kind === THRUST ? 0 : 0.72);
+    let from = M.a;
+    while ((from - end) * S < least) from += S * TAU;
+    while ((from - end) * S > least + TAU) from -= S * TAU;
+    if (kind === THRUST) from = end + angDiff(end, M.a);
+    M.from = from;
+    const hend = aim + S * K.ht;
+    let hf = M.ha;
+    while ((hf - hend) * S < Math.abs(K.hf - K.ht) * 0.5) hf += S * TAU;
+    while ((hf - hend) * S > Math.abs(K.hf - K.ht) * 0.5 + TAU) hf -= S * TAU;
+    M.hfrom = kind === THRUST ? hend + angDiff(hend, M.ha) : hf;
+    if (K.flip) view.side = -S;
+  };
+  if (duel && meets && due > 0 && due < CUTS[view.kind2].pre && Math.abs(m.blow - view.next) > 0.03) begin(view.kind2, e.pattern === 3 ? Q : face, view.next, e.pattern === 3 ? 0 : view.gap);
+  else if (view.at > m.blow + 0.03 && time - view.at < 0.2) begin(view.kind, view.a, view.at, view.gap);
+  const K = CUTS[m.kind], T = time - m.s0, stroke = T >= 0 && T < K.T + 0.1, after = T - K.T, S = m.side;
+  // struck aside: the blade springs back the way it came, and he with it
+  if (view.clash > m.clash) { m.clash = view.clash; m.jolt = time - view.flung < 0.1 ? 2.4 : 1; m.s0 = -9; m.av = S * 26; m.sqv += 2.4; m.dir = face; m.trail = []; }
+  m.jolt *= Math.exp(-dt * 7);
+
+  const ca = Math.cos(m.aim), sa = Math.sin(m.aim), swinging = T >= 0 && T < K.T + REST && time - m.clash > 0.3;
+  if (!sc && stage.near > 0.05 && e.state !== 'recover') h.open *= 1 - stage.near * (0.62 - h.light * 0.34);
+  const parry = 1 - clamp((time - view.block) / 0.24, 0, 1);
+  if (parry > 0 && !swinging) {
+    // the blade is thrown across the blow
+    h.a = view.blockA + view.blockS * 1.3; h.ha = view.blockA - view.blockS * 0.25; h.hr = 12; h.two = 1; h.rate = 3;
+    h.dx -= Math.cos(view.blockA) * 3 * parry; h.dy -= Math.sin(view.blockA) * 3 * parry; h.crouch += 0.5 * parry; h.lift += 0.3 * parry; h.light = 1;
+  }
+  let dx = h.dx, dy = h.dy, tilt = h.tilt, crouch = h.crouch, open = h.open, lift = h.lift, rot = h.rot, light = h.light, two = h.two, z = h.z;
+  if (swinging) {
+    // the weight leads: forward and down before the point arrives, held there a moment, then up again
+    const go = m.far * (1 - ease.inOutSine(clamp((after - 0.12) / (REST - 0.12), 0, 1)));
+    z = T < K.pre ? h.z : K.hop > 0 && K.hop < 8 ? K.hop * Math.sin(clamp((T - K.pre) / 0.2, 0, 1) * Math.PI) : 0;
+    dx = ca * go; dy = sa * go;
+    tilt = K.spin ? 0 : (m.kind === THRUST ? (ca >= 0 ? 0.3 : -0.3) : -S * 0.34) * (1 - clamp(after / REST, 0, 1));
+    crouch = K.sink * 1.5 * (1 - clamp((after - 0.1) / 0.2, 0, 1));
+    open = h.open * (m.kind === THRUST ? 0.5 : 0.85) + (m.kind === WIDE ? 0.2 : 0);
+    lift = -0.75; rot = -S * 0.2; light = 1; two = K.two ? 1 : 0;
+  }
+  dx -= Math.cos(face) * 10 * m.jolt; dy -= Math.sin(face) * 10 * m.jolt; tilt -= (Math.cos(face) >= 0 ? 1 : -1) * 0.34 * m.jolt; crouch += 0.5 * m.jolt; lift += 0.5 * m.jolt;
+  const quick = sc && !(sc === BIRTH && time > 0 && e.t > CUT) ? 60 : swinging ? 42 : 15 * h.rate;
+  to('dx', dx, quick);
+  to('dy', dy, quick);
+  to('z', z, sc ? 90 : 48);
+  to('tilt', tilt + clamp(m.vx / 240, -1, 1) * 0.3, swinging ? 34 : 13);
+  to('crouch', crouch, swinging ? 34 : 17);
+  to('light', light, 14);
+  to('open', open, sc ? 26 : swinging ? 20 : 9);
+  to('lift', lift - clamp(m.vy / 300, -0.4, 0.4), sc ? 20 : swinging ? 26 : 9);
+  to('rot', rot + clamp(m.vx / 500, -0.3, 0.3), 12);
+  to('two', two, 20);
+  to('free', h.free, 10);
   // the wings beat faster the harder they are used, without ever missing a beat
-  const air = e.z > 4 || (sc && h.dy < -6);
+  const air = e.z > 4 || h.z > 6;
   to('flap', air ? 8 : 2.3 + Math.min(4.5, v / 60), 6);
   m.beat += m.flap * dt;
-  // the blade
-  if (swinging) {
-    const T = time - view.at, S = view.side, end = view.a + S * 1.4;
-    if (m.swing !== view.at) {
-      m.swing = view.at;
-      // it comes round the way it was drawn back, never the short way
-      let from = m.a;
-      while ((end - from) * S < 1.2) from -= S * TAU;
-      while ((end - from) * S > 1.2 + TAU) from += S * TAU;
-      m.from = from;
-    }
-    m.a = T < 0.13 ? lerp(m.from, end, ease.outCubic(T / 0.13)) : end + S * 0.3 * ease.outCubic((T - 0.13) / (SWING - 0.13));
-  } else m.a += angDiff(m.a, h.a) * (1 - Math.exp(-dt * (sc === FALL && e.t > PAST - 0.1 && e.t < PAST + 0.4 ? 60 : 13)));
+
+  // hand and blade
+  if (T >= 0 && stroke && time - m.clash > 0.1) {
+    const u = clamp(T / K.T, 0, 1), end = m.aim + S * K.to, hend = m.aim + S * K.ht, q = power(u), hq = power(Math.min(1, u * 1.12 + 0.05)), b = m.a, on = clamp(after / 0.1, 0, 1);
+    m.a = lerp(m.from, end, q) - S * (m.kind === THRUST ? 0 : 0.3) * ease.outCubic(on);
+    m.ha = lerp(m.hfrom, hend, hq);
+    m.hr = (1 - hq) * (1 - hq) * K.r[0] + 2 * hq * (1 - hq) * (K.r[1] * 2 - (K.r[0] + K.r[2]) / 2) + hq * hq * K.r[2];
+    m.av = after > 0 ? -S * 2.5 : (m.a - b) / dt;
+  } else {
+    const W = sc ? 24 : 21, Z = 0.62, want = angDiff(m.a, h.a);
+    m.av = clamp(m.av, -40, 40);
+    // two small steps, so that a slow picture does not shake it loose
+    for (let i = 0, d = want; i < 2; i++) { m.av += (d * W * W - 2 * Z * W * m.av) * (dt / 2); m.a += m.av * (dt / 2); d -= m.av * (dt / 2); }
+    m.ha += angDiff(m.ha, h.ha) * (1 - Math.exp(-dt * 17 * h.rate));
+    to('hr', h.hr, 16 * h.rate);
+  }
   for (const q of m.ghosts) q.t += dt;
   for (const q of m.trail) q.t += dt;
   m.ghosts = m.ghosts.filter((q) => q.t < 0.2);
-  m.trail = m.trail.filter((q) => q.t < 0.13);
-  if (v > 190) m.ghosts.push({ x: X, y: Y, a: m.tilt, t: 0 });
+  m.trail = m.trail.filter((q) => q.t < TRAIL);
+  if (v > 190 || (swinging && T < K.T && m.far > 24)) m.ghosts.push({ x: X + m.dx, y: Y + m.dy - m.z, a: m.tilt, t: 0 });
   return m;
 }
 
@@ -272,46 +232,58 @@ function folded(g: Gfx, x: number, y: number, s: number, flare: number, k: numbe
   }
 }
 
-/** his cube is the player's, one pixel more */
-const SIZE = 12;
+/** his cube is the player's, one pixel more; his hands are the player's too, only paler */
+const SIZE = 12, HAND = 0xa9bbf4;
+/** how long his sword is beside the drawing of it */
+const SWORD = 0.66;
 export const swordsman: Body = (g, e, { x, y, r, time }, look) => {
-  const h = holdOf(e, time), m = feel(e, h, x, y, time), f = Number.isFinite(e.face) ? e.face : Q, big = e.type === 'seraph', X = m.x + m.dx, Y = m.y + m.dy, u = clamp(r / e.spec.r, 0, 1);
+  const h = holdOf(e, time), m = feel(e, h, x, y, time), big = e.type === 'seraph', X = m.x + m.dx, Y = m.y + m.dy - m.z, u = clamp(r / e.spec.r, 0, 1);
+  view.x = X; view.y = m.y + m.dy + e.z;
   if (h.body <= 0) return;
   // light around him, never under the marks
-  g.glow(X, Y, big ? 70 : 44, 0xcfe0ff, (0.26 + m.light * 0.16) * h.body * (1 - stage.near));
-  for (const q of m.ghosts) g.quad(q.x, q.y - 1, q.a, -6, -6, 12, 12, 0xcfe0ff, (1 - q.t / 0.2) * 0.5, 1, true);
+  g.glow(X, Y, big ? 70 : 44, 0xcfe0ff, (0.15 + m.light * 0.08) * h.body * (1 - stage.near));
+  for (const q of m.ghosts) g.quad(q.x, q.y - 1, q.a, -6, -6, 12, 12, 0xcfe0ff, (1 - q.t / 0.2) * 0.45, 1, true);
   const beat = e.scene() === LAND ? 0 : Math.sin(m.beat) * (0.12 + clamp((m.flap - 2.3) / 5.7, 0, 1) * 0.42), shown = h.body < 1 && !h.gone ? h.body : 1;
   // the wings trail a little behind the body
-  const wx = X - clamp(m.vx * 0.012, -4, 4), wy = Y - clamp(m.vy * 0.012, -4, 4), tint = look.stun ? 0x9aa6d0 : WHITE;
-  if (big && m.open > 0.06) wings(g, wx, wy, 0.74 * u, m.open, m.lift, beat, shown, h.gone, tint);
+  // a shade under the white of his body and blade, so that both stand out before them
+  const wx = X - clamp(m.vx * 0.012, -4, 4), wy = Y - clamp(m.vy * 0.012, -4, 4), tint = look.stun ? 0x9aa6d0 : mix(0x9db1f4, WHITE, e.scene() ? 0.45 : 0.1);
+  if (big && m.open > 0.06) wings(g, wx, wy, 0.74 * u, m.open, m.lift, beat, shown, h.gone, tint, m.rot + m.tilt * 0.35);
   else if (u > 0) folded(g, wx, wy, SIZE, m.open * 2 + Math.max(0, m.lift) * 0.4 + clamp(Math.hypot(m.vx, m.vy) / 500, 0, 0.5), shown, time);
-  const ca = Math.cos(m.a), sa = Math.sin(m.a), hx = X + ca * m.far, hy = Y + sa * m.far, back = sa < -0.35, L = 50 * SWORD;
-  if (m.swing > 0 && time - m.swing < 0.2 && m.trail[m.trail.length - 1]?.a !== m.a) m.trail.push({ x: hx, y: hy, a: m.a, t: 0 });
-  const blade = () => {
-    // what the edge has just been through
+  const L = 50 * SWORD, hx = X + Math.cos(m.ha) * m.hr, hy = Y + Math.sin(m.ha) * m.hr * 0.92, behind = Math.sin(m.ha) < -0.5, K = CUTS[m.kind], T = time - m.s0;
+  if (T >= 0 && T < K.T + 0.05 && h.left === 1) m.trail.push({ x: hx, y: hy, a: m.a, t: 0, w: 1 });
+  const weapon = () => {
+    // what the edge has just been through, broad where it is new
     for (let i = 1; i < m.trail.length; i++) {
-      const p = m.trail[i - 1], q = m.trail[i], n = Math.max(1, Math.ceil(Math.abs(q.a - p.a) / 0.22));
+      const p = m.trail[i - 1], q = m.trail[i], n = Math.max(1, Math.ceil(Math.abs(q.a - p.a) / 0.2));
       for (let j = 0; j < n; j++) {
-        const a0 = lerp(p.a, q.a, j / n), a1 = lerp(p.a, q.a, (j + 1) / n), k = 1 - q.t / 0.13, i0 = L * (1 - 0.62 * k), P = (a: number, d: number): [number, number] => [q.x + Math.cos(a) * d, q.y + Math.sin(a) * d];
-        g.poly([...P(a0, i0), ...P(a0, L + 1), ...P(a1, L + 1), ...P(a1, i0)], j + i & 1 ? 0xe4edff : WHITE, k * 0.75, true);
+        const f0 = j / n, f1 = (j + 1) / n, k = 1 - q.t / TRAIL, i0 = L * (1 - 0.72 * k), P = (f: number, d: number): [number, number] => { const a = lerp(p.a, q.a, f); return [lerp(p.x, q.x, f) + Math.cos(a) * d, lerp(p.y, q.y, f) + Math.sin(a) * d]; };
+        g.poly([...P(f0, i0), ...P(f0, L + 2), ...P(f1, L + 2), ...P(f1, i0)], k > 0.66 ? WHITE : 0xa9c4ff, k * 0.72, true);
       }
     }
     longsword(g, hx, hy, m.a, SWORD, m.light, h.left, h.body);
+    if (h.body < 0.5) return;
+    // one hand under the guard, the other at the pommel when the blow wants both
+    const G = new Xf(g, hx, hy, m.a, 1);
+    if (m.two > 0.5) hand(G, -7.4, 0, HAND);
+    hand(G, -1.6, 0, HAND);
   };
-  if (back) blade();
+  // the empty hand is held out against the weight of the blade
+  const loose = () => {
+    if (m.two > 0.5 || h.body < 0.5 || h.gone) return;
+    const a = m.ha + m.side * m.free, d = 9 + clamp(Math.abs(m.av) * 0.12, 0, 3);
+    hand(new Xf(g, X + Math.cos(a) * d, Y + Math.sin(a) * d * 0.9 + 1, m.tilt, 1), 0, 0, HAND);
+  };
+  if (behind) weapon(); else loose();
   // the same squash and stretch as the player's cube
-  const run = Math.hypot(m.vx, m.vy), pull = clamp((run - 120) / 1400, 0, 0.3), dir = pull > 0.02 ? Math.atan2(m.vy, m.vx) : m.dir, q = clamp(m.sq + m.crouch * 0.12 - pull, -0.36, 0.36), cd = Math.abs(Math.cos(dir)), sd = Math.abs(Math.sin(dir));
-  const step = run > 10 && run < 200 ? Math.abs(Math.sin(m.walk)) * 0.08 : 0, br = Math.sin(time * (e.state === 'recover' ? 5 : 2.4)) * (e.state === 'recover' ? 0.045 : 0.02), sx = clamp(1 - q * cd + q * 0.6 * sd - br * 0.6 + step * 0.5, 0.6, 1.45), sy = clamp(1 - q * sd + q * 0.6 * cd + br - step, 0.6, 1.45);
-  const T = time - view.at, turn = view.gold && T >= 0 && T < 0.44 && e.pattern !== 1 ? view.side * TAU * ease.outCubic(T / 0.44) : 0;
-  if (h.body > 0.5) drawCube(g, SKIN, X, Y - 1, SIZE * (h.gone ? 0.6 + 0.4 * h.body : 1), m.tilt + turn, time, sx, sy, look.flash || h.body < 1 ? 1 : 0);
+  const run = Math.hypot(m.vx, m.vy), pull = clamp((run - 120) / 1400, 0, 0.3), dir = pull > 0.02 ? Math.atan2(m.vy, m.vx) : m.dir, q = clamp(m.sq - pull, -0.36, 0.36), cd = Math.abs(Math.cos(dir)), sd = Math.abs(Math.sin(dir));
+  const step = run > 10 && run < 200 ? Math.abs(Math.sin(m.walk)) * 0.08 : 0, tired = e.state === 'recover' && !e.scene(), br = Math.sin(time * (tired ? 5 : 2.4)) * (tired ? 0.045 : 0.02), low = clamp(m.crouch, 0, 2) * 0.13;
+  const sx = clamp(1 - q * cd + q * 0.6 * sd - br * 0.6 + step * 0.5 + low * 0.7, 0.6, 1.45), sy = clamp(1 - q * sd + q * 0.6 * cd + br - step - low, 0.6, 1.45);
+  // he turns with his heavier cuts, a touch ahead of the blade
+  const turn = K.spin && T >= 0 && T < K.T + 0.1 && time - m.clash > 0.3 ? -m.side * TAU * K.spin * power(Math.min(1, (T / K.T) * 1.08)) : 0;
+  if (h.body > 0.5) drawCube(g, SKIN, X, Y - 1 + (1 - sy) * SIZE * 0.5, SIZE * (h.gone ? 0.6 + 0.4 * h.body : 1), m.tilt + turn, time, sx, sy, look.flash || h.body < 1 ? 1 : 0);
   else g.glow(X, Y, 18, WHITE, h.body * 1.4);
-  if (!back) blade();
-  // the hand on it: one of the same white squares
-  g.rect(Math.round(hx) - 2, Math.round(hy) - 2, 4, 4, LINE, h.body);
-  g.rect(Math.round(hx) - 1, Math.round(hy) - 1, 2, 2, WHITE, h.body);
+  if (behind) loose(); else weapon();
 };
-/** how long his sword is beside the drawing of it */
-const SWORD = 0.66;
 
 // ---------------- the lesser foes ----------------
 export function drawArms(g: Gfx, e: Enemy, x: number, y: number, r: number, k: number, time: number, look: Look) {

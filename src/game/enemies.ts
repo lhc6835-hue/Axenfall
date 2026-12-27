@@ -1466,7 +1466,7 @@ export class Enemy {
     if (this.type === 'seraph' ? (this.scene() === BIRTH && this.t < 2.6) || (this.scene() === FALL && this.t > PAST) : this.scene() === LAND ? this.t < 1 : this.scene() === BIRTH && this.t < 4.4) return;
     if (this.type === 'zero' && this.scene() === FALL) return;
     const sh = this.boss ? 0.4 : 0.3;
-    g.ellipse(this.x, this.y + this.r * 0.7, this.r * (this.z > 0 ? 1 - this.z / 140 : 1), this.r * 0.35, 0x000000, sh, true);
+    if (!(this.boss && isDuelist(this.type))) g.ellipse(this.x, this.y + this.r * 0.7, this.r * (this.z > 0 ? 1 - this.z / 140 : 1), this.r * 0.35, 0x000000, sh, true);
     if (this.type === 'origin') return originFloor(g, this, time);
     if (this.type === 'zero') return zeroFloor(g, this, time);
     if (isDuelist(this.type)) return duelFloor(g, this, time);

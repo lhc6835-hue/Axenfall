@@ -3,7 +3,7 @@
 import type { Gfx } from '../engine/gfx';
 import { clamp, ease, mix } from '../engine/math';
 import {
-  BACK, BEHIND, DISARM, FLY_T, FREE_SIDE, GIANT, GRIP, HALF, HELD, LEAD, LOCK, PASS, PASS_T, REACH_FOR, SKY, SPLIT, SWORD_SIDE, SWEEP_T, TRADE, across, behind, blowAt, facing, isGold, isHeld, landsAt, roundsIn, swordAt,
+  BACK, BEHIND, DISARM, FLY_T, FREE_SIDE, GIANT, GRIP, HALF, HELD, LEAD, looksGold, LOCK, PASS, PASS_T, REACH_FOR, SKY, SPLIT, SWORD_SIDE, SWEEP_T, TRADE, across, behind, blowAt, facing, isGold, isHeld, landsAt, passAt, roundsIn, swordAt,
 } from './blades';
 import { longsword } from './duelArt';
 import { GOLD, GREEN, RED } from './graces';
@@ -59,14 +59,14 @@ export function drawBlade(g: Gfx, z: Zone, clock: number, top: boolean, px: numb
       if (i >= z.n) return;
       const T = blowAt(z, i), h = isHeld(z, i) ? HELD : 0, left = T - t;
       // what is still to come, in order, small above the cube
-      for (let j = i; j < Math.min(z.n, i + 4); j++) { const X = R(px) - 13 + (j - i) * 8, Y = R(py) - 42, c = isGold(z, j) ? GOLD : 0xffffff, s = j === i ? 2 : 1; g.rect(X - s - 1, Y - s - 1, s * 2 + 3, s * 2 + 3, INK, 0.9); g.rect(X - s, Y - s, s * 2 + 1, s * 2 + 1, c, j === i ? 1 : 0.75); }
-      if (left < LEAD + h && left > -0.05) signal(g, px, py, h && left > LEAD ? LEAD : left, isGold(z, i), h && left > LEAD ? clock : 0, blink);
+      for (let j = i; j < Math.min(z.n, i + 4); j++) { const X = R(px) - 13 + (j - i) * 8, Y = R(py) - 42, c = looksGold(z, j, blowAt(z, j) - t) ? GOLD : 0xffffff, s = j === i ? 2 : 1; g.rect(X - s - 1, Y - s - 1, s * 2 + 3, s * 2 + 3, INK, 0.9); g.rect(X - s, Y - s, s * 2 + 1, s * 2 + 1, c, j === i ? 1 : 0.75); }
+      if (left < LEAD + h && left > -0.05) signal(g, px, py, h && left > LEAD ? LEAD : left, looksGold(z, i, left), h && left > LEAD ? clock : 0, blink);
       return;
     }
     case PASS: {
       const u = Math.cos(z.a), v = Math.sin(z.a), P = (f: number, o: number): [number, number] => [z.x + u * f - v * o * z.n, z.y + v * f + u * o * z.n], L = z.v + 10;
       if (t > 0) {
-        if (top) { const f = 1 - clamp(t / (PASS_T + 0.2), 0, 1); g.beam(...P(0, 14), ...P(z.v * clamp(t / PASS_T, 0, 1), 14), 7 * f, 0xffffff, f); g.glowLine(...P(0, 14), ...P(z.v * clamp(t / PASS_T, 0, 1), 14), 20, 0x9cc0ff, f); }
+        if (top) { const f = 1 - clamp(t / (PASS_T + 0.2), 0, 1); g.beam(...P(0, 14), ...P(z.v * passAt(t / PASS_T), 14), 7 * f, 0xffffff, f); g.glowLine(...P(0, 14), ...P(z.v * passAt(t / PASS_T), 14), 20, 0x9cc0ff, f); }
         return;
       }
       if (top) {
@@ -92,8 +92,8 @@ export function drawBlade(g: Gfx, z: Zone, clock: number, top: boolean, px: numb
       }
       if (!top || !m || Number.isNaN(m[2]) || m[3]) return;
       const a = m[2], lean = (m[0] - 0.5) * 16, X = z.x + Math.cos(a) * (GRIP * 0.52 - lean), Y = z.y + Math.sin(a) * (GRIP * 0.52 - lean), pl = 1 + Math.sin(clock * 40) * 0.2;
-      g.glow(X, Y, 20 * pl, 0xffffff, 0.45);
-      for (let i = 0; i < 4; i++) { const b = i * Q + Q / 2 + clock * 0.6, q = (12 + (i & 1) * 6) * pl; g.tri(X + Math.cos(b) * q, Y + Math.sin(b) * q, X - Math.sin(b) * 2.4, Y + Math.cos(b) * 2.4, X + Math.sin(b) * 2.4, Y - Math.cos(b) * 2.4, 0xffffff, 0.9); }
+      g.glow(X, Y, 9 * pl, 0xffffff, 0.3);
+      for (let i = 0; i < 4; i++) { const b = i * Q + Q / 2 + clock * 0.6, q = (5 + (i & 1) * 4) * pl; g.tri(X + Math.cos(b) * q, Y + Math.sin(b) * q, X - Math.sin(b) * 2.4, Y + Math.cos(b) * 2.4, X + Math.sin(b) * 2.4, Y - Math.cos(b) * 2.4, 0xffffff, 0.9); }
       // whose ground it is: white is the cube's, red his
       const W = 78, bx = R((px + z.x) / 2 - W / 2), by = R(Math.min(py, z.y) - 46), f = R(W * clamp(m[0], 0, 1));
       g.rect(bx - 2, by - 2, W + 4, 10, INK); g.rect(bx, by, W, 6, 0xd83a50); g.rect(bx, by, f, 6, 0xe8f2ff); g.rect(bx, by, f, 2, 0xffffff); g.rect(bx + f - 1, by - 4, 3, 14, INK); g.rect(bx + f, by - 3, 1, 12, blink ? 0xffffff : GOLD);

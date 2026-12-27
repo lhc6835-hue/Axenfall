@@ -6,7 +6,7 @@
 import type { Gfx } from '../engine/gfx';
 import { TAU, angDiff, clamp, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
-import { BEHIND, DISARM, GIANT, LOCK, PASS, PASS_T, SKY, SPLIT, SWORD_SIDE, TRADE, tradeTime, view } from './blades';
+import { BEHIND, DISARM, GIANT, LOCK, PASS, PASS_T, SKY, SPLIT, TRADE, passAt, tradeTime, view } from './blades';
 import type { Enemy, EType } from './enemies';
 import { PK } from './fx';
 import { SHOVE } from './graces';
@@ -24,9 +24,13 @@ export const ARMS: Record<Foe, number> = { foil: 0x9ce4ff, sabre: 0xffa0b8, cres
 /** he comes down out of the sky before anything else (a scene: nothing harms him meanwhile) */
 export const LAND = 40, LAND_T = 1.9;
 /** the last one's scenes, in seconds */
-export const LASTS: Record<number, number> = { [BIRTH]: 9.2, [SHIFT]: 2.8, [FALL]: 9.6 };
-/** birth: light, he comes down, opens his wings, draws, cuts, and the gun is no more; what is left of it goes into the blade */
-export const BEAM = 0.7, DOWN = [1.1, 2.9], UNFOLD = 3.5, DRAWS = 5.3, CUT = 6.35, POUR = 7.2;
+export const LASTS: Record<number, number> = { [BIRTH]: 11, [SHIFT]: 2.8, [FALL]: 9.6 };
+/**
+ * birth: light, he comes down, opens his wings, draws. The gun fires at him, and he turns every bullet aside; he sinks onto
+ * his heel (FLICK) and is past (CUT). For a moment nothing has happened. Then he flicks his blade clean and the gun slides
+ * apart (SPLITS), he turns round (TURNS), and what is left of it goes into the player's blade (POUR).
+ */
+export const BEAM = 0.7, DOWN = [1.1, 2.9], UNFOLD = 3.5, DRAWS = 5.2, SHOTS = [5.95, 6.2, 6.42], FLICK = 6.62, CUT = 7.25, DASH_T = 0.13, SPLITS = 8.15, TURNS = 9.05, POUR = 9.35;
 /** fall: they step apart, a feather comes down, and when it touches the ground both draw */
 export const APART = 0.9, FEATHER = 1.7, TOUCH = 4.1, LATE = 0.5, PAST = 4.68, SHEATHED = 6.1, BREAKS = 6.9, GONE = 8.6;
 
@@ -111,8 +115,10 @@ export const GAMES = [TRADE, PASS, LOCK, SPLIT, DISARM, SKY, BEHIND, GIANT];
 const POOL: Record<string, number[]> = { herald: [0, 1], rival: [2, 0, 1], seraph0: [0, 1, 2, 0], seraph1: [3, 4, 5, 0, 1], seraph2: [6, 7, 0, 4, 3, 2, 1, 5] };
 /** the first thing he does in each act */
 const OPENS: Record<string, number> = { herald: 0, rival: 2, seraph0: 0, seraph1: 3, seraph2: 6 };
-const WIND = [0.62, 0.55, 0.48], REACH = 62;
-const OPEN = [3, 2.9, 2.8];
+const WIND = [0.52, 0.42, 0.34], REACH = 62;
+const OPEN = [2.5, 2.3, 2.1];
+/** exchanges in a row before he is open */
+const ROW: Record<string, number> = { herald: 1, rival: 2, seraph0: 2, seraph1: 2, seraph2: 3 };
 const hard = (e: Enemy) => (e.type === 'seraph' ? e.phase : 0);
 const keyOf = (e: Enemy) => (e.type === 'seraph' ? `seraph${e.phase}` : e.type);
 export const windOf = (e: Enemy) => (e.state === 'windup' ? clamp(e.t / WIND[hard(e)], 0, 1) : 0);
@@ -121,6 +127,7 @@ export const windOf = (e: Enemy) => (e.state === 'windup' ? clamp(e.t / WIND[har
 export function duelScene(e: Enemy, run: Run) {
   const sc = e.scene();
   if (sc) {
+    if (sc === BIRTH && e.t > DRAWS) throughTheGun(e, run);
     if (e.t < (LASTS[sc] ?? LAND_T)) return true;
     if (sc === FALL) { run.bossFell(e); return true; }
     e.state = 'chase';
@@ -140,14 +147,23 @@ export function duelScene(e: Enemy, run: Run) {
   return true;
 }
 
+/** past the one he has come for, and round again */
+function throughTheGun(e: Enemy, run: Run) {
+  const p = run.player, a = Math.atan2(p.y - e.y, p.x - e.x);
+  if (e.t < CUT || e.t > TURNS) { e.face = e.atk = a; return; }
+  if (e.tx !== CUT) { e.tx = CUT; e.homeX = e.x; e.homeY = e.y; e.face = e.atk = a + Math.min(0.2, 15 / (Math.hypot(p.x - e.x, p.y - e.y) || 1)); e.chain = Math.hypot(p.x - e.x, p.y - e.y) + 52; }
+  const f = passAt((e.t - CUT) / DASH_T) * e.chain + 10 * passAt((e.t - CUT - DASH_T) / 0.3);
+  e.x = e.homeX + Math.cos(e.atk) * f;
+  e.y = e.homeY + Math.sin(e.atk) * f;
+}
+
 /** one exchange is over; from the second act on another follows before he is open */
 function done(e: Enemy) {
   e.z = 0;
-  if (hard(e) && !e.aid) {
-    e.aid = 1;
+  if (++e.aid < ROW[keyOf(e)]) {
     e.state = 'chase';
     e.t = 0;
-    e.cd = 0.3;
+    e.cd = 0.16;
     return;
   }
   e.aid = 0;
@@ -163,7 +179,7 @@ export function duelUpdate(e: Enemy, run: Run, dt: number, d: number, toP: numbe
       e.cd -= dt;
       e.face = toP;
       // he comes on at a walk, a little to one side, and closes at once with whoever runs
-      if (d > REACH) { step(toP, d > 150 ? 250 : d > REACH + 24 ? 96 : 40); step(toP + TAU / 4, Math.sin(e.bob * 0.1) * 26); }
+      if (d > REACH) { step(toP, d > 150 ? 250 : d > REACH + 24 ? 96 : 40); step(toP + TAU / 4, Math.sin(e.bob * 0.07 + e.id) * 46); }
       if (e.cd > 0 || d > 126) break;
       if (e.aid === 5) e.aid = 0;
       const k = e.chain ? e.chain - 1 : e.pickPattern([...new Set(POOL[keyOf(e)])]);
@@ -210,13 +226,17 @@ function exchange(e: Enemy, run: Run, dt: number, d: number, toP: number, q: num
   };
   switch (e.pattern) {
     case 0: {
-      const n = e.type === 'herald' ? 4 : [5, 6, 8][q], v = [0.9, 0.82, 0.76][q];
-      if (d > 46 && e.t < 0.6) { const s = Math.min(d - 46, 210 * dt); e.x += Math.cos(toP) * s; e.y += Math.sin(toP) * s; }
-      return play({ k: TRADE, a: q || e.type === 'rival' ? 1 : 0, n, v, w: 0.3, d: tradeTime(n) }, 0.42);
+      const n = e.type === 'herald' ? 5 : [6, 7, 9][q], v = e.type === 'herald' ? 0.84 : [0.76, 0.68, 0.61][q];
+      // on his feet all the while: after every blow he slips round to another side, and he does not let the other walk away
+      const mine = !run.coop && Array.isArray(run.zones) ? run.zones.find((z) => z.k === TRADE) : null, beat = mine ? (mine.mem?.[1] ?? 0) : Math.max(0, Math.floor((e.t - 1.05) / v) + 1);
+      if (!e.sub) { e.homeX = toP + Math.PI; e.homeY = 0; }
+      else if (beat > e.homeY) { e.homeY = beat; if (beat < n) e.homeX += side() * rand(0.55, 1.25); }
+      footwork(e, p.x + Math.cos(e.homeX) * 48, p.y + Math.sin(e.homeX) * 44, 290, dt);
+      return play({ k: TRADE, a: e.type === 'herald' ? 0 : e.type === 'rival' ? 1 : q + 1, n, v, w: 0.3, d: tradeTime(n) }, 0.56);
     }
     case 1: {
       // three passes and more: he runs by with the sword held out on one side
-      const n = e.type === 'herald' ? 3 : [4, 4, 5][q], w = [0.95, 0.8, 0.68][q], gap = w + PASS_T + [0.55, 0.45, 0.38][q], i = Math.floor(e.t / gap), u = e.t - i * gap;
+      const n = e.type === 'herald' ? 3 : [4, 5, 6][q], w = e.type === 'herald' ? 0.86 : [0.78, 0.68, 0.6][q], gap = w + PASS_T + [0.42, 0.34, 0.28][q], i = Math.floor(e.t / gap), u = e.t - i * gap;
       if (i >= n) { done(e); return; }
       if (e.sub <= i) {
         e.atk = e.face = toP;
@@ -225,9 +245,9 @@ function exchange(e: Enemy, run: Run, dt: number, d: number, toP: number, q: num
         e.ty = side();
         const L = Math.round(clamp(d + 86, 140, 215));
         e.chain = L;
-        set({ k: PASS, a: toP, n: e.ty, v: L, w, d: PASS_T + 0.12 }, 0.6);
+        set({ k: PASS, a: toP, n: e.ty * (e.type !== 'herald' && Math.random() < [0.3, 0.45, 0.55][q] ? 2 : 1), v: L, w, d: PASS_T + 0.12 }, 0.66);
       }
-      if (u >= w) { const f = clamp((u - w) / PASS_T, 0, 1); e.x = e.homeX + Math.cos(e.atk) * e.chain * f; e.y = e.homeY + Math.sin(e.atk) * e.chain * f; }
+      if (u >= w) { const f = e.chain * passAt((u - w) / PASS_T) + 13 * passAt((u - w - PASS_T) / 0.26); e.x = e.homeX + Math.cos(e.atk) * f; e.y = e.homeY + Math.sin(e.atk) * f; }
       if (u > w + PASS_T + 0.15) e.face = toP;
       if (i === n - 1 && u > w + PASS_T + 0.3) { e.chain = 0; done(e); }
       return;
@@ -235,10 +255,10 @@ function exchange(e: Enemy, run: Run, dt: number, d: number, toP: number, q: num
     case 2:
       if (d > 25 && e.t < 0.35) { const s = Math.min(d - 25, 260 * dt); e.x += Math.cos(toP) * s; e.y += Math.sin(toP) * s; }
       if (!e.sub && e.t < 0.3) return;
-      return play({ k: LOCK, n: 1, v: [0.24, 0.28, 0.32][q], w: 0.35, d: 5 }, 0.8);
+      return play({ k: LOCK, n: 1, v: [0.28, 0.32, 0.36][q], w: 0.35, d: 5 }, 0.8);
     case 3: {
       // the ground is cut, and falls away on the side he is not on
-      const n = [2, 3, 3][q], w = [1.4, 1.25, 1.1][q], T = 1.25, gap = w + T + 0.15, i = Math.floor(e.t / gap), u = e.t - i * gap;
+      const n = [2, 3, 4][q], w = [1.15, 1, 0.85][q], T = 0.95, gap = w + T + 0.15, i = Math.floor(e.t / gap), u = e.t - i * gap;
       if (i >= n) { done(e); return; }
       if (e.sub <= i) {
         const a = toP + TAU / 4 + rand(-0.5, 0.5), nx = -Math.sin(a), ny = Math.cos(a), s = nx * (e.x - p.x) + ny * (e.y - p.y) > 0 ? 1 : -1, off = Math.min(24, d * 0.4);
@@ -248,16 +268,17 @@ function exchange(e: Enemy, run: Run, dt: number, d: number, toP: number, q: num
       if (u > w + 0.35 && i < n - 1) { const a = toP + TAU / 4 * ((e.id + i) & 1 ? 1 : -1); step2(e, a, 150 * dt); }
       return;
     }
-    case 4: { const n = [1, 1, 2][q], v = [3.2, 3, 2.7][q]; if (d > 64) step2(e, toP, Math.min(d - 64, 60 * dt)); return play({ k: DISARM, a: toP + side() * rand(0.7, 1.5), n, v, w: 0.55, d: n * v - 0.02 }, 0.8); }
+    case 4: { const n = [1, 2, 2][q], v = [2.8, 2.65, 2.5][q]; // round the unarmed one he walks, in no hurry
+      const w = toP + Math.PI + (e.id & 1 ? 0.5 : -0.5); footwork(e, p.x + Math.cos(w) * 62, p.y + Math.sin(w) * 56, e.t < 0.55 ? 160 : 64, dt); return play({ k: DISARM, a: toP + side() * rand(0.7, 1.5), n, v, w: 0.55, d: n * v - 0.02 }, 0.8); }
     case 5: {
-      const T = [8, 7.6, 7][q];
+      const T = [7, 6.6, 6.2][q];
       play({ k: SKY, a: rand(0, TAU), n: [5, 5, 6][q], v: [4, 4, 5][q], w: 1, d: T }, 0.8);
       if (e.state !== 'strike' || e.pattern !== 5) return;
       // up and out of reach, and down again when the time has come
       e.z = 78 * clamp((e.t - 0.25) / 0.6, 0, 1) * clamp((1 + T - e.t) / 0.14, 0, 1);
       return;
     }
-    case 6: { const n = [2, 2, 3][q], v = [2.5, 2.5, 2.15][q]; return play({ k: BEHIND, a: toP, n, v, w: 0.5, d: n * v + 0.05 }, 0.78); }
+    case 6: { const n = [2, 3, 4][q], v = [2.2, 2, 1.8][q]; return play({ k: BEHIND, a: toP, n, v, w: 0.5, d: n * v + 0.05 }, 0.78); }
     default: {
       const n = 2, T = 3.4, gap = 0.9 + T;
       const i = Math.floor(e.t / gap);
@@ -270,12 +291,22 @@ function exchange(e: Enemy, run: Run, dt: number, d: number, toP: number, q: num
     }
   }
 }
+/** toward a place, quickly at first and softly at the end */
+function footwork(e: Enemy, x: number, y: number, v: number, dt: number) {
+  const dx = x - e.x, dy = y - e.y, d = Math.hypot(dx, dy);
+  if (d < 1) return;
+  const s = Math.min(d, Math.min(v, d * 8) * dt);
+  e.x += (dx / d) * s;
+  e.y += (dy / d) * s;
+}
 function step2(e: Enemy, a: number, s: number) { e.x += Math.cos(a) * s; e.y += Math.sin(a) * s; }
 
 // ---------------- on the floor ----------------
 export function duelFloor(g: Gfx, e: Enemy, time: number) {
   const blink = Math.sin(time * 34) > 0;
   if (e.boss) {
+    const X = Math.abs(view.x - e.x) < 130 ? view.x : e.x, Y = Math.abs(view.y - e.y) < 130 ? view.y : e.y, up = clamp(e.z / 90, 0, 0.6);
+    g.ellipse(X, Y + 7, 7.5 * (1 - up), 2.6 * (1 - up), 0x000000, 0.42, true);
     if (e.state !== 'windup') return;
     const k = windOf(e);
     g.ring(e.x, e.y + 8, 22 + (1 - k) * 26, 1, blink ? 0xffffff : 0x9cc0ff, 0.8, 0.5);
@@ -321,4 +352,5 @@ export function armsShow(run: Run, e: Enemy, at: (T: number) => boolean) {
     for (const o of run.enemies) if (o !== e && !o.dead && !o.boss && Math.hypot(o.x - e.x, o.y - e.y) < CALL) { fx.pop(o.x, o.y - o.r - 8, '돌격!', '#ffd888', 0.9); fx.sparks(o.x, o.y, -TAU / 4, 0.8, 5, 90, c, 0xffffff, 0.3); }
   }
 }
-export { SWORD_SIDE, view };
+export { SWORD_SIDE } from './blades';
+export { view };

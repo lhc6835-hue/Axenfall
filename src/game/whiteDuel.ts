@@ -2,10 +2,14 @@
 // time, when he opens his wings, cuts the player's gun in two and leaves the two of them with nothing but swords. As in
 // finale.ts and overtime.ts all of it is read off the boss's own scene clock, so a room sees it together.
 import type { Gfx } from '../engine/gfx';
-import { TAU, clamp, ease, mix, rand } from '../engine/math';
+import { TAU, angDiff, clamp, ease, hash2, mix, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
-import { view } from './blades';
-import { APART, BEAM, BREAKS, CUT, DOWN, DRAWS, FEATHER, GONE, LAND, LAND_T, LATE, PAST, POUR, SHEATHED, TOUCH, UNFOLD } from './duel';
+import { DOWNCUT, ROUND, UPCUT, view } from './blades';
+import { hand, handColor } from './art';
+import { Gfx as Sheet, Xf } from '../engine/gfx';
+import { gunLook } from './data';
+import { drawn } from './hyeonGun';
+import { APART, BEAM, BREAKS, CUT, DOWN, DRAWS, FEATHER, FLICK, GONE, LAND, LAND_T, LATE, PAST, POUR, SHEATHED, SHOTS, SPLITS, TOUCH, UNFOLD } from './duel';
 import { isDuelist } from './last';
 import { quill, stage } from './duelArt';
 import type { Enemy } from './enemies';
@@ -21,11 +25,17 @@ const ASK = [
   '흰 표시는 베어 막고, 금빛 표시는 대시로 뚫으세요', '검을 들지 않은 쪽, 초록빛으로 비켜서세요', '검이 맞물리면 공격 버튼을 연타하세요', '땅이 갈라집니다 · 그가 서 있는 쪽으로 건너가세요',
   '떨어진 검을 주워서 마지막 공격을 막으세요', '꽂힌 검 앞에서 베면 하늘로 던집니다', '그의 등 뒤로 돌아가세요', '베어서 검을 밀어 올리며 밖으로 나가세요',
 ];
+const STEELY = 0xdce8ff;
 const COLORS = [0xe8f0ff, 0xa8c4ff, GOLD];
 
 interface Feather { x: number; y: number; vx: number; vy: number; a: number; s: number; t: number; life: number; size: number }
 interface Flight { kind: number; x: number; y: number; t: number }
 const FLY = 1.7;
+/** half of the player's own gun, lifted off the picture pixel by pixel: held in the hand, sliding, falling, lying */
+interface Half { x: number; y: number; vx: number; vy: number; a: number; s: number; t: number; back: boolean; held: number; floor: number; hits: number }
+const SHEET = 84, NONE = 0x010203;
+/** the cut goes through the gun at this slant, off the way it points */
+const SLANT = 1.05;
 
 export class WhiteDuel {
   mood: Mood = { act: 0, dark: 0, dawn: 0, heat: 0 };
@@ -47,8 +57,14 @@ export class WhiteDuel {
   /** where the duel is held, and how far its ring has closed */
   private ring: { x: number; y: number; k: number } | null = null;
   /** the two halves of the gun */
-  private halves: { x: number; y: number; vx: number; vy: number; a: number; s: number; t: number; back: boolean }[] = [];
+  private halves: Half[] = [];
+  private sheet: { px: Uint32Array; n: number } | null = null;
   private cutT = -1;
+  /** the way he went past, and where the gun points meanwhile */
+  private line = { x: 0, y: 0, a: 0, d: 0 };
+  private held = 0;
+  /** the way the gun pointed when it was cut */
+  private cutA = 0;
   /** the last draw: pressed when, and how it went (0 waiting, 1 clean, -1 cut) */
   private pressed = -1;
   private result = 0;
@@ -63,7 +79,7 @@ export class WhiteDuel {
   /** nothing but swords from the moment he has cut the gun */
   get gunless() {
     const b = this.boss;
-    return this.ended >= 0 || (!!b && (b.scene() !== BIRTH || b.t >= CUT));
+    return this.ended >= 0 || (!!b && (b.scene() !== BIRTH || b.t >= SPLITS));
   }
   holding() {
     const sc = this.scene();
@@ -158,13 +174,109 @@ export class WhiteDuel {
     this.gift = dps * p.sword.def.cooldown * 1;
     g.reloading = false;
     if (p.dead) return;
-    const a = g.aim, x = p.x + Math.cos(a) * 12, y = p.y + Math.sin(a) * 10;
-    this.halves = [{ x, y, vx: Math.cos(a) * 46 + 20, vy: -120, a, s: 9, t: 0, back: false }, { x: x - Math.cos(a) * 9, y: y - Math.sin(a) * 9, vx: -Math.cos(a) * 40 - 16, vy: -92, a, s: -7, t: 0, back: true }];
+    const a = g.drawAng, [x, y] = this.gunAt(), s = Math.cos(a) >= 0 ? 1 : -1;
+    this.cutA = a;
+    this.sheet = this.lift(x, y);
+    // the front slides down along the cut and drops; the rear stays in the hand a moment longer
+    this.halves = [
+      { x, y, vx: 0, vy: 0, a, s: 0, t: 0, back: false, held: 0.34, floor: p.y + 11, hits: 0 },
+      { x, y, vx: 0, vy: 0, a, s: 0, t: 0, back: true, held: 0.72, floor: p.y + 8, hits: 0 },
+    ];
+    this.halves[0].vx = s * 26; this.halves[1].vx = -s * 9;
+  }
+
+  /** the middle of the gun, where the cut goes through */
+  private gunAt(): [number, number] {
+    const g = this.run.player.gun, a = g.drawAng;
+    return [g.hx + Math.cos(a) * 8, g.hy + Math.sin(a) * 8];
+  }
+  /** the gun as it is held this moment, by itself */
+  private lift(x: number, y: number) {
+    const S = new Sheet(SHEET, SHEET), g = this.run.player.gun;
+    S.clear(NONE);
+    S.ox = SHEET / 2 - x; S.oy = SHEET / 2 - y;
+    drawn.on = true;
+    g.draw(S, 0, false, this.run.clock, 'gun');
+    drawn.on = false;
+    let n = 0;
+    for (const c of S.col) if (c !== NONE) n++;
+    return { px: S.col.slice(), n };
+  }
+  /** what becomes of the two halves */
+  private fall(dt: number) {
+    const p = this.run.player, fx = this.run.fx, gone = this.boss?.scene() === BIRTH ? this.boss.t - POUR : 9;
+    for (const h of this.halves) {
+      const was = h.t;
+      h.t += dt;
+      if (h.t < h.held) {
+        // hardly moving at first
+        if (!h.back) { const v = 3 + 46 * (h.t / h.held) ** 2, q = h.a + SLANT, d = Math.sin(q) >= 0 ? 1 : -1; h.x += Math.cos(q) * d * v * dt; h.y += Math.sin(q) * d * v * dt; h.a += dt * 0.5 * (h.vx > 0 ? 1 : -1) * (h.t / h.held); }
+        else p.gun.kick = 0;
+        continue;
+      }
+      if (was < h.held) { h.vy = h.back ? -12 : 24; h.s = (h.vx > 0 ? 1 : -1) * (h.back ? 2.4 : 5); }
+      h.vy += 380 * dt;
+      h.x += h.vx * dt; h.y += h.vy * dt; h.a += h.s * dt;
+      if (h.y < h.floor || h.vy < 0) continue;
+      h.y = h.floor;
+      if (h.hits < 3) {
+        fx.sparks(h.x, h.y, -Q, 1, 5 - h.hits, 90, 0xffffff, GOLD, 0.22); fx.dust(h.x, h.y + 1, 3);
+        sfx.cue('dl_stuck', 0.75 / (1 + h.hits), (h.back ? 0.95 : 1.25) + h.hits * 0.15);
+      }
+      h.hits++;
+      h.vy = h.hits < 3 ? -h.vy * 0.4 : 0; h.vx *= 0.55; h.s *= -0.45;
+      if (h.hits > 3) h.s = h.vx = 0;
+    }
+    // then they go up in light
+    if (gone > 0.1 && gone < 0.8 && this.halves.length) for (let i = 0; i < 2; i++) {
+      const h = this.halves[(Math.random() * this.halves.length) | 0], x = h.x + rand(-9, 9), y = h.y + rand(-4, 3), T = 0.45;
+      fx.spawn(PK.Star, x, y, (p.x - x) / T, (p.y - 6 - y) / T, T, Math.random() < 0.6 ? GOLD : 0xffffff, { s: 2 });
+    }
+    if (gone > 0.85) this.halves = [];
+  }
+  private drawHalves(g: Gfx) {
+    const S = this.sheet, p = this.run.player, gone = this.boss?.scene() === BIRTH ? clamp((this.boss.t - POUR) / 0.8, 0, 1) : 0;
+    for (const h of this.halves) {
+      if (S && S.n > 12) {
+        const a0 = this.cutA, r = h.a - a0, c = Math.cos(r), s = Math.sin(r), nx = Math.sin(a0 + SLANT), ny = -Math.cos(a0 + SLANT), R = 34, front = nx * Math.cos(a0) + ny * Math.sin(a0) > 0 ? 1 : -1;
+        const X = Math.round(h.x), Y = Math.round(h.y);
+        for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
+          const u = Math.round(i * c + j * s), v = Math.round(-i * s + j * c), d = (u * nx + v * ny) * front;
+          if (h.back ? d > 0 : d <= 0) continue;
+          const px = u + SHEET / 2, py = v + SHEET / 2;
+          if (px < 0 || py < 0 || px >= SHEET || py >= SHEET) continue;
+          const q = S.px[py * SHEET + px];
+          if (q === NONE || hash2(u + 90, v + 90) < gone) continue;
+          // the fresh cut still glows
+          g.rect(X + i, Y + j, 1, 1, Math.abs(d) < 1.2 ? mix(GOLD, 0xffffff, clamp(1 - h.t, 0, 1)) : gone > 0 ? mix(q, 0xffffff, gone) : q);
+        }
+      } else {
+        const k = 1 - gone, c = 0x8a94b8;
+        g.quad(h.x, h.y, h.a, h.back ? -9 : 0, -3, 10, 6, 0x0c0a14, k); g.quad(h.x, h.y, h.a, h.back ? -8 : 0, -2, 9, 4, c, k); g.quad(h.x, h.y, h.a, h.back ? -8 : 0, -2, 9, 1, 0xffffff, k * 0.7);
+      }
+      if (h.t < 0.6) g.glow(h.x, h.y, 12, 0xffffff, 0.5 * (1 - h.t / 0.6));
+      if (h.back && h.t < h.held && !p.dead) hand(new Xf(g, p.gun.hx, p.gun.hy, p.gun.drawAng, 1), 0, 0.5, handColor(p.skin));
+    }
+  }
+  /** one of the three bullets meant for him, and where he sends it */
+  private turned(b: Enemy, i: number) {
+    const run = this.run, fx = run.fx, p = run.player, g = p.gun, a = Math.atan2(b.y - p.y, b.x - p.x), ca = Math.cos(a), sa = Math.sin(a), x = b.x - ca * 17, y = b.y - 4 - sa * 17, mx = p.x + ca * 22, my = p.y + sa * 20 - 1;
+    view.at = run.clock; view.a = a + Math.PI; view.gold = false; view.gap = 0; view.kind = [UPCUT, DOWNCUT, ROUND][i];
+    const away = a + Math.PI + [0.9, -1.1, 0.5][i];
+    fx.flare(mx, my, 8, GOLD, 0.08); fx.light(mx, my, 40, GOLD, 0.9, 0.1);
+    fx.tracer(mx, my, x, y, 0xffe8a8, 2, 0.1);
+    fx.tracer(x, y, x + Math.cos(away) * 210, y + Math.sin(away) * 210, 0xfff4d0, 2, 0.18);
+    fx.sparks(x, y, away, 0.6, 9, 220, 0xffffff, GOLD, 0.28);
+    fx.ring(x, y, 2, 13, 0.14, 0xffffff, 2);
+    if (!p.dead) { g.kick = Math.max(g.kick, 3.4); sfx.shot(gunLook(g.def)); }
+    sfx.cue('dl_block', 0.95, [1, 1.12, 0.94][i]);
+    run.camKick(a + Math.PI, 2);
+    run.shake(3, true);
   }
 
   update(dt: number) {
     const run = this.run, m = this.mood, who = run.boss;
-    run.fx.lamp = who && !who.dead && isDuelist(who.type) && !who.scene() ? 0.24 : 1;
+    run.fx.lamp = !who || who.dead || !isDuelist(who.type) ? 1 : !who.scene() ? 0.07 : who.scene() === BIRTH && who.t > DRAWS - 0.1 ? 0.2 : 1;
     if (who) stage.near += ((Math.hypot(who.x - run.player.x, (who.y - who.z - run.player.y) * 1.3) < 62 ? 0.62 : 0) - stage.near) * Math.min(1, dt * 7);
     const b = (this.boss = run.boss?.type === 'seraph' ? run.boss : null), sc = this.scene();
     for (const f of this.flights) {
@@ -182,8 +294,7 @@ export class WhiteDuel {
       f.a += f.s * dt * Math.exp(-f.t * 0.6) + Math.cos(f.t * 2.4 + f.size * 9) * dt * 0.7;
     }
     this.feathers = this.feathers.filter((f) => f.t < f.life);
-    for (const h of this.halves) { h.t += dt; h.vy += 330 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.a += h.s * dt; }
-    this.halves = this.halves.filter((h) => h.t < 1.15);
+    this.fall(dt);
     if (this.cutT >= 0) this.cutT += dt;
     if (b) this.show(b);
     else if (run.boss && isDuelist(run.boss.type)) this.visit(run.boss);
@@ -286,19 +397,31 @@ export class WhiteDuel {
       }
       if (at(DRAWS)) { sfx.cue('dl_draw'); }
       if (at(DRAWS + 0.62)) { fx.flare(x, y - 30, 16, 0xffffff, 0.2); fx.light(x, y - 24, 110, 0xffffff, 1.1, 0.3); sfx.cue('dl_glint'); }
+      SHOTS.forEach((T, i) => { if (at(T)) this.turned(b, i); });
+      // the gun is held on him until it is no more
+      if (now > DRAWS - 0.4 && now < SPLITS && !p.dead) { const a = now < CUT ? Math.atan2(b.y - p.y, b.x - p.x) : this.held; this.held = a; p.moveAng = a; p.gun.aim += angDiff(p.gun.aim, a) * (now < CUT ? 0.22 : 1); }
+      if (at(FLICK)) { sfx.cue('dl_crouch'); this.shed(b.x, b.y, 4, 40); }
+      if (at(CUT - 0.18)) { fx.flare(b.x - Math.cos(b.face - 0.2) * 24, b.y - Math.sin(b.face - 0.2) * 24, 10, 0xffffff, 0.16); sfx.cue('dl_glint'); }
       if (at(CUT)) {
-        view.at = run.clock; view.a = Math.atan2(p.y - b.y, p.x - b.x); view.gold = false;
-        run.g.mono = 1;
-        run.flash(0.9, 0xffffff);
-        run.hitstop(0.2, true);
-        run.slowmo(0.55, 0.3);
-        run.shake(10, true);
+        // past him in one breath, and nothing to be heard but that
+        const a = Math.atan2(p.y - b.y, p.x - b.x), d = Math.hypot(p.x - b.x, p.y - b.y);
+        this.line = { x: b.x, y: b.y - 3, a, d: d + 62 };
+        fx.dust(b.x, b.y + 7, 14, a + Math.PI, 0.7);
+        sfx.cue('dl_dash');
+        run.shake(5, true);
+      }
+      if (at(CUT + 0.07)) { run.g.mono = 1; run.hitstop(0.16, true); fx.sparks(p.x, p.y - 2, this.line.a, 0.5, 10, 260, 0xffffff, STEELY, 0.3); }
+      if (now > CUT + 0.07 && now < SPLITS) run.g.mono = Math.max(run.g.mono, 0.55 * clamp((SPLITS - now) / 0.3, 0, 1));
+      if (at(SPLITS)) {
         this.sever();
-        fx.sparks(p.x, p.y, -Q, 1.4, 22, 240, 0xffffff, GOLD, 0.5);
+        run.flash(0.25, 0xffffff);
+        run.shake(5, true);
+        const [x, y] = this.gunAt();
+        fx.sparks(x, y, p.gun.drawAng + SLANT, 0.4, 9, 190, 0xffffff, GOLD, 0.35); fx.sparks(x, y, p.gun.drawAng + SLANT + Math.PI, 0.4, 9, 190, 0xffffff, GOLD, 0.35);
         sfx.cue('dl_sever');
       }
-      if (at(CUT + 0.55)) this.say('검으로만 겨룹니다', '총에 담긴 힘은 검으로 옮겨 갑니다', 2.4);
-      if (now > POUR - 0.35 && now < POUR + 0.9 && Math.random() < 0.9) { const a = rand(0, TAU), q = rand(26, 60); fx.spawn(PK.Star, p.x + Math.cos(a) * q, p.y + Math.sin(a) * q, -Math.cos(a) * q * 2.2, -Math.sin(a) * q * 2.2, 0.42, Math.random() < 0.6 ? GOLD : 0xffffff, { s: 2, drag: 0.4 }); }
+      if (at(SPLITS + 0.75)) this.say('검으로만 겨룹니다', '총에 담긴 힘은 검으로 옮겨 갑니다', 2.4);
+      if (now > POUR + 0.1 && now < POUR + 0.9 && Math.random() < 0.4) { const a = rand(0, TAU), q = rand(26, 60); fx.spawn(PK.Star, p.x + Math.cos(a) * q, p.y + Math.sin(a) * q, -Math.cos(a) * q * 2.2, -Math.sin(a) * q * 2.2, 0.42, Math.random() < 0.6 ? GOLD : 0xffffff, { s: 2, drag: 0.4 }); }
       if (at(POUR)) sfx.cue('dl_pour');
       if (at(POUR + 0.9)) { fx.ring(p.x, p.y, 6, 60, 0.4, GOLD, 4); fx.light(p.x, p.y, 110, GOLD, 1.2, 0.4); fx.pop(p.x, p.y - 22, '검에 힘이 깃듭니다', '#ffe08a', 1.5, true); run.flash(0.3, 0xfff2cc); sfx.cue('dl_win'); }
     } else if (sc === SHIFT) {
@@ -424,22 +547,15 @@ export class WhiteDuel {
       const k = clamp((f.life - f.t) / 0.7, 0, 1);
       quill(g, f.x, f.y, f.a, 11 * f.size, 2.3 * f.size, 0xffffff, k);
     }
-    for (const h of this.halves) {
-      const k = clamp((1.15 - h.t) / 0.4, 0, 1), c = 0x8a94b8;
-      g.quad(h.x, h.y, h.a, -7, -3, 13, 6, 0x0c0a14, k); g.quad(h.x, h.y, h.a, -6, -2, 11, 4, mix(c, 0x9098b0, 0.4), k); g.quad(h.x, h.y, h.a, -6, -2, 11, 1, 0xffffff, k * 0.7);
-      if (h.back) g.quad(h.x, h.y, h.a, -5, 1, 4, 6, 0x4a4458, k);
-      g.quad(h.x, h.y, h.a, h.back ? 4 : -7, -3, 2, 6, 0xffffff, k);
-      g.glow(h.x, h.y, 10, 0xffffff, 0.5 * k);
-    }
+    this.drawHalves(g);
     // the blade that took the gun's place
     if (this.gunless && !p.dead && !p.bare && this.ended < 0 && p.sword) g.glow(p.x + Math.cos(p.sword.ang) * 16, p.y + Math.sin(p.sword.ang) * 16, 15 + Math.sin(run.clock * 6) * 2, GOLD, 0.3);
-    if (b && sc === BIRTH && t > CUT && t < CUT + 1) {
-      // one cut through the whole picture
-      const a = Math.atan2(p.y - b.y, p.x - b.x) + 0.62, u = (t - CUT) / 1, x = (p.x + b.x) / 2, y = (p.y + b.y) / 2, c = Math.cos(a), s = Math.sin(a);
-      g.shear(x, y, 420, a, 11 * (1 - ease.inOutCubic(clamp((u - 0.35) / 0.65, 0, 1))));
-      const w = 5 * (1 - ease.outCubic(u));
-      g.beam(x - c * 420, y - s * 420, x + c * 420, y + s * 420, w + 2, 0x1a2458, 1 - u); g.beam(x - c * 420, y - s * 420, x + c * 420, y + s * 420, Math.max(1, w), 0xffffff, 1 - u * 0.8);
-      g.glowLine(x - c * 420, y - s * 420, x + c * 420, y + s * 420, 26, SKYC, 0.8 * (1 - u));
+    if (b && sc === BIRTH && t > CUT && t < SPLITS + 0.1) {
+      // the way he went, thinning out to nothing
+      const L = this.line, u = clamp((t - CUT) / 0.55, 0, 1), c = Math.cos(L.a), s = Math.sin(L.a), f0 = L.d * ease.inCubic(u), f1 = L.d * clamp((t - CUT) / 0.12, 0, 1), w = 4 * (1 - u);
+      if (u < 1) { g.glowLine(L.x + c * f0, L.y + s * f0, L.x + c * f1, L.y + s * f1, 18, SKYC, 0.7 * (1 - u)); g.beam(L.x + c * f0, L.y + s * f0, L.x + c * f1, L.y + s * f1, Math.max(1, w), 0xffffff, 1 - u * 0.6); }
+      // and through the gun a hair of light, growing
+      if (t > CUT + 0.3 && t < SPLITS && !p.dead) { const [x, y] = this.gunAt(), a = p.gun.drawAng + SLANT, q = ease.inOutSine(clamp((t - CUT - 0.3) / 0.4, 0, 1)), l = 9 * q; g.line(x - Math.cos(a) * l, y - Math.sin(a) * l, x + Math.cos(a) * l, y + Math.sin(a) * l, 0xffffff); g.glow(x, y, 14 * q, 0xffffff, 0.7 * q); }
     }
     if (b && sc === FALL) {
       const F = stage.from, mx = b.x + F * 31;

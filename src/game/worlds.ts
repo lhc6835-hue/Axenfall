@@ -310,9 +310,9 @@ WORLDS.push({
   toTheEnd: true,
   rest: 24,
   bosses: [
-    { at: 150, type: 'herald', name: '하얀 방문자', color: '#e8f0ff', bar: '#b8ccff', hp: 54000, music: 'boss_rival', dmg: 98 },
-    { at: 300, type: 'rival', name: '하얀 검객', color: '#e8f0ff', bar: '#90b0ff', hp: 90000, music: 'boss_rival', dmg: 102 },
-    { at: 450, type: 'seraph', name: '세라프', color: '#ffffff', bar: '#dfe9ff', hp: 115000, music: 'boss_seraph', dmg: 102 },
+    { at: 150, type: 'herald', name: '하얀 방문자', color: '#e8f0ff', bar: '#b8ccff', hp: 76000, music: 'boss_rival', dmg: 100 },
+    { at: 300, type: 'rival', name: '하얀 검객', color: '#e8f0ff', bar: '#90b0ff', hp: 125000, music: 'boss_rival', dmg: 104 },
+    { at: 450, type: 'seraph', name: '세라프', color: '#ffffff', bar: '#dfe9ff', hp: 155000, music: 'boss_seraph', dmg: 102 },
   ],
   battle: 'battle_duel',
   swarms: [110, 250, 400],
