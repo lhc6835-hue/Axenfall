@@ -300,6 +300,48 @@ WORLDS.push({
   swarm: [['taper', 'chime'], ['taper', 'quaver']],
 });
 
+/** World Heaven, stage 4: two visits from a swordsman in white, and then the duel (whiteDuel.ts) */
+WORLDS.push({
+  id: 24,
+  name: '하얀 결투장',
+  sub: '구름 위, 검 하나로 마주 서는 곳',
+  hp: 4.7,
+  gold: 6,
+  toTheEnd: true,
+  rest: 24,
+  bosses: [
+    { at: 150, type: 'herald', name: '하얀 방문자', color: '#e8f0ff', bar: '#b8ccff', hp: 54000, music: 'boss_rival', dmg: 98 },
+    { at: 300, type: 'rival', name: '하얀 검객', color: '#e8f0ff', bar: '#90b0ff', hp: 90000, music: 'boss_rival', dmg: 102 },
+    { at: 450, type: 'seraph', name: '세라프', color: '#ffffff', bar: '#dfe9ff', hp: 115000, music: 'boss_seraph', dmg: 102 },
+  ],
+  battle: 'battle_duel',
+  swarms: [110, 250, 400],
+  pools: [[
+    ['foil', 0, 10, 0],
+    ['sabre', 10, 5, 1.2],
+    ['crest', 32, 2, 0.6],
+    ['pennon', 70, 1.1, 0.2],
+    ['plume', 95, 1.4, 0.4],
+  ], [
+    ['foil', 0, 8, 0],
+    ['sabre', 0, 5, 0.4],
+    ['crest', 0, 2.2, 0.2],
+    ['pennon', 0, 1.2, 0.1],
+    ['gemini', 0, 1.6, 0.3],
+    ['lens', 0, 1.4, 0.3],
+  ], [
+    ['foil', 0, 7, 0],
+    ['sabre', 0, 6, 0.3],
+    ['crest', 0, 2.6, 0.2],
+    ['pennon', 0, 1.4, 0.1],
+    ['dial', 0, 1.6, 0.2],
+    ['quaver', 0, 1.6, 0.2],
+    ['pipe', 0, 1, 0.2],
+  ]],
+  elites: (t) => (t > 240 ? ['sabre', 'crest', 'pipe', 'dial', 'foil'] : t > 90 ? ['sabre', 'crest', 'foil'] : ['foil', 'sabre']),
+  swarm: [['foil', 'sabre'], ['sabre', 'foil'], ['foil', 'crest']],
+});
+
 /** World Arcade, stage 4: a hall with the three machines in it, and the counter they all ran on (`at` only sets the level for boss practice) */
 WORLDS.push({
   id: 14,
@@ -365,7 +407,7 @@ export const LAST_WORLD = 4;
 // ---------------- shared by the solo run and the co-op room ----------------
 export const bossInfo = (W: WorldDef, type: EType) => W.bosses.find((b) => b.type === type) ?? W.bosses[W.bosses.length - 1];
 /** whether it comes back lit up and meaner: in a hall of machines only their masters do */
-export const raised = (W: WorldDef, type: EType) => !!W.toTheEnd && (!W.halls || W.bosses.some((b) => b.type === type));
+export const raised = (W: WorldDef, type: EType) => !!W.toTheEnd && W.id < 21 && (!W.halls || W.bosses.some((b) => b.type === type));
 export const fallen = (done: boolean[]) => done.filter(Boolean).length;
 const upTo = <T>(list: T[], n: number) => list[Math.min(n, list.length - 1)];
 
@@ -383,6 +425,8 @@ export const swarmOf = (W: WorldDef, n: number) => upTo(W.swarm, n);
 /** how many lesser foes may be about at once: in the last world they are fewer and meaner, so blows can still be read;
  *  and next to nobody comes between a cube and the games of the bosses that play them */
 const PLAYERS: EType[] = [...YULE.bosses.map((b) => b.type)];
-export const crowdCap = (W: WorldDef, t: number, boss: EType | undefined) => (boss && W.id > 20 ? 6 : boss && PLAYERS.includes(boss) ? 11 : W.busy ? (boss ? 22 : 26 + t * 0.06) : !W.toTheEnd ? 22 + t * 0.11 : boss ? 24 : 24 + t * 0.045);
+/** a duel is between the two of them: nobody else is let in */
+export const oneOnOne = (W: WorldDef, boss: EType | undefined) => W.id === 24 && !!boss;
+export const crowdCap = (W: WorldDef, t: number, boss: EType | undefined) => (oneOnOne(W, boss) ? -1 : boss && W.id > 20 ? 6 : boss && PLAYERS.includes(boss) ? 11 : W.busy ? (boss ? 22 : 26 + t * 0.06) : !W.toTheEnd ? 22 + t * 0.11 : boss ? 24 : 24 + t * 0.045);
 /** how much the stream of lesser foes thins out while a boss stands */
 export const thin = (W: WorldDef, boss: EType | undefined) => (!boss ? 1 : isLast(boss) || PLAYERS.includes(boss) ? 0.16 : 0.35);

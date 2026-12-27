@@ -8,6 +8,7 @@ import { bossInfo, fallen } from '../game/worlds';
 import type { Finale } from '../game/finale';
 import { isLast } from '../game/last';
 import type { Overtime } from '../game/overtime';
+import type { WhiteDuel } from '../game/whiteDuel';
 import { drawCoin, drawIcon } from './icons';
 
 // Everything here is laid out in whole HUD pixels; one HUD pixel is PX device pixels.
@@ -180,9 +181,13 @@ const PIPS = [
   ['.......', '..###..', '..###..', '#######', '#######', '.......', '.......'],
   ['#######', '......#', '#####.#', '#...#.#', '#.###.#', '#.....#', '#######'],
   ['#######', '#######', '....##.', '...##..', '..##...', '..##...', '..##...'],
+  // the duelling ground's: two feathers and a sword
+  ['....##.', '...###.', '..####.', '..###..', '.###...', '.#.....', '#......'],
+  ['.##....', '.###...', '.####..', '..###..', '...###.', '.....#.', '......#'],
+  ['...#...', '...#...', '...#...', '...#...', '.#####.', '...#...', '...#...'],
 ];
 function pip(ctx: CanvasRenderingContext2D, x: number, y: number, kind: number, on: boolean) {
-  const c = on ? ['#ff5a6e', '#b08aff', '#9ae4ff', '#b08aff', '#5af0c0', '#ffc840'][kind] : '#3a3160';
+  const c = on ? ['#ff5a6e', '#b08aff', '#9ae4ff', '#b08aff', '#5af0c0', '#ffc840', '#dce8ff', '#a8c4ff', '#ffdc8a'][kind] : '#3a3160';
   PIPS[kind].forEach((row, j) => {
     for (let i = 0; i < 7; i++) {
       if (row[i] !== '#') continue;
@@ -193,7 +198,7 @@ function pip(ctx: CanvasRenderingContext2D, x: number, y: number, kind: number, 
 }
 
 /** black bars and the titles written between them */
-function drawScene(ctx: CanvasRenderingContext2D, f: Finale | Overtime, W: number, H: number) {
+function drawScene(ctx: CanvasRenderingContext2D, f: Finale | Overtime | WhiteDuel, W: number, H: number) {
   const h = 26 * ease.inOutSine(f.bars);
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, h);
@@ -334,10 +339,16 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
   const g = p.gun, s = p.sword;
   const by = H - 36;
   panel(ctx, 3, by, 101, 33);
-  drawIcon(ctx, 'gun', 7, by + 5, '#ffcf7a');
-  txt(ctx, g.def.name, 20, by + 7, 5, '#ffe9a8', 'left', false);
+  const only = run.bladeOnly;
+  drawIcon(ctx, 'gun', 7, by + 5, only ? '#4a4468' : '#ffcf7a');
+  txt(ctx, g.def.name, 20, by + 7, 5, only ? '#6a6488' : '#ffe9a8', 'left', false);
   const mag = g.magSize();
-  if (g.reloading) gauge(ctx, 20, by + 12, 80, 3, g.rt / g.rdur, '#9a7a30');
+  if (only) {
+    // cut in two: a line right through it, and where its strength went
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 12; i++) ctx.fillRect(6 + i, by + 13 - Math.round(i * 0.75), 1, 1);
+    txt(ctx, '검에 깃들었습니다', 20, by + 13.5, 4.6, '#ffe08a', 'left', false);
+  } else if (g.reloading) gauge(ctx, 20, by + 12, 80, 3, g.rt / g.rdur, '#9a7a30');
   else if (mag <= 16) for (let i = 0; i < mag; i++) gauge(ctx, 20 + i * 5, by + 12, 4, 3, i < g.ammo ? 1 : 0, '#ffd25a', '#2a2440');
   else {
     const t = `${Math.floor(g.ammo + 1e-6)}`, tw = textW(ctx, `${mag}`, 4.6) + 3;
@@ -356,7 +367,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
   const job = p.job;
   if (!touch)
     for (let i = 0; i < 2; i++) {
-      const sk = job.def.skills[i], left = Math.max(0, job.cds[i]), ready = left <= 0;
+      const sk = job.def.skills[i], left = Math.max(0, job.cds[i]), ready = left <= 0 && !only;
       const S = 24, sx = 106 + i * (S + 2), sy = H - 3 - S;
       const col = hex(job.def.a);
       panel(ctx, sx, sy, S, S, ready ? col : undefined);
@@ -372,7 +383,10 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
         ctx.fillRect(sx + 1, sy + S - 3, S - 2, 2);
       }
       txt(ctx, sk.icon, sx + S / 2, sy + S / 2 + 1, 10, ready ? '#ffffff' : '#5a5180', 'center', ready);
-      if (!ready) {
+      if (only) {
+        ctx.fillStyle = '#8a9cd8';
+        for (let i = 0; i < 16; i++) ctx.fillRect(sx + 4 + i, sy + 19 - i, 2, 1);
+      } else if (!ready) {
         // the shade drains downwards, a row at a time
         ctx.fillStyle = 'rgba(6,4,14,0.62)';
         const h = Math.ceil((S - 2) * clamp(left / job.cdOf(i), 0, 1));

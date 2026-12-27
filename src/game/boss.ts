@@ -1,6 +1,7 @@
 // The six bosses, drawn like the pieces of a falling-block game: plain shapes in flat colour, a frame of one tone
 // and a mosaic of flat tiles inside. No lighting, no perspective: everything lies and turns in the same plane.
 // What moves is colour: seams that light up, tiles that blink in turn, cracks that open as the body takes damage.
+import { swordsman } from './duelArt';
 import type { Gfx } from '../engine/gfx';
 import { TAU, clamp, mix } from '../engine/math';
 import { BERRY, BULBS, HOLLY, SNOW, STAR, XMAS, bulb, candy } from './costume';
@@ -398,4 +399,7 @@ const YULE_BODY: Partial<Record<Enemy['type'], Body>> = {
   get selene() { return selene; },
   get prisma() { return prisma; },
   get cantor() { return cantor; },
+  get herald() { return swordsman; },
+  get rival() { return swordsman; },
+  get seraph() { return swordsman; },
 };

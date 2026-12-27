@@ -12,6 +12,8 @@ import type { Run } from './run';
 import { poiseOf } from './kings';
 import { BALANCE, CLOUDS, CUT_LEAD, DART, EXACT, FLOAT, HARP, LANCE, MEETING, ORBIT, PILLARS, RETORT, SCAR, SHADE, SHOVE, SPEAR_LEAD, THREAD } from './graces';
 import { floraStrike, gardenFloor, gardenShow, gardenUpdate, isGarden, leafWind, seleneStrike } from './garden';
+import { armWind, armsShow, duelFloor, duelUpdate, isDuel } from './duel';
+import { isDuelist } from './last';
 import { cantorStrike, choirFloor, choirShow, choirUpdate, isChoir, prismaStrike, songWind } from './choir';
 import { kingly, watch, type Seen } from './yule';
 import type { Zone } from './zones';
@@ -20,7 +22,7 @@ type Foe = 'mote' | 'plume' | 'halo' | 'hymn' | 'ray' | 'keystone';
 type Boss = 'porta' | 'aureola' | 'flora' | 'selene' | 'prisma' | 'cantor';
 const FOES: EType[] = ['mote', 'plume', 'halo', 'hymn', 'ray', 'keystone'];
 export const HEAVEN_BOSSES: EType[] = ['porta', 'aureola', 'flora', 'selene', 'prisma', 'cantor'];
-export const isHeaven = (t: EType) => FOES.includes(t) || isGarden(t) || isChoir(t) || HEAVEN_BOSSES.includes(t);
+export const isHeaven = (t: EType) => FOES.includes(t) || isGarden(t) || isChoir(t) || (isDuel(t) && !isDuelist(t)) || HEAVEN_BOSSES.includes(t);
 /** bosses that nothing moves */
 export const isAnchored = (t: EType) => HEAVEN_BOSSES.includes(t);
 /** what a blow is worth while the coat of light holds */
@@ -53,7 +55,7 @@ export const fallAt = (e: Enemy, x: number, y: number, t: number): [number, numb
 
 /** while a great one puts a cube to the test, the lesser ones stand back and look on; `long`, until its coat has closed again */
 export function standBack(e: Enemy, run: Run, dt: number, d: number, toP: number, long: boolean) {
-  if (!run.enemies.some((o) => o.boss && !o.dead && isAnchored(o.type) && (o.state !== 'recover' || long))) return false;
+  if (!run.enemies.some((o) => o.boss && !o.dead && o.anchored && (o.state !== 'recover' || long))) return false;
   const sp = e.spec.spd * (e.elite ? 0.92 : 1), v = d < 128 ? -1 : d > 165 ? 0.8 : 0, s = (e.id & 1 ? 1 : -1) * 0.35;
   e.x += (Math.cos(toP) * v - Math.sin(toP) * s) * sp * dt;
   e.y += (Math.sin(toP) * v + Math.cos(toP) * s) * sp * dt;
@@ -164,11 +166,11 @@ export const owed = (e: Enemy) => Math.min(FULL, e.marks[0] ?? 0);
 
 /** how far the next blow is wound up, 0..1 */
 export function heavenWind(e: Enemy) {
-  return e.state === 'windup' ? clamp(e.t / (e.boss ? WINDUP : isGarden(e.type) ? leafWind(e) : isChoir(e.type) ? songWind(e) : foeWind(e)), 0, 1) : 0;
+  return e.state === 'windup' ? clamp(e.t / (e.boss ? WINDUP : isGarden(e.type) ? leafWind(e) : isChoir(e.type) ? songWind(e) : isDuel(e.type) ? armWind(e) : foeWind(e)), 0, 1) : 0;
 }
 
 export function heavenUpdate(e: Enemy, run: Run, dt: number, d: number, toP: number) {
-  if (!e.boss) return isGarden(e.type) ? gardenUpdate(e, run, dt, d, toP) : isChoir(e.type) ? choirUpdate(e, run, dt, d, toP) : foeUpdate(e, run, dt, d, toP);
+  if (!e.boss) return isGarden(e.type) ? gardenUpdate(e, run, dt, d, toP) : isChoir(e.type) ? choirUpdate(e, run, dt, d, toP) : isDuel(e.type) ? duelUpdate(e, run, dt, d, toP) : foeUpdate(e, run, dt, d, toP);
   const t = e.type as Boss, q = ph(e);
   if (e.poise <= 0) e.poise = poiseOf(q);
   switch (e.state) {
@@ -285,6 +287,7 @@ export function heavenFloor(g: Gfx, e: Enemy, time: number) {
   }
   if (isGarden(e.type)) return gardenFloor(g, e, time);
   if (isChoir(e.type)) return choirFloor(g, e, time);
+  if (isDuel(e.type)) return duelFloor(g, e, time);
   if (e.type === 'halo' && (e.state === 'windup' || (e.state === 'strike' && e.t < 0.25))) {
     g.disc(e.x, e.y, MEND, TINT.halo, 0.05 + k * 0.07, true);
     g.ring(e.x, e.y, MEND * (e.state === 'strike' ? 1 : k), 1, TINT.halo, 0.7);
@@ -329,7 +332,7 @@ const taught = new WeakSet<Enemy>();
 
 /** called every step for every foe of this stage, on every screen */
 export function heavenShow(run: Run, e: Enemy) {
-  watch(e, (q, fresh, at) => (e.boss ? bossShow(run, e, q, fresh, at) : isGarden(e.type) ? gardenShow(run, e, at) : isChoir(e.type) ? choirShow(run, e, at) : foeShow(run, e, at)));
+  watch(e, (q, fresh, at) => (e.boss ? bossShow(run, e, q, fresh, at) : isGarden(e.type) ? gardenShow(run, e, at) : isChoir(e.type) ? choirShow(run, e, at) : isDuel(e.type) ? armsShow(run, e, at) : foeShow(run, e, at)));
 }
 
 function foeShow(run: Run, e: Enemy, at: (T: number) => boolean) {

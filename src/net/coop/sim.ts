@@ -4,12 +4,12 @@
 // they parried a blow, all judged on their own screen and reported here. Runs in the Durable Object
 // and, for practice against a bot, in the browser.
 import { Halls } from '../../game/halls';
-import { isLast } from '../../game/last';
+import { isDuelist, isLast } from '../../game/last';
 import { BROKEN_T } from '../../game/kings';
 import { TAU, rand } from '../../engine/math';
 import { Enemy, SPECS, type EType } from '../../game/enemies';
 import type { Zone } from '../../game/zones';
-import { crowdCap, fallen, pickFoe, raised, swarmOf, thin, worldById, type WorldDef } from '../../game/worlds';
+import { crowdCap, oneOnOne, fallen, pickFoe, raised, swarmOf, thin, worldById, type WorldDef } from '../../game/worlds';
 import { ESTATES, ETYPES, MAX_PLAYERS, SPOTS, r1, type CMsg, type ESnap, type Ev, type Loadout, type PSnap, type Snap } from './protocol';
 
 
@@ -324,7 +324,8 @@ export class CoopSim {
       if (!B) return;
       this.bossDone[i] = true;
       this.bossRest = W.rest ?? 0;
-      if (i < W.bosses.length - 1) this.emit({ k: 'banner', t: 0, text: `${B.name} 격파`, sub: W.toTheEnd ? `${W.halls ? '코인' : '봉인'} ${fallen(this.bossDone)} / ${W.bosses.length - 1}` : '보상 골드 획득', color: B.color });
+      // (the white swordsman takes his leave in words of his own)
+      if (i < W.bosses.length - 1 && !isDuelist(e.type)) this.emit({ k: 'banner', t: 0, text: `${B.name} 격파`, sub: W.toTheEnd ? `${W.halls ? '코인' : '봉인'} ${fallen(this.bossDone)} / ${W.bosses.length - 1}` : '보상 골드 획득', color: B.color });
       else {
         if (!W.toTheEnd) this.emit({ k: 'banner', t: 0, text: `${B.name} 격파`, sub: '승리', color: '#ffd25a' });
         this.finish(true);
@@ -399,12 +400,14 @@ export class CoopSim {
   /** a boss enters */
   private bring(B: WorldDef['bosses'][number], last: boolean, hp: number, dmg?: number) {
     const ps = this.alive();
+    if (isDuelist(B.type)) this.enemies = this.enemies.filter((e) => e.boss);
     if (isLast(B.type)) {
       // born in the midst of them; everything lesser is swept off the stage
       const mx = ps.reduce((a, p) => a + p.x, 0) / ps.length, my = ps.reduce((a, p) => a + p.y, 0) / ps.length;
       this.host.clearSky();
-      this.boss = this.spawn(B.type, false, mx, my - (B.type === 'zero' ? 74 : 58));
-    } else this.boss = this.spawn(B.type);
+      this.boss = this.spawn(B.type, false, mx, my - (B.type === 'origin' ? 58 : 74));
+    } else if (isDuelist(B.type)) this.boss = this.spawn(B.type, false, ps[0].x, ps[0].y - 62);
+    else this.boss = this.spawn(B.type);
     this.boss.hp = this.boss.max = hp * (1 + this.level * 0.03) * this.team('boss');
     if (dmg) this.boss.dmg = dmg;
     this.emit({ k: 'banner', t: 0, text: last ? '최종 보스' : '보스 출현', sub: B.name, color: B.color, boss: B.type });
@@ -449,6 +452,7 @@ export class CoopSim {
       this.bring(B, n === W.bosses.length - 1, B.hp, B.dmg);
     }
     if (this.boss?.scene()) return;
+    if (oneOnOne(W, this.boss?.type)) return;
     if (isLast(this.boss?.type)) this.swarms = [];
     if (this.swarms.length && t >= this.swarms[0]) {
       this.swarms.shift();

@@ -17,10 +17,10 @@ import { isMazer, mazeShow } from './mazers';
 import { isPinball, pinShow } from './pinballers';
 import { heavenShow, isHeaven } from './heavens';
 import { drawCane } from './yuleArt';
-import { crowdCap, bossInfo, fallen, pickFoe, raised, swarmOf, thin, worldById, type WorldDef } from './worlds';
+import { crowdCap, oneOnOne, bossInfo, fallen, pickFoe, raised, swarmOf, thin, worldById, type WorldDef } from './worlds';
 import { Finale } from './finale';
 import { Halls } from './halls';
-import { isLast } from './last';
+import { isDuelist, isLast } from './last';
 import { Overtime } from './overtime';
 import { BROKEN_T, OPENED } from './kings';
 import { drawZones, updateZones, type Zone } from './zones';
@@ -29,6 +29,9 @@ import { countFacing } from './counts';
 import { carolFacing } from './carols';
 import { bloomFacing } from './blooms';
 import { hymnFacing } from './hymns';
+import { bladeFacing } from './blades';
+import { stage as duelStage } from './duelArt';
+import { WhiteDuel } from './whiteDuel';
 import { setWay } from './hymnsArt';
 import { graceFacing } from './graces';
 import type { Tutorial } from './tutorial';
@@ -152,7 +155,7 @@ export class Run {
   zones: Zone[] = [];
   rifts: Rift[] = [];
   /** the last world's staging on this screen */
-  finale: Finale | Overtime | null = null;
+  finale: Finale | Overtime | WhiteDuel | null = null;
   /** World Arcade's last stage runs by its machines instead of the clock */
   halls: Halls | null = null;
   /** co-op: the room drives the enemies and this screen drives its own cube */
@@ -237,11 +240,20 @@ export class Run {
     this.bossDone = this.world.bosses.map(() => false);
     this.swarms = this.world.swarms.slice();
     if (this.world.halls && !demo) this.halls = new Halls(this.world, () => this.bossDone);
-    if (this.world.toTheEnd && !demo) this.finale = this.world.id > 10 ? new Overtime(this) : new Finale(this);
+    if (this.world.toTheEnd && !demo) this.finale = this.world.id > 20 ? new WhiteDuel(this) : this.world.id > 10 ? new Overtime(this) : new Finale(this);
     if (load.job) JobCtl.mods(load.job, this.mods, load.jobLv);
     if (load.tree && !demo) growInto(load.tree, this.mods);
     this.player = new Player(this, load.gun, load.gunLvl, load.sword, load.swordLvl, load.skin, load.job);
     if (demo) this.setupDemo();
+  }
+
+  /** the gun is gone and only swords count (whiteDuel.ts) */
+  get bladeOnly() {
+    return this.finale instanceof WhiteDuel && this.finale.gunless;
+  }
+  /** what the lost gun adds to every cut */
+  get gift() {
+    return this.finale instanceof WhiteDuel && this.finale.gunless ? this.finale.gift : 0;
   }
 
   // ---------------- juice ----------------
@@ -273,6 +285,7 @@ export class Run {
     this.kickY = Math.max(-10, Math.min(10, this.kickY - Math.sin(aim) * amt));
   }
   flash(a: number, c = 0xffffff) {
+    if (this.fx.lamp < 1) a *= 0.4;
     this.g.flash = Math.max(this.g.flash, a);
     this.g.flashColor = c;
   }
@@ -302,7 +315,7 @@ export class Run {
     let best = -1, ang = fallback;
     // a ball in play comes before everything else
     for (const z of this.zones) {
-      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y) ?? graceFacing(z, x, y) ?? bloomFacing(z, x, y) ?? hymnFacing(z, x, y);
+      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y) ?? graceFacing(z, x, y) ?? bloomFacing(z, x, y) ?? hymnFacing(z, x, y) ?? bladeFacing(z, this, x, y);
       if (a !== null) return a;
     }
     for (const s of this.shots) {
@@ -334,6 +347,10 @@ export class Run {
   damageEnemy(e: Enemy, dmg: number, kx: number, ky: number, crit: boolean, src: 'gun' | 'sword' | 'parry' | 'shot' | 'skill', stun = 0): boolean {
     if (e.dead) return false;
     if (e.z > 20 || e.untouchable()) return false;
+    const duel = isDuelist(e.type);
+    // the last duel is won with the sword or not at all
+    if (e.type === 'seraph' && src !== 'sword' && src !== 'parry') return false;
+    if (duel) stun = 0;
     if (src === 'gun' || src === 'shot') {
       const p = this.player;
       const from = src === 'shot' ? Math.atan2(-ky, -kx) : Math.atan2(p.y - e.y, p.x - e.x);
@@ -365,6 +382,18 @@ export class Run {
     if (e.opened) dmg *= OPENED;
     const coated = e.coated && src !== 'parry';
     if (coated) dmg = e.coat(dmg, src === 'sword');
+    if (coated && duel && src === 'sword' && e.guardCd <= 0) {
+      // he turns the blow aside
+      e.guardCd = 0.25;
+      duelStage.clash = this.clock;
+      const a = Math.atan2(this.player.y - e.y, this.player.x - e.x), bx = e.x + Math.cos(a) * 18, by = e.y + Math.sin(a) * 18;
+      this.fx.sparks(bx, by, a, 0.9, 9, 190, 0xffffff, 0xbcd4ff, 0.22);
+      this.fx.flare(bx, by, 7, 0xffffff, 0.07);
+      this.fx.pop(e.x, e.y - 30, '막힘', '#c8d8ff', 1);
+      sfx.cue('dl_block');
+      this.player.vx += Math.cos(a) * 110;
+      this.player.vy += Math.sin(a) * 110;
+    }
     let stunned = 0;
     // bosses shrug most of a stun off, and only fall for it now and then
     if (stun > 0 && !coated && e.z <= 0 && e.type !== 'dummy' && (!e.boss || this.clock > this.bossStunAt)) {
@@ -525,7 +554,12 @@ export class Run {
         this.overT = 2.2;
         return;
       }
-      if (i < W.bosses.length - 1) this.hooks?.banner(`${B.name} 격파`, this.finale ? `${W.halls ? '코인' : '봉인'} ${fallen(this.bossDone)} / ${W.bosses.length - 1}` : '보상 골드 획득', B.color);
+      if (this.finale instanceof WhiteDuel) {
+        if (i === W.bosses.length - 1) {
+          this.won = true;
+          this.endRun(true);
+        }
+      } else if (i < W.bosses.length - 1) this.hooks?.banner(`${B.name} 격파`, this.finale ? `${W.halls ? '코인' : '봉인'} ${fallen(this.bossDone)} / ${W.bosses.length - 1}` : '보상 골드 획득', B.color);
       else {
         this.won = true;
         if (!this.finale) this.hooks?.banner(`${B.name} 격파`, '승리', '#ffd25a');
@@ -955,7 +989,12 @@ export class Run {
 
   /** a boss enters */
   private bring(B: WorldDef['bosses'][number], last: boolean, hp: number, dmg?: number) {
-    const e = (this.boss = isLast(B.type) ? this.spawn(B.type, false, this.player.x, this.player.y - (B.type === 'zero' ? 74 : 58)) : this.spawn(B.type));
+    if (isDuelist(B.type)) {
+      // the ground is cleared for the two of them
+      for (const o of this.enemies) if (!o.boss) { o.dead = true; this.fx.sparks(o.x, o.y, 0, Math.PI, 5, 90, 0xffffff, 0xbcd4ff, 0.3); }
+      this.clearSky();
+    }
+    const e = (this.boss = isLast(B.type) ? this.spawn(B.type, false, this.player.x, this.player.y - (B.type === 'origin' ? 58 : 74)) : isDuelist(B.type) ? this.spawn(B.type, false, this.player.x, this.player.y - 62) : this.spawn(B.type));
     e.hp = e.max = hp * (1 + this.level * 0.03);
     if (dmg) e.dmg = dmg;
     if (this.drill) {
@@ -1008,6 +1047,7 @@ export class Run {
       this.bring(B, last, B.hp, B.dmg);
     }
     if (this.boss?.scene() || this.drill?.alone) return;
+    if (oneOnOne(W, this.boss?.type)) return;
     if (isLast(this.boss?.type)) this.swarms = [];
     if (this.swarms.length && t >= this.swarms[0]) {
       this.swarms.shift();
@@ -1460,7 +1500,7 @@ export class Run {
     for (const e of this.enemies) e.drawFloor(g, this.clock);
     const p = this.player;
     // draw back-to-front so overlaps read right; a risen king is so wide that everyone else stands on top of it
-    const depth = (e: Enemy) => (e.stanced && e.z < 12 ? -1e9 : e.y);
+    const depth = (e: Enemy) => ((e.stanced || (e.boss && isDuelist(e.type))) && e.z < 12 ? -1e9 : e.y);
     const list = this.enemies.slice().sort((a, b) => depth(a) - depth(b));
     let drawnPlayer = false;
     for (const e of list) {

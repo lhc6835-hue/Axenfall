@@ -176,6 +176,7 @@ button { cursor: pointer; }
 .world.w21 { --wc: #ffd890; --wb: #263470; }
 .world.w22 { --wc: #ffb4dc; --wb: #123c4c; }
 .world.w23 { --wc: #ffa8c8; --wb: #44244e; }
+.world.w24 { --wc: #e8f0ff; --wb: #24346e; }
 .world.w24 { --wc: #ffffff; --wb: #303a58; }
 .world i.wn { font: var(--t0); color: var(--wc); }
 .world b { font: var(--t2); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

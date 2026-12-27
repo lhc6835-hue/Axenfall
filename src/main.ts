@@ -602,15 +602,15 @@ const skillBtns = [document.getElementById('t-s1')!, document.getElementById('t-
 function skillButtons() {
   const j = run.player.job;
   skillBtns.forEach((b, i) => {
-    const s = j.def.skills[i], left = Math.max(0, j.cds[i]);
-    const key = `${j.def.id}${j.def.adv ?? ''}|${Math.ceil(left)}`;
+    const s = j.def.skills[i], left = Math.max(0, j.cds[i]), shut = run.bladeOnly;
+    const key = `${j.def.id}${j.def.adv ?? ''}|${shut ? '-' : Math.ceil(left)}`;
     if (b.dataset.k !== key) {
       b.dataset.k = key;
-      b.innerHTML = `<b>${left > 0 ? Math.ceil(left) : s.icon}</b><small>${s.name}</small>`;
+      b.innerHTML = `<b>${!shut && left > 0 ? Math.ceil(left) : s.icon}</b><small>${s.name}</small>`;
       b.style.setProperty('--jc', hex(j.def.a));
-      b.classList.toggle('ready', left <= 0);
+      b.classList.toggle('ready', left <= 0 && !shut);
     }
-    b.style.setProperty('--cd', String(left / j.cdOf(i)));
+    b.style.setProperty('--cd', String(shut ? 1 : left / j.cdOf(i)));
   });
 }
 

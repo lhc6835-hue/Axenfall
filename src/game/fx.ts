@@ -51,6 +51,8 @@ export class FX {
   tracers: Tracer[] = [];
   rings: Ring[] = [];
   lights: Light[] = [];
+  /** how strongly light is thrown: turned down where all is white already and a blade has to be seen */
+  lamp = 1;
   flares: Flare[] = [];
   crescents: Crescent[] = [];
   pops: Pop[] = [];
@@ -70,6 +72,7 @@ export class FX {
   }
 
   light(x: number, y: number, r: number, c: number, k: number, life: number) {
+    k *= this.lamp;
     this.lights.push({ x, y, r, c, k, life, max: life });
   }
   ring(x: number, y: number, r0: number, r1: number, life: number, c: number, th = 2, sy = 1) {
@@ -234,7 +237,7 @@ export class FX {
       const R = r.r0 + (r.r1 - r.r0) * e, W = Math.max(1, r.th * (1 - t));
       if (r.th > 1.5) g.ring(r.x, r.y, R - W * 1.6, W * 3, r.c, 0.2 * (1 - t), r.sy);
       g.ring(r.x, r.y, R, W, t < 0.15 ? 0xffffff : r.c, (1 - t) * (1.6 - t * 0.6) > 1 ? 1 : (1 - t) * (1.6 - t * 0.6), r.sy);
-      g.glow(r.x, r.y, r.r0 + (r.r1 - r.r0) * e + 6, r.c, 0.25 * (1 - t));
+      g.glow(r.x, r.y, r.r0 + (r.r1 - r.r0) * e + 6, r.c, 0.25 * (1 - t) * this.lamp);
     }
     for (const p of this.parts) {
       const t = p.life / p.max;
@@ -246,12 +249,12 @@ export class FX {
           const hot = t > 0.6 ? p.c2 : p.c;
           g.line(p.x, p.y, p.x - nx * len, p.y - ny * len, t > 0.3 ? hot : mix(p.c, 0x402018, 0.5));
           g.px(p.x, p.y, p.c2);
-          g.glow(p.x, p.y, 4, p.c, 0.35 * t);
+          g.glow(p.x, p.y, 4, p.c, 0.35 * t * this.lamp);
           break;
         }
         case PK.Mote: {
           g.px(p.x, p.y, t > 0.5 ? p.c2 : p.c, Math.min(1, t * 2));
-          g.glow(p.x, p.y, 3, p.c, 0.3 * t);
+          g.glow(p.x, p.y, 3, p.c, 0.3 * t * this.lamp);
           break;
         }
         case PK.Shard:
@@ -272,7 +275,7 @@ export class FX {
         }
         case PK.Ember: {
           g.px(p.x, p.y, t > 0.5 ? p.c2 : p.c, t);
-          g.glow(p.x, p.y, 3, p.c, 0.4 * t);
+          g.glow(p.x, p.y, 3, p.c, 0.4 * t * this.lamp);
           break;
         }
         case PK.Star: {
@@ -284,7 +287,7 @@ export class FX {
             g.px(p.x, p.y + k, p.c);
             g.px(p.x, p.y - k, p.c);
           }
-          g.glow(p.x, p.y, 5, p.c, 0.4 * t);
+          g.glow(p.x, p.y, 5, p.c, 0.4 * t * this.lamp);
           break;
         }
         default:
@@ -297,7 +300,7 @@ export class FX {
       if (w < 0.4) continue;
       g.arc(c.x, c.y, c.r, w, c.a0, c.a1, t < 0.25 ? 0xffffff : c.c, 1);
       const mid = (c.a0 + c.a1) / 2;
-      g.glow(c.x + Math.cos(mid) * c.r, c.y + Math.sin(mid) * c.r, c.r * 0.8, c.c, 0.3 * (1 - t));
+      g.glow(c.x + Math.cos(mid) * c.r, c.y + Math.sin(mid) * c.r, c.r * 0.8, c.c, 0.3 * (1 - t) * this.lamp);
     }
     for (const tr of this.tracers) {
       const t = tr.life / tr.max;
@@ -310,7 +313,7 @@ export class FX {
     }
     for (const f of this.flares) {
       const t = f.life / f.max;
-      const s = f.s * (0.5 + t * 0.7);
+      const s = f.s * (0.5 + t * 0.7) * (0.55 + this.lamp * 0.45);
       const cs = Math.cos(f.ang), sn = Math.sin(f.ang);
       g.line(f.x - cs * s, f.y - sn * s, f.x + cs * s, f.y + sn * s, 0xffffff);
       g.line(f.x + sn * s, f.y - cs * s, f.x - sn * s, f.y + cs * s, 0xffffff);
@@ -318,7 +321,7 @@ export class FX {
       g.line(f.x - d, f.y - d, f.x + d, f.y + d, f.c);
       g.line(f.x - d, f.y + d, f.x + d, f.y - d, f.c);
       g.disc(f.x, f.y, Math.max(1, s * 0.3), 0xffffff);
-      g.glow(f.x, f.y, s * 3, f.c, 0.7 * t);
+      g.glow(f.x, f.y, s * 3, f.c, 0.7 * t * this.lamp);
     }
     for (const l of this.lights) {
       const t = l.life / l.max;

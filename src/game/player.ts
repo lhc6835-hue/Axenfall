@@ -38,6 +38,11 @@ export class Player {
   moveAng = 0;
   /** steps left in which something else moves it and no body stands in its way */
   hopping = 0;
+  /** presses of the slash so far, whatever came of them */
+  taps = 0;
+  /** steps left in which the sword lies elsewhere, and in which it is locked with another */
+  bare = 0;
+  gripped = 0;
   ghosts: Ghost[] = [];
   swordAim = 0;
   hurtFlash = 0;
@@ -146,16 +151,25 @@ export class Player {
     this.swordAim = aim;
     // pressed a touch early, a slash waits for the blade instead of being lost
     this.slashWait -= dt;
-    if (input && input.take('slash')) this.slashWait = SLASH_WAIT;
-    if (this.slashWait > 0 && !this.dead && this.sword.attack(aim)) {
+    if (this.bare > 0) this.bare--;
+    if (this.gripped > 0) this.gripped--;
+    if (input && input.take('slash')) {
+      this.taps++;
+      if (!this.bare && !this.gripped) this.slashWait = SLASH_WAIT;
+    }
+    if (this.slashWait > 0 && !this.dead && !this.bare && !this.gripped && this.sword.attack(aim)) {
       this.slashWait = 0;
       this.afterAttackStart();
       this.run.coop?.atk(aim);
     }
-    if (input && input.take('reload')) this.gun.startReload();
+    if (input && input.take('reload') && !run.bladeOnly) this.gun.startReload();
     for (let i = 0; i < 2; i++)
       if (input && input.take(i ? 'skill2' : 'skill1') && !this.dead && !run.over) {
-        if (this.job.ready(i)) {
+        if (run.bladeOnly) {
+          // it is a duel: nothing but the sword
+          run.fx.pop(this.x, this.y - 18, '검으로만 겨룹니다', '#dfe9ff', 1.1, true);
+          sfx.deny();
+        } else if (this.job.ready(i)) {
           this.job.cast(i, aim, undefined, input.mouseAiming());
           run.coop?.skill(i, this.job.facing.a, this.job.mark);
         } else sfx.deny();
@@ -163,9 +177,10 @@ export class Player {
     this.job.update(dt);
 
     const sg = this.sword.surge, ax = this.x + this.carryX + Math.cos(this.sword.aim) * sg, ay = this.y + this.carryY - this.lift + Math.sin(this.sword.aim) * sg;
+    if (run.bladeOnly) this.gun.aim = aim;
     this.sword.bodyAim = this.dead ? null : this.gun.aim;
     // a long gun takes both hands: the blade rides on the body until it is drawn to cut
-    this.sword.stowed = this.gun.hold.two;
+    this.sword.stowed = this.gun.hold.two && !run.bladeOnly;
     this.sword.hx0 = ax;
     this.sword.hy0 = ay;
     this.sword.update(dt, ax, ay, aim, time);
@@ -177,7 +192,7 @@ export class Player {
     const two = this.gun.hold.two && sw.stowed;
     this.gun.oneHand = two && (sw.busy || sw.drawn);
     this.gun.reaching = two && (sw.pull >= 0 || (sw.sheath >= 0 && sw.sheath < 1));
-    this.gun.update(dt, ax, ay, spd > 10 ? Math.atan2(this.vy, this.vx) : NaN);
+    if (!run.bladeOnly) this.gun.update(dt, ax, ay, spd > 10 ? Math.atan2(this.vy, this.vx) : NaN);
   }
 
   /**
@@ -199,8 +214,10 @@ export class Player {
     this.hurtFlash = Math.max(0, this.hurtFlash - dt);
     this.inv -= dt;
     this.job.update(dt);
+    const only = this.run.bladeOnly;
+    if (only) this.gun.aim = swordAim;
     this.sword.bodyAim = this.dead ? null : this.gun.aim;
-    this.sword.stowed = this.gun.hold.two;
+    this.sword.stowed = this.gun.hold.two && !only;
     this.sword.hx0 = this.x;
     this.sword.hy0 = this.y - this.lift;
     this.swordAim = swordAim;
@@ -209,7 +226,7 @@ export class Player {
     const two = this.gun.hold.two && sw.stowed;
     this.gun.oneHand = two && (sw.busy || sw.drawn);
     this.gun.reaching = two && (sw.pull >= 0 || (sw.sheath >= 0 && sw.sheath < 1));
-    if (!this.dead) this.gun.update(dt, this.x, this.y - this.lift, spd > 10 ? Math.atan2(this.vy, this.vx) : NaN);
+    if (!this.dead && !only) this.gun.update(dt, this.x, this.y - this.lift, spd > 10 ? Math.atan2(this.vy, this.vx) : NaN);
   }
 
   /** in the lobby the cube attacks by itself */
@@ -251,7 +268,7 @@ export class Player {
       // drawn up out of a back sheath: it clears the body only near the end of the pull
       (onBack && sw.pull >= 0 && sw.pull < 0.7);
     // a carried blade rests without a hand while the gun has both; drawn, it takes the rear hand
-    const swordHand = sw.busy || !sw.stowed || sw.drawn;
+    const swordHand = sw.busy || !sw.stowed || sw.drawn, gun = !this.run.bladeOnly;
 
     // the sprung squash: compress along kSqA, bulge across it
     const q = clamp(this.kSq, -0.4, 0.4);
@@ -260,10 +277,10 @@ export class Player {
     const sy = clamp(this.sy * (1 - q * sa + q * 0.6 * ca), 0.55, 1.5);
     const rot = this.tilt + this.sword.bodyRot + this.kRot + sw.lean, bx = this.x + Math.cos(sw.aim) * sw.surge, by = this.y + Math.sin(sw.aim) * sw.surge;
     this.job.drawWorn(g, bx, by - 1 - this.lift, time, true, rot, sx, sy);
-    if (swordBehind) sw.draw(g, hc, time, swordHand);
+    if (swordBehind && !this.bare) sw.draw(g, hc, time, swordHand);
     if (onBack) sw.drawCarry(g, time);
     // one body, two hands: a blade in hand leaves the gun only one
-    if (gunBehind) this.gun.draw(g, hc, swordHand, time, 'gun');
+    if (gunBehind && gun) this.gun.draw(g, hc, swordHand, time, 'gun');
     if (!blink) {
       const flashW = this.hurtFlash > 0.15 ? 1 : 0;
       // rising cuts no longer hop the body: the weight goes into the twist instead
@@ -271,8 +288,8 @@ export class Player {
       drawCube(g, skin, bx, by - 1 - hop, this.size, rot, time, sx, sy, flashW);
     }
     this.job.drawWorn(g, bx, by - 1 - this.lift, time, false, rot, sx, sy);
-    this.gun.draw(g, hc, swordHand, time, gunBehind ? 'hands' : 'all');
-    if (!swordBehind) sw.draw(g, hc, time, swordHand);
+    if (gun) this.gun.draw(g, hc, swordHand, time, gunBehind ? 'hands' : 'all');
+    if (!swordBehind && !this.bare) sw.draw(g, hc, time, swordHand);
     if (sw.stowed && !onBack) sw.drawCarry(g, time);
   }
 

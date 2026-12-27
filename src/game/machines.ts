@@ -5,6 +5,8 @@ import { UNTIE, carolsFor, stepCarol } from './carols';
 import { drawCarol } from './carolsArt';
 import { DAISY, bloomsFor, stepBloom } from './blooms';
 import { drawBloom } from './bloomsArt';
+import { TRADE, bladesFor, stepBlade } from './blades';
+import { drawBlade } from './bladesArt';
 import { SHIELD, hymnsFor, stepHymn } from './hymns';
 import { drawHymn } from './hymnsArt';
 import { SCAR, gracesFor, stepGrace } from './graces';
@@ -36,7 +38,7 @@ const SHAPE: [number, number][][] = [
 ];
 
 /** seconds it stays after its warning is over */
-export const lasts = (z: Zone) => (z.k >= SHIELD ? hymnsFor(z) : z.k >= DAISY ? bloomsFor(z) : z.k >= SCAR ? gracesFor(z) : z.k >= UNTIE ? carolsFor(z) : z.k >= NOTES ? countsFor(z) : z.k >= RALLY ? tricksFor(z) : z.k >= SIGNAL ? staysFor(z) : z.k === BOMB ? 0.42 : z.k === LAMP ? 0 : z.k === BOARD ? 0.4 : z.d + (z.k === STAIR ? 0.35 : 0.25));
+export const lasts = (z: Zone) => (z.k >= TRADE ? bladesFor(z) : z.k >= SHIELD ? hymnsFor(z) : z.k >= DAISY ? bloomsFor(z) : z.k >= SCAR ? gracesFor(z) : z.k >= UNTIE ? carolsFor(z) : z.k >= NOTES ? countsFor(z) : z.k >= RALLY ? tricksFor(z) : z.k >= SIGNAL ? staysFor(z) : z.k === BOMB ? 0.42 : z.k === LAMP ? 0 : z.k === BOARD ? 0.4 : z.d + (z.k === STAIR ? 0.35 : 0.25));
 
 const into = (z: Zone, x: number, y: number, a = z.a): [number, number] => {
   const c = Math.cos(a), s = Math.sin(a), dx = x - z.x, dy = y - z.y;
@@ -65,6 +67,7 @@ export const boardKey = (cells: [number, number][]) => cells.reduce((s, [x, y], 
 const safeCells = (z: Zone) => [0, 1, 2].map((i) => Math.floor(z.n / 25 ** i) % 25).map((q): [number, number] => [(q % 5) - 2, Math.floor(q / 5) - 2]);
 
 export function stepMachine(run: Run, z: Zone, dt: number) {
+  if (z.k >= TRADE) return stepBlade(run, z, dt);
   if (z.k >= SHIELD) return stepHymn(run, z, dt);
   if (z.k >= DAISY) return stepBloom(run, z, dt);
   if (z.k >= SCAR) return stepGrace(run, z, dt);
@@ -190,6 +193,7 @@ function block(g: Gfx, x: number, y: number, a: number, s: number, c: number, fa
 }
 
 export function drawMachine(g: Gfx, z: Zone, clock: number, over: boolean, px: number, py: number) {
+  if (z.k >= TRADE) return drawBlade(g, z, clock, over, px, py);
   if (z.k >= SHIELD) return drawHymn(g, z, clock, over, px, py);
   if (z.k >= DAISY) return drawBloom(g, z, clock, over, px, py);
   if (z.k >= SCAR) return drawGrace(g, z, clock, over, px, py);

@@ -1563,7 +1563,7 @@ export class SwordCtl {
     return this.def.reach * this.run.mods.reach;
   }
   dmg() {
-    return this.def.dmg * this.run.mods.swordDmg * levelMul(this.lvl);
+    return this.def.dmg * this.run.mods.swordDmg * levelMul(this.lvl) + this.run.gift;
   }
   parryWindow() {
     return this.def.parry + this.run.mods.parryWin;
