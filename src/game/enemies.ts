@@ -1907,9 +1907,10 @@ export class Enemy {
       }
     }
     if ((this.elite || this.type === 'brute' || this.type === 'cookie' || this.type === 'sled' || this.type === 'crate') && this.hp < this.max && !this.boss) {
+      const tall = this.type === 'ent' ? r * 3.6 : r;
       const w = r * 2 + 2;
-      g.rect(x - w / 2, y - r - 4, w, 1, 0x200a10);
-      g.rect(x - w / 2, y - r - 4, w * (this.hp / this.max), 1, 0xff4a5a);
+      g.rect(x - w / 2, y - tall - 4, w, 1, 0x200a10);
+      g.rect(x - w / 2, y - tall - 4, w * (this.hp / this.max), 1, 0xff4a5a);
     }
   }
 }
