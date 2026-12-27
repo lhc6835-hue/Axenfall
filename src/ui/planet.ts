@@ -283,7 +283,7 @@ function backOf(k: Key, w: number, h: number) {
         if (beam) c = mix(c, 0xffd8a0, 0.07 + (Math.floor(d * 3) / 3) * 0.06);
         for (let i = 0; i < 4; i++) {
           const L = 30 + i * 16, top = h * (0.7 + i * 0.08) - Math.abs(Math.sin(x / L + i * 1.7)) * (9 + i * 3) - Math.abs(Math.sin(x / (L * 0.43) + i)) * 5;
-          if (y > top) c = y < top + 1.5 ? 0xfff4e0 : mix([0xc8749c, 0xe08c9c, 0xf4ae9c, 0xffd0b0][i], [0x7a5098, 0x9a60a0, 0xc07aa0, 0xe098a0][i], Math.max(0, Math.min(1, Math.floor((y - top) / (h * 0.13) * 4 + d) / 4)));
+          if (y > top) c = y < top + 1.5 ? [0xffe8d0, 0xf0b8b8, 0xc088b0, 0x9068a0][i] : mix([0xb06a9c, 0x94588e, 0x6c4684, 0x4c3874][i], [0x6e4888, 0x583c7c, 0x40306c, 0x2c2458][i], Math.max(0, Math.min(1, Math.floor((y - top) / (h * 0.13) * 4 + d) / 4)));
         }
       } else if (y < H) {
         const ramp = [0x0a0720, 0x120a30, 0x1f0e46, 0x34125a, 0x561868, 0x7c1f6c];

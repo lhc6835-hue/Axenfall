@@ -229,7 +229,7 @@ WORLDS.push({
 WORLDS.push({
   id: 21,
   name: '하늘의 문',
-  sub: '노을 구름 위로 이어진 푸른 대리석 테라스',
+  sub: '노을 구름 위의 대리석 길',
   hp: 3.5,
   gold: 4.2,
   bosses: [

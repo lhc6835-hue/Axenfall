@@ -370,12 +370,18 @@ export function drawGrace(g: Gfx, z: Zone, clock: number, top: boolean, px: numb
         g.disc(x, y + 5, 5, 0x000000, 0.25, true);
         return;
       }
-      const r = 6.5 * ease.outCubic(clamp(z.t / 0.3, 0, 1)) + (t < 0 ? Math.sin(clock * 9 + z.n) * 0.6 : 0), rot = t < 0 ? clock * 2 + z.n : a;
-      g.glow(x, y, 20, z.c, 0.7);
-      if (t >= 0) g.beam(x - Math.cos(a) * 16, y - Math.sin(a) * 16, x, y, 4, z.c, 0.7);
-      g.quad(x, y, rot, -r - 1.5, -r - 1.5, r * 2 + 3, r * 2 + 3, INK);
-      g.quad(x, y, rot, -r, -r, r * 2, r * 2, t > -0.25 && blink ? 0xffffff : z.c);
-      g.quad(x, y, rot, -r * 0.45, -r * 0.45, r * 0.9, r * 0.9, 0xffffff);
+      // a note, upright as it was written
+      const f = ease.outCubic(clamp(z.t / 0.3, 0, 1)), X = R(x), Y = R(y + (t < 0 ? Math.sin(clock * 7 + z.n) * 1.5 : 0)), c = t > -0.25 && t < 0.1 && blink ? 0xffffff : z.c, P = (h: number, o: number) => {
+        g.ellipse(X - 1, Y + 3, (4.6 + o) * f, (3.4 + o) * f, h);
+        g.rect(X + 2 - o, Y - R(8 * f) - o, 2 + o * 2, R(11 * f) + o * 2, h);
+        g.rect(X + 3, Y - R(8 * f) - o, 5 + o, 3 + o * 2, h);
+        g.rect(X + 6 - o, Y - R(8 * f) + 2, 2 + o * 2, 3 + o, h);
+      };
+      g.glow(x, y, 16, z.c, 0.5);
+      if (t >= 0) g.beam(x - Math.cos(a) * 18, y - Math.sin(a) * 18, x, y, 4, z.c, 0.6);
+      P(INK, 1.5);
+      P(c, 0);
+      g.rect(X - 3, Y + 1, 2, 1, 0xffffff);
       return;
     }
     case LANCE: {

@@ -125,8 +125,8 @@ export const SPECS: Record<EType, Spec> = {
   hymn: { r: 7, hp: 40, spd: 34, dmg: 10, range: 165, windup: 0.6, color: 0xffa8d8, xp: 3, gold: 0.65, mass: 1.3 },
   ray: { r: 7, hp: 44, spd: 48, dmg: 13, range: 190, windup: 0.8, color: 0xffc85a, xp: 3, gold: 0.65, mass: 1.4 },
   keystone: { r: 12, hp: 150, spd: 27, dmg: 15, range: 118, windup: 0.8, color: 0xc8d4ff, xp: 6, gold: 1.1, mass: 5 },
-  porta: { r: 23, hp: 6000, spd: 40, dmg: 34, range: 60, windup: 0.7, color: 0xffd070, xp: 140, gold: 460, mass: 1e6 },
-  aureola: { r: 24, hp: 12000, spd: 40, dmg: 36, range: 60, windup: 0.7, color: 0xffe8b0, xp: 240, gold: 980, mass: 1e6 },
+  porta: { r: 27, hp: 6000, spd: 40, dmg: 34, range: 60, windup: 0.7, color: 0xffd070, xp: 140, gold: 460, mass: 1e6 },
+  aureola: { r: 28, hp: 12000, spd: 40, dmg: 36, range: 60, windup: 0.7, color: 0xffe8b0, xp: 240, gold: 980, mass: 1e6 },
   jackpot: { r: 21, hp: 11000, spd: 36, dmg: 34, range: 50, windup: 0.6, color: 0xffc840, xp: 200, gold: 820, mass: 40 },
 };
 
