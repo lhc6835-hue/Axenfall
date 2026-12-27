@@ -269,7 +269,7 @@ export function drawCarol(g: Gfx, z: Zone, clock: number, top: boolean, px: numb
     }
     case TOLLS: {
       if (top) return;
-      const x = R(z.x), y = R(z.y), after = t > 0 ? 1 - t / 0.45 : 1, heard = m?.[0] ?? 0;
+      const x = R(z.x), y = R(z.y), after = t > 0 ? Math.max(0, 1 - t / 0.45) : 1, heard = m?.[0] ?? 0;
       for (let i = 4; i >= 1; i--) {
         const r = i * BAND_W, safe = i === z.n;
         if (t < 0) {
@@ -403,7 +403,7 @@ export function drawCarol(g: Gfx, z: Zone, clock: number, top: boolean, px: numb
     case ODD: {
       const o = oddOne(z), base = Math.floor(rnd(R(z.x), R(z.y), 71) * SHAPES.length), diff = (base + 1 + Math.floor(rnd(R(z.x), R(z.y), 72) * (SHAPES.length - 1))) % SHAPES.length, f = clamp(z.t / z.w, 0, 1);
       if (!top) {
-        if (t >= 0) { const q = 1 - t / 0.45; for (let i = 0; i < COLS * ROWS; i++) { const [x, y] = spot(z, i); g.rectBlend(R(x) - 20, R(y) - 19, 40, 38, i === o ? GREEN : z.c, (i === o ? 0.6 : 0.5) * q); } return; }
+        if (t >= 0) { const q = Math.max(0, 1 - t / 0.45); for (let i = 0; i < COLS * ROWS; i++) { const [x, y] = spot(z, i); g.rectBlend(R(x) - 20, R(y) - 19, 40, 38, i === o ? GREEN : z.c, (i === o ? 0.6 : 0.5) * q); } return; }
         const a = clamp(z.t / 0.3, 0, 1);
         for (let i = 0; i < COLS * ROWS; i++) {
           const [x, y] = spot(z, i), X = R(x), Y = R(y);

@@ -115,7 +115,7 @@ function foeUpdate(e: Enemy, run: Run, dt: number, d: number, toP: number) {
         const n = e.elite ? 5 : 3, a0 = toP + Math.PI;
         for (let i = 0; i < n; i++) {
           const a = a0 + (i - (n - 1) / 2) * (e.elite ? 0.8 : 0.95);
-          run.zone({ k: DART, x: Math.round(p.x + Math.cos(a) * 66), y: Math.round(p.y + Math.sin(a) * 56), a: 0, n: i, v: 185, w: w + 0.35 + i * 0.32, d: 1, dmg: e.dmg, c: TINT.hymn });
+          run.zone({ k: DART, x: Math.round(p.x + Math.cos(a) * 66), y: Math.round(p.y + Math.sin(a) * 56), a: 0, n: i, v: 185, w: w + 0.35 + i * 0.32, d: 1.9, dmg: e.dmg, c: TINT.hymn });
         }
       } else if (t === 'keystone') run.zone({ k: PILLARS, x, y, a: toP, n: e.elite ? 7 : 5, v: 0.42, w, d: (e.elite ? 7 : 5) * 0.42, dmg: e.dmg, c: TINT.keystone });
       break;

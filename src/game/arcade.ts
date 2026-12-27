@@ -10,7 +10,7 @@ import type { Run } from './run';
 import { kingly, watch, type Seen } from './yule';
 import { poiseOf } from './kings';
 import { DROP } from './zones';
-import { BELT, BOARD, BOMB, GATE, GATE_R, GHOST, HOOK, LAMP, PULL, STAIR, STAIR_STEP, boardKey, stairLen } from './machines';
+import { BELT, BOARD, BOMB, GATE, GATE_OUT, GATE_R, GHOST, HOOK, LAMP, PULL, STAIR, STAIR_STEP, boardKey, stairLen } from './machines';
 
 type Foe = 'mino' | 'bar' | 'fall' | 'wall' | 'crate' | 'crane';
 type Boss = 'press' | 'tetra';
@@ -322,7 +322,7 @@ function pressStrike(e: Enemy, run: Run, dt: number, d: number, toP: number, q: 
     if (e.sub < n && e.t >= e.sub * gap) {
       const a = e.sub ? e.marks[0] + pick([1, 3]) : Math.floor(rand(0, 4)), v = q ? 185 : 155;
       e.marks = [a % 4];
-      run.zone({ k: GATE, x: p.x, y: p.y, a: (a * TAU) / 4, n: pick([-62, -40, 40, 62]), v, w: 0.55, d: (GATE_R * 2) / v, dmg: e.dmg * 0.75, c: 0 });
+      run.zone({ k: GATE, x: p.x, y: p.y, a: (a * TAU) / 4, n: pick([-62, -40, 40, 62]), v, w: 0.55, d: (GATE_R + GATE_OUT) / v, dmg: e.dmg * 0.75, c: 0 });
       e.sub++;
     }
     if (e.sub >= n && e.t > n * gap + 0.9) e.toRecover(0.6), (e.marks = []);

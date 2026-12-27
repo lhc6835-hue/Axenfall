@@ -27,7 +27,7 @@ export const BELT = 3, GATE = 4, PULL = 5, BOMB = 6, LAMP = 7, GHOST = 8, BOARD 
 
 const RED = 0xff5464, GREEN = 0x6affa8;
 const LANE = 28, BELT_L = 168, CRATE = 9, CRATE_GAP = 84;
-export const GATE_R = 150;
+export const GATE_R = 150, GATE_OUT = 255;
 const GATE_H = 135, HOLE = 24, G = 18;
 export const STAIR_STEP = 0.05, STAIR_SIDE = 3;
 /** how many squares a stair runs through: out, across and back */
@@ -232,7 +232,7 @@ export function drawMachine(g: Gfx, z: Zone, clock: number, over: boolean, px: n
     if (!over) {
       // the way through, lit on the floor before the wall gets there
       const [x, y] = out(z, 0, z.n);
-      g.quad(x, y, z.a, Math.max(s, -GATE_R), -HOLE + 3, GATE_R - Math.max(s, -GATE_R), HOLE * 2 - 6, GREEN, 0.1 + k * 0.07, 1, true);
+      g.quad(x, y, z.a, Math.max(s, -GATE_R), -HOLE + 3, Math.max(0, GATE_R - Math.max(s, -GATE_R)), HOLE * 2 - 6, GREEN, 0.1 + k * 0.07, 1, true);
       for (let u = s + 16 + ((clock * 50) % 22); u < GATE_R - 6; u += 22) for (const q of [0, 1, 2]) g.quad(x, y, z.a, u + q * 2, -5 + q * 2, 2, 10 - q * 4, GREEN, 0.5, 1, true);
       return;
     }
@@ -253,10 +253,11 @@ export function drawMachine(g: Gfx, z: Zone, clock: number, over: boolean, px: n
     }
   } else if (z.k === PULL) {
     if (t > z.d) return;
+    const f0 = clamp((z.d - t) / 0.3, 0, 1); // it lets go: all of it dwindles
     if (!over) {
       // squares closing in on it
       for (let i = 0; i < 5; i++) {
-        const f = 1 - (((clock * 0.9 + i / 5) % 1) + 1) % 1, R = 26 + f * 150, a = Math.min(1, (1 - f) * 1.6) * 0.62 * k;
+        const f = 1 - (((clock * 0.9 + i / 5) % 1) + 1) % 1, R = 26 + f * 150, a = Math.min(1, (1 - f) * 1.6) * 0.62 * k * f0;
         for (let q = 0; q < 4; q++) g.quad(z.x, z.y, (q * TAU) / 4, R, -R * 0.7, 3, R * 1.4, i & 1 ? 0xff6a4a : 0x6aa0ff, a, 1, true);
       }
       return;
@@ -265,9 +266,10 @@ export function drawMachine(g: Gfx, z: Zone, clock: number, over: boolean, px: n
     for (let j = 0; j < z.n; j++) {
       const [a, R] = scrap(z, j, t);
       if (R > 200 || R < 22) continue;
-      const x = z.x + Math.cos(a) * R, y = z.y + Math.sin(a) * R;
-      g.glowLine(x, y, x + Math.cos(a) * 16, y + Math.sin(a) * 16, 4, 0xff9a5a, 0.4);
-      block(g, x, y, a + clock * 5, 8, j % 3 ? 0xa8b4d8 : 0xffb03a);
+      // (swallowed as it comes near)
+      const x = z.x + Math.cos(a) * R, y = z.y + Math.sin(a) * R, f = f0 * clamp((R - 18) / 22, 0, 1);
+      g.glowLine(x, y, x + Math.cos(a) * 16 * f, y + Math.sin(a) * 16 * f, 4, 0xff9a5a, 0.4 * f);
+      block(g, x, y, a + clock * 5, 8 * f, j % 3 ? 0xa8b4d8 : 0xffb03a);
     }
   } else if (z.k === BOMB) {
     if (!over) {
@@ -317,7 +319,7 @@ export function drawMachine(g: Gfx, z: Zone, clock: number, over: boolean, px: n
       return;
     }
     if (t > z.d + 0.2) return;
-    const s = z.v * clamp(t / z.d, 0, 1), fade = 1 - clamp((t - z.d) / 0.2, 0, 1), [x, y] = out(z, s, 0);
+    const s = (z.v * Math.max(0, t)) / z.d, fade = 1 - clamp((t - z.d) / 0.2, 0, 1), [x, y] = out(z, s, 0);
     g.glow(x, y, 34, c, 0.5 * fade);
     for (const [u, v] of SHAPE[z.n % 7]) block(g, x + u * 12, y + v * 12, 0, Math.round(12 * fade), t < 0 ? mix(c, 0xffffff, k * 0.6) : c);
   } else if (z.k === BOARD) {

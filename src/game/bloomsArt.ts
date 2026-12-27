@@ -4,6 +4,7 @@ import { TAU, clamp, ease, mix } from '../engine/math';
 import {
   BLAST, BLOOM, BOLAS, CREEP, DAISY, DEW, FALL, FIGURE, FIG_R, GAZE, HEDGE, INVERT, LURE, MIRROR, PC, PLOT, PR, REACH, RIM, RIPE, ROOM, SEEK, SWEEP, TUMBLE, TUMBLE_LEAD, TWIN_R,
   beats, bolasAt, budAt, driftAt, drops, figure, fruitAt, haloAt, hedgeAt, hidden, isBed, missingOne, pathWay, petalAt, petals, plotAt, ripeness, says, shadowAt, turns, twins, warmer,
+  beadAt, beadK, BOLAS_SEEN,
 } from './blooms';
 import { GOLD, GREEN, LIGHT, NEAR, RED, ROSE, SKY, at } from './graces';
 import { band, bar, corners } from './gracesArt';
@@ -298,13 +299,13 @@ export function drawBloom(g: Gfx, z: Zone, clock: number, top: boolean, px: numb
       if (!top) {
         if (t < 0) {
           mark(g, z.x, z.y, 14, q, blink);
-          for (let i = 0; i < 4; i++) { const a = Q / 2 + i * Q; g.line(z.x + Math.cos(a) * 14, z.y + Math.sin(a) * 14, z.x + Math.cos(a) * z.v * z.d, z.y + Math.sin(a) * z.v * z.d, RED, 0.35 + q * 0.4); }
+          for (let i = 0; i < 4; i++) { const a = Q / 2 + i * Q; g.line(z.x + Math.cos(a) * 14, z.y + Math.sin(a) * 14, z.x + Math.cos(a) * z.v, z.y + Math.sin(a) * z.v, RED, 0.35 + q * 0.4); }
         }
         return;
       }
       if (t < 0) { const h = Math.sin(q * Math.PI) * 54, x = z.x + Math.cos(z.a) * z.n * (1 - q), y = z.y + Math.sin(z.a) * z.n * (1 - q) - h; g.glow(x, y, 18, z.c, 0.6); g.disc(x, y, 6.5, INK); g.disc(x, y, 5, z.c); g.disc(x - 1.4, y - 1.6, 1.8, 0xffffff); return; }
       if (t > z.d || !m) return;
-      for (let i = 0; i < 4; i++) if (!m[1 + i]) { const a = Q / 2 + i * Q, x = z.x + Math.cos(a) * z.v * t, y = z.y + Math.sin(a) * z.v * t; g.glow(x, y, 12, z.c, 0.6); g.disc(x, y, 5, INK); g.disc(x, y, 3.6, z.c); g.disc(x - 1, y - 1, 1.2, 0xffffff); }
+      for (let i = 0; i < 4; i++) if (!m[1 + i]) { const a = Q / 2 + i * Q, s = beadK(z), x = z.x + Math.cos(a) * beadAt(z), y = z.y + Math.sin(a) * beadAt(z); g.glow(x, y, 12, z.c, 0.6 * s); if (s < 1) g.ellipse(x, y + 2, 4 + 3 * (1 - s), 2, z.c, 0.35 * s, true); g.disc(x, y, 5 * s, INK); g.disc(x, y, 3.6 * s, z.c); if (s > 0.6) g.disc(x - 1, y - 1, 1.2, 0xffffff); }
       return;
     }
     case CREEP: {
@@ -326,7 +327,7 @@ export function drawBloom(g: Gfx, z: Zone, clock: number, top: boolean, px: numb
     }
     case BOLAS: {
       if (!m || m[0]) return;
-      if (!top) { if (t < 0) band(g, z.x, z.y, z.a, 8, z.v * z.d, SPAN_W, k, blink); return; }
+      if (!top) { if (t < 0) band(g, z.x, z.y, z.a, 8, BOLAS_SEEN, SPAN_W, k, blink); return; }
       if (t > z.d) return;
       const [ax, ay, bx, by] = bolasAt(z);
       g.beam(ax, ay, bx, by, 3.5, INK);
@@ -367,7 +368,7 @@ export function drawBloom(g: Gfx, z: Zone, clock: number, top: boolean, px: numb
       }
       if (t > z.d + 0.2) return;
       // a row of clipped blocks, each with a flower in it
-      const [x, y] = hedgeAt(z, Math.min(t, z.d)), up = t < 0 ? k : 1 - clamp((t - z.d) / 0.2, 0, 1), n = Math.max(3, Math.round(z.n / 7)), w = (z.n * 2) / n, h = 17 * up;
+      const [x, y] = hedgeAt(z, t), up = t < 0 ? k : 1 - clamp((t - z.d) / 0.2, 0, 1), n = Math.max(3, Math.round(z.n / 7)), w = (z.n * 2) / n, h = 17 * up;
       const cells = Array.from({ length: n }, (_, i) => { const o = (i + 0.5) * w - z.n; return [x - s * o, y + c * o, i]; }).sort((p, q) => p[1] - q[1]);
       for (const [u, v] of cells) g.rect(R(u - w / 2) - 2, R(v - h) - 1, R(w) + 4, R(h) + 8, INK);
       for (const [u, v, i] of cells) {

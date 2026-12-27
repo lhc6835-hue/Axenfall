@@ -38,7 +38,7 @@ export function choirUpdate(e: Enemy, run: Run, dt: number, d: number, toP: numb
       e.atk = toP;
       const w = songWind(e), x = Math.round(e.x), y = Math.round(e.y), c = SUNG[t];
       if (t === 'chime') run.zone({ k: WAVE, x, y, a: toP, n: e.elite ? 2 : 1, v: 128, w, d: e.elite ? 1.4 : 1.02, dmg: e.dmg, c });
-      else if (t === 'quaver') run.zone({ k: BRAID, x, y, a: toP, n: 0, v: e.elite ? 150 : 128, w, d: 1.35, dmg: e.dmg, c });
+      else if (t === 'quaver') run.zone({ k: BRAID, x, y, a: toP, n: 0, v: e.elite ? 150 : 128, w, d: e.elite ? 2.2 : 2.6, dmg: e.dmg, c });
       else if (t === 'psalter') {
         // the second page comes down where the first one drives you
         const a = rand(0, TAU);

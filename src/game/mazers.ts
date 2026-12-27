@@ -9,7 +9,7 @@ import { PK } from './fx';
 import type { Run } from './run';
 import { kingly, watch, type Seen } from './yule';
 import { poiseOf } from './kings';
-import { COVER, ECHO, FENCE, KEYS, MAZE, MIRROR, QUARTER, RUNNER, RUN_ON, RUN_V, SEARCH, SIGNAL, TRAIL } from './riddles';
+import { COVER, ECHO, FENCE, KEYS, MAZE, MIRROR, QUARTER, RUNNER, RUN_OUT, RUN_V, SEARCH, SIGNAL, TRAIL } from './riddles';
 
 type Foe = 'pip' | 'elbow' | 'racer' | 'lamp' | 'post' | 'vault';
 type Boss = 'lock' | 'laby';
@@ -74,7 +74,7 @@ function foeUpdate(e: Enemy, run: Run, dt: number, d: number, toP: number) {
         }
         e.face = toP;
         if (keep) ready = d < keep + 45;
-        if (t === 'lamp') ready = ready && ax > 26 && ay > 26 && Math.min(ax, ay) < RUN_ON - 12;
+        if (t === 'lamp') ready = ready && ax > 26 && ay > 26 && Math.min(ax, ay) < RUN_OUT - 12;
       }
       if (e.cd > 0 || !ready) break;
       if (run.attackers() >= run.attackCap()) { e.cd = rand(0.25, 0.6); break; }
@@ -93,8 +93,8 @@ function foeUpdate(e: Enemy, run: Run, dt: number, d: number, toP: number) {
       else e.atk = t === 'lamp' ? (ax > ay ? (dx > 0 ? 0 : Math.PI) : dy > 0 ? Q : -Q) : toP;
       if (t === 'lamp') {
         const n = ax > ay ? Math.sign(dy) * Math.sign(dx) : -Math.sign(dx) * Math.sign(dy), far = Math.max(ax, ay);
-        run.zone({ k: RUNNER, x: e.x, y: e.y, a: e.atk, n, v: far, w: foeWind(e), d: (far + RUN_ON) / RUN_V, dmg: e.dmg, c: TINT.lamp });
-        if (e.elite) run.zone({ k: RUNNER, x: e.x, y: e.y, a: ax > ay ? (dy > 0 ? Q : -Q) : dx > 0 ? 0 : Math.PI, n: -n, v: Math.min(ax, ay), w: foeWind(e) + 0.25, d: (far + RUN_ON) / RUN_V, dmg: e.dmg, c: TINT.lamp });
+        run.zone({ k: RUNNER, x: e.x, y: e.y, a: e.atk, n, v: far, w: foeWind(e), d: (far + RUN_OUT) / RUN_V, dmg: e.dmg, c: TINT.lamp });
+        if (e.elite) run.zone({ k: RUNNER, x: e.x, y: e.y, a: ax > ay ? (dy > 0 ? Q : -Q) : dx > 0 ? 0 : Math.PI, n: -n, v: Math.min(ax, ay), w: foeWind(e) + 0.25, d: (far + RUN_OUT) / RUN_V, dmg: e.dmg, c: TINT.lamp });
       } else if (t === 'post') run.zone({ k: FENCE, x: e.x, y: e.y, a: toP, n: 1, v: Math.min(190, d * 2 + 10), w: foeWind(e), d: e.elite ? 2 : 1.3, dmg: e.dmg, c: TINT.post });
       else if (t === 'vault') {
         const n = dx * dy > 0 ? 0 : 1, w = foeWind(e);

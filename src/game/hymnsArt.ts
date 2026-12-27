@@ -7,7 +7,7 @@ import { GOLD, GREEN, LIGHT, NEAR, RED, SKY } from './graces';
 import { band, bar } from './gracesArt';
 import {
   BEARS, BEND, BLOW, BRAID, BREATH, CELL, CENSER, CHORD, CLAP, CLAP_L, CLAP_W, FAN, FOCUS, GALE, GLARE, GLARE_LEAD, HOP, KEYS, KEY_R, LANDS, LINE, LUNGS, ON_PITCH, RAY_ON, SEAL, SHIELD, SIGH, SIGH_R, SLIDE, SPOT, STAFF, TEND,
-  TRACE, TRAIL, VIGIL, WAVE, aimed, away, beatT, bendHits, bent, braidAt, burns, candleAt, flashAt, hasty, inRay, keyAt, lampAt, lineY, noteT, pitch, roundsOf, sealAt, sighs, thornAt, traceAt, triad, voiceAt, waveR,
+  TRACE, TRAIL, VIGIL, WAVE, aimed, away, beatT, bendHits, bent, braidAt, BRAID_SEEN, burns, candleAt, flashAt, hasty, inRay, keyAt, lampAt, lineY, noteT, pitch, roundsOf, sealAt, sighs, thornAt, traceAt, triad, voiceAt, waveR,
 } from './hymns';
 import type { Zone } from './zones';
 
@@ -306,7 +306,7 @@ export function drawHymn(g: Gfx, z: Zone, clock: number, top: boolean, px: numbe
       if (!top) {
         if (t >= 0) return;
         const hot = k > 0.7 && blink ? 0xffffff : 0xff5464;
-        for (const s of [-1, 1]) { let [ax, ay] = braidAt(z, s, 0); for (let i = 1; i <= 22; i++) { const [bx, by] = braidAt(z, s, (i / 22) * z.d); g.beam(ax, ay, bx, by, 9, RED, 0.1 + k * 0.16); g.line(ax, ay, bx, by, hot, 0.7); [ax, ay] = [bx, by]; } }
+        for (const s of [-1, 1]) { let [ax, ay] = braidAt(z, s, 0); for (let i = 1; i <= 22; i++) { const [bx, by] = braidAt(z, s, (i / 22) * BRAID_SEEN); g.beam(ax, ay, bx, by, 9, RED, 0.1 + k * 0.16); g.line(ax, ay, bx, by, hot, 0.7); [ax, ay] = [bx, by]; } }
         return;
       }
       if (t < 0 || t > z.d) return;

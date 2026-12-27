@@ -99,6 +99,9 @@ interface Wave {
   cut: number;
 }
 
+/** how much strength a ring still has: 1, and over the last stretch down to 0 */
+const waveK = (w: Wave) => Math.max(0, Math.min(1, (w.max - w.r) / Math.min(52, w.max * 0.42)));
+
 interface Drop {
   x: number;
   y: number;
@@ -1292,6 +1295,8 @@ export class Run {
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       s.life -= dt;
+      // what a foe has sent off flies on until it is out of sight, however slow it is
+      if (!s.friendly && s.life <= 0 && Math.abs(s.x - this.camX) < this.g.w / 2 + 14 && Math.abs(s.y - this.camY) < this.g.h / 2 + 14) s.life = 0.01;
       if (!s.friendly) {
         if (Math.hypot(s.x - p.x, s.y - p.y) < s.r + 5) {
           const a = Math.atan2(s.y - p.y, s.x - p.x);
@@ -1400,8 +1405,9 @@ export class Run {
   private updateWaves(dt: number) {
     const p = this.player;
     for (const w of this.waves) {
-      w.r += w.v * dt;
-      if (w.hit || p.dead || this.over) continue;
+      // it runs out of strength: slower and thinner towards the end, and harmless once it is only a haze
+      w.r += w.v * dt * (0.22 + 0.78 * waveK(w));
+      if (w.hit || p.dead || this.over || waveK(w) < 0.3) continue;
       const d = Math.hypot(p.x - w.x, p.y - w.y);
       if (Math.abs(d - w.r) > 4) continue;
       w.hit = true;
@@ -1633,11 +1639,11 @@ export class Run {
   private drawWaves() {
     const g = this.g;
     for (const w of this.waves) {
-      const fade = Math.min(1, (w.max - w.r) / 30);
+      const fade = waveK(w);
       const gap = 0.32;
       const segs: [number, number][] = isNaN(w.cut) ? [[0, TAU]] : [[w.cut + gap, w.cut + TAU - gap]];
       for (const [a0, a1] of segs) {
-        g.arc(w.x, w.y, w.r, 3, a0, a1, mix(w.c, 0x000000, 0.3), 0.55 * fade);
+        g.arc(w.x, w.y, w.r, 1 + 2 * fade, a0, a1, mix(w.c, 0x000000, 0.3), 0.55 * fade);
         g.arc(w.x, w.y, w.r + 1, 1, a0, a1, 0xffe0b0, 0.9 * fade);
         g.arc(w.x, w.y, w.r - 5, 1, a0, a1, w.c, 0.3 * fade);
       }

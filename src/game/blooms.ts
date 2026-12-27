@@ -101,6 +101,11 @@ export const bolasAt = (z: Zone, t = z.t - z.w): [number, number, number, number
   const f = Math.max(0, t) * z.v, x = z.x + Math.cos(z.a) * f, y = z.y + Math.sin(z.a) * f, w = z.t * 6.5, s = SPAN * clamp(z.t / z.w, 0.2, 1);
   return [x + Math.cos(w) * s, y + Math.sin(w) * s, x - Math.cos(w) * s, y - Math.sin(w) * s];
 };
+/** a bead of the drop rolls out, slows and sinks into the ground: how far it is (v: all the way), how big still */
+export const beadAt = (z: Zone, t = z.t - z.w) => { const q = 1 - clamp(t / z.d, 0, 1); return z.v * (1 - q * q); };
+export const beadK = (z: Zone, t = z.t - z.w) => clamp((z.d - t) / (z.d * 0.4), 0, 1);
+/** how far ahead the way of the two stars is marked; they fly on out of sight */
+export const BOLAS_SEEN = 175;
 export const REACH = 82;
 export const shadowAt = (z: Zone, t = z.t - z.w) => z.a + (z.n < 0 ? -1 : 1) * 1.9 * (clamp(t / z.d, 0, 1) - 0.5);
 export const hedgeAt = (z: Zone, t = z.t - z.w): P2 => [z.x + Math.cos(z.a) * z.v * Math.max(0, t), z.y + Math.sin(z.a) * z.v * Math.max(0, t)];
@@ -417,8 +422,8 @@ export function stepBloom(run: Run, z: Zone, dt: number) {
       if (t < 0 || t > z.d || !can) return;
       for (let i = 0; i < 4; i++) {
         if (m[1 + i]) continue;
-        const a = Q / 2 + i * Q, x = z.x + Math.cos(a) * z.v * t, y = z.y + Math.sin(a) * z.v * t;
-        if (Math.hypot(p.x - x, p.y - y) > 9) continue;
+        const a = Q / 2 + i * Q, x = z.x + Math.cos(a) * beadAt(z), y = z.y + Math.sin(a) * beadAt(z);
+        if (beadK(z) < 0.5 || Math.hypot(p.x - x, p.y - y) > 9) continue;
         const got = run.hazard(z.dmg * 0.8, Math.atan2(y - p.y, x - p.x));
         if (got === 'dash') continue;
         m[1 + i] = 1;

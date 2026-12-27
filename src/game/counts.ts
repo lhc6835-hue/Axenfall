@@ -476,11 +476,11 @@ export function drawCount(g: Gfx, z: Zone, clock: number, top: boolean, px: numb
   switch (z.k) {
     case NOTES: {
       if (!m || Math.hypot(px - z.x, py - z.y) > NEAR) return;
-      const X = Math.round(px), Y = Math.round(py);
+      const X = Math.round(px), Y = Math.round(py), f0 = k * clamp((z.d - t) / 0.3, 0, 1);
       if (!top) {
-        g.disc(X, Y, REACH, INK, 0.16 * k, true);
-        for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8; g.line(X + Math.cos(a) * RING, Y + Math.sin(a) * RING, X + Math.cos(a) * REACH, Y + Math.sin(a) * REACH, 0x8a7ae0, 0.22 * k); }
-        g.ring(X, Y, RING, 1.5, 0xffffff, 0.55 * k);
+        g.disc(X, Y, REACH, INK, 0.16 * f0, true);
+        for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8; g.line(X + Math.cos(a) * RING, Y + Math.sin(a) * RING, X + Math.cos(a) * REACH, Y + Math.sin(a) * REACH, 0x8a7ae0, 0.22 * f0); }
+        g.ring(X, Y, RING, 1.5, 0xffffff, 0.55 * f0);
         return;
       }
       for (let i = z.n - 1; i >= 0; i--) {

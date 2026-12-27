@@ -137,7 +137,7 @@ export class CoopSim {
         if (!force && sim.shots.length >= this.shotCap()) return;
         const sid = sim.sid++;
         const o = sim.current?.id ?? 0;
-        sim.shots.push({ sid, x, y, vx, vy, life: 4.5, owner: o });
+        sim.shots.push({ sid, x, y, vx, vy, life: 9, owner: o });
         sim.emit({ k: 'shot', t: 0, sid, x: r1(x), y: r1(y), vx: r1(vx), vy: r1(vy), dmg: r1(dmg), r, c, kind, o });
       },
       lobShot(sx, sy, tx, ty, dmg, dur, c, n) {
@@ -151,7 +151,7 @@ export class CoopSim {
         if (sim.shots.length >= this.shotCap()) return;
         const sid = sim.sid++;
         const x = e.x + Math.cos(a) * (e.r + 3), y = e.y + Math.sin(a) * (e.r + 3);
-        sim.shots.push({ sid, x, y, vx: 0, vy: 0, life: 3.2, owner: e.id });
+        sim.shots.push({ sid, x, y, vx: 0, vy: 0, life: 9, owner: e.id });
         sim.emit({ k: 'saw', t: 0, sid, x: r1(x), y: r1(y), vx: r1(Math.cos(a) * 200), vy: r1(Math.sin(a) * 200), dmg: r1(e.dmg), c: e.spec.color, o: e.id });
       },
       wave(x, y, r0, v, max, dmg, c) {

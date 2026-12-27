@@ -51,11 +51,11 @@ export function gardenUpdate(e: Enemy, run: Run, dt: number, d: number, toP: num
         // one where its prey is; a great one adds one to either side
         for (let i = e.elite ? -1 : 0; i <= (e.elite ? 1 : 0); i++) {
           const X = Math.round(p.x - Math.sin(toP) * i * 52), Y = Math.round(p.y + Math.cos(toP) * i * 52);
-          run.zone({ k: DEW, x: X, y: Y, a: Math.atan2(e.y - Y, e.x - X), n: Math.round(Math.hypot(e.x - X, e.y - Y)), v: 92, w: w + 0.35 + Math.abs(i) * 0.25, d: 0.6, dmg: e.dmg, c });
+          run.zone({ k: DEW, x: X, y: Y, a: Math.atan2(e.y - Y, e.x - X), n: Math.round(Math.hypot(e.x - X, e.y - Y)), v: 58, w: w + 0.35 + Math.abs(i) * 0.25, d: 1, dmg: e.dmg, c });
         }
       } else if (t === 'briar') {
         for (const o of e.elite ? [-0.8, 0.8] : [0]) run.zone({ k: CREEP, x, y, a: toP + o, n: 0, v: 108, w: GROW, d: 0.35, dmg: e.dmg, c });
-      } else if (t === 'gemini') run.zone({ k: BOLAS, x, y, a: toP, n: 0, v: e.elite ? 165 : 140, w, d: 1.25, dmg: e.dmg, c });
+      } else if (t === 'gemini') run.zone({ k: BOLAS, x, y, a: toP, n: 0, v: e.elite ? 165 : 140, w, d: e.elite ? 2.1 : 2.4, dmg: e.dmg, c });
       else if (t === 'dial') run.zone({ k: SWEEP, x, y, a: toP, n: e.id & 1 ? 1 : -1, v: 0, w, d: e.elite ? 0.34 : 0.42, dmg: e.dmg, c });
       else if (t === 'topiary') run.zone({ k: HEDGE, x: x + Math.round(Math.cos(toP) * 16), y: y + Math.round(Math.sin(toP) * 16), a: toP, n: e.elite ? 38 : 27, v: 135, w, d: 0.85, dmg: e.dmg, c });
       break;

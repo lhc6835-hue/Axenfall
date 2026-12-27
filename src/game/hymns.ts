@@ -99,6 +99,8 @@ export const braidAt = (z: Zone, s: number, t = z.t - z.w): P2 => {
   const f = 10 + Math.max(0, t) * z.v, o = Math.sin(Math.max(0, t) * 6.4) * 17 * s;
   return [z.x + Math.cos(z.a) * f - Math.sin(z.a) * o, z.y + Math.sin(z.a) * f + Math.cos(z.a) * o];
 };
+/** how many seconds of the notes' way are marked beforehand; they fly on out of sight */
+export const BRAID_SEEN = 1.35;
 export const CLAP_L = 30, CLAP_W = 21, SPOT = 15, BLOW = 13;
 const toLine = (x: number, y: number, ax: number, ay: number, bx: number, by: number) => {
   const dx = bx - ax, dy = by - ay, f = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);

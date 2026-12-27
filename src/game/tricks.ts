@@ -467,11 +467,13 @@ export function drawTrick(g: Gfx, z: Zone, clock: number, top: boolean, px: numb
         return;
       }
       if (t < 0) return;
-      steel(g, m[0], m[1], 8, m[4] ? GOLD : STEEL);
-      g.glow(m[0], m[1], 34, m[4] ? GOLD : z.c, 0.7);
+      const f = clamp((z.d - t) / 0.35, 0, 1);
+      if (f < 0.08) return;
+      steel(g, m[0], m[1], 8 * f, m[4] ? GOLD : STEEL);
+      g.glow(m[0], m[1], 34, m[4] ? GOLD : z.c, 0.7 * f);
       // near enough to be struck: a square closes on it
       const d = Math.hypot(m[0] - px, m[1] - py);
-      if (!m[4] && d < 70) box(g, m[0], m[1], 10 + d * 0.16, d < 34 && blink ? 0xffffff : GOLD, 0.9);
+      if (!m[4] && f === 1 && d < 70) box(g, m[0], m[1], 10 + d * 0.16, d < 34 && blink ? 0xffffff : GOLD, 0.9);
       return;
     }
     case LAUNCH: {
@@ -536,11 +538,11 @@ export function drawTrick(g: Gfx, z: Zone, clock: number, top: boolean, px: numb
         if (!top) {
           const v = Math.hypot(m[i + 2], m[i + 3]) || 1;
           // where it is bound for: it cannot turn at once
-          if (t > 0) for (let q = 1; q < 5; q++) g.rect(Math.round(x + (m[i + 2] / v) * (10 + q * 8)) - 1, Math.round(y + (m[i + 3] / v) * (10 + q * 8)) - 1, 3, 3, RED, 0.9 - q * 0.17);
+          if (t > 0) for (let q = 1; q < 5; q++) g.rect(Math.round(x + (m[i + 2] / v) * (10 + q * 8)) - 1, Math.round(y + (m[i + 3] / v) * (10 + q * 8)) - 1, 3, 3, RED, (0.9 - q * 0.17) * f);
           else g.ring(x, y, 10 + (1 - k) * 26, 2, blink ? 0xffffff : RED, 0.9);
           continue;
         }
-        if (k > 0.3 && f > 0.4) steel(g, x, y, 10 * clamp((k - 0.3) / 0.5, 0, 1), (i / 4) & 1 ? 0xffb0c0 : STEEL);
+        if (k > 0.3 && f > 0.08) steel(g, x, y, 10 * f * clamp((k - 0.3) / 0.5, 0, 1), (i / 4) & 1 ? 0xffb0c0 : STEEL);
       }
       return;
     }
@@ -578,11 +580,11 @@ export function drawTrick(g: Gfx, z: Zone, clock: number, top: boolean, px: numb
         if (t < 0 && end) doom(g, 1 + t / 1.15, blink);
         for (let i = 0; i < z.n; i++) {
           const [x, y] = cups[i];
-          g.disc(x, y, 17 * up, INK, 0.55, true);
+          g.disc(x, y, 17 * up, INK, 0.55 * (t < 0 ? 1 : gone), true);
           if (t < 0 && end) g.ring(x, y, PAD_R + 2, 1.5, blink ? 0xffffff : GOLD, 0.8);
         }
         const [x, y] = cups[c];
-        if (lift > 0.05 || t >= 0) coin(g, x, y + 3, 7);
+        if (lift > 0.05 || (t >= 0 && gone > 0.08)) coin(g, x, y + 3, t < 0 ? 7 : 7 * Math.min(1, gone * 1.6));
         if (t >= 0) g.glow(x, y, 60, GREEN, 0.9 * gone);
         return;
       }
@@ -703,13 +705,13 @@ export function drawTrick(g: Gfx, z: Zone, clock: number, top: boolean, px: numb
         for (let i = -5; i <= 5; i++) g.quad(z.x, z.y + 8, lean, i * 16 * f - 1, -3, 2, 6, i ? 0x6a3420 : GOLD);
         // where to stand
         const x = lx, y = z.y + 8 + ((lx - z.x) / (c || 1)) * s;
-        g.rectBlend(x - LEVEL, y - 24, LEVEL * 2, 24, GREEN, ok ? 0.34 : 0.2);
-        for (const o of [-1, 1]) g.rect(Math.round(x + o * LEVEL) - (o > 0 ? 1 : 0), Math.round(y - 24), 2, 24, ok || blink ? GREEN : 0xffffff);
-        g.glow(x, y - 8, 34, GREEN, 0.5);
-        for (let i = 0; i < 3; i++) { const q = 5 - i * 2; g.rect(Math.round(x) - q, Math.round(y - 32 + i * 2 + Math.sin(clock * 9) * 2), q * 2 + 1, 2, GREEN); }
+        g.rectBlend(x - LEVEL, y - 24, LEVEL * 2, 24, GREEN, (ok ? 0.34 : 0.2) * f);
+        for (const o of [-1, 1]) g.rect(Math.round(x + o * LEVEL) - (o > 0 ? 1 : 0), Math.round(y - 24), 2, 24, ok || blink ? GREEN : 0xffffff, f);
+        g.glow(x, y - 8, 34, GREEN, 0.5 * f);
+        for (let i = 0; i < 3; i++) { const q = 5 - i * 2; g.rect(Math.round(x) - q, Math.round(y - 32 + i * 2 + Math.sin(clock * 9) * 2), q * 2 + 1, 2, GREEN, f); }
         return;
       }
-      if (m[0] <= 0) return;
+      if (m[0] <= 0 || f < 0.5) return;
       g.rect(Math.round(px) - 13, Math.round(py) - 22, 27, 6, INK);
       g.rect(Math.round(px) - 12, Math.round(py) - 21, Math.round(25 * m[0]), 4, m[0] > 0.6 && blink ? 0xffffff : RED);
       return;

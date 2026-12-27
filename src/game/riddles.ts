@@ -14,7 +14,8 @@ export const SIGNAL = 12, KEYS = 13, TRAIL = 14, COVER = 15, MIRROR = 16, ECHO =
 const RED = 0xff4a5e, GREEN = 0x6affa8, GOLD = 0xffd84a, PINK = 0xff6ad0, INK = 0x0a0a18;
 /** how far from its middle a riddle still concerns a cube (in co-op the others may be elsewhere) */
 const NEAR = 170;
-export const RUN_V = 165, RUN_ON = 130;
+/** the spark: its pace, how far past the corner its way is marked, and how far it really goes (out of sight) */
+export const RUN_V = 165, RUN_ON = 130, RUN_OUT = 330;
 const SHADE = 11, TICK = 60, LIGHT_R = 19;
 
 /** seconds it stays after its warning is over */
@@ -517,9 +518,10 @@ export function drawRiddle(g: Gfx, z: Zone, clock: number, top: boolean, px: num
     case RUNNER: {
       const [x, y] = runnerAt(z, t), [ax, ay] = runnerAt(z, z.v / RUN_V), [bx, by] = runnerAt(z, 9), L = Math.hypot(bx - ax, by - ay) || 1, ex = ax + ((bx - ax) / L) * RUN_ON, ey = ay + ((by - ay) / L) * RUN_ON;
       if (!top) {
-        const a = t < 0 ? 0.35 + k * 0.5 : 0.35;
+        const a = t < 0 ? 0.35 + k * 0.5 : 0.35 * clamp(1.4 - t / (z.d * 0.6), 0, 1);
         dashed(g, z.x, z.y, ax, ay, RED, a, clock * 50, t < 0 ? clamp(k * 2, 0, 1) : 1);
         dashed(g, ax, ay, ex, ey, RED, a, clock * 50, t < 0 ? clamp(k * 2 - 1, 0, 1) : 1);
+        if (t >= 0 || k > 0.9) dashed(g, ex, ey, ax + ((bx - ax) / L) * RUN_OUT, ay + ((by - ay) / L) * RUN_OUT, RED, a * 0.4, clock * 50, 1);
         return;
       }
       if (t < 0) return;
