@@ -150,7 +150,7 @@ export function ugaStrike(e: Enemy, run: Run, q: number) {
     // one vine leads to the flower
     case 3: { const n = [3, 3][q], v = [3.5, 3.3][q]; play(e, run, q, { k: LADDER, a: 4 + q, n, v, w: 0.9, d: n * v + 0.05 }, 0.85); if (e.state === 'strike') aside(e, -86, 0, 0.8); return; }
     // curses that long for each other
-    default: play(e, run, q, { k: MERGE, a: q, n: 4, w: 0.8, d: [8, 9][q] }, 0.8); if (e.state === 'strike') aside(e, 0, -128, 0.9); return awake(e, run, 1.4, 0x9affb0);
+    default: play(e, run, q, { k: MERGE, a: q, n: 4, w: 0.8, d: [8, 7.5][q] }, 0.8); if (e.state === 'strike') aside(e, 0, -128, 0.9); return awake(e, run, 1.4, 0x9affb0);
   }
 }
 

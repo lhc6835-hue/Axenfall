@@ -73,7 +73,7 @@ export const goodCell = (z: Zone, r: number) => { const L = follow(rungs(z, r), 
 
 /** the curses: five numbers each from FIRST on (x, y, vx, vy, 1 while it lives) */
 export const FIRST = 2, MEET = 16, SHOVE_R = 50;
-const PULL = [11, 12.5];
+const PULL = [11, 12];
 
 // ---------------- the king ----------------
 export const MC = 24, FUSE = 0.36, BLAST_R = 23;
@@ -273,7 +273,7 @@ export function stepGrove(run: Run, z: Zone, dt: number) {
         // each is drawn to whichever is nearest
         let D = 1e9, ax = 0, ay = 0;
         for (const j of L) { if (j === i) continue; const dx = m[j] - m[i], dy = m[j + 1] - m[i + 1], d = Math.hypot(dx, dy) || 1; if (d < D) { D = d; ax = dx / d; ay = dy / d; } }
-        const v = PULL[z.a] * (1 + t * 0.07);
+        const v = PULL[z.a] * (1 + t * 0.03);
         if (reaches(a, m[i], m[i + 1], SHOVE_R)) {
           const b = toward(m[i], m[i + 1]);
           m[i + 2] = Math.cos(b) * 215; m[i + 3] = Math.sin(b) * 215;
