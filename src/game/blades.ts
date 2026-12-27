@@ -15,7 +15,9 @@ export const TRADE = 106, PASS = 107, LOCK = 108, SPLIT = 109, DISARM = 110, SKY
 export const STEEL = 0xdce8ff;
 export const bladesFor = (z: Zone) => z.d + (z.k === TRADE || z.k === DISARM || z.k === BEHIND ? 0.35 : 0.3);
 const over = (z: Zone) => { z.t = z.w + z.d + 9; };
-const near = (z: Zone, x: number, y: number) => Math.hypot(x - z.x, y - z.y) < NEAR;
+/** an exchange goes where he goes, however far that is from where it began; the rest stay where they began */
+export const seat = (z: Zone): { x: number; y: number } => ((z.k === TRADE || z.k === DISARM) && !Number.isNaN(view.ex) ? { x: view.ex, y: view.ey } : z);
+const near = (z: Zone, x: number, y: number) => { const o = seat(z); return Math.hypot(x - o.x, y - o.y) < NEAR; };
 
 /** what this screen has last seen his sword do: only for how he is drawn (duelArt.ts) */
 export const view = {
@@ -38,6 +40,8 @@ export const view = {
   speed: 0, way: 0,
   /** where he stands in the picture */
   x: NaN, y: NaN,
+  /** where he truly stands, while an exchange is on */
+  ex: NaN, ey: NaN,
 };
 /** his cuts, by number: swordplay.ts knows how each is done */
 export const DOWNCUT = 0, UPCUT = 1, ROUND = 2, THRUST = 3, CHOP = 4, WHEEL = 5, WIDE = 6;
@@ -123,8 +127,8 @@ export function stepBlade(run: Run, z: Zone, dt: number) {
   const smite = (dmg: number, a: number) => { const hit = blow(run, dmg, a); if (hit) z.dmg *= 0.82; return hit; };
   const pass = (T: number) => was < T && t >= T;
   const say = (s: string, c = '#dfe9ff', n = 1.4) => fx.pop(p.x, p.y - 20, s, c, n, true);
-  // an exchange goes where he goes; the rest stay where they began
-  const at0 = e && (z.k === TRADE || z.k === DISARM) ? e : z, gap = Math.hypot(p.x - at0.x, p.y - at0.y), mine = can && gap < NEAR;
+  if (z.k === TRADE || z.k === DISARM) { view.ex = e?.x ?? z.x; view.ey = e?.y ?? z.y; }
+  const at0 = seat(z), gap = Math.hypot(p.x - at0.x, p.y - at0.y), mine = can && gap < NEAR;
   const from = Math.atan2((e?.y ?? z.y) - p.y, (e?.x ?? z.x) - p.x);
   /** his sword goes across: seen from him toward the cube */
   const slash = (gold: boolean, kind: number, a = from + Math.PI) => {

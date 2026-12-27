@@ -3,7 +3,7 @@
 import type { Gfx } from '../engine/gfx';
 import { clamp, ease, mix } from '../engine/math';
 import {
-  BACK, BEHIND, DISARM, FLY_T, FREE_SIDE, GIANT, GRIP, HALF, HELD, LEAD, looksGold, LOCK, PASS, PASS_T, REACH_FOR, SKY, SPLIT, SWORD_SIDE, SWEEP_T, TRADE, across, behind, blowAt, facing, isGold, isHeld, landsAt, passAt, roundsIn, swordAt,
+  BACK, BEHIND, DISARM, FLY_T, FREE_SIDE, GIANT, GRIP, HALF, HELD, LEAD, looksGold, LOCK, PASS, PASS_T, REACH_FOR, SKY, SPLIT, SWORD_SIDE, SWEEP_T, TRADE, across, behind, blowAt, facing, isGold, isHeld, landsAt, passAt, roundsIn, seat, swordAt,
 } from './blades';
 import { longsword } from './duelArt';
 import { GOLD, GREEN, RED } from './graces';
@@ -51,7 +51,7 @@ const lay = (g: Gfx, i: number, c: number, k: number) => { g.col[i] = mix(g.col[
 const dark = (g: Gfx, i: number, k: number) => { const L = g.L, j = i * 3; L[j] *= k; L[j + 1] *= k; L[j + 2] *= k; };
 
 export function drawBlade(g: Gfx, z: Zone, clock: number, top: boolean, px: number, py: number) {
-  const t = z.t - z.w, k = clamp(z.t / (z.w || 0.01), 0, 1), blink = Math.sin(clock * 34) > 0, m = z.mem, near = Math.hypot(px - z.x, py - z.y) < 180;
+  const t = z.t - z.w, k = clamp(z.t / (z.w || 0.01), 0, 1), blink = Math.sin(clock * 34) > 0, m = z.mem, o = seat(z), near = Math.hypot(px - o.x, py - o.y) < 180;
   switch (z.k) {
     case TRADE: {
       if (!m || !near || !top) return;
