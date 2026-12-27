@@ -1,9 +1,14 @@
 // Slash wipe: two dark halves split along a diagonal cut slide in from opposite
 // sides, meet on the cut line, the scene changes underneath, and they slide on
 // out the far side. Quiet on purpose: no white flash, just a thin seam of light.
+//
+// The halves are moved by hand, frame by frame, and are taken out of the page once they are through. They used to be
+// kept and moved with element.animate(): when those animations were cleared at the end, Samsung's browser now and then
+// put the halves back where they had been closed, and the screen stayed black. What isn't there can't cover anything.
 import { sfx } from '../engine/audio';
 
-let root: HTMLDivElement | null = null;
+/** the halves on the screen right now; a new pair is made for every wipe */
+let door: Door | null = null;
 let busy = false;
 
 /** the cut runs up the screen in steps, like everything else drawn here (points in percent) */
@@ -13,62 +18,98 @@ for (let i = 0, n = 24; i < n; i++) {
   STAIR.push([+((100 * i) / n).toFixed(2), y], [+((100 * (i + 1)) / n).toFixed(2), y]);
 }
 
-function build() {
-  if (root) return root;
-  root = document.createElement('div');
-  root.id = 'wipe';
-  root.innerHTML = `
+interface Door {
+  el: HTMLElement;
+  /** -1 not in yet, 0 shut, 1 through */
+  at(x: number): void;
+  seam(o: number): void;
+}
+
+function hang(at: number): Door {
+  unhang();
+  const el = document.createElement('div');
+  el.id = 'wipe';
+  el.innerHTML = `
     <div class="wp a"></div><div class="wp b"></div>
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       <polyline points="${STAIR.map(([x, y]) => `${x},${y}`).join(' ')}" vector-effect="non-scaling-stroke" />
     </svg>`;
-  document.body.appendChild(root);
   const edge = STAIR.map(([x, y]) => `${x}% ${y}%`);
-  root.querySelector<HTMLElement>('.wp.a')!.style.clipPath = `polygon(0 0, 100% 0, ${[...edge].reverse().join(', ')})`;
-  root.querySelector<HTMLElement>('.wp.b')!.style.clipPath = `polygon(${edge.join(', ')}, 100% 100%, 0 100%)`;
-  root.querySelectorAll<HTMLElement>('.wp').forEach((el) => (el.style.transform = 'translateX(-102%)'));
-  root.querySelector<HTMLElement>('.wp.b')!.style.transform = 'translateX(102%)';
-  return root;
+  const a = el.querySelector<HTMLElement>('.wp.a')!, b = el.querySelector<HTMLElement>('.wp.b')!, line = el.querySelector('svg')!;
+  a.style.clipPath = `polygon(0 0, 100% 0, ${[...edge].reverse().join(', ')})`;
+  b.style.clipPath = `polygon(${edge.join(', ')}, 100% 100%, 0 100%)`;
+  const d: Door = {
+    el,
+    at(x) {
+      a.style.transform = `translateX(${(x * 102).toFixed(2)}%)`;
+      b.style.transform = `translateX(${(-x * 102).toFixed(2)}%)`;
+    },
+    seam(o) {
+      line.style.opacity = o.toFixed(2);
+    },
+  };
+  d.at(at);
+  document.body.appendChild(el);
+  door = d;
+  return d;
+}
+
+/** nothing of a wipe is left in the page, whatever state it was in */
+function unhang() {
+  door = null;
+  document.querySelectorAll('#wipe').forEach((e) => e.remove());
 }
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
 
-/**
- * Play a keyframe animation and wait for it, but never longer than its own length plus a margin:
- * some mobile browsers drop or reject `finished` (fullscreen switches, backgrounding), and a wipe
- * that never opens again leaves a black screen that swallows every tap.
- */
-function anim(el: Element, frames: Keyframe[], ms: number, easing: string) {
-  let a: Animation | null = null;
-  try {
-    a = el.animate(frames, { duration: ms, easing, fill: 'forwards' });
-  } catch {
-    return Promise.resolve();
+/** the y of a CSS cubic-bezier(x1, 0, x2, 1) */
+const bezier = (x1: number, x2: number) => (t: number) => {
+  let lo = 0, hi = 1, u = t;
+  for (let i = 0; i < 14; i++) {
+    const x = 3 * u * (1 - u) * (1 - u) * x1 + 3 * u * u * (1 - u) * x2 + u * u * u;
+    if (x < t) lo = u;
+    else hi = u;
+    u = (lo + hi) / 2;
   }
-  return Promise.race([a.finished.then(() => undefined, () => undefined), new Promise<void>((res) => setTimeout(res, ms + 150))]);
-}
+  return u * u * (3 - 2 * u);
+};
+const SHUT = bezier(0.7, 0.3), OPEN = bezier(0.6, 0.2);
 
-/** put both halves back off-screen and stop blocking input, whatever state they were left in */
-function park() {
-  if (!root) return;
-  const a = root.querySelector<HTMLElement>('.wp.a')!, b = root.querySelector<HTMLElement>('.wp.b')!;
-  for (const el of [a, b, root.querySelector('svg')!]) (el as HTMLElement | SVGElement).getAnimations().forEach((x) => x.cancel());
-  a.style.transform = 'translateX(-102%)';
-  b.style.transform = 'translateX(102%)';
-  root.classList.remove('on');
+/** run `draw` from 0 to 1. It always ends: when frames stop coming (page hidden, fullscreen switching), a clock ends it */
+function tween(ms: number, draw: (k: number) => void) {
+  return new Promise<void>((res) => {
+    let t0 = 0, done = false;
+    const end = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(stop);
+      draw(1);
+      res();
+    };
+    const stop = setTimeout(end, ms + 250);
+    const f = (now: number) => {
+      if (done) return;
+      t0 ||= now;
+      const k = (now - t0) / ms;
+      if (k >= 1) return end();
+      draw(Math.max(0, k));
+      requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  });
 }
 
 // last line of defence: a wipe never covers the screen for more than a moment
 let coveredSince = 0;
 setInterval(() => {
-  const on = !!root && root.classList.contains('on');
-  if (!on) {
+  if (!document.getElementById('wipe')) {
     coveredSince = 0;
     return;
   }
   if (!coveredSince) coveredSince = performance.now();
-  else if (performance.now() - coveredSince > 1500) {
-    park();
+  else if (performance.now() - coveredSince > 2500) {
+    unhang();
     busy = false;
     coveredSince = 0;
   }
@@ -82,71 +123,49 @@ export async function slash(mid: () => void, opts: { sound?: boolean } = {}) {
   }
   busy = true;
   let ran = false;
-  try {
-    const r = build();
-    r.classList.add('on');
-    const a = r.querySelector('.wp.a')!, b = r.querySelector('.wp.b')!, seam = r.querySelector('svg')!;
-    const fast = reduced();
-    const tIn = fast ? 1 : 260, tOut = fast ? 1 : 300;
-    if (opts.sound !== false) sfx.cue('door_shut');
-    await Promise.all([
-      anim(a, [{ transform: 'translateX(-102%)' }, { transform: 'translateX(0)' }], tIn, 'cubic-bezier(.7,0,.3,1)'),
-      anim(b, [{ transform: 'translateX(102%)' }, { transform: 'translateX(0)' }], tIn, 'cubic-bezier(.7,0,.3,1)'),
-    ]);
-    // the seam glints once while the halves are closed
-    void anim(seam, [{ opacity: 0 }, { opacity: 0.55, offset: 0.3 }, { opacity: 0 }], fast ? 1 : 420, 'ease-out');
+  const change = () => {
+    if (ran) return;
     ran = true;
     try {
       mid();
     } catch (e) {
       console.error(e);
     }
-    await new Promise((res) => setTimeout(res, fast ? 0 : 110));
+  };
+  let mine: Door | null = null;
+  try {
+    const d = (mine = hang(-1)), fast = reduced();
+    if (opts.sound !== false) sfx.cue('door_shut');
+    await tween(fast ? 1 : 260, (k) => d.at(SHUT(k) - 1));
+    change();
+    // the seam glints once while the halves are closed
+    void tween(fast ? 1 : 420, (k) => d.seam(k < 0.3 ? (k / 0.3) * 0.55 : ((1 - k) / 0.7) * 0.55));
+    await wait(fast ? 0 : 110);
     if (opts.sound !== false) sfx.cue('door_open');
     // keep sliding the same way: the cut halves part along the blade
-    await Promise.all([
-      anim(a, [{ transform: 'translateX(0)' }, { transform: 'translateX(102%)' }], tOut, 'cubic-bezier(.6,0,.2,1)'),
-      anim(b, [{ transform: 'translateX(0)' }, { transform: 'translateX(-102%)' }], tOut, 'cubic-bezier(.6,0,.2,1)'),
-    ]);
+    await tween(fast ? 1 : 300, (k) => d.at(OPEN(k)));
   } catch (e) {
     console.error(e);
-    if (!ran) {
-      try {
-        mid();
-      } catch (e2) {
-        console.error(e2);
-      }
-    }
   } finally {
+    change();
     // whatever happened, the screen is uncovered and takes input again
-    park();
-    busy = false;
+    if (!mine || door === mine) {
+      unhang();
+      busy = false;
+    }
   }
 }
 
 /** the first frame: start covered and open up */
 export async function openFromBlack() {
   try {
-    await openFromBlackInner();
-  } finally {
-    park();
+    const d = hang(0);
+    await wait(reduced() ? 0 : 180);
+    await tween(reduced() ? 1 : 420, (k) => d.at(OPEN(k)));
+    if (door === d) unhang();
+  } catch {
+    unhang();
   }
-}
-
-async function openFromBlackInner() {
-  const r = build();
-  const a = r.querySelector('.wp.a')!, b = r.querySelector('.wp.b')!;
-  (a as HTMLElement).style.transform = 'translateX(0)';
-  (b as HTMLElement).style.transform = 'translateX(0)';
-  await new Promise((res) => setTimeout(res, reduced() ? 0 : 180));
-  await Promise.all([
-    anim(a, [{ transform: 'translateX(0)' }, { transform: 'translateX(102%)' }], reduced() ? 1 : 420, 'cubic-bezier(.6,0,.2,1)'),
-    anim(b, [{ transform: 'translateX(0)' }, { transform: 'translateX(-102%)' }], reduced() ? 1 : 420, 'cubic-bezier(.6,0,.2,1)'),
-  ]);
-  (a as HTMLElement).getAnimations().forEach((x) => x.cancel());
-  (b as HTMLElement).getAnimations().forEach((x) => x.cancel());
-  (a as HTMLElement).style.transform = 'translateX(-102%)';
-  (b as HTMLElement).style.transform = 'translateX(102%)';
 }
 
 export const wiping = () => busy;

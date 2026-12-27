@@ -667,8 +667,8 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 24px; border: 0; bord
 @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
 
 /* ---------- the cut between scenes (its stepped edge is set in transition.ts) ---------- */
-#wipe { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
-#wipe.on { pointer-events: auto; }
+/* (it is in the page only while it moves) */
+#wipe { position: fixed; inset: 0; z-index: 40; overflow: hidden; }
 #wipe .wp { position: absolute; inset: -2px; background: var(--bg0); will-change: transform; }
 #wipe svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 #wipe svg polyline { fill: none; stroke: #d8d2ff; stroke-width: 4px; }
