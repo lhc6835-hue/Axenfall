@@ -844,7 +844,7 @@ export class UI {
       } else strip.remove();
       // relics aren't sold: say who holds each one
       const kings = relics.filter((d) => !d.stage), cabinet = relics.filter((d) => d.stage);
-      if (cabinet.length) list.after(el('div', 'relic-strip', `<b>아케이드 유물</b><small>상점에 없습니다. ${stageLabel(cabinet[0].stage!)} '${worldById(cabinet[0].stage!).name}'를 클리어하면 총, 검, 직업 중 없는 것부터 하나씩 얻습니다</small>${cabinet.map((d) => `<span>${d.name}<em>${worldById(d.stage!).name}</em></span>`).join('')}`));
+      if (cabinet.length) list.after(el('div', 'relic-strip', `<b>월드 유물</b><small>상점에 없습니다. 월드의 마지막 스테이지를 클리어하면 그 월드의 총, 검, 직업 중 없는 것부터 하나씩 얻습니다</small>${cabinet.map((d) => `<span>${d.name}<em>${stageLabel(d.stage!)}</em></span>`).join('')}`));
       if (kings.length) {
         const box = el('div', 'relic-strip', `<b>유물</b><small>상점에 없습니다. ${stageLabel(LAST_WORLD)} ${worldById(LAST_WORLD).name}의 왕을 쓰러뜨리면 하나씩 얻습니다</small>${kings.map((d) => `<span>${d.name}<em>${kingName((d as GunDef).king!)}</em></span>`).join('')}`);
         list.after(box);
@@ -1499,7 +1499,7 @@ export class UI {
       </div>
       <div class="total"><b class="coin"></b>+${fmt(r.gold + bonus)}<span>보유 ${fmt(save.gold)}</span></div>
       ${note ? `<p class="unlock">${note}</p>` : ''}
-      ${spoils.length ? `<div class="spoils"><h3>${spoils[0].stage ? '아케이드 유물' : '왕의 유물'}</h3><div class="sp-list"></div></div>` : ''}
+      ${spoils.length ? `<div class="spoils"><h3>${spoils[0].stage ? `${realmOf(spoils[0].stage).name} 유물` : '왕의 유물'}</h3><div class="sp-list"></div></div>` : ''}
       ${prize ? `<div class="spoils xprize"><h3>크리스마스 한정 보상</h3></div>` : ''}
       ${r.candy || r.world === EVENT_WORLD ? `<p class="got-candy">${ic('candy')}사탕 <b>+${r.candy}</b><span>보유 ${fmt(save.xmas.candy)}${save.xmas.open ? '' : ` / ${TICKET}`}</span></p>` : ''}
       <p class="rank-note"></p>

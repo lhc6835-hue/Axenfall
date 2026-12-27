@@ -23,6 +23,8 @@ import { fang, undone } from './advSkills4';
 import { collapse, wisps } from './advSkills5';
 import { YULE_BASE, boon } from './yuleJob';
 import { ARCADE_BASE, dashWall, extraBall, resume } from './arcadeJob';
+import { HEAVEN_BASE, shed } from './heavenJob';
+import { LEGACY_BASE, levelUp, wisp } from './legacyJob';
 import { AIMS, type AimSpec, type Mark, along, bestSpot, bestWay, marks, watch } from './aim';
 
 export interface Ent {
@@ -111,7 +113,7 @@ function blackHoleBody(g: Gfx, x: number, y: number, r: number, t: number, inc: 
 }
 
 /** jobs whose skills land on fewer foes, or for a shorter time, hit harder for it */
-const HEFT: Record<string, number> = { j_dragoon: 1.4, j_storm: 1.25, j_alchemist: 1.2, j_chrono: 1.15 };
+const HEFT: Record<string, number> = { j_dragoon: 1.4, j_storm: 1.25, j_alchemist: 1.2, j_chrono: 1.15, j_heaven: 1.35, j_legacy: 1.12 };
 
 export class JobCtl {
   ents: Ent[] = [];
@@ -175,11 +177,12 @@ export class JobCtl {
   constructor(public run: Run, public p: Player, public def: JobDef) {}
 
   /** passive numbers, folded into the run's mods once at the start */
-  static mods(def: JobDef, m: { maxHp: number; dashCd: number; skillCd: number; skillDmg: number }, lv = 1) {
+  static mods(def: JobDef, m: { maxHp: number; speed: number; dashCd: number; skillCd: number; skillDmg: number }, lv = 1) {
     const up = masteryBonus(lv);
     m.maxHp += up.hp;
     m.skillCd -= up.cd;
     m.skillDmg += up.dmg;
+    if (def.id === 'j_heaven') m.speed += 0.1;
     if (def.id === 'j_paladin') m.maxHp += def.adv === 2 ? 60 : 30;
     if (def.id === 'j_ninja') m.dashCd -= def.adv === 2 ? 0.45 : 0.3;
     if (def.id === 'j_star') m.skillCd -= def.adv === 1 ? 0.25 : 0.2;
@@ -206,6 +209,8 @@ export class JobCtl {
       case 'j_necro': return dmg * (1 + this.souls * 0.015);
       case 'j_star': return dmg * (adv === 1 ? 1.2 : 1.15);
       case 'j_xmas': return dmg * (adv ? 1.18 : 1.12);
+      case 'j_heaven': return adv ? dmg * 1.08 : dmg;
+      case 'j_legacy': return dmg * (1 + 0.01 * Math.min(20, this.run.level - 1) + (adv ? 0.08 : 0));
       case 'j_arcade': return dmg * (1 + 0.01 * (this.rallyT > 0 ? this.rally : 0) + (adv ? 0.08 : 0));
       case 'j_chrono': return adv === 2 && this.rallyT > 0 ? dmg * (1 + 0.04 * this.rally) : dmg;
       case 'j_blood':
@@ -254,6 +259,7 @@ export class JobCtl {
     const adv = this.def.adv;
     if (id === 'j_berserker' && adv === 1 && Math.random() < 0.15) this.pillar(e.x, e.y);
     if (id === 'j_xmas' && this.boons < 6 && Math.random() < (adv ? 0.17 : 0.12)) boon(this, e.x, e.y, !!adv);
+    if (id === 'j_legacy' && adv === 2 && Math.random() < 0.14) wisp(this, e.x, e.y, 1.7, 1);
     if (id === 'j_arcade') {
       this.rally = Math.min(20, (this.rallyT > 0 ? this.rally : 0) + 1);
       this.rallyT = 4;
@@ -355,7 +361,13 @@ export class JobCtl {
     this.add(0.35, { floor: (g, q) => front(g, p.x, p.y, 12 + 50 * ease.outCubic(q.t / q.dur), 16, this.def.a, 1 - q.t / q.dur) });
   }
 
+  /** the hero's trait: a level gained in the middle of a fight */
+  onLevel() {
+    if (this.def.id === 'j_legacy' && !this.puppet) levelUp(this);
+  }
+
   onParry(perfect: boolean) {
+    if (this.def.id === 'j_heaven' && this.def.adv === 1) shed(this, 4);
     if (this.def.id === 'j_paladin') {
       this.heal(this.def.adv === 2 ? 6 : 4);
       const q = this.def.adv === 1 && this.verdictT <= 0 ? this.foes(this.p.x, this.p.y, 120)[0] : null;
@@ -374,6 +386,7 @@ export class JobCtl {
   }
 
   onDash() {
+    if (this.def.id === 'j_heaven') shed(this, this.def.adv === 1 ? 7 : 4);
     if (this.def.id === 'j_arcade' && this.def.adv === 2) dashWall(this);
     if (this.def.id !== 'j_ninja') return;
     this.edge = this.def.adv === 2 ? 1.5 : 1;
@@ -830,6 +843,8 @@ export class JobCtl {
       case 'j_blood': return i ? this.bloodMoon() : this.spears(aim);
       case 'j_star': return i ? this.meteors() : this.blackHole();
       case 'j_xmas': return YULE_BASE[i](this, aim);
+      case 'j_heaven': return HEAVEN_BASE[i](this, aim);
+      case 'j_legacy': return LEGACY_BASE[i](this, aim);
       case 'j_arcade': return ARCADE_BASE[i](this, aim);
     }
   }

@@ -152,6 +152,14 @@ export const AWAKEN_GUNS: Record<string, G> = {
     name: '올 클리어', power: '보너스 스테이지', desc: '18발마다 빛줄기가 화면을 훑으며 적 열둘에게 표적을 걸고, 한꺼번에 쏘아 맞힙니다.',
     ramp: [0x1c0c48, 0x6a3ad8, 0x5ae8ff, 0xffffff], c: 0x5ae8ff, gun: { dmg: 69, rate: 5, mag: 40, reload: 1.05, boss: RELIC },
   },
+  g_heaven: {
+    name: '완전한 빛', power: '하얀 포성', desc: '26번 맞힐 때마다 유리 조각이 모여 거대한 총이 되고, 적이 몰린 쪽으로 화면을 가로지르는 빛을 쏩니다.',
+    ramp: [0x2a3a86, 0xe0a848, 0xfff2cc, 0xffffff], c: 0xffd070, gun: { dmg: 76, rate: 4.3, mag: 32, reload: 1, boss: RELIC },
+  },
+  g_legacy: {
+    name: '금지된 마지막 장', power: '찢겨 나간 책장', desc: '마법을 22번 쓸 때마다 책장이 한꺼번에 찢겨 나가 전장에 흩날리고, 떨어진 자리마다 적힌 마법이 터집니다.',
+    ramp: [0x240a3a, 0x7a2a8a, 0xff9ac0, 0xfff0e0], c: 0xd86aff, gun: { dmg: 100, rate: 3.3, mag: 22, reload: 1.1, boss: RELIC },
+  },
   g_xmas: {
     name: '썰매를 부르는 선물포', power: '한밤의 썰매', desc: '선물이 다섯 번 터질 때마다 빛의 썰매가 하늘을 가로지르며 적들 위로 선물을 쏟아붓습니다.',
     ramp: [0x0c2a1c, 0x2a8a4a, 0xffc85a, 0xfff8e8], c: 0xffd05a, gun: { dmg: 118, rate: 2.5, mag: 14, tracer: 0xffd890, boss: RELIC },
@@ -286,6 +294,14 @@ export const AWAKEN_SWORDS: Record<string, S> = {
   s_arcade: {
     name: '최후의 커맨드', power: '초필살기', desc: '커맨드 기술을 세 번 쓰면 게이지가 가득 차 초필살기가 나갑니다. 적이 몰린 곳을 아홉 번 연달아 치고 K.O.로 마무리합니다.',
     ramp: [0x240a4a, 0x7a2ad0, 0xff6ae0, 0xffffff], c: 0xff6ae0, sword: { dmg: 80, reach: 40, parry: 0.32, color: 0xffc0f4, boss: RELIC },
+  },
+  s_heaven: {
+    name: '여섯 날개의 검', power: '날갯짓', desc: '일곱 번 벨 때마다 등 뒤에 여섯 날개가 펼쳐져 주위의 적과 탄환을 한 번에 쓸어 냅니다. 흩어진 깃털은 적을 찾아가 꽂힙니다.',
+    ramp: [0x2a2a70, 0xd89a40, 0xfff0c0, 0xffffff], c: 0xffe0a0, sword: { dmg: 80, reach: 41, parry: 0.32, color: 0xfff0d0, boss: RELIC },
+  },
+  s_legacy: {
+    name: '마왕을 벤 검', power: '두 검의 교차', desc: '연속 베기를 세 번 마무리할 때마다 하늘에서 성검과 마검이 떨어져 적이 몰린 곳에서 교차합니다.',
+    ramp: [0x2a0a3a, 0xb02a5a, 0xffc070, 0xffffff], c: 0xff9a6a, sword: { dmg: 82, reach: 41, parry: 0.32, color: 0xffd8c0, boss: RELIC },
   },
   s_xmas: {
     name: '자정을 울리는 검', power: '자정', desc: '벨 때마다 발밑의 시계에 두 시간씩 불이 켜집니다. 열두 시가 되면 자정의 종이 세 번 울려 퍼지고, 닿은 적은 멈춥니다.',

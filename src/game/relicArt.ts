@@ -3,6 +3,7 @@
 import type { Xf } from '../engine/gfx';
 import { mix } from '../engine/math';
 import type { GunPose } from './art';
+import { heldGlass, heldHero, heldTome, heldWing } from './realmArt';
 
 const INK = 0x0e0c16, DARK = 0x262636, METAL = 0x4a4d63, STEEL = 0x7d8299, LIGHT = 0xb6bccf;
 const GOLD = 0xe8b84c, GOLD_L = 0xffe49a, GOLD_D = 0x8f641e;
@@ -157,6 +158,8 @@ export function drawRelicGun(x: Xf, look: string, p: GunPose, time: number): boo
       x.glow(13.4, -3.1, 6, 0x8af0ff, 0.4);
       return true;
     }
+    case 'shard': heldGlass(x, p, time); return true;
+    case 'tome': heldTome(x, p, time); return true;
     case 'arcade': {
       // the cabinet's own light gun: a bright moulded shell, a dark lens, a counter on its side
       const O = 0xff7a2a, OL = 0xffb070, OD = 0x9a3a10, CY = 0x5ae8ff, sl = -p.slide * 1.4;
@@ -382,6 +385,8 @@ export function drawRelicSword(x: Xf, look: string, color: number, time: number,
       x.glow(28, 0, 9, 0x8af0ff, 0.3);
       return true;
     }
+    case 'wingblade': heldWing(x, time, sheathed); return true;
+    case 'heroblade': heldHero(x, time, sheathed); return true;
     case 'arcadeblade': {
       // a control panel for a guard: stick and buttons; the blade is a tube of light with a square running down it
       const CY = 0x5ae8ff, MG = 0xff5ad0, YL = 0xffe04a, on = Math.floor(time * 4) % 3;

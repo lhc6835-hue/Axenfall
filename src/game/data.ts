@@ -45,7 +45,7 @@ export type GunKind =
 export type GunLook =
   | GunKind
   | 'mpistol' | 'flare' | 'nailgun' | 'crossbow' | 'harpoon' | 'blunder' | 'tesla' | 'drum' | 'dragon' | 'nova' | 'void'
-  | 'slayer' | 'leech' | 'meteor' | 'lord' | 'dusk' | 'rime' | 'origin' | 'hyeon' | 'gift' | 'arcade';
+  | 'slayer' | 'leech' | 'meteor' | 'lord' | 'dusk' | 'rime' | 'origin' | 'hyeon' | 'gift' | 'arcade' | 'shard' | 'tome';
 
 export interface GunDef extends Edge {
   id: string;
@@ -257,6 +257,17 @@ export const GUNS: GunDef[] = [
     desc: '탄이 날아가지 않습니다. 조준한 적에게 표적이 뜨는 순간 바로 맞고, 이어서 맞힌 횟수가 쌓입니다.', hold: '한 손 · 즉시 명중 · 10번째마다 보너스 폭발',
     dmg: 57, rate: 4.4, mag: 30, reload: 1.2, range: 360, spread: 0, pellets: 1, pierce: 0, crit: 0.18, knock: 60, stop: 0.02, shake: 1.6, tracer: 0x5ae8ff,
   },
+  // ---- World Heaven's and World Legacy's own
+  {
+    id: 'g_heaven', kind: 'pistol', look: 'shard', name: '부서진 빛', rarity: 'relic', price: 150000, stage: 24, boss: 1.8,
+    desc: '하얀 결투장에서 부서진 총을 빛으로 이어 붙였습니다. 맞은 자리에 유리 조각이 남고, 여섯 번째마다 조각이 모두 적에게 모여듭니다.', hold: '한 손 · 빛의 창 · 여섯 번째마다 조각 집결',
+    dmg: 47, rate: 3.8, mag: 24, reload: 1.15, range: 360, spread: 0.02, pellets: 1, pierce: 0, crit: 0.18, knock: 60, stop: 0.02, shake: 1.8, tracer: 0xffe8b0,
+  },
+  {
+    id: 'g_legacy', kind: 'cannon', look: 'tome', name: '금서의 마도총', rarity: 'relic', price: 150000, stage: 34, boss: 1.5,
+    desc: '펼쳐진 금서를 읽어 마법을 쏩니다. 불덩이, 얼음송곳, 번개, 바위가 차례로 나갑니다.', hold: '한 손 · 네 가지 마법이 차례로',
+    dmg: 98, rate: 2.9, mag: 16, reload: 1.3, range: 360, spread: 0.02, pellets: 1, pierce: 0, crit: 0.18, knock: 70, stop: 0.02, shake: 2, tracer: 0xd8b0ff,
+  },
   // ---- the Christmas event's own, given for clearing its world
   {
     id: 'g_xmas', kind: 'cannon', look: 'gift', name: '성야의 선물포', rarity: 'limited', price: 0, boss: 1.5,
@@ -279,7 +290,7 @@ export type SwordKind =
 export type SwordLook =
   | SwordKind
   | 'tanto' | 'gladius' | 'axe' | 'halberd' | 'hammer' | 'flamberge' | 'chainsword' | 'glaive' | 'voidblade' | 'starblade'
-  | 'mace' | 'fang' | 'thunder' | 'lordblade' | 'duskblade' | 'rimespear' | 'originblade' | 'carolblade' | 'arcadeblade';
+  | 'mace' | 'fang' | 'thunder' | 'lordblade' | 'duskblade' | 'rimespear' | 'originblade' | 'carolblade' | 'arcadeblade' | 'wingblade' | 'heroblade';
 
 export interface SwordDef extends Edge {
   /** extra stance a parry with this blade breaks off a risen king */
@@ -292,7 +303,7 @@ export interface SwordDef extends Edge {
   /** each cut also lets loose something for this share of the blade's damage */
   wave?: number;
   /** what it lets loose: a delayed rift that splits the space ahead, or homing star shards */
-  waveKind?: 'rift' | 'stars' | 'bolt' | 'blocks' | 'moons' | 'spikes' | 'line' | 'notes' | 'command';
+  waveKind?: 'rift' | 'stars' | 'bolt' | 'blocks' | 'moons' | 'spikes' | 'line' | 'notes' | 'command' | 'wings' | 'hero';
   name: string;
   rarity: Rarity;
   price: number;
@@ -480,6 +491,16 @@ export const SWORDS: SwordDef[] = [
     dmg: 64, reach: 36, arc: 2.6, windup: 0.03, swing: 0.075, hold_: 0.03, recover: 0.15, cooldown: 0.38, parry: 0.3, knock: 130, stop: 0.05, color: 0x8af0ff,
   },
   {
+    id: 's_heaven', kind: 'longsword', look: 'wingblade', name: '세라프의 날개검', rarity: 'relic', price: 150000, stage: 24, boss: 1.8, poise: 1, mend: 4, wave: 0.7, waveKind: 'wings',
+    desc: '벨 때마다 거대한 날개가 앞을 휩씁니다. 연속 베기의 마지막에는 두 날개가 맞부딪쳐 사이에 있는 적을 짓누릅니다.', hold: '한 손 · 날개로 휩쓸기 · 자세 파괴',
+    dmg: 64, reach: 37, arc: 2.6, windup: 0.035, swing: 0.08, hold_: 0.03, recover: 0.15, cooldown: 0.4, parry: 0.3, knock: 130, stop: 0.05, color: 0xd8e4ff,
+  },
+  {
+    id: 's_legacy', kind: 'longsword', look: 'heroblade', name: '용사의 검', rarity: 'relic', price: 150000, stage: 34, boss: 1.5, poise: 1, mend: 4, wave: 0.8, waveKind: 'hero',
+    desc: '전투 중 레벨이 오를수록 함께 자라는 검입니다. 목검으로 시작해 레벨 6에 강철 검, 12에 은빛 검, 20에 성검이 되고, 날아가는 검기도 강해집니다.', hold: '한 손 · 레벨에 따라 네 번 바뀌는 검 · 자세 파괴',
+    dmg: 66, reach: 37, arc: 2.6, windup: 0.035, swing: 0.08, hold_: 0.03, recover: 0.15, cooldown: 0.4, parry: 0.3, knock: 130, stop: 0.05, color: 0xbfe4ff,
+  },
+  {
     id: 's_xmas', kind: 'longsword', look: 'carolblade', name: '캐럴 블레이드', rarity: 'limited', price: 0, boss: 1.5, poise: 1, mend: 4, wave: 0.7, waveKind: 'notes',
     desc: '벨 때마다 캐럴 한 음이 울려 소리의 물결이 앞으로 퍼집니다. 네 번째 음은 종소리가 되어 사방을 때립니다.', hold: '한 손 · 소리의 물결 · 네 번째는 종소리 · 자세 파괴',
     dmg: 68, reach: 37, arc: 2.6, windup: 0.04, swing: 0.08, hold_: 0.03, recover: 0.16, cooldown: 0.41, parry: 0.3, knock: 130, stop: 0.05, color: 0xffd8b0,
@@ -660,6 +681,22 @@ export const JOBS: JobDef[] = [
     skills: [
       { name: '강철 공', icon: '공', desc: '묵직한 강철 공이 5초간 화면 안을 튕겨 다닙니다. 부딪칠 때마다 빨라지고, 끝나면 터집니다', cd: 11 },
       { name: '네온 미로', icon: '미', desc: '적이 가장 몰린 곳을 빛의 벽 세 겹으로 가두고 감전시킨 뒤, 벽이 좁혀 들며 터집니다', cd: 13 },
+    ],
+  },
+  {
+    id: 'j_heaven', name: '하늘의 전령', rarity: 'relic', price: 120000, stage: 24, a: 0x9ac8ff, b: 0xffe9a8, desc: '발끝이 닿은 곳마다 깃털이 남습니다.',
+    trait: { name: '빛의 걸음', desc: '이동 속도 +10%. 대시한 자리에서 깃털 4개가 떠올라 가까운 적에게 날아가 꽂힙니다' },
+    skills: [
+      { name: '무지개다리', icon: '무', desc: '적이 몰린 곳까지 무지개를 놓아 닿은 적을 태우고, 일곱 빛깔이 차례로 흘러내려 터집니다', cd: 11 },
+      { name: '승천', icon: '승', desc: '빛의 원 안에 있는 적을 모두 하늘로 띄웠다가 한꺼번에 내리꽂습니다', cd: 13 },
+    ],
+  },
+  {
+    id: 'j_legacy', name: '용사', rarity: 'relic', price: 120000, stage: 34, a: 0x5ab4ff, b: 0xffd86a, desc: '모험은 언제나 레벨 1에서 시작합니다.',
+    trait: { name: '레벨 업', desc: '전투 중 레벨이 오를 때마다 충격파가 퍼지고 체력을 12 회복합니다. 레벨마다 피해 +1% (최대 +20%)' },
+    skills: [
+      { name: '전설의 검', icon: '검', desc: '적이 몰린 땅에서 거대한 검이 솟아 모두 기절시키고, 빛으로 부서지며 한 번 더 터집니다', cd: 11 },
+      { name: '동료의 지원', icon: '동', desc: '전사가 휩쓸고, 마법사가 불과 얼음을 떨어뜨리고, 궁수가 화살 일곱 발을 쏩니다', cd: 13 },
     ],
   },
   {

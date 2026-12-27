@@ -969,6 +969,7 @@ export class Run {
       this.level++;
       this.xpNeed = Math.round(6 + this.level * 4.2 + Math.pow(this.level, 1.55));
       this.pending++;
+      this.player.job.onLevel();
     }
   }
 

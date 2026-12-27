@@ -26,6 +26,8 @@ const BLOWS: Record<string, [Blow, Blow, Blow]> = {
   j_blood: ['pierce', 'pierce', 'cut'],
   j_star: ['blunt', 'arc', 'blunt'],
   j_arcade: ['blunt', 'blunt', 'arc'],
+  j_heaven: ['pierce', 'pierce', 'blunt'],
+  j_legacy: ['cut', 'cut', 'burn'],
   j_xmas: ['blunt', 'blunt', 'blunt'],
 };
 export const blowOf = (id: string, adv = 0): Blow => BLOWS[id]?.[adv] ?? 'blunt';

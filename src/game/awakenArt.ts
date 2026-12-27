@@ -31,7 +31,7 @@ function grader(r: Ramp) {
 }
 
 /** how much longer the barrel got */
-export const AW_BARREL: Record<string, number> = { g_pistol: 2.4, g_revolver: 4, g_lever: 3, g_rifle: 3.4, g_flare: 2, g_shotgun: 2, g_sniper: 4, g_dbarrel: 1, g_laser: 3, g_cannon: 3, g_musket: 3, g_nail: 2, g_harpoon: 1, g_blunder: 5, g_slayer: 4, g_minigun: 2, g_railgun: 4, g_launcher: 3, g_tesla: 2, g_drum: 2, g_dragon: 4, g_nova: 3, g_void: 4, g_leech: 3, g_meteor: 3, g_lord: 11, g_dusk: 4, g_rime: 7, g_origin: 5, g_xmas: 4 };
+export const AW_BARREL: Record<string, number> = { g_heaven: 4, g_legacy: 6, g_pistol: 2.4, g_revolver: 4, g_lever: 3, g_rifle: 3.4, g_flare: 2, g_shotgun: 2, g_sniper: 4, g_dbarrel: 1, g_laser: 3, g_cannon: 3, g_musket: 3, g_nail: 2, g_harpoon: 1, g_blunder: 5, g_slayer: 4, g_minigun: 2, g_railgun: 4, g_launcher: 3, g_tesla: 2, g_drum: 2, g_dragon: 4, g_nova: 3, g_void: 4, g_leech: 3, g_meteor: 3, g_lord: 11, g_dusk: 4, g_rime: 7, g_origin: 5, g_xmas: 4 };
 
 export function drawGunOf(x: Xf, def: GunDef, p: GunPose, time: number) {
   const aw = def.awake;
@@ -515,6 +515,50 @@ export function drawGunOf(x: Xf, def: GunDef, p: GunPose, time: number) {
       x.glow(3, -10, 9, 0xff5ad0, 0.16);
       break;
     }
+    case 'g_heaven': {
+      // whole again: gold runs along the seams, a wing lies folded over the breech, three splinters keep it company
+      x.q(18.6, -6.2, 5, 4.2, 0x1c2454);
+      x.q(18.6, -5.7, 4.6, 3.2, s);
+      x.q(18.6, -5.7, 4.6, 0.9, m);
+      x.q(22.4, -7.6, 1.8, 7, 0x1c2454);
+      x.q(22.7, -7.1, 1.2, 6, m);
+      x.q(-5.6, -4.8, 19, 0.9, m);
+      x.q(-5.6, -4.8, 19, 0.4, s);
+      for (const h of [0, 1]) {
+        // a little wing on either side of the breech
+        const v = -8 - h * 2.6, L = 9 - h * 2;
+        x.poly2([1, v - 0.6, -L * 0.6, v - 4.6, -L - 1.4, v - 5.4, -L * 0.7, v - 0.6, 0, v + 2], 0x1c2454);
+        x.poly2([0.4, v - 0.2, -L * 0.6, v - 3.6, -L, v - 4.6, -L * 0.6, v - 1, 0, v + 1.2], h ? s : l);
+      }
+      for (let i = 0; i < 3; i++) {
+        const u = 5 + i * 5.5, v = -11 - Math.sin(time * 2.4 + i * 1.9) * 1.4;
+        x.tri(u - 1.8, v + 0.4, u + 0.4, v - 2, u + 2, v + 1.2, i === 1 ? m : s);
+      }
+      x.glow(23, -4.2, 11, aw.c, 0.35 + 0.2 * beat);
+      break;
+    }
+    case 'g_legacy': {
+      // the forbidden book wakes: claws of brass at the mouth, a rune circling it, leaves that will not lie still
+      x.q(17.4, -9, 5.4, 2.2, 0x0e0c16);
+      x.q(17.4, -8.6, 4.8, 1.4, l);
+      x.q(17.4, -0.8, 5.4, 2.2, 0x0e0c16);
+      x.q(17.4, -0.4, 4.8, 1.4, l);
+      x.tri(22.4, -8.8, 25.4, -5.6, 22.2, -6.6, l);
+      x.tri(22.4, 1, 25.4, -2.2, 22.2, -1.2, l);
+      x.q(-7.6, -5.4, 2.8, 3.4, m);
+      x.q(-8.6, -4.6, 1.4, 1.8, l);
+      for (let i = 0; i < 4; i++) {
+        const a = time * 2.6 + i * 1.571, u = 20.6 + Math.cos(a) * 2.2, v = -3.8 + Math.sin(a) * 7.4;
+        x.poly2([u - 1.6, v, u, v - 1.6, u + 1.6, v, u, v + 1.6], [0xff7a2a, 0x7ad8ff, 0xffe860, 0xd0ac78][i]);
+      }
+      for (let i = 0; i < 2; i++) {
+        const q = (time * 0.7 + i * 0.5) % 1, u = 1.8 + Math.sin(time * 5 + i * 3) * 4, v = -12 - q * 13;
+        x.poly2([u - 2.4, v + Math.sin(time * 7 + i) * 0.9, u + 2, v - 1.6, u + 2.6, v + 1, u - 1.8, v + 2.4], mix(s, aw.c, q * 0.7), 1 - q);
+      }
+      x.glow(21, -3.8, 11, aw.c, 0.3 + 0.2 * beat);
+      x.glow(2, -11, 9, aw.c, 0.22);
+      break;
+    }
     case 'g_xmas': {
       // longer mouth with a bell hung under it, sled runners beneath, a star on the lid
       x.q(21, -6, 4.4, 4.8, d);
@@ -940,6 +984,41 @@ export function drawSwordOf(x: Xf, def: SwordDef, time: number, sheathed = false
       x.q(30, -1.2, 3, 2.4, s);
       x.glow(18, 0, 14, aw.c, 0.2 + 0.1 * beat);
       x.glow(29, 0, 9, 0xffe04a, 0.25);
+      break;
+    }
+    case 's_heaven': {
+      // six small wings for a guard now, and light along the whole of the edge
+      for (const h of [-1, 1])
+        for (let i = 2; i >= 0; i--) {
+          const a = h * (1.95 - i * 0.2), L = 15 - i * 3.6 + Math.sin(time * 3 + i) * 0.5, u = Math.cos(a), v = Math.sin(a), q = (f: number, o: number) => [0.2 + i * 2.2 + u * f - v * o, v * f + u * o];
+          x.poly2([...q(1, -1.8), ...q(L * 0.66, -2.7), ...q(L + 1.2, h * -1), ...q(L * 0.66, 2.7), ...q(1, 1.8)], 0x2a2a70);
+          x.poly2([...q(1, -1), ...q(L * 0.66, -1.8), ...q(L, h * -0.8), ...q(L * 0.66, 1.8), ...q(1, 1)], i === 1 ? l : s);
+        }
+      x.poly2([28, -2.4, 37, 0.5, 28, 3], 0x2a2a70);
+      x.poly2([27, -1.6, 35.4, 0.5, 27, 2.2], s);
+      x.disc(0.8, 0, 2.6, 0x2a2a70);
+      x.disc(0.8, 0, 1.9, m);
+      x.disc(0.8, 0, 0.9, s);
+      x.glow(20, 0, 15, aw.c, 0.22 + 0.1 * beat);
+      x.glow(35, 0.5, 8, 0xffffff, 0.3);
+      break;
+    }
+    case 's_legacy': {
+      // the demon lord's edge has grown on to the holy sword: one side gold, the other violet and burning
+      x.poly2([4, 3, 15, 4.6, 24, 3.6, 32, 0.8, 36.4, 0, 4, 1.4], 0x2a0a3a);
+      x.poly2([4, 2.6, 15, 4, 24, 3, 32, 0.4, 4, 1.2], 0xc02a6a);
+      for (let i = 0; i < 3; i++) {
+        const u = 9 + i * 7, f = 1.6 + Math.sin(time * 11 + i * 2.1) * 0.9;
+        x.tri(u - 2, 3.6, u + 2.4, 3.6, u - 2.6, 5.2 + f, 0xe0406a);
+        x.tri(u - 1, 3.6, u + 1.4, 3.6, u - 1.6, 4.2 + f * 0.6, 0xffb060);
+      }
+      x.poly2([28, -2, 37, 0, 28, 0.6], s);
+      x.poly2([-0.6, -7, 3, -7.6, 8.6, -11.4, 3.4, -5], 0x2a0a3a);
+      x.poly2([0, -6.6, 3, -7, 7.2, -10.2, 3, -5.2], l);
+      x.poly2([-0.6, 7, 3, 7.6, 8.6, 11.4, 3.4, 5], 0x2a0a3a);
+      x.poly2([0, 6.6, 3, 7, 7.2, 10.2, 3, 5.2], 0xc02a6a);
+      x.glow(20, -1, 14, 0xffd070, 0.18 + 0.08 * beat);
+      x.glow(18, 4, 11, 0xe0306a, 0.26);
       break;
     }
     case 's_xmas': {

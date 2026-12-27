@@ -1,6 +1,8 @@
 // The auras of the advanced classes: larger than the base ones and built round a figure of light behind the cube,
 // so the way a job went can be read at a glance. Flat, and always behind, like everything else about a job.
 import { architectAura, maestroAura } from './arcadeJob';
+import { conductorAura, seraphAura } from './heavenJob';
+import { legendAura, lordAura } from './legacyJob';
 import { lightTree, snowing } from './yuleJob';
 import type { Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, hash2, mix } from '../engine/math';
@@ -644,6 +646,18 @@ export function drawAdvanced(g: Gfx, def: JobDef, x: number, y: number, t: numbe
       spark4(g, lx, ly, 8 * b, 0xffffff, 1);
       return true;
     }
+    case 'j_heaven.1':
+      seraphAura(g, x + wx * 0.7, y - 1 + wy * 0.7, t);
+      return true;
+    case 'j_heaven.2':
+      conductorAura(g, x + wx * 0.7, y - 1 + wy * 0.7, t);
+      return true;
+    case 'j_legacy.1':
+      legendAura(g, x + wx * 0.7, y - 1 + wy * 0.7, t);
+      return true;
+    case 'j_legacy.2':
+      lordAura(g, x + wx * 0.7, y - 1 + wy * 0.7, t);
+      return true;
     case 'j_arcade.1':
       maestroAura(g, x + wx * 0.7, y - 1 + wy * 0.7, t);
       return true;

@@ -1,6 +1,8 @@
 // The skills of the advanced classes. Each is a function on the job's controller, two per class, and stands beside
 // the base skill it grew out of rather than changing it. Same rule as in jobs.ts: damage only through hit / area.
 import { ARCADE } from './arcadeJob';
+import { HEAVEN } from './heavenJob';
+import { LEGACY } from './legacyJob';
 import { YULE } from './yuleJob';
 import type { Gfx } from '../engine/gfx';
 import { CHRONO, DRAGOON } from './advSkills4';
@@ -1421,6 +1423,8 @@ const crustfall: Cast = (c) => {
 export const ADV_SKILLS: Record<string, [Cast, Cast][]> = {
   j_xmas: YULE,
   j_arcade: ARCADE,
+  j_heaven: HEAVEN,
+  j_legacy: LEGACY,
   j_merc: [[cluster, carpet], [standard, charge]],
   j_hunter: [[lightShot, skyArrows], [thorns, wrath]],
   j_ninja: [[clones, thousandCuts], [demonStar, twister]],
