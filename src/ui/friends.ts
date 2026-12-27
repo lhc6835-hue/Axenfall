@@ -51,7 +51,7 @@ async function act(ui: UI, name: string, what: FriendAct) {
     const { now } = await social.act(name, what);
     const friend = now.friends.some((n) => n.toLowerCase() === name.toLowerCase());
     sfx.cue(what === 'add' || what === 'accept' ? 'pick_up' : 'ui_close');
-    ui.toast({ add: friend ? `${name}님과 친구가 되었습니다` : `${name}님에게 친구를 신청했습니다`, accept: `${name}님과 친구가 되었습니다`, decline: '신청을 거절했습니다', cancel: '신청을 취소했습니다', remove: `${name}님과 친구를 끊었습니다` }[what]);
+    ui.toast({ add: friend ? `${name}님과 친구가 되었습니다` : `${name}님에게 친구 신청을 보냈습니다`, accept: `${name}님과 친구가 되었습니다`, decline: '신청을 거절했습니다', cancel: '신청을 취소했습니다', remove: `${name}님과 친구를 끊었습니다` }[what]);
     return true;
   } catch (e) {
     sfx.deny();
@@ -81,6 +81,9 @@ export function friends(ui: UI) {
     if (!m.isConnected) return off();
     const L = social.lists, n = social.online;
     m.querySelector('.fr-top')!.innerHTML = n ? `<i class="dot"></i>지금 <b>${fmt(n)}명</b> 접속 중${L?.friends.length ? ` · 친구 ${social.friendsOnline}/${L.friends.length}명` : ''}` : '접속 서버에 연결하는 중';
+    // a guest sees the invitation to log in and nothing that needs an account
+    m.querySelector<HTMLElement>('.fr-top')!.hidden = !cloud.user && !n;
+    m.querySelector('.fr-box')!.classList.toggle('guest', !cloud.user);
     form.hidden = !cloud.user;
     const foot = m.querySelector<HTMLElement>('.fr-foot')!;
     foot.hidden = !cloud.user;
@@ -204,9 +207,11 @@ export function profile(ui: UI, name: string) {
       : (rel === 'friend'
         ? (at?.s === 3 && at.r && at.r !== here ? B('join', '같이 하기 · 방에 참가', 'primary') : at && !(at.r && at.r === here) ? B('invite', '같이 하기 · 초대', 'primary') : '') + B('trade', '거래') + B('remove', sure ? '정말 끊기' : '친구 끊기', sure ? 'danger' : 'ghost')
         : ({ self: '', in: B('accept', '친구 신청 수락', 'primary') + B('decline', '거절', 'ghost'), out: B('cancel', '보낸 신청 취소', 'ghost'), none: B('add', '친구 신청', 'primary') } as Record<string, string>)[rel]) + (mayGift() ? B('gift', '선물 보내기') : '');
-    if (html === key) return;
-    key = html;
-    m.querySelector('.prof-do')!.innerHTML = html;
+    // the open chat: anyone can stop reading someone; the developer can stop them talking
+    const talk = rel === 'self' ? '' : B('block', social.isBlocked(id) ? '채팅 차단 해제' : '채팅 차단', 'ghost') + (mayGift() ? B('hush', '채팅 금지 24시간', 'ghost') + B('unhush', '금지 해제', 'ghost') : '');
+    if (html + talk === key) return;
+    key = html + talk;
+    m.querySelector('.prof-do')!.innerHTML = key;
   };
   const ask = async () => {
     if (Date.now() - asked < 1500) return;
@@ -252,9 +257,16 @@ export function profile(ui: UI, name: string) {
     const what = b.dataset.do!;
     if (what === 'login') {
       sfx.cue('ui_open');
-      document.querySelectorAll('.modal.prof, .modal.fr, .modal.rank-modal').forEach((x) => x.remove());
+      document.querySelectorAll('.modal.prof, .modal.fr, .modal.pz, .modal.rank-modal').forEach((x) => x.remove());
       return ui.loginPanel('login');
     }
+    if (what === 'block') {
+      const on = !social.isBlocked(id);
+      sfx.cue('ui_toggle');
+      social.block(p.name, on);
+      return ui.toast(on ? `${p.name}님의 메시지를 숨깁니다` : `${p.name}님의 메시지를 다시 표시합니다`);
+    }
+    if (what === 'hush' || what === 'unhush') return void (sfx.cue('ui_toggle'), social.hush(p.name, what === 'hush' ? 24 : 0));
     if (what === 'invite') return invite(ui, p.name, b);
     if (what === 'join') return join(ui, p.name);
     if (what === 'trade') return void (sfx.cue('ui_open'), offerTo(ui, p.name));

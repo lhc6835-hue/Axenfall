@@ -170,7 +170,7 @@ export class Tutorial {
         progress: () => `${Math.min(2, run.dashDodges - this.base.dodges)} / 2`,
       },
       {
-        title: '레벨업',
+        title: '레벨 업',
         body: '쓰러진 적이 떨어뜨린 <b class="blue">파란 보석</b>을 주우면 경험치가 찹니다. 레벨이 오르면 <b>강화를 하나 고릅니다.</b>',
         enter: () => {
           run.noGun = false;

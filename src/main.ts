@@ -306,7 +306,7 @@ function coopConnect(l: CoopLink) {
         if (mode !== 'play' || !run.coop || run.over) slash(() => beginRun(false, l));
       } else if (p === 'over') ui.coopVotes?.();
       else if (p === 'waiting') {
-        if (reason === 'noshow') ui.toast('상대가 들어오지 않았습니다 · 방에서 더 기다립니다');
+        if (reason === 'noshow') ui.toast('동료가 들어오지 않았습니다 · 방에서 더 기다립니다');
         if (mode === 'lobby') coopWaitView(l);
         if (l.seat >= 0) for (const n of callOver.splice(0)) social.invite(n, l.room, l.world);
       }
@@ -490,7 +490,7 @@ function finishTutorial(done: boolean) {
 
 function finishRun(r: RunResult) {
   const bonus = Math.round((Math.floor(r.time / 10) * 2 + (r.won ? 800 : 0) + r.perfects * 3) * run.world.gold);
-  let note = '';
+  let note = '', onward = false;
   if (r.won && r.world !== EVENT_WORLD && !hasBeaten(save, r.world)) {
     const shut = REALMS.filter((x) => isBuilt(x.stages[0].id) && !realmOpen(save, x));
     if (r.world <= LAST_WORLD) save.cleared = r.world;
@@ -498,7 +498,8 @@ function finishRun(r: RunResult) {
     const next = nextStage(r.world), fresh = shut.filter((x) => realmOpen(save, x));
     const said = next ? [`${stageLabel(next)} · ${worldById(next).name} 해금`] : r.world === LAST_WORLD ? ['클래식 완주 · 네 왕의 이야기가 끝났습니다'] : [];
     if (next) save.world = next;
-    note = [...said, ...fresh.map((x) => `새로운 ${x.name}가 열렸습니다`)].join(' · ');
+    onward = !!next;
+    note = [...said, ...fresh.map((x) => `새 월드 · ${x.name} 해금`)].join(' · ');
   }
   save.gold += r.gold + bonus;
   // the kings of the last world leave their relics behind, even when the run is lost afterwards
@@ -540,6 +541,8 @@ function finishRun(r: RunResult) {
     learned,
     restocked,
     leave,
+    // straight on: the stage just opened after a first clear, the same one again otherwise
+    { label: onward ? '다음 스테이지' : r.won ? '한 판 더' : '다시 도전', go: () => { if (!onward) save.world = r.world; slash(beginRun); } },
     coop && link === coop
       ? {
           again: () => coop.send({ k: 'again' }),
@@ -615,7 +618,8 @@ function skillButtons() {
 }
 
 function step(now: number) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  // (never backwards: a clock that jumps back would throw every spring and the camera out of the world)
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
 
   if (mode === 'play') {

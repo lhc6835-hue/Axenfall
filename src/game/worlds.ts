@@ -51,7 +51,7 @@ export const WORLDS: WorldDef[] = [
   {
     id: 1,
     name: '자정 회랑',
-    sub: '보라빛 석판 위의 첫 출격',
+    sub: '보랏빛 석판 위의 첫 출격',
     hp: 1,
     gold: 1,
     bosses: [

@@ -97,6 +97,12 @@ export class Input {
       },
       { passive: false },
     );
+    // a tablet with a mouse: the layer lies over the stage, so its buttons and a plain click work there too
+    zone.addEventListener('mousedown', (e) => {
+      const b = ({ 't-dash': 'dash', 't-s1': 'skill1', 't-s2': 'skill2', 't-pause': 'pause' } as Record<string, Btn>)[(e.target as HTMLElement).id] ?? 'slash';
+      if (b === 'slash') this.mouseMovedAt = performance.now();
+      if (e.button === 0 || b === 'slash') this.press(b);
+    });
     const end = (e: TouchEvent) => {
       for (const t of Array.from(e.changedTouches)) {
         if (t.identifier === this.stick.id) {

@@ -240,7 +240,7 @@ export const AWAKEN_SWORDS: Record<string, S> = {
     ramp: [0x241c14, 0x7a6038, 0xe8c878, 0xfffbe0], c: 0xffd070, sword: { dmg: 106, reach: 30, parry: 0.21, color: 0xf0dca8, boss: 1.8 },
   },
   s_scythe: {
-    name: '명계의 낫', power: '영혼 참수', desc: '벤 자리 근처의 영혼이 몸에서 뽑혀 나오고, 낫이 영혼을 벱니다. 적이 적을수록 더 깊게 벱니다.',
+    name: '명계의 낫', power: '영혼 참수', desc: '벤 자리 근처의 영혼이 몸에서 뽑혀 나오고, 낫이 영혼을 벱니다. 남은 적이 적을수록 더 깊게 벱니다.',
     ramp: [0x180e30, 0x4c3a90, 0xb8a4ff, 0xf8f4ff], c: 0x9a7aff, sword: { dmg: 80, reach: 46, parry: 0.26, color: 0xd0c0ff, boss: BOSS },
   },
   s_plasma: {

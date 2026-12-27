@@ -1,7 +1,8 @@
 // The client's side of the lobby: who is online, the friend lists, and invitations to a room.
 import { api, cloud, token } from './cloud';
 import { mpBase } from './coop/link';
-import { BEAT, BEAT_BACK, BEAT_MS, type Lists, type LobbyC, type LobbyS, type Seen, type Where } from './lobby';
+import { NO_TEXT, LOG_MAX, type Said } from './talk';
+import { BEAT, BEAT_BACK, BEAT_MS, type Here, type Lists, type LobbyC, type LobbyS, type Seen, type Where } from './lobby';
 
 export type Rel = 'self' | 'friend' | 'in' | 'out' | 'none';
 export type FriendAct = 'add' | 'accept' | 'decline' | 'cancel' | 'remove';
@@ -28,7 +29,21 @@ const INVITE_MS = 120_000;
 let ws: WebSocket | null = null;
 let hooks: SocialHooks | null = null;
 let here: Where = { s: 0 };
-let online = 0;
+let online = 0, playing = 0;
+/** the open chat, and who is here while its window is open */
+let log: Said[] = [];
+let crowd: { l: Here[]; g: [number, number]; more: number } | null = null;
+let open = false;
+let refused: () => void = () => {};
+/** people whose messages this player does not want to see (kept on this device) */
+const BLOCK_KEY = 'parrycube_blocked';
+const blocked = new Set<string>((() => {
+  try {
+    return JSON.parse(localStorage.getItem(BLOCK_KEY) ?? '[]') as string[];
+  } catch {
+    return [];
+  }
+})());
 let lists: Lists | null = null;
 let seen: Seen = {};
 let tries = 0, asked = 0, retry = 0;
@@ -45,6 +60,54 @@ export const social = {
   /** how many are online right now, or 0 when the lobby can't be reached */
   get online() {
     return up() ? online : 0;
+  },
+  /** how many of them are in a fight */
+  get playing() {
+    return up() ? playing : 0;
+  },
+  get up() {
+    return up();
+  },
+  get log() {
+    return blocked.size ? log.filter((m) => !blocked.has(low(m.n))) : log;
+  },
+  get here() {
+    return up() ? crowd : null;
+  },
+  /** the chat window opens or closes */
+  plaza(on: boolean) {
+    open = on;
+    if (!on) crowd = null;
+    say({ k: on ? 'in' : 'out' });
+  },
+  talk(x: string) {
+    if (up()) say({ k: 'chat', x });
+    else {
+      hooks?.notice('접속 서버에 연결할 수 없습니다');
+      refused();
+    }
+  },
+  /** called when a message was not taken */
+  onRefused(f: () => void) {
+    refused = f;
+  },
+  isBlocked: (name: string) => blocked.has(low(name)),
+  block(name: string, on: boolean) {
+    if (on) blocked.add(low(name));
+    else blocked.delete(low(name));
+    try {
+      localStorage.setItem(BLOCK_KEY, JSON.stringify([...blocked]));
+    } catch {
+      /* for this visit only */
+    }
+    changed();
+  },
+  /** the developer's two */
+  unsay(i: number) {
+    say({ k: 'del', i });
+  },
+  hush(name: string, h: number) {
+    say({ k: 'hush', to: name, h });
   },
   get lists() {
     return cloud.user ? lists : null;
@@ -116,7 +179,8 @@ function say(m: LobbyC) {
 function greet(poke?: string) {
   toldUser = cloud.user;
   const t = cloud.user ? token() : null;
-  say({ k: 'hi', ...(t ? { token: t } : {}), at: here, ...(poke ? { poke } : {}) });
+  say({ k: 'hi', ...(t ? { token: t } : {}), at: here, c: 1, ...(poke ? { poke } : {}) });
+  if (open) say({ k: 'in' });
 }
 
 function heard(m: LobbyS) {
@@ -128,7 +192,7 @@ function heard(m: LobbyS) {
         lists = m.me;
         // told once, when it happens; what was waiting at launch shows as a mark on the button
         if (old) {
-          for (const n of lists.in) if (!old.in.includes(n) && !old.friends.includes(n)) hooks?.notice(`${n}님이 친구를 신청했습니다`);
+          for (const n of lists.in) if (!old.in.includes(n) && !old.friends.includes(n)) hooks?.notice(`${n}님이 친구 신청을 보냈습니다`);
           for (const n of lists.friends) if (old.out.includes(n)) hooks?.notice(`${n}님과 친구가 되었습니다`);
         }
       } else if (!m.me) lists = null;
@@ -141,7 +205,25 @@ function heard(m: LobbyS) {
       return mailed();
     case 'n':
       online = m.n;
+      playing = m.p ?? 0;
       break;
+    case 'ppl':
+      crowd = m;
+      break;
+    case 'log':
+      log = m.l;
+      break;
+    case 'msg':
+      log = [...log.filter((q) => q.i !== m.m.i), m.m].slice(-LOG_MAX);
+      break;
+    case 'del':
+      log = log.filter((q) => q.i !== m.i);
+      break;
+    case 'chno':
+      if (NO_TEXT[m.y]) hooks?.notice(NO_TEXT[m.y]);
+      return refused();
+    case 'hushed':
+      return hooks?.notice(m.h ? `${m.to}님의 채팅을 ${m.h}시간 동안 막았습니다` : `${m.to}님이 다시 채팅할 수 있습니다`);
     case 'st':
       seen = { ...seen, ...m.s };
       break;

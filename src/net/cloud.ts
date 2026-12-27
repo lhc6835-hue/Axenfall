@@ -395,21 +395,21 @@ export function errorText(e: unknown) {
   return (
     {
       bad_id: '아이디는 영문·숫자·밑줄 3~16자입니다',
-      bad_pw: '비밀번호는 6~64자',
-      bad_input: '입력값 오류',
-      id_taken: '이미 사용 중인 아이디',
-      bad_login: '아이디 또는 비밀번호 불일치',
-      locked: '로그인 시도 초과. 1분 후 다시 시도',
-      network: '서버 연결 실패',
-      cancelled: '취소함. 이 기기의 진행은 그대로',
-      no_server: '서버 미연결',
+      bad_pw: '비밀번호는 6~64자입니다',
+      bad_input: '입력한 내용을 다시 확인하세요',
+      id_taken: '이미 사용 중인 아이디입니다',
+      bad_login: '아이디나 비밀번호가 맞지 않습니다',
+      locked: '로그인을 너무 많이 시도했습니다. 1분 뒤에 다시 해 보세요',
+      network: '서버에 연결할 수 없습니다',
+      cancelled: '취소했습니다. 이 기기의 진행은 그대로입니다',
+      no_server: '아직 서버에 연결되지 않았습니다',
       no_user: '그런 아이디가 없습니다',
       friend_self: '자신에게는 신청할 수 없습니다',
       friend_full: '친구는 50명까지 추가할 수 있습니다',
       friend_full_other: '상대의 친구 목록이 가득 찼습니다',
       friend_asked_many: '보낸 신청이 너무 많습니다. 기다리거나 취소하세요',
       friend_later: '지금은 신청할 수 없습니다. 하루 뒤에 다시 시도하세요',
-      friend_gone: '이미 사라진 신청',
+      friend_gone: '이미 사라진 신청입니다',
       trade_friends: '친구끼리만 거래할 수 있습니다',
       trade_nosave: '상대에게 저장된 진행이 없습니다',
       trade_empty: '주거나 받을 것을 고르세요',
@@ -421,13 +421,13 @@ export function errorText(e: unknown) {
       trade_they_have: '줄 아이템 중에 상대가 이미 가진 것이 있습니다',
       trade_many: '제안은 10개까지 열어 둘 수 있습니다',
       trade_again: '방금 다른 거래가 있었습니다. 다시 시도하세요',
-      trade_over: '이미 끝난 제안',
+      trade_over: '이미 끝난 제안입니다',
       gift_empty: '보낼 것을 고르세요',
       gift_nobody: '받을 사람을 고르세요',
       not_allowed: '개발자 계정만 할 수 있습니다',
-      no_database: '서버 데이터베이스 미연결',
+      no_database: '서버를 점검하고 있습니다. 잠시 뒤에 다시 해 보세요',
     } as Record<string, string>
-  )[code] ?? '오류 발생';
+  )[code] ?? '문제가 생겼습니다. 잠시 뒤에 다시 해 보세요';
 }
 
 // ---------------- ranking ----------------

@@ -110,7 +110,7 @@ export const GUNS: GunDef[] = [
   },
   {
     id: 'g_minigun', kind: 'minigun', name: '회전포 MG-6', rarity: 'legendary', price: 17500,
-    desc: '총열이 회전할수록 연사가 빨라집니다. 사격 중 이동 속도 감소.', hold: '허리 견착 · 두 손잡이',
+    desc: '총열이 회전할수록 연사가 빨라집니다. 쏘는 동안에는 걸음이 느려집니다.', hold: '허리 견착 · 두 손잡이',
     dmg: 8.5, rate: 24, mag: 180, reload: 2.8, range: 175, spread: 0.18, pellets: 1, pierce: 0, crit: 0.06, knock: 26, stop: 0.006, shake: 0.9, tracer: 0xffe18a,
   },
   {
@@ -125,7 +125,7 @@ export const GUNS: GunDef[] = [
   },
   {
     id: 'g_lever', kind: 'lever', name: '레버액션 카빈', rarity: 'uncommon', price: 1400,
-    desc: '사격마다 총을 한 바퀴 돌려 레버를 당깁니다. 측면 게이트로 한 발씩 장전.', hold: '한 손 · 스핀콕',
+    desc: '사격마다 총을 한 바퀴 돌려 레버를 당깁니다. 장전은 옆구리로 한 발씩 합니다.', hold: '한 손 · 스핀콕',
     dmg: 24, rate: 1.6, mag: 8, reload: 0.26, range: 220, spread: 0.02, pellets: 1, pierce: 1, crit: 0.15, knock: 90, stop: 0.03, shake: 2.4, tracer: 0xffd890,
   },
   {
@@ -210,7 +210,7 @@ export const GUNS: GunDef[] = [
     dmg: 150, rate: 0.7, mag: 4, reload: 2.4, range: 360, spread: 0, pellets: 1, pierce: 0, crit: 0.2, knock: 260, stop: 0.09, shake: 7, tracer: 0xff9af0, splash: 60,
   },
   {
-    id: 'g_void', kind: 'sniper', look: 'void', name: '차원 저격총 0', rarity: 'transcendent', price: 88000,
+    id: 'g_void', kind: 'sniper', look: 'void', name: '차원 저격총', rarity: 'transcendent', price: 88000,
     desc: '공간째로 꿰뚫는 탄. 모든 것을 관통하고 맞힌 적에게서 두 번 더 튑니다.', hold: '두 손 · 노리쇠',
     dmg: 140, rate: 1.05, mag: 6, reload: 1.8, range: 420, spread: 0, pellets: 1, pierce: 999, crit: 0.4, knock: 200, stop: 0.07, shake: 5, tracer: 0xc89aff, bounce: 2,
   },
@@ -266,7 +266,7 @@ export const GUNS: GunDef[] = [
   // ---- given by hand, one name at a time
   {
     id: 'g_hyeon', kind: 'smg', look: 'hyeon', name: '현성현성건', rarity: 'admin', price: 0, boss: 1.5,
-    desc: '총도 얼굴, 총알도 얼굴. 한 번 쏘면 두 번 나갑니다.', hold: '두 번 부르기: 얼굴 탄이 한 번 더 나갑니다 · 살인미소: 같은 적을 8번 맞히면 웃어 줍니다. 일반 적은 한 방, 정예와 보스는 큰 피해 · 현성 둘: PERFECT 패리를 하면 4초간 둘이 나와 함께 쏩니다. 탄 무한, 연사 +25%',
+    desc: '총도 얼굴, 총알도 얼굴. 한 번 쏘면 두 번 나갑니다.', hold: '두 번 부르기: 얼굴 탄이 한 번 더 나갑니다 · 살인미소: 같은 적을 8번 맞히면 웃어 줍니다. 일반 적은 한 방, 정예와 보스는 큰 피해 · 현성 둘: 퍼펙트로 패리하면 4초간 둘이 나와 함께 쏩니다. 탄 무한, 연사 +25%',
     dmg: 49, rate: 3, mag: 24, reload: 1.2, range: 340, spread: 0.03, pellets: 1, pierce: 1, crit: 0.15, knock: 60, stop: 0.03, shake: 1.8, tracer: 0xffd21e,
   },
 ];
@@ -323,7 +323,7 @@ export const SWORDS: SwordDef[] = [
   },
   {
     id: 's_longsword', kind: 'longsword', name: '기사의 롱소드', rarity: 'common', price: 320,
-    desc: '내려베기와 올려베기를 잇고 찌르기로 마무리합니다. 표준적인 패리 판정.', hold: '정수 · 좌우 연속 베기',
+    desc: '내려베기와 올려베기를 잇고 찌르기로 마무리합니다. 패리 판정은 표준입니다.', hold: '정수 · 좌우 연속 베기',
     dmg: 19, reach: 27, arc: 2.6, windup: 0.05, swing: 0.09, hold_: 0.03, recover: 0.18, cooldown: 0.42, parry: 0.17, knock: 110, stop: 0.045, color: 0xe8eef7,
   },
   {
@@ -343,7 +343,7 @@ export const SWORDS: SwordDef[] = [
   },
   {
     id: 's_scythe', kind: 'scythe', name: '사신의 낫', rarity: 'legendary', price: 19500,
-    desc: '몸을 감아 돌며 주변을 모두 벱니다. 모든 방향 패리.', hold: '등 뒤 · 회전 베기',
+    desc: '몸을 감아 돌며 주변을 모두 벱니다. 어느 쪽에서 오는 공격이든 패리합니다.', hold: '등 뒤 · 회전 베기',
     dmg: 38, reach: 42, arc: Math.PI * 2, windup: 0.08, swing: 0.26, hold_: 0.02, recover: 0.25, cooldown: 0.74, parry: 0.24, knock: 160, stop: 0.06, color: 0xc49bff,
   },
   {
@@ -602,7 +602,7 @@ export const JOBS: JobDef[] = [
     id: 'j_paladin', name: '성기사', rarity: 'rare', price: 4200, a: 0xffe08a, b: 0xffffff, desc: '빛으로 지키고 심판합니다.',
     trait: { name: '신성한 가호', desc: '최대 체력 +30, 패리 성공 시 체력 4 회복' },
     skills: [
-      { name: '심판의 빛', icon: '심', desc: '적 6곳에 빛기둥이 내리꽂혀 기절시킵니다', cd: 10 },
+      { name: '심판의 빛', icon: '심', desc: '적 여섯에게 빛기둥이 내리꽂혀 기절시킵니다', cd: 10 },
       { name: '성역', icon: '성', desc: '6초간 성역을 폅니다. 안에서는 받는 피해 -50%, 체력 회복', cd: 20 },
     ],
   },
@@ -618,7 +618,7 @@ export const JOBS: JobDef[] = [
     id: 'j_necro', name: '네크로맨서', rarity: 'epic', price: 9500, a: 0x5affa8, b: 0xd8ffe8, desc: '쓰러진 적의 영혼을 거둡니다.',
     trait: { name: '영혼 수확', desc: '처치하면 영혼을 거둡니다(최대 12). 영혼 하나당 주는 피해 +1.5%' },
     skills: [
-      { name: '망자 소환', icon: '망', desc: '망자를 일으켜 12초간 싸우게 합니다. 영혼이 많을수록 많이', cd: 14 },
+      { name: '망자 소환', icon: '망', desc: '망자를 일으켜 12초간 싸우게 합니다. 영혼이 많을수록 더 많이 일어납니다', cd: 14 },
       { name: '영혼 폭풍', icon: '혼', desc: '거둔 영혼을 모두 풀어 적을 쫓아가 터뜨립니다', cd: 11 },
     ],
   },

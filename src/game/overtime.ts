@@ -18,7 +18,7 @@ import { MARK_C, drawMark } from './zeroArt';
 /** the curtain: closing, shut */
 const SHUT_T = 0.42, STAY = 0.3;
 const FLY = 1.7, MASTERS = ['tetra', 'laby', 'jackpot'];
-const ACTS = [['제2막 · 컨티뉴', '틀이 깨졌지만 숫자는 아직 남아 있습니다'], ['제3막 · 마지막 동전', '더 이어 할 기회는 없습니다']];
+const ACTS = [['제2막 · 컨티뉴', '틀이 깨졌지만 숫자는 아직 남아 있습니다'], ['제3막 · 마지막 동전', '이제 이어 할 동전이 없습니다']];
 /** how each of its games is won, told once */
 const ASK = [
   '고리에 닿는 순간 그쪽을 베세요', '선이 닫히기 전에 밖으로 나가세요', '벽돌을 베어 길을 내세요', '화살표 방향으로 박자에 맞춰 움직이세요', '거울 큐브도 함께 틈을 지나야 합니다',

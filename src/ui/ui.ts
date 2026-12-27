@@ -7,6 +7,7 @@ import { sfx } from '../engine/audio';
 import { BLADE_LEN, MUZZLE, blankPose, drawCube } from '../game/art';
 import { giftDesk, mayGift } from './gifts';
 import { mountDrill } from './drill';
+import { mountChatLine } from './plaza';
 import type { DrillPlan } from '../game/drill';
 import { ic } from './icons';
 import { friends, isAccount, mountFriendLine, profile } from './friends';
@@ -428,7 +429,7 @@ export class UI {
       </div>
       ${EVENT_ON ? `<div class="xlights" aria-hidden="true">${garland()}</div>` : ''}
       <div class="topbar"><span class="acct-slot"></span>${this.goldChip()}</div>
-      ${EVENT_ON ? '<button class="xcard" data-a="xmas"></button>' : ''}
+      <div class="east">${EVENT_ON ? '<button class="xcard" data-a="xmas"></button>' : ''}<button class="chline talkline" data-a="talk"></button></div>
       <div class="title logo">
         <h1 aria-label="PARRY CUBE"></h1>
       </div>
@@ -476,6 +477,7 @@ export class UI {
     mountLogo(w.querySelector<HTMLElement>('.logo h1')!);
     this.mountAccount(w);
     mountDrill(w.querySelector<HTMLElement>('[data-a=drill]')!, this);
+    mountChatLine(w.querySelector<HTMLElement>('[data-a=talk]')!, this);
     // the account is known a moment after the lobby stands: more gates may be open then
     let key = hasMasterKey();
     const off = cloud.subscribe(() => {
@@ -698,7 +700,7 @@ export class UI {
       <div class="grid"></div>
       <div class="odds"><span>입고 확률</span>${odds}</div>
       ${sure ? `<div class="sure">${sure === 1 ? '<b>다음 입고</b>에 새로운 신화나 초월 직업이 반드시 나옵니다' : `<b>${sure}번</b> 안에 새로운 신화나 초월 직업이 반드시 나옵니다`}</div>` : ''}
-      <div class="hint">${tab === 'job' ? '카드나 스킬을 누르면 큐브가 시연 · 아직 없는 직업이 먼저 입고됩니다' : `카드를 선택하면 큐브가 시연 · 보유한 무기를 다시 구매하면 강화(+${Math.round(levelMul(1) * 100 - 100)}% 피해, 최대 +${ENHANCE_MAX})`}</div>`;
+      <div class="hint">${tab === 'job' ? '카드나 스킬을 누르면 큐브가 직접 보여 줍니다 · 아직 없는 직업이 먼저 들어옵니다' : `카드를 누르면 큐브가 직접 보여 줍니다 · 가진 무기를 또 사면 강화됩니다 (단계마다 피해 +${Math.round(levelMul(1) * 100 - 100)}%, 최대 +${ENHANCE_MAX})`}</div>`;
     const grid = p.querySelector('.grid')!;
     grid.classList.toggle('jobs', tab === 'job');
     const slots: Slot[] = save.shop[tab];
@@ -723,7 +725,7 @@ export class UI {
       const ms = Math.max(0, save.shop.restockAt - Date.now());
       const m = Math.floor(ms / 60000), s = Math.floor((ms % 60000) / 1000);
       const f = Math.ceil(RESTOCK_FIGHT - save.shop.fought);
-      rs.innerHTML = `다음 입고 <b>${m}:${String(s).padStart(2, '0')}</b> 또는 전투 <b>${Math.floor(f / 60)}:${String(f % 60).padStart(2, '0')}</b> 더`;
+      rs.innerHTML = `다음 입고까지 <b>${m}:${String(s).padStart(2, '0')}</b> · 전투로는 <b>${Math.floor(f / 60)}:${String(f % 60).padStart(2, '0')}</b>`;
     };
     upd();
     this.restockTimer = window.setInterval(upd, 1000);
@@ -789,7 +791,7 @@ export class UI {
         this.shop(cat);
       } else {
         sfx.deny();
-        this.toast(res === 'gold' ? '골드 부족' : res === 'stock' ? '재고 없음' : '구매 불가');
+        this.toast(res === 'gold' ? '골드가 모자랍니다' : res === 'stock' ? '재고가 없습니다' : '지금은 살 수 없습니다');
       }
     };
     return card;
@@ -912,6 +914,9 @@ export class UI {
     root().appendChild(w);
     if (again) p.style.animation = 'none';
     p.scrollTop = scroll;
+    // a list opened from the top starts at what is worn, when that lies further down
+    const worn = scroll ? null : p.querySelector<HTMLElement>('.row.eq'), head = p.querySelector<HTMLElement>('.ptop');
+    if (worn && worn.offsetTop + worn.offsetHeight > p.clientHeight) p.scrollTop = worn.offsetTop - (head?.offsetHeight ?? 0) - 12;
   }
 
   // ---------------- saved characters ----------------
@@ -1043,7 +1048,7 @@ export class UI {
     };
     p.querySelector<HTMLElement>('[data-a=del]')?.addEventListener('click', () => {
       sfx.cue('ui_open');
-      this.ask('캐릭터 삭제', `'${escapeHtml(save.builds[at].name)}'을(를) 지울까요? 무기와 스킨, 직업은 그대로 남습니다.`, '삭제', () => {
+      this.ask('캐릭터 삭제', `'${escapeHtml(save.builds[at].name)}' 캐릭터를 지울까요? 무기와 스킨, 직업은 그대로 남습니다.`, '삭제', () => {
         save.builds.splice(at, 1);
         persist();
         back();
@@ -1127,7 +1132,7 @@ export class UI {
       <div class="aw-power"><small>각성 능력</small><b>${aw.power}</b><p>${aw.desc}</p></div>
       <table class="aw-stats">${rows.join('')}</table>
       <div class="aw-foot"><button class="btn primary aw-go" data-a="go" ${poor ? 'disabled' : ''}><b class="coin"></b>${fmt(cost)} · ${poor ? '골드 부족' : '각성'}</button></div>
-      <div class="hint">각성하면 원래 모습으로 되돌릴 수 없습니다. 왼쪽 큐브가 각성한 무기를 미리 휘두르고 있습니다</div>`;
+      <div class="hint">각성하면 원래 모습으로 되돌릴 수 없습니다. 왼쪽 큐브가 각성한 무기를 미리 보여 주고 있습니다</div>`;
     p.querySelector('[data-p="0"]')!.appendChild(previewCanvas({ cat, id }));
     p.querySelector('[data-p="1"]')!.appendChild(previewCanvas({ cat, id, awake: true }));
     p.querySelector<HTMLElement>('[data-a=back]')!.onclick = () => {
@@ -1267,7 +1272,7 @@ export class UI {
     this.current = 'none';
     // in co-op the world keeps going: the choice sits low on the screen and lets the game through
     const m = el('div', `modal lv${live ? ' live' : ''}`);
-    m.innerHTML = `<div class="box wide"><h2 class="headline win">레벨 업!</h2><p class="sub">${live ? '레벨 업! 게임은 계속됩니다 · ' : ''}강화 하나 선택 (1 · 2 · 3)${auto ? '<button type="button" class="lv-auto" data-a="auto">자동으로 고르기</button>' : ''}</p><div class="choices"></div></div>`;
+    m.innerHTML = `<div class="box wide"><h2 class="headline win">레벨 업!</h2><p class="sub">${live ? '게임은 계속됩니다 · ' : ''}강화를 하나 고르세요${matchMedia('(pointer: coarse)').matches ? '' : ' (1 · 2 · 3)'}${auto ? '<button type="button" class="lv-auto" data-a="auto">자동으로 고르기</button>' : ''}</p><div class="choices"></div></div>`;
     const box = m.querySelector('.choices')!;
     const choose = (u: Upgrade) => {
       sfx.cue('pick_up');
@@ -1475,7 +1480,7 @@ export class UI {
     root().appendChild(m);
   }
 
-  result(r: RunResult, bonus: number, note: string, spoils: Spoil[], prize: Prize | null, learned: Learned, restocked: boolean, onDone: () => void, coop?: { again: () => void; votes: () => boolean[]; seat: number; here: () => number; alone: () => boolean; mates: string[] }) {
+  result(r: RunResult, bonus: number, note: string, spoils: Spoil[], prize: Prize | null, learned: Learned, restocked: boolean, onDone: () => void, more: { label: string; go: () => void } | null, coop?: { again: () => void; votes: () => boolean[]; seat: number; here: () => number; alone: () => boolean; mates: string[] }) {
     this.clear();
     const m = el('div', 'modal');
     this.current = coop ? 'coop-result' : 'result';
@@ -1504,7 +1509,7 @@ export class UI {
       ${restocked ? '<p class="sub">상점에 새 물품이 들어왔습니다</p>' : ''}
       ${coop?.mates.length ? `<p class="mates"><span>같이 싸운 동료</span>${coop.mates.map((n) => `<button type="button" class="btn small" data-u="${escapeHtml(n)}">${ic('user')}${escapeHtml(n)}</button>`).join('')}</p>` : ''}
       ${coop ? '<p class="votes"></p>' : ''}
-      <div class="btnrow">${coop ? '<button class="btn primary" data-a="again">한 판 더</button>' : ''}<button class="btn ${coop ? '' : 'primary'}" data-a="ok">로비로</button></div>
+      <div class="btnrow">${coop ? '<button class="btn primary" data-a="again">한 판 더</button>' : more ? `<button class="btn primary" data-a="more">${more.label}</button>` : ''}<button class="btn ${coop || more ? '' : 'primary'}" data-a="ok">로비로</button></div>
     </div>`;
     this.namesOpen(m);
     if (prize) m.querySelector('.xprize')!.appendChild(this.prizeRow(prize));
@@ -1519,6 +1524,11 @@ export class UI {
     m.querySelector<HTMLElement>('[data-a=ok]')!.onclick = () => {
       sfx.cue('ui_close');
       onDone();
+    };
+    const go = m.querySelector<HTMLElement>('[data-a=more]');
+    if (go) go.onclick = () => {
+      sfx.cue('ui_go');
+      more!.go();
     };
     if (coop) {
       const btn = m.querySelector<HTMLButtonElement>('[data-a=again]')!;
@@ -1553,14 +1563,14 @@ export class UI {
     const m = el('div', 'modal coop');
     m.innerHTML = `<div class="box">
       ${head('협동 2~4인', 'close')}
-      <p class="sub">최대 넷이 같은 경기장에서 싸웁니다. 사람이 많을수록 적도 많고 단단합니다. 쓰러진 동료는 곁에 3초 서 있으면 일으킬 수 있습니다.</p>
+      <p class="sub">최대 넷이 같은 경기장에서 싸웁니다. 사람이 많을수록 적도 많아지고 단단해집니다. 쓰러진 동료 곁에 3초 서 있으면 일으킬 수 있습니다.</p>
       <div class="coop-opts">
         <button class="btn primary" data-a="quick"><b>빠른 매칭</b><small>2~4명이 모이면 출발</small></button>
         <button class="btn" data-a="create"><b>방 만들기</b><small>코드로 친구 초대</small></button>
         <button class="btn" data-a="bot"><b>봇과 연습</b><small>인터넷 없이 내 기기에서</small></button>
       </div>
       <form class="coop-join"><input name="code" maxlength="5" placeholder="방 코드" autocomplete="off" spellcheck="false" value="${escapeHtml(prefill)}"><button class="btn" type="submit">참가</button></form>
-      <p class="coop-note">빠른 매칭은 클래식 1에서 합니다. 방은 둘부터 방장이 시작할 수 있고, 넷이 차면 저절로 시작합니다. 방을 만든 사람이 고른 스테이지로 시작합니다 (지금 로비에서 고른 스테이지).<br>서버는 미국 서부를 거쳐서 핑이 100ms를 넘습니다. 패리는 내 화면 기준으로 판정합니다.</p>
+      <p class="coop-note">빠른 매칭은 클래식 1에서 합니다. 방을 만들면 지금 로비에서 고른 스테이지에서 싸웁니다. 둘이 모이면 방장이 시작할 수 있고, 넷이 차면 저절로 시작합니다.<br>서버는 미국 서부를 거쳐서 핑이 100ms를 넘습니다. 패리는 내 화면 기준으로 판정합니다.</p>
     </div>`;
     m.querySelector<HTMLElement>('[data-a=quick]')!.onclick = () => { sfx.cue('ui_go'); this.app.coopQuick(); };
     m.querySelector<HTMLElement>('[data-a=create]')!.onclick = () => { sfx.cue('ui_open'); this.app.coopCreate(); };
@@ -1620,8 +1630,8 @@ export class UI {
       friends(this);
     });
     this.namesOpen(m);
-    m.querySelector<HTMLElement>('[data-a=copy]')?.addEventListener('click', () => copy(link, '초대 링크 복사됨'));
-    m.querySelector<HTMLElement>('[data-a=copycode]')?.addEventListener('click', () => copy(v.code, '코드 복사됨'));
+    m.querySelector<HTMLElement>('[data-a=copy]')?.addEventListener('click', () => copy(link, '초대 링크를 복사했습니다'));
+    m.querySelector<HTMLElement>('[data-a=copycode]')?.addEventListener('click', () => copy(v.code, '방 코드를 복사했습니다'));
     m.querySelector<HTMLElement>('[data-a=cancel]')!.onclick = () => {
       sfx.cue('ui_close');
       this.app.coopCancel();
@@ -1709,7 +1719,7 @@ export class UI {
       const id = String(fd.get('id') ?? '').trim();
       const pw = String(fd.get('pw') ?? '');
       if (signup && pw !== String(fd.get('pw2') ?? '')) {
-        err.textContent = '비밀번호 확인 불일치';
+        err.textContent = '두 비밀번호가 서로 다릅니다';
         return;
       }
       const btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
@@ -1719,7 +1729,7 @@ export class UI {
         const how = await signIn(mode, id, pw, (info) => this.confirmSwitch(info));
         sfx.cue('login_ok');
         m.remove();
-        this.toast(signup ? `${cloud.user} 가입 완료 · 처음부터 시작` : how === 'loaded' ? `${cloud.user} 로그인 · 계정 진행 불러옴` : `${cloud.user} 로그인 · 저장된 진행 없음, 처음부터 시작`);
+        this.toast(signup ? `${cloud.user}님, 환영합니다 · 처음부터 시작합니다` : how === 'loaded' ? `${cloud.user}님, 어서 오세요 · 저장된 진행을 불러왔습니다` : `${cloud.user}님, 어서 오세요 · 저장된 진행이 없어 처음부터 시작합니다`);
       } catch (x) {
         sfx.deny();
         err.textContent = errorText(x);
@@ -1740,7 +1750,7 @@ export class UI {
     const tab = (b: Board, label: string, on: boolean) => `<button type="button" data-b="${b}" class="${on ? 'on' : ''}">${label}</button>`;
     m.innerHTML = `<div class="box rank-box">
       ${head('랭킹', 'close')}
-      <div class="rank-tabs-wrap" style="display:grid;gap:4px">${REALMS.filter((x) => isBuilt(x.stages[0].id)).length > 1 ? `<div class="tabs rank-tabs">${REALMS.filter((x) => isBuilt(x.stages[0].id)).map((x) => tab(`${x === realm ? world : x.stages[0].id}${coop ? 'c' : 's'}`, x.name, x === realm)).join('')}</div>` : ''}
+      <div class="rank-tabs-wrap" style="display:grid;gap:4px">${REALMS.filter((x) => isBuilt(x.stages[0].id)).length > 1 ? `<div class="tabs rank-tabs realm">${REALMS.filter((x) => isBuilt(x.stages[0].id)).map((x) => tab(`${x === realm ? world : x.stages[0].id}${coop ? 'c' : 's'}`, x.name, x === realm)).join('')}</div>` : ''}
       <div class="tabs rank-tabs">${realm.stages.filter((s) => isBuilt(s.id)).map((s) => tab(`${s.id}${coop ? 'c' : 's'}`, s.name, s.id === world)).join('')}</div>
       <div class="tabs rank-tabs mode">${tab(`${world}s`, '혼자', !coop)}${tab(`${world}c`, '협동', coop)}</div></div>
       <div class="rank-list"><div class="spinner"></div></div>
@@ -1858,7 +1868,7 @@ export class UI {
     const m = el('div', 'modal');
     m.innerHTML = `<div class="box">
       <h2 class="headline win">튜토리얼 완료</h2>
-      <p class="sub">이동 · 자동 사격 · 베기 · 패리 · 반사 · PERFECT · 대시 · 레벨업</p>
+      <p class="sub">이동 · 자동 사격 · 베기 · 패리 · 반사 · 퍼펙트 · 대시 · 레벨 업</p>
       ${reward ? `<div class="total"><b class="coin"></b>+${fmt(reward)}<span>보유 ${fmt(save.gold)}</span></div>` : ''}
       <p class="sub">상점에서 무기를 사고, 출격해서 최종 보스를 쓰러뜨리세요. +5까지 강화한 무기는 각성할 수 있습니다.</p>
       <button class="btn primary" data-a="ok">로비로</button>
@@ -1903,9 +1913,9 @@ export class UI {
     m.innerHTML = `<div class="box small">
       ${head('계정', 'close')}
       <div class="acct-info"><span>아이디</span><b>${escapeHtml(cloud.user)}</b></div>
-      <div class="acct-info"><span>마지막 동기화</span><b class="when">${when}</b></div>
+      <div class="acct-info"><span>마지막 저장</span><b class="when">${when}</b></div>
       <button class="btn" data-a="me">내 프로필</button>
-      <button class="btn" data-a="sync">지금 동기화</button>
+      <button class="btn" data-a="sync">지금 저장</button>
       <button class="btn danger" data-a="out">로그아웃</button>
     </div>`;
     m.querySelector<HTMLElement>('[data-a=close]')!.onclick = () => m.remove();
@@ -1918,7 +1928,7 @@ export class UI {
       sfx.ui();
       try {
         await syncNow();
-        this.toast('동기화 완료');
+        this.toast('클라우드에 저장했습니다');
         m.remove();
       } catch (x) {
         this.toast(errorText(x));
@@ -1958,7 +1968,7 @@ export class UI {
           sfx.ui();
           m.remove();
           await c.choose(b.dataset.k as 'local' | 'cloud');
-          this.toast(b.dataset.k === 'cloud' ? '클라우드 저장 적용' : '이 기기 저장으로 덮어씀');
+          this.toast(b.dataset.k === 'cloud' ? '클라우드에 저장된 진행을 불러왔습니다' : '이 기기의 진행을 클라우드에 저장했습니다');
         }),
     );
     root().appendChild(m);
@@ -2146,10 +2156,13 @@ export class UI {
   }
 
   toast(msg: string) {
-    const t = el('div', 'toast', msg);
+    // one at a time, for as long as it takes to read, and never over an open panel's own header
+    document.querySelectorAll('.toast').forEach((o) => o.remove());
+    const t = el('div', `toast${document.querySelector('.panel') ? ' aside' : ''}`, msg), ms = Math.min(4200, 1100 + t.textContent!.length * 55);
+    t.setAttribute('role', 'status');
     document.body.appendChild(t);
-    setTimeout(() => t.classList.add('out'), 1300);
-    setTimeout(() => t.remove(), 1700);
+    setTimeout(() => t.classList.add('out'), ms);
+    setTimeout(() => t.remove(), ms + 400);
   }
 }
 

@@ -40,7 +40,7 @@ export const TREE: TreeNode[] = [
   node('sword', 1, 't_sc', 't_clock', '검 속도', 5, (l) => `검 쿨타임 -${pct(0.02 * l)}`, (m, l) => (m.swordCd -= 0.02 * l)),
   node('sword', 2, 't_sr', 't_reach', '사거리', 5, (l) => `검 사거리 +${pct(0.02 * l)}`, (m, l) => (m.reach += 0.02 * l)),
   node('sword', 3, 't_pw', 't_parry', '패리 시간', 5, (l) => `패리 판정 시간 +${(0.006 * l).toFixed(3)}초`, (m, l) => (m.parryWin += 0.006 * l)),
-  node('sword', 4, 't_balm', 't_star', '완벽한 숨', 1, () => 'PERFECT로 패리하면 체력을 4 회복합니다', (m) => (m.balm = 4)),
+  node('sword', 4, 't_balm', 't_star', '완벽한 숨', 1, () => '퍼펙트로 패리하면 체력을 4 회복합니다', (m) => (m.balm = 4)),
   node('job', 0, 't_kd', 't_spark', '스킬 피해', 10, (l) => `직업 스킬 피해 +${pct(0.02 * l)}`, (m, l) => (m.skillDmg += 0.02 * l)),
   node('job', 1, 't_kc', 't_glass', '쿨타임', 5, (l) => `직업 스킬 쿨타임 -${pct(0.02 * l)}`, (m, l) => (m.skillCd -= 0.02 * l)),
   node('job', 2, 't_gm', 't_coins', '골드', 5, (l) => `줍는 골드 +${pct(0.04 * l)}`, (m, l) => (m.goldMul += 0.04 * l)),

@@ -1,7 +1,8 @@
 // One lobby for everyone (idFromName("main")). Every open game keeps a socket here; the object sleeps between
 // messages (WebSocket hibernation), so all it knows about a socket is attached to that socket.
-import { BEAT, BEAT_BACK, GONE_MS, ID_OK, type Lists, type LobbyC, type LobbyS, type Seen, type Where } from '../../src/net/lobby';
+import { BEAT, BEAT_BACK, GONE_MS, ID_OK, type Lists, type LobbyC, type Here, type LobbyS, type Seen, type Where } from '../../src/net/lobby';
 import { validCode } from '../../src/net/coop/room';
+import { LOG_MAX, SAY_GAP, SAY_MANY, SAY_SPAN, hasLink, mask, tidy, type No, type Said } from '../../src/net/talk';
 
 interface Tag {
   /** account id (lower case) and the name as written; '' for a guest */
@@ -13,7 +14,12 @@ interface Tag {
   /** last heard from (beats are kept apart by the runtime) */
   t: number;
   admin?: boolean;
+  /** knows the chat; has its window open */
+  c?: 1;
+  o?: 1;
 }
+/** names told in one list of who is here */
+const HERE_MAX = 120;
 
 const clean = (v: unknown): Where => {
   const a = (v ?? {}) as Partial<Where>;
@@ -29,7 +35,10 @@ const outside = (a: Where): Where => (a.s === 3 ? { s: 3, w: a.w } : a);
 export class Lobby {
   /** messages in the current ten seconds, per socket (forgotten while asleep, which is fine) */
   private talk = new Map<WebSocket, { from: number; n: number }>();
-  private told = -1;
+  private told = '';
+  private log: Said[] | null = null;
+  /** per account: when it last spoke, and what */
+  private spoke = new Map<string, { at: number[]; x: string }>();
 
   constructor(private state: DurableObjectState, private env: { API: Fetcher }) {
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair(BEAT, BEAT_BACK));
@@ -82,8 +91,49 @@ export class Lobby {
   /** accounts and guests, each once */
   private count(but?: WebSocket) {
     const all = this.live(but), n = new Set(all.map(([, t], i) => t.id || i)).size;
-    if (n !== this.told) for (const [ws] of all) this.say(ws, { k: 'n', n });
-    return (this.told = n);
+    const p = new Set(all.flatMap(([, t], i) => (t.at.s === 1 || t.at.s === 2 ? [t.id || i] : []))).size;
+    if (`${n}/${p}` !== this.told) for (const [ws] of all) this.say(ws, { k: 'n', n, p });
+    this.told = `${n}/${p}`;
+    this.people(all);
+    return n;
+  }
+  /** who is here, for those who have the window open */
+  private people(all: [WebSocket, Tag][], only?: WebSocket) {
+    const to = only ? [only] : all.filter(([, t]) => t.o).map(([ws]) => ws);
+    if (!to.length) return;
+    const rank = [0, 2, 3, 1], by = new Map<string, Here>(), g: [number, number] = [0, 0];
+    for (const [, t] of all) {
+      if (!t.id) g[t.at.s === 1 || t.at.s === 2 ? 1 : 0]++;
+      else if (!(rank[by.get(t.id)?.[1] ?? 0] > rank[t.at.s])) by.set(t.id, t.at.w ? [t.name, t.at.s, t.at.w] : [t.name, t.at.s]);
+    }
+    const l = [...by.values()].sort((a, b) => rank[b[1]] - rank[a[1]] || a[0].localeCompare(b[0]));
+    const m: LobbyS = { k: 'ppl', l: l.slice(0, HERE_MAX), g, more: Math.max(0, l.length - HERE_MAX) };
+    for (const ws of to) this.say(ws, m);
+  }
+  private async said() {
+    return (this.log ??= (await this.state.storage.get<Said[]>('chat')) ?? []);
+  }
+  /** a message for everyone; answers why not, when it is not taken */
+  private async chat(me: Tag, raw: unknown): Promise<No | null> {
+    if (!me.id) return 'login';
+    const x = tidy(raw), now = Date.now();
+    if (!x) return 'empty';
+    if (!me.admin && hasLink(x)) return 'link';
+    if (((await this.state.storage.get<number>('hush:' + me.id)) ?? 0) > now) return 'hush';
+    const log = await this.said(), was = this.spoke.get(me.id) ?? { at: [], x: '' };
+    was.at = was.at.filter((t) => now - t < SAY_SPAN);
+    if (now - (was.at.at(-1) ?? 0) < SAY_GAP || was.at.length >= SAY_MANY) return 'fast';
+    if (x === was.x && was.at.length) return 'same';
+    was.at.push(now);
+    was.x = x;
+    if (this.spoke.size > 500) this.spoke.clear();
+    this.spoke.set(me.id, was);
+    const m: Said = { i: Math.max(now, (log.at(-1)?.i ?? 0) + 1), n: me.name, x: mask(x), t: now, ...(me.admin ? { a: 1 as const } : {}) };
+    log.push(m);
+    log.splice(0, log.length - LOG_MAX);
+    await this.state.storage.put('chat', log);
+    for (const [ws, t] of this.live()) if (t.c) this.say(ws, { k: 'msg', m });
+    return null;
   }
   /** tell an account's friends where it is now */
   private async spread(id: string, but?: WebSocket) {
@@ -123,11 +173,16 @@ export class Lobby {
         me.f = lists ? lists.friends.map((x) => x.toLowerCase()) : [];
         me.admin = !!lists?.admin;
         me.at = clean(m.at);
+        if (m.c) me.c = 1;
         ws.serializeAttachment(me);
         if (was && was !== me.id) await this.spread(was);
         const n = this.count();
         const about = lists ? [...me.f, ...lists.in.map((x) => x.toLowerCase())] : [];
         this.say(ws, { k: 'hi', n, me: lists, s: await this.seen(about, me.f) });
+        if (me.c) {
+          this.say(ws, { k: 'n', n, p: Number(this.told.split('/')[1]) });
+          this.say(ws, { k: 'log', l: await this.said() });
+        }
         await this.spread(me.id);
         if (me.id && typeof m.poke === 'string') for (const [o] of this.of(m.poke.toLowerCase())) this.say(o, { k: 'fr' });
         return;
@@ -135,11 +190,39 @@ export class Lobby {
       case 'at':
         me.at = clean(m.at);
         ws.serializeAttachment(me);
+        this.count();
         return this.spread(me.id);
       case 'who': {
         if (!Array.isArray(m.names)) return;
         const ids = m.names.slice(0, 50).map((x) => String(x).toLowerCase()).filter((x) => ID_OK.test(x));
         return this.say(ws, { k: 'who', q: Number(m.q) || 0, s: await this.seen(ids, me.id ? [...me.f, me.id] : []) });
+      }
+      case 'in':
+      case 'out':
+        if (m.k === 'in') me.o = 1;
+        else delete me.o;
+        ws.serializeAttachment(me);
+        if (me.o) this.people(this.live(), ws);
+        return;
+      case 'chat': {
+        const y = await this.chat(me, m.x);
+        if (y) this.say(ws, { k: 'chno', y });
+        return;
+      }
+      case 'del': {
+        const log = await this.said(), at = log.findIndex((q) => q.i === m.i);
+        if (!me.admin || at < 0) return;
+        log.splice(at, 1);
+        await this.state.storage.put('chat', log);
+        for (const [o, t] of this.live()) if (t.c) this.say(o, { k: 'del', i: m.i });
+        return;
+      }
+      case 'hush': {
+        const to = String(m.to).toLowerCase(), h = Math.max(0, Math.min(24 * 30, Number(m.h) || 0));
+        if (!me.admin || !ID_OK.test(to) || to === me.id) return;
+        if (h) await this.state.storage.put('hush:' + to, now + h * 3_600_000);
+        else await this.state.storage.delete('hush:' + to);
+        return this.say(ws, { k: 'hushed', to, h });
       }
       case 'mail': {
         if (!me.id || !Array.isArray(m.to)) return;

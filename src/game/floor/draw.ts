@@ -66,6 +66,8 @@ function want(world: number, cx: number, cy: number) {
 /** every square in sight, with where it starts on screen */
 function squares(g: Gfx, world: number, draw: (c: Chunk, bx: number, by: number, ax: number, ay: number, ex: number, ey: number) => void) {
   const { w, h, ox, oy } = g, id = yule && world < 5 ? world + YULE : world;
+  // a camera that has lost its place draws nothing, instead of counting squares for ever
+  if (!(Math.abs(ox) < 1e7 && Math.abs(oy) < 1e7)) return;
   const x0 = Math.floor(-ox / S), x1 = Math.floor((w - 1 - ox) / S), y0 = Math.floor(-oy / S), y1 = Math.floor((h - 1 - oy) / S);
   for (let cy = y0; cy <= y1; cy++)
     for (let cx = x0; cx <= x1; cx++) {

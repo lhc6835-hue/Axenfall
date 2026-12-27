@@ -219,7 +219,7 @@ let seen = false;
 
 /** fills `host` with the living logo; the entrance plays once per visit */
 export function mountLogo(host: HTMLElement) {
-  const cell = innerHeight <= 500 ? 4 : innerWidth >= 1700 && innerHeight >= 900 ? 7 : 5;
+  const cell = innerWidth < 740 ? 3 : innerHeight <= 500 ? 4 : innerWidth >= 1700 && innerHeight >= 900 ? 7 : 5;
   const { w, h } = logoSize(cell), cv = document.createElement('canvas');
   // the canvas spans the screen so things can rush in from its edges; the host keeps the size of the logo
   const side = Math.max(0, Math.ceil((innerWidth / 2 - w) / 2)), top = 6, low = cell * 5;

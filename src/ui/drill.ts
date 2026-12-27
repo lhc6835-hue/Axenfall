@@ -56,7 +56,10 @@ function portraits(box: HTMLElement) {
   const paint = () => {
     if (!box.isConnected) return clearInterval(id);
     t += 0.1;
+    const seen = box.getBoundingClientRect();
     for (const { x, e } of all) {
+      const r = x.canvas.getBoundingClientRect();
+      if (r.bottom < seen.top || r.top > seen.bottom) continue;
       g.clear(0x0e0a1a);
       e.draw(g, t);
       g.present(x);
