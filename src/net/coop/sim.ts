@@ -324,9 +324,10 @@ export class CoopSim {
       if (!B) return;
       this.bossDone[i] = true;
       this.bossRest = W.rest ?? 0;
-      // (the white swordsman takes his leave in words of his own)
-      if (i < W.bosses.length - 1 && !isDuelist(e.type)) this.emit({ k: 'banner', t: 0, text: `${B.name} 격파`, sub: W.toTheEnd ? `${W.halls ? '코인' : '봉인'} ${fallen(this.bossDone)} / ${W.bosses.length - 1}` : '보상 골드 획득', color: B.color });
-      else {
+      if (i < W.bosses.length - 1) {
+        // (the white swordsman takes his leave in words of his own, and comes again)
+        if (!isDuelist(e.type)) this.emit({ k: 'banner', t: 0, text: `${B.name} 격파`, sub: W.toTheEnd ? `${W.halls ? '코인' : '봉인'} ${fallen(this.bossDone)} / ${W.bosses.length - 1}` : '보상 골드 획득', color: B.color });
+      } else {
         if (!W.toTheEnd) this.emit({ k: 'banner', t: 0, text: `${B.name} 격파`, sub: '승리', color: '#ffd25a' });
         this.finish(true);
       }
