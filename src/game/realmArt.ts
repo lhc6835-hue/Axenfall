@@ -1,7 +1,7 @@
 // The arms of World Heaven and World Legacy as they are held, and the shapes their powers are made of: glass, wings,
 // the leaves of a book, and a sword that grows up.
 import { Xf, type Gfx } from '../engine/gfx';
-import { clamp, mix } from '../engine/math';
+import { angDiff, clamp, hash2, lerp, mix } from '../engine/math';
 import type { GunPose } from './art';
 
 const { cos, sin, PI } = Math;
@@ -136,25 +136,55 @@ export function feather(g: Gfx, x: number, y: number, a: number, L: number, w: n
   g.poly([...P(0, 0), ...P(0.28, -w * 0.8), ...P(0.72, -w), ...P(1, 0)], c, k);
   g.poly([...P(0, 0), ...P(1, 0), ...P(0.72, w), ...P(0.28, w * 0.8)], mix(c, 0xa8bcf4, 0.5), k);
 }
-/** one great wing seen flat: its leading edge points along `a`, its feathers trail to side `s` */
-export function pinion(g: Gfx, x: number, y: number, a: number, s: number, size: number, open: number, k: number, warm = 0) {
+/** a wing that bends: `pose(l)` is where its arm points, `l` telling how far behind the shoulder's motion a part is
+ *  (0 at the shoulder, 1 at the tip, more for the ends of the feathers). Feathers lean to side `s` of the arm.
+ *  From `gone` seconds after 0 on it comes apart, the tip first, and the feathers go on with the wind `wx, wy`. */
+export function flexWing(g: Gfx, x: number, y: number, s: number, size: number, pose: (l: number) => number, open: number, k: number, warm = 0, gone = -1, wx = 0, wy = 0, seed = 0, dusk = 0) {
   if (k <= 0) return;
-  // shoulder, elbow, wrist, tip: an arm that bows forward
-  const at = (u: number, v: number): [number, number] => [x + (cos(a) * u + sin(a) * s * v) * size, y + (sin(a) * u - cos(a) * s * v) * size];
-  const J: [number, number][] = [[4, -2], [26, 11], [56, 8], [68, 0]], on = (f: number): [number, number] => {
-    const q = clamp(f, 0, 1) * 3, i = Math.min(2, Math.floor(q)), t = q - i, A = J[i], B = J[i + 1];
-    return at(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t);
+  const N = 12, X: number[] = [x], Y: number[] = [y], rim = mix(mix(0x7a8ce0, 0xe0a040, warm), 0x3a4a9c, dusk), shade = mix(0xc8d6ff, 0xffe2a4, warm);
+  // the arm: it bows forward to the wrist, then back
+  for (let i = 0; i < N; i++) {
+    const f = i / (N - 1), a = pose(f) - s * (0.62 - 1.25 * f) * (0.45 + 0.55 * open);
+    X.push(X[i] + cos(a) * 5.7 * size);
+    Y.push(Y[i] + sin(a) * 5.7 * size);
+  }
+  const at = (f: number): [number, number] => {
+    const q = clamp(f, 0, 1) * N, i = Math.min(N - 1, Math.floor(q)), t = q - i;
+    return [lerp(X[i], X[i + 1], t), lerp(Y[i], Y[i + 1], t)];
   };
   const row = (n: number, f0: number, f1: number, L0: number, L1: number, w: number, a0: number, a1: number, c0: number, c1: number) => {
     for (let i = 0; i < n; i++) {
-      const f = i / (n - 1), [px, py] = on(f0 + (f1 - f0) * f), b = a + s * (a0 + (a1 - a0) * f) * open;
-      feather(g, px, py, b, (L0 + (L1 - L0) * f) * size, w * size, mix(mix(c0, c1, f), 0xffe0a0, warm), k, 0.12 * s, mix(0x7a8ce0, 0xe0a040, warm));
+      const h = i / (n - 1), f = lerp(f0, f1, h), u = gone - (1 - f) * 0.13 - hash2(i + seed, n) * 0.07;
+      const root = pose(f + 0.28), lag = clamp(angDiff(root, pose(f + 0.75)), -0.9, 0.9);
+      let [px, py] = at(f), b = root + s * lerp(a0, a1, h) * open, m = k, L = lerp(L0, L1, h) * size;
+      if (u > 0) {
+        // let go: it keeps the speed it had, rocks, and thins out
+        const d = (1 - Math.exp(-3.2 * u)) / 3.2, z = 0.6 + 0.8 * hash2(i, seed + 3);
+        px += wx * d * z + (hash2(i, 7 + seed) - 0.5) * 60 * d;
+        py += wy * d * z + (hash2(i, 9 + seed) - 0.5) * 60 * d + 26 * u * u;
+        b += (hash2(i, 5 + seed) - 0.5) * 7 * u;
+        m *= clamp(1 - u / 0.28, 0, 1);
+        L *= 1 - 0.55 * clamp(u / 0.28, 0, 1);
+      }
+      if (m > 0.02) feather(g, px, py, b, L, w * size * (0.7 + 0.3 * open), mix(mix(mix(c0, c1, h), 0xffe0a0, warm), 0x7088d8, dusk), m, 0.13 * s + lag * 0.6, rim);
     }
   };
-  row(12, 0.02, 1, 26, 50, 5.4, 1.75, 0.12, 0xdce6ff, WHITE);
-  row(9, 0.04, 0.86, 18, 30, 4.8, 1.55, 0.34, 0xeaf0ff, 0xf4f7ff);
-  row(7, 0.06, 0.78, 10, 17, 4, 1.3, 0.4, WHITE, WHITE);
-  for (const [w, c] of [[5, mix(0x7a8ce0, 0xe0a040, warm)], [3.2, WHITE]] as const) for (let i = 0; i < 3; i++) g.beam(...at(...J[i]), ...at(...J[i + 1]), w * size * (1 - i * 0.18), c, k);
+  // short ones near the body, long fingers of light spread wide at the tip, and one soft row over their roots
+  row(6, 0.08, 0.5, 19, 32, 4.6, 1.95, 1.3, shade, 0xe4ecff);
+  row(7, 0.58, 1, 42, 56, 4, 1.16, 0.02, 0xeef3ff, WHITE);
+  row(7, 0.06, 0.88, 12, 20, 4.4, 1.6, 0.4, 0xf4f7ff, WHITE);
+  // the down along the arm, one soft shape
+  const m = k * clamp(1 - gone / 0.2, 0, 1);
+  if (m > 0) for (const [w, c] of [[5.6, rim], [4, mix(WHITE, 0x8a9ee0, dusk)]] as const) for (let i = 0; i < N; i++) g.beam(X[i], Y[i], X[i + 1], Y[i + 1], w * size * (1 - 0.6 * (i / N)), c, m);
+}
+/** air dragged along an arc: fullest just behind its head, pointed at both ends. Drawn as light */
+export function draught(g: Gfx, x: number, y: number, r: number, head: number, tail: number, w: number, c: number, k: number, sy = 1) {
+  if (k <= 0.01 || Math.abs(head - tail) < 0.02) return;
+  const n = Math.max(9, Math.ceil(Math.abs(head - tail) * 11)), W = (f: number) => w * 1.5 * f ** 1.5 * Math.sqrt(Math.max(0, 1 - f ** 3));
+  for (let i = 0; i < n; i++) {
+    const f = i / n, e = (i + 1) / n, a = lerp(tail, head, f), b = lerp(tail, head, e), p = W(f), q = W(e);
+    g.poly([x + cos(a) * r, y + sin(a) * r * sy, x + cos(b) * r, y + sin(b) * r * sy, x + cos(b) * (r - q), y + sin(b) * (r - q) * sy, x + cos(a) * (r - p), y + sin(a) * (r - p) * sy], c, k * e, true);
+  }
 }
 export function heldWing(x: Xf, time: number, sheathed: boolean) {
   x.q(-7.2, -1.6, 7.2, 3.2, NAVY); // grip bound in white, a gold ball

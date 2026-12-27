@@ -6,7 +6,7 @@ import { ArcadeArms } from './arcadeArms';
 import type { Enemy } from './enemies';
 import { Fuel } from './fire';
 import { PK } from './fx';
-import { FORM_NAME, RUNES, feather, formOf, lightSword, pinion, splinter } from './realmArt';
+import { FORM_NAME, RUNES, feather, formOf, lightSword, draught, flexWing, splinter } from './realmArt';
 import { boltLine } from './skillArt';
 import type { GunCtl } from './weapons';
 
@@ -351,18 +351,28 @@ export class RealmArms extends ArcadeArms {
   }
 
   // ---------------- 세라프의 날개검 ----------------
+  /** until when the six wings are out: the cuts made meanwhile are drawn faintly */
+  aloft = 0;
   /** every cut is the stroke of one great wing; the last of a combo brings both of them together */
   protected plume(px: number, py: number, a: number, dmg: number, puppet: boolean, who: object, fin: boolean, warm: number) {
-    const run = this.run, n = (this.wingN.get(who) ?? 0) + 1, met = new Set<Enemy>(), size = fin ? 1.1 : 1, R = 82 * size, T = fin ? 0.17 : 0.19;
+    const run = this.run, n = (this.wingN.get(who) ?? 0) + 1, met = new Set<Enemy>(), size = fin ? 1.1 : 1, R = 82 * size, T = fin ? 0.17 : 0.3, HIT = fin ? T : 0.2;
     this.wingN.set(who, n);
     const at = (): [number, number] => (puppet ? [px, py] : [run.player.x, run.player.y]);
-    const sides = fin ? [-1, 1] : [n % 2 ? 1 : -1], from = fin ? 1.75 : 1.45, to = fin ? 0.14 : -0.75;
+    const sides = fin ? [-1, 1] : [n % 2 ? 1 : -1], from = fin ? 1.55 : 1.6, to = fin ? 0.16 : -0.85, seed = n * 13;
+    // a cut lashes out and runs on, ever slower; the last draws back first, slams shut and springs open a little
+    const th = (t: number) => {
+      if (!fin) return lerp(from, to, 1 - (1 - clamp(t / T, 0, 1)) ** 3);
+      if (t < 0.05) return from + 0.22 * sin((clamp(t / 0.05, 0, 1) * PI) / 2);
+      if (t < T) return lerp(from + 0.22, to, ((t - 0.05) / (T - 0.05)) ** 2.2);
+      const u = t - T;
+      return to + 0.42 * (1 - Math.exp(-9 * u));
+    };
     let before = from, clap = false;
     sfx.cue(fin ? 'hvn_clap' : 'hvn_wing', 1, rand(0.95, 1.06));
     this.actor(
       (_dt, t) => {
-        const q = clamp(t / T, 0, 1), o = lerp(from, to, ease.inOutSine(q)), [x, y] = at();
-        if (!puppet && t < T + 0.03)
+        const o = th(t), [x, y] = at();
+        if (!puppet && t < HIT + 0.03)
           for (const e of run.enemies) {
             if (e.dead || met.has(e)) continue;
             const ex = e.x - x, ey = e.y - y, d = hypot(ex, ey);
@@ -373,36 +383,37 @@ export class RealmArms extends ArcadeArms {
             run.damageEnemy(e, dmg, cos(a) * 110, sin(a) * 110, false, 'shot');
           }
         before = o;
-        if (fin && q >= 1 && !clap) {
+        if (fin && t >= T && !clap) {
           clap = true;
-          const X = x + cos(a) * 56, Y = y + sin(a) * 56;
+          const X = x + cos(a) * 56, Y = y + sin(a) * 56, dim = run.clock < this.aloft + 0.15 ? 0.35 : 1;
           this.area(X, Y, 42, dmg * 1.5, 'shot', 190, true, puppet);
           this.down(X, Y, a, 7, warm);
-          this.scene(0.32, false, (g, k) => {
-            // the air is squeezed out between them: two rims that run off along the cut
-            const f = 1 - k, r = 10 + 42 * ease.outCubic(k);
-            g.ring(X, Y, r, 4 * f + 0.6, mix(WHITE, warm ? GOLD : PALE, k), f);
-            g.ring(X, Y, r * 0.62, 2.4 * f + 0.4, WHITE, f * 0.8);
-            g.glow(X, Y, 54, warm ? GOLD : 0x9ab8ff, 0.6 * f);
+          this.scene(0.36, false, (g, k) => {
+            // the air is squeezed out between them: two fronts that curl away along the cut
+            const f = 1 - k, o = ease.outCubic(k), r = 14 + 58 * o;
+            for (const s of [-1, 1]) {
+              draught(g, X - cos(a) * 16, Y - sin(a) * 16, r, a + s * (0.05 + 0.5 * o), a + s * (1.5 + 0.7 * o), 13 * f, warm ? GOLD : PALE, 0.75 * f);
+              draught(g, X - cos(a) * 16, Y - sin(a) * 16, r * 0.66, a + s * 0.1, a + s * (1.2 + 0.9 * o), 8 * f, WHITE, 0.7 * f);
+            }
+            g.glow(X, Y, 54, warm ? GOLD : 0x9ab8ff, 0.5 * f * dim);
           });
-          run.fx.light(X, Y, 90, 0xe8f0ff, 0.6, 0.14);
+          run.fx.light(X, Y, 90, 0xe8f0ff, 0.45 * dim, 0.14);
           run.fx.sparks(X, Y, a, 1.2, 12, 260, WHITE, warm ? GOLD : PALE, 0.3);
           if (!puppet) {
             run.shake(3.4);
             run.hitstop(0.03);
           }
         }
-        return t > T + 0.2;
+        return t > (fin ? T : 0.17) + 0.5;
       },
       (g, t) => {
-        const q = clamp(t / T, 0, 1), o = lerp(from, to, ease.inOutSine(q)), k = clamp((T + 0.17 - t) / 0.15, 0, 1), [x, y] = at(), grow = size * (0.82 + 0.18 * ease.outCubic(clamp(q * 2.5, 0, 1)));
+        const [x, y] = at(), OFF = fin ? T + 0.05 : 0.17, born = ease.outCubic(clamp(t / 0.09, 0, 1)), k = Math.min(1, t * 22) * (fin ? 0.72 : 0.8) * (run.clock < this.aloft ? 0.4 : 1);
         for (const s of sides) {
-          // where it has just been
-          for (let i = 3; i > 0; i--) {
-            const w = lerp(from, to, ease.inOutSine(clamp((t - i * 0.022) / T, 0, 1)));
-            if (w - o > 0.02) g.glowLine(x + cos(a + w * s) * 20, y + sin(a + w * s) * 20, x + cos(a + w * s) * R * 0.94, y + sin(a + w * s) * R * 0.94, 9, warm ? GOLD : 0x9ab8ff, 0.2 * k);
-          }
-          pinion(g, x, y, a + o * s, s, grow, 0.75 + 0.25 * sin(q * PI) + (1 - k) * 0.3, k * (fin ? 0.66 : 0.78), warm);
+          const tip = th(t - 0.05), old = th(t - 0.14), tk = clamp(1 - (t - OFF) / 0.2, 0, 1);
+          draught(g, x, y, R * 1.12, a + s * tip, a + s * old, 30, warm ? GOLD : 0x9ab8ff, 0.42 * tk);
+          draught(g, x, y, R * 1.12, a + s * tip, a + s * th(t - 0.1), 5, WHITE, 0.6 * tk);
+          const sp = clamp((th(t - 0.06) - th(t)) * 700, -330, 330), h = a + s * th(t) - (s * PI) / 2;
+          flexWing(g, x, y, s, size * (0.55 + 0.45 * born), (l) => a + s * th(t - l * 0.052), 0.35 + 0.65 * born, k, warm, t - OFF, cos(h) * sp + cos(a) * 60, sin(h) * sp + sin(a) * 60, seed + s);
         }
       },
     );

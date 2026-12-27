@@ -5,10 +5,9 @@ import { TAU, angDiff, clamp, ease, hash2, lerp, mix, rand } from '../engine/mat
 import { sfx } from '../engine/audio';
 import { bestSpot, bestWay, marks } from './aim';
 import { ArcadeAwakening } from './awakenArcade';
-import { wings } from './duelArt';
 import type { Enemy } from './enemies';
 import { PK } from './fx';
-import { RUNES, feather, glassGun, leaf, lightSword } from './realmArt';
+import { RUNES, draught, feather, flexWing, glassGun, leaf, lightSword } from './realmArt';
 import type { GunCtl, SwordCtl } from './weapons';
 
 const { cos, sin, hypot, PI } = Math;
@@ -172,14 +171,16 @@ export class RealmAwakening extends ArcadeAwakening {
   }
 
   // ---------------- 날갯짓 ----------------
-  /** a pair of wings as wide as the field opens behind the wielder and beats once; the feathers it shed then go hunting */
+  /** three pairs unfold behind the wielder from the shoulder out, draw back and beat once. They come apart into feathers,
+   *  which are carried round by the wind of it and then peel off, one after another, after somebody */
   private sixWings(sw: SwordCtl, dmg: number) {
-    const run = this.run, puppet = sw.puppet, UP = 0.3, BEAT = 0.14, R = 150, N = 12, at = (): [number, number] => (puppet ? [sw.hx, sw.hy] : [run.player.x, run.player.y]);
+    const run = this.run, puppet = sw.puppet, UP = 0.32, DRAW = 0.42, BEAT = 0.58, OFF = 0.64, END = 1.12, R = 150, N = 12, at = (): [number, number] => (puppet ? [sw.hx, sw.hy] : [run.player.x, run.player.y]);
+    if (!puppet) run.arms.aloft = run.clock + OFF + 0.1;
     sfx.cue('hvn_unfold');
     let done = false;
     this.actor(
       (_dt, t) => {
-        if (!done && t > UP + BEAT * 0.6) {
+        if (!done && t > DRAW + 0.09) {
           done = true;
           const [x, y] = at();
           sfx.cue('hvn_beat');
@@ -189,68 +190,102 @@ export class RealmAwakening extends ArcadeAwakening {
             run.shake(6);
             run.hitstop(0.045);
           }
-          run.fx.light(x, y, 210, 0xe8f0ff, 0.6, 0.2);
+          run.fx.light(x, y, 210, 0x9ab8ff, 0.16, 0.25);
           for (let i = 0; i < 18; i++) run.fx.dust(x + rand(-90, 90), y + rand(10, 40), 1);
-          this.scene(0.42, true, (g, q) => {
-            const f = 1 - q, o = ease.outCubic(q);
-            for (const m of [1, 0.74, 0.5]) g.ring(x, y + 6, R * o * m + 8, (5 * f + 0.6) * m, m === 1 ? WHITE : 0xbcd0ff, f * m, 0.72);
+          // the gust: arcs of wind that wheel outwards, each at its own pace
+          this.scene(0.62, true, (g, _q, u) => {
+            for (let i = 0; i < 9; i++) {
+              const q = clamp((u - (i % 3) * 0.045) / 0.5, 0, 1);
+              if (q <= 0 || q >= 1) continue;
+              const o = ease.outCubic(q), f = 1 - q, s = i % 2 ? 1 : -1, h = (i / 9) * TAU + s * (0.3 + 1.5 * o);
+              draught(g, x, y + 6, 26 + (R - 14 * (i % 3)) * o, h, h - s * (0.55 + 0.7 * o), (15 - 3 * (i % 3)) * f + 1.5, i % 3 ? 0x9ab8ff : WHITE, 0.6 * f ** 0.7, 0.7);
+            }
+            const f = 1 - clamp(u / 0.4, 0, 1);
+            if (f > 0) g.ring(x, y + 6, 20 + R * ease.outCubic(1 - f), 4 * f + 0.5, 0xdce6ff, 0.55 * f, 0.7);
           });
-          this.quills(x, y - 14, N, dmg * 0.72, puppet);
+          this.quills(at, N, dmg * 0.72, puppet);
         }
-        return t > UP + BEAT + 0.42;
+        return t > END;
       },
       () => {},
     );
+    const HI = [1.08, 0.36, -0.34], LO = [-0.5, -0.86, -1.18];
+    /** how high pair `i` points: folded down, up, drawn back a little further, down hard, and drifting up again */
+    const up = (i: number, t: number) => {
+      t -= i * 0.035;
+      if (t < UP) return lerp(-1.35, HI[i], ease.inOutSine(clamp(t / UP, 0, 1)));
+      if (t < DRAW) return HI[i] + 0.2 * sin((((t - UP) / (DRAW - UP)) * PI) / 2);
+      if (t < BEAT) return lerp(HI[i] + 0.2, LO[i], ease.inOutSine(clamp((t - DRAW) / (BEAT - DRAW), 0, 1)));
+      return LO[i] + 0.55 * ease.inOutSine(clamp((t - BEAT) / 0.5, 0, 1));
+    };
     // under everybody's feet, so nothing hides behind them
-    this.scene(UP + BEAT + 0.42, true, (g, _q, t) => {
-      const [x, y] = at(), o = ease.outCubic(clamp(t / UP, 0, 1)), b = clamp((t - UP) / BEAT, 0, 1), k = clamp((UP + BEAT + 0.42 - t) / 0.3, 0, 1), down = ease.inOutSine(b);
-      // three pairs, one above the other, the lower ones a moment late
-      for (const [i, dy, sz] of [[2, 13, 0.52], [1, 4, 0.7], [0, -7, 1.02]] as const) {
-        const op = ease.outCubic(clamp((t - i * 0.05) / UP, 0, 1));
-        wings(g, x, y + dy, sz * (0.6 + 0.4 * o), op, lerp(0.9 - i * 0.55, -0.35 - i * 0.3, down), down * 0.9 - 0.12, k * clamp(t * 12, 0, 1) * 0.85, 0, i === 1 ? 0xf0f4ff : WHITE);
-      }
-      g.glow(x, y - 20, 70, 0x9ab8ff, 0.24 * k);
+    this.scene(END, true, (g, _q, t) => {
+      const [x, y] = at(), hop = -5 * sin(clamp((t - 0.1) / (DRAW - 0.1), 0, 1) * PI * 0.5) * (1 - clamp((t - DRAW) / 0.12, 0, 1)), k = Math.min(1, t * 14) * 0.66, glow = clamp(t * 4, 0, 1) * clamp((OFF + 0.2 - t) / 0.3, 0, 1);
+      g.glow(x, y - 16, 84, 0x9ab8ff, 0.2 * glow);
+      for (const [i, dy, sz] of [[2, 9, 0.7], [1, 2, 0.92], [0, -7, 1.28]] as const)
+        for (const s of [-1, 1]) {
+          const pose = (l: number) => {
+            const u = up(i, t - l * 0.085);
+            return s > 0 ? -u : PI + u;
+          };
+          const o = ease.inOutSine(clamp((t - i * 0.035 - 0.04) / UP, 0, 1)), v = up(i, t) - up(i, t - 0.05);
+          flexWing(g, x + s * 4, y + dy + hop, s, sz * (0.5 + 0.5 * o), pose, 0.12 + 0.88 * o + 0.12 * clamp(-v * 2, 0, 1), k, 0, t - OFF - i * 0.03, s * 170, -50, i * 5 + s, i * 0.24);
+          // the air each upper wing pulls down with it
+          if (i < 2 && t > DRAW && t < OFF + 0.12) {
+            const r = 104 * sz * 0.92, b = (w: number) => (s > 0 ? -up(i, w) : PI + up(i, w));
+            draught(g, x, y + dy, r, b(t - 0.07), b(t - 0.16), 34 * sz * 0.7, 0x9ab8ff, 0.42 * clamp((OFF + 0.12 - t) / 0.16, 0, 1));
+          }
+        }
     });
   }
-  /** feathers hang in the air, choose somebody, turn their points down and go */
-  private quills(x: number, y: number, n: number, dmg: number, puppet: boolean) {
-    const run = this.run, taken = new Set<Enemy>();
+  /** feathers carried round the wielder by the gust; one by one they lean out of the ring, gather speed and strike */
+  private quills(at: () => [number, number], n: number, dmg: number, puppet: boolean) {
+    const run = this.run, taken = new Set<Enemy>(), [cx, cy] = at();
     for (let i = 0; i < n; i++) {
-      const b = -PI + (PI * (i + 0.5)) / n, x0 = x + cos(b) * rand(60, 105), y0 = y + sin(b) * rand(26, 58), hang = 0.32 + i * 0.045, seed = rand(0, 6), P = { x, y, a: rand(0, TAU) };
+      const s = i % 2 ? 1 : -1, a0 = s > 0 ? -0.75 + 0.2 * (i >> 1) : PI + 0.75 - 0.2 * (i >> 1), r0 = rand(66, 104), hang = 0.34 + i * 0.045, wave = rand(0, TAU), size = rand(21, 26);
+      const P = { x: cx + cos(a0) * r0, y: cy - 8 + sin(a0) * r0 * 0.7, a: a0, v: 0 }, tail: number[] = [];
       let e: Enemy | undefined, hit = false, gone = 0;
       this.actor(
         (dt, t) => {
-          if (hit) return (gone += dt) > 0.22;
+          if (hit) return (gone += dt) > 0.24;
+          tail.push(P.x, P.y);
+          if (tail.length > 18) tail.splice(0, 2);
           if (t < hang) {
-            P.x += (x0 - P.x) * Math.min(1, dt * 9);
-            P.y += (y0 + sin(t * 5 + seed) * 4 - P.y) * Math.min(1, dt * 9);
-            if (t > hang - 0.16) {
-              if (!e || e.dead) {
-                e = this.next(P.x, P.y, 260, taken) ?? this.next(P.x, P.y, 260);
-                if (e) taken.add(e);
-              }
-              if (e) P.a += angDiff(P.a, Math.atan2(e.y - e.z - P.y, e.x - P.x)) * Math.min(1, dt * 22);
-            } else P.a += dt * 3 * sin(t * 4 + seed);
+            // round and round, slowing down, breathing in and out
+            const [x, y] = at(), h = a0 + 4.6 * (1 - Math.exp(-2.4 * t)) , r = r0 * (1 + 0.16 * sin(t * 5 + wave)) - 10 * t, X = x + cos(h) * r, Y = y - 8 + sin(h) * r * 0.7 - 10 * sin(Math.min(1, t / 0.3) * PI);
+            const m = 1 - Math.exp(-dt * 14), nx = P.x + (X - P.x) * m, ny = P.y + (Y - P.y) * m, d = hypot(nx - P.x, ny - P.y);
+            if (d > 0.05) P.a += angDiff(P.a, Math.atan2(ny - P.y, nx - P.x)) * Math.min(1, dt * 16);
+            if (dt > 0) P.v = Math.min(260, d / dt);
+            P.x = nx;
+            P.y = ny;
             return;
           }
-          if (!e || e.dead) e = this.next(P.x, P.y, 260);
-          if (!e) return (P.y += dt * 30, t > hang + 0.5);
-          P.a += angDiff(P.a, Math.atan2(e.y - e.z - P.y, e.x - P.x)) * Math.min(1, dt * 20);
-          P.x += cos(P.a) * 560 * dt;
-          P.y += sin(P.a) * 560 * dt;
-          if (hypot(e.x - P.x, e.y - e.z - P.y) < e.r + 8) {
+          if (!e || e.dead) {
+            e = this.next(P.x, P.y, 280, taken) ?? this.next(P.x, P.y, 280);
+            if (e) taken.add(e);
+          }
+          const u = t - hang;
+          P.v += (680 - P.v) * Math.min(1, dt * 5.5);
+          if (e) {
+            P.a += clamp(angDiff(P.a, Math.atan2(e.y - e.z - P.y, e.x - P.x)), -1, 1) * Math.min(1, dt * (7 + 46 * u));
+          } else P.a += dt * 1.2 * s;
+          P.x += cos(P.a) * P.v * dt;
+          P.y += sin(P.a) * P.v * dt;
+          if (e && hypot(e.x - P.x, e.y - e.z - P.y) < e.r + 9) {
             hit = true;
             this.area(P.x, P.y, 15, dmg, 'shot', 30, i % 3 === 0, puppet);
-            run.fx.sparks(P.x, P.y, P.a, 0.8, 5, 170, WHITE, 0xbcd0ff, 0.22);
+            run.fx.sparks(P.x, P.y, P.a, 0.8, 5, 190, WHITE, 0xbcd0ff, 0.24);
             run.fx.flare(P.x, P.y, 6, WHITE, 0.07);
             sfx.cue('hvn_quill', 0.8, rand(0.9, 1.15));
           }
-          return t > 3;
+          return u > 2.4;
         },
         (g, t) => {
-          const k = hit ? 1 - gone / 0.22 : clamp(t * 10, 0, 1), go = !hit && t > hang;
-          if (go) g.beam(P.x - cos(P.a) * 34, P.y - sin(P.a) * 34, P.x, P.y, 1.6, 0xbcd0ff, 0.7);
-          feather(g, P.x - cos(P.a) * 11, P.y - sin(P.a) * 11, P.a, 23, 3.6, WHITE, k, 0.08);
+          const f = hit ? 1 - gone / 0.24 : 1, k = f * clamp(t * 9, 0, 1) * (hit ? 1 : clamp((hang + 2.4 - t) * 4, 0, 1)), m = tail.length / 2;
+          // the ribbon it leaves, through the very points it passed
+          for (let j = 1; j < m; j++) g.beam(tail[j * 2 - 2], tail[j * 2 - 1], tail[j * 2], tail[j * 2 + 1], 0.6 + 3 * (j / m), 0xa8c0ff, 0.5 * (j / m) * k * (t < hang ? 0.45 : 1));
+          const L = size * (hit ? 0.6 + 0.4 * f : 1);
+          feather(g, P.x - cos(P.a) * L * 0.5, P.y - sin(P.a) * L * 0.5, P.a, L, t < hang ? 4 : 4 - Math.min(1, (t - hang) * 5), WHITE, k, t < hang ? 0.16 * sin(t * 9 + wave) : 0.05);
         },
       );
     }

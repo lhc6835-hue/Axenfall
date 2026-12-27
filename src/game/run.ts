@@ -1541,11 +1541,12 @@ export class Run {
     this.fx.drawBack(g);
     this.tutorial?.drawFloor(g, this.clock);
     this.finale?.drawFloor(g);
+    // one's own wings, rings and light lie under the warnings, never over them
+    this.arms.drawFloor(g);
+    this.awake.drawFloor(g);
     drawZones(g, this.zones, this.clock, false, this.player.x, this.player.y);
     this.drawWaves();
     this.drawRifts();
-    this.arms.drawFloor(g);
-    this.awake.drawFloor(g);
     this.drawLobMarks();
     this.drawDrops();
     for (const m of this.coop?.mates ?? []) m?.job.drawFloor(g);
