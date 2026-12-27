@@ -367,6 +367,32 @@ WORLDS.push({
   swarm: [['slime', 'goblin'], ['goblin', 'rider']],
 });
 
+/** World Legacy, stage 2: the goblin wood (woods.ts). The great shaman first, then the king of them all */
+WORLDS.push({
+  id: 32,
+  name: '고블린 숲',
+  sub: '햇살이 비쳐 드는 깊은 숲, 고블린들의 마을',
+  hp: 2.6,
+  gold: 3.1,
+  bosses: [
+    { at: 240, type: 'uga', name: '대주술사 우가', color: '#ecd8ff', bar: '#c48aff', hp: 33000, music: 'boss_uga', dmg: 62 },
+    { at: 480, type: 'warg', name: '고블린 왕 바르그', color: '#ffe8b0', bar: '#ffb840', hp: 60000, music: 'boss_warg', dmg: 70 },
+  ],
+  battle: 'battle_woods',
+  swarms: [165, 385],
+  pools: [[
+    ['goblin', 0, 6, 0],
+    ['shroom', 0, 5, 1],
+    ['pike', 0, 4, 1],
+    ['thief', 45, 2.4, 0.5],
+    ['hexer', 70, 1.8, 0.4],
+    ['barrel', 100, 1.8, 0.4],
+    ['ent', 140, 1.4, 0.4],
+  ]],
+  elites: (t) => (t > 200 ? ['ent', 'barrel', 'thief', 'hexer', 'pike'] : t > 90 ? ['pike', 'thief', 'shroom'] : ['pike', 'goblin']),
+  swarm: [['goblin', 'pike'], ['pike', 'thief']],
+});
+
 /** World Arcade, stage 4: a hall with the three machines in it, and the counter they all ran on (`at` only sets the level for boss practice) */
 WORLDS.push({
   id: 14,

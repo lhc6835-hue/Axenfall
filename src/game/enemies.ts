@@ -47,7 +47,8 @@ export type EType =
   | 'glim' | 'dewdrop' | 'briar' | 'gemini' | 'dial' | 'topiary' | 'flora' | 'selene'
   | 'taper' | 'chime' | 'quaver' | 'psalter' | 'lens' | 'pipe' | 'prisma' | 'cantor'
   | 'foil' | 'sabre' | 'crest' | 'pennon' | 'herald' | 'rival' | 'seraph'
-  | 'slime' | 'goblin' | 'slinger' | 'boar' | 'rider' | 'orc' | 'grab' | 'hero';
+  | 'slime' | 'goblin' | 'slinger' | 'boar' | 'rider' | 'orc' | 'grab' | 'hero'
+  | 'pike' | 'thief' | 'barrel' | 'hexer' | 'shroom' | 'ent' | 'uga' | 'warg';
 type EState = 'chase' | 'windup' | 'strike' | 'recover' | 'stun' | 'air';
 
 interface Spec {
@@ -175,6 +176,14 @@ export const SPECS: Record<EType, Spec> = {
   orc: { r: 11, hp: 170, spd: 34, dmg: 21, range: 42, windup: 0.8, color: 0x5aa05c, xp: 6, gold: 1.1, mass: 4.5 },
   grab: { r: 22, hp: 7000, spd: 40, dmg: 30, range: 60, windup: 0.7, color: 0xa8d84a, xp: 140, gold: 500, mass: 1e6 },
   hero: { r: 15, hp: 12000, spd: 40, dmg: 34, range: 60, windup: 0.7, color: 0xffd860, xp: 260, gold: 1000, mass: 1e6 },
+  pike: { r: 7, hp: 52, spd: 52, dmg: 13, range: 60, windup: 0.65, color: 0xb4e04a, xp: 2, gold: 0.4, mass: 1.2 },
+  thief: { r: 6, hp: 44, spd: 74, dmg: 12, range: 96, windup: 0.6, color: 0xc48aff, xp: 2, gold: 0.6, mass: 1 },
+  barrel: { r: 9, hp: 95, spd: 40, dmg: 14, range: 125, windup: 0.8, color: 0xe0a050, xp: 4, gold: 0.8, mass: 2.6 },
+  hexer: { r: 6, hp: 48, spd: 38, dmg: 13, range: 165, windup: 0.95, color: 0x7aff9a, xp: 3, gold: 0.6, mass: 1 },
+  shroom: { r: 8, hp: 60, spd: 40, dmg: 13, range: 32, windup: 0.75, color: 0xff7a6a, xp: 2, gold: 0.4, mass: 1.2 },
+  ent: { r: 12, hp: 210, spd: 28, dmg: 22, range: 78, windup: 0.95, color: 0xc8a060, xp: 6, gold: 1.2, mass: 5 },
+  uga: { r: 19, hp: 9000, spd: 40, dmg: 32, range: 60, windup: 0.7, color: 0xc48aff, xp: 160, gold: 600, mass: 1e6 },
+  warg: { r: 25, hp: 14000, spd: 40, dmg: 36, range: 60, windup: 0.7, color: 0xffb840, xp: 280, gold: 1100, mass: 1e6 },
 };
 
 const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin', 'zero', ...YULE_BOSSES, ...ARCADE_BOSSES, ...MAZE_BOSSES, ...PIN_BOSSES, ...HEAVEN_BOSSES, ...DUELISTS];

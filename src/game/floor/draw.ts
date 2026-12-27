@@ -25,7 +25,7 @@ const asked = new Set<number>();
 const keyOf = (world: number, cx: number, cy: number) => ((cx + 32768) * 65536 + (cy + 32768)) * 64 + world;
 /** bare ground, shown for the moment before a square is ready */
 const bare = (c: number): Chunk => ({ px: new Uint32Array(S * S).fill(c >>> 0), vein: new Uint16Array(0), phase: new Float32Array(0), grain: [] });
-const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 7: bare(0x111128), 8: bare(0x22102a), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f), 13: bare(0x15122e), 14: bare(0x222c62), 15: bare(0x103240), 16: bare(0x2c2450), 17: bare(0x242d62), 18: bare(0x33704a) };
+const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 7: bare(0x111128), 8: bare(0x22102a), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f), 13: bare(0x15122e), 14: bare(0x222c62), 15: bare(0x103240), 16: bare(0x2c2450), 17: bare(0x242d62), 18: bare(0x33704a), 19: bare(0x1f4a3c) };
 
 function keep(k: number, c: Chunk) {
   asked.delete(k);
@@ -451,7 +451,7 @@ function drawRise(g: Gfx, clock: number, mood: Mood = CALM) {
 
 // ---------------- World Arcade, stage 1: the factory's grid ----------------
 /** which ground a stage lies on; the numbers from 9 to 12 are the classic four at Christmas */
-export const floorOf = (stage: number) => ({ 11: 6, 12: 7, 13: 8, 14: 13, 21: 14, 22: 15, 23: 16, 24: 17, 31: 18 } as Record<number, number>)[stage] ?? stage;
+export const floorOf = (stage: number) => ({ 11: 6, 12: 7, 13: 8, 14: 13, 21: 14, 22: 15, 23: 16, 24: 17, 31: 18, 32: 19 } as Record<number, number>)[stage] ?? stage;
 const PIPES = [0x3ad8f4, 0xc06aff, 0x5a8cff, 0xff5a9a];
 let city: Uint32Array | null = null, warren: Uint32Array | null = null, works: Uint32Array | null = null, beyond: Uint32Array | null = null, vault: Uint32Array | null = null, nebula: Uint32Array | null = null, dawn: Uint32Array | null = null, heights: Uint32Array | null = null;
 /** where the glass is this frame and how clear, so that what falls beneath it can be drawn after it */
@@ -719,9 +719,10 @@ function clouds(g: Gfx, clock: number) {
     }
   }
 }
-function drawMeadow(g: Gfx, clock: number) {
-  const { w, col } = g, t = clock * 9;
-  squares(g, 18, (c, bx, by, ax, ay, ex, ey) => {
+/** ground with water in it: whatever is less than solid has light sliding over it */
+function overWater(g: Gfx, id: number, clock: number, swift: number) {
+  const { w, col } = g, t = clock * 9 * swift;
+  squares(g, id, (c, bx, by, ax, ay, ex, ey) => {
     for (let y = ay; y < ey; y++) {
       const src = (y - by) * S - bx, row = y * w, wy = y - Math.round(g.oy);
       for (let x = ax; x < ex; x++) {
@@ -734,11 +735,42 @@ function drawMeadow(g: Gfx, clock: number) {
       }
     }
   });
+}
+function drawMeadow(g: Gfx, clock: number) {
+  overWater(g, 18, clock, 1);
   clouds(g, clock);
   squares(g, 18, (c) => glints(g, c, clock, 0xffffff, 0xd8f4e8));
   pools(g, clock, [0xffe890, 0xffd070, 0xfff4b0, 0xc8f090], 0.1);
 }
 /** butterflies in pairs, and dandelion down on the wind */
+function drawWoods(g: Gfx, clock: number) {
+  overWater(g, 19, clock, 0.35);
+  squares(g, 19, (c) => {
+    glints(g, c, clock, 0xffffff, 0x9af4e0);
+    const L = c.lamps ?? [];
+    for (let i = 0; i < L.length; i += 3) g.glow(L[i], L[i + 1], 40, 0xffb050, 0.5 + 0.07 * Math.sin(clock * 6 + L[i + 2]) + 0.04 * Math.sin(clock * 15 + L[i + 2]));
+  });
+  pools(g, clock, [0xd8f080, 0xffe890, 0x8af0a0, 0xe8f0a0], 0.13);
+}
+/** light that falls between the trees: wide slanting bands, slow to move, and what drifts through them */
+function drawCanopy(g: Gfx, clock: number) {
+  const { w, h, col } = g, bands: [number, number, number][] = [];
+  for (let i = 0; i < 6; i++) { const W = w + 260, x = wrap(rnd(i, 1, 1995) * W + i * 90 + g.ox * 0.92 + Math.sin(clock * 0.13 + i) * 12, W) - 60; bands.push([x, 9 + rnd(i, 2, 1995) * 22, 0.09 + 0.045 * Math.sin(clock * 0.5 + i * 2)]); }
+  for (let y = 0; y < h; y++) {
+    const fade = 1 - (y / h) * 0.55;
+    for (const [x, b, k] of bands) {
+      const x0 = Math.round(x - y * 0.52);
+      for (let q = Math.max(0, x0); q < Math.min(w, x0 + b); q++) { const e = Math.min(q - x0, x0 + b - q), a = k * fade * (e < 2 ? 0.45 : e < 4 ? 0.75 : 1), i = y * w + q, c = col[i], r = (c >> 16) & 255, gr = (c >> 8) & 255, bl = c & 255; col[i] = ((r + (255 - r) * a) << 16) | ((gr + (246 - gr) * a) << 8) | (bl + (172 - bl) * a); }
+    }
+  }
+  const W = g.w + 40, H = g.h + 40, HUE = [0xe8b84a, 0xb8d850, 0xe88a4a, 0x8cc85a];
+  for (let i = 0; i < 16; i++) {
+    const t = clock * (0.9 + rnd(i, 3, 1995) * 0.6) + i * 2, x = wrap(rnd(i, 4, 1995) * W - clock * (7 + (i % 4) * 2) + Math.sin(t) * 13 + g.ox * 1.12, W) - 20 - g.ox, y = wrap(rnd(i, 5, 1995) * H + clock * (11 + (i % 5) * 2) + Math.cos(t * 1.3) * 4 + g.oy * 1.12, H) - 20 - g.oy, c = HUE[i & 3], f = Math.cos(t * 1.7);
+    g.blend(x + 2, y + 6, 0x08201c, 0.3);
+    g.px(x, y, c); g.px(x + 1, y, c); if (f > 0) { g.px(x - 1, y + 1, c); g.px(x, y + 1, c); g.px(x + 2, y - 1, c); } else { g.px(x + 1, y + 1, c); g.px(x + 2, y + 1, c); }
+  }
+  drawFireflies(g, clock);
+}
 function drawButterflies(g: Gfx, clock: number) {
   const W = g.w + 40, H = g.h + 40, HUE = [0xfff2c0, 0xffb84a, 0x9ad0ff, 0xffa0c0];
   for (let i = 0; i < 9; i++) {
@@ -766,6 +798,7 @@ export function drawGround(g: Gfx, world: number, clock: number, festive: boolea
   if (world === 17) return drawDuel(g, clock, mood);
   if (world === 16) return drawChoirFloor(g, clock);
   if (world === 18) return drawMeadow(g, clock);
+  if (world === 19) return drawWoods(g, clock);
   if (world === 4) {
     drawThrone(g, clock, mood);
     if (yule) drawCandles(g, 4, clock);
@@ -795,6 +828,7 @@ export function drawAir(g: Gfx, world: number, clock: number, mood?: Mood) {
   if (world === 17) return drawPlumes(g, clock, mood);
   if (world === 16) return drawIncense(g, clock);
   if (world === 18) return drawButterflies(g, clock);
+  if (world === 19) return drawCanopy(g, clock);
   if (yule) {
     if (world === 1) drawFlurry(g, clock, 44, 0xd8dcff, 0x8c92d0);
     else if (world === 2) drawFlurry(g, clock, 40, 0xf0e8e4, 0xa09aa4, true);
