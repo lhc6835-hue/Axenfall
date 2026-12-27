@@ -7,10 +7,10 @@ import { FULL, HUE, SWINGS, SWING_T, TINT, heavenWind, owed } from './heavens';
 import { stance } from './kingsArt';
 import { AWAKE } from './kings';
 
-const Q = TAU / 4, PALE = 0xfff2c4, GILT = 0xffc850, DEEP = 0xb87420, LEAD = 0x1c1a48, NOW = 0x8affc0;
+export const Q = TAU / 4, PALE = 0xfff2c4, GILT = 0xffc850, DEEP = 0xb87420, LEAD = 0x1c1a48, NOW = 0x8affc0;
 /** (stands for the outline, whatever colour that is just now) */
-const INK = 0x1000000;
-const smooth = (x: number) => x * x * (3 - 2 * x);
+export const INK = 0x1000000;
+export const smooth = (x: number) => x * x * (3 - 2 * x);
 
 // ---------------- the lesser foes ----------------
 export function drawHeaven(g: Gfx, e: Enemy, x: number, y: number, r: number, k: number, time: number, look: Look) {
@@ -139,12 +139,12 @@ export function drawHeaven(g: Gfx, e: Enemy, x: number, y: number, r: number, k:
 }
 
 // ---------------- the bosses ----------------
-const waking = (e: Enemy) => (e.scene() === AWAKE ? clamp(e.t / 0.95, 0, 1) : 0);
-const grain = (u: number, v: number) => { const s = Math.sin(Math.floor(u) * 12.99 + Math.floor(v) * 78.23) * 43758.5; return s - Math.floor(s); };
+export const waking = (e: Enemy) => (e.scene() === AWAKE ? clamp(e.t / 0.95, 0, 1) : 0);
+export const grain = (u: number, v: number) => { const s = Math.sin(Math.floor(u) * 12.99 + Math.floor(v) * 78.23) * 43758.5; return s - Math.floor(s); };
 
 /** the coat of light: a gilt nimbus behind the body, whole while it acts. When it stands open the plate bursts outward and
  *  crumbles, and closes again at the end. The cuts it has taken in burn in the lamps on top */
-function nimbus(g: Gfx, e: Enemy, x: number, y: number, R: number, n: number, time: number, look: Look) {
+export function nimbus(g: Gfx, e: Enemy, x: number, y: number, R: number, n: number, time: number, look: Look) {
   const hue = HUE[e.type as 'porta'], open = e.opened, back = e.state === 'recover' && !e.scene() ? clamp((e.t - e.sub + 0.45) / 0.45, 0, 1) : 0;
   const away = open ? Math.min(ease.outCubic(clamp(e.t / 0.4, 0, 1)), 1 - ease.outCubic(back)) : 0, debt = owed(e), beat = pulse(time, 6), turn = time * (e.phase ? 0.34 : 0.18), step = Math.floor(time * 7), S = (R * TAU) / n / 2 + 0.2;
   if (open) g.ring(x, y, R - 2 + beat * 3, 2, NOW, 0.45 + beat * 0.4);
@@ -172,9 +172,9 @@ function nimbus(g: Gfx, e: Enemy, x: number, y: number, R: number, n: number, ti
   }
 }
 /** they are hit without a pause, so a blow only lights the rim: a body gone white all over would hide all of this */
-const struck = (l: Look): Look => (l.flash ? { ...l, flash: false, outline: 0xffffff } : l);
+export const struck = (l: Look): Look => (l.flash ? { ...l, flash: false, outline: 0xffffff } : l);
 /** what stands bare while it is open: a cut stone the colour of "now" */
-const heart = (u: number, v: number, s: number, time: number) => {
+export const heart = (u: number, v: number, s: number, time: number) => {
   const m = Math.abs(u) + Math.abs(v) * 0.72, S = s + pulse(time, 9) * 0.8;
   if (m > S + 1.4) return 0;
   paint(m > S ? 0x0a4a3a : m < S * 0.3 ? 0xffffff : v < 0 ? (u < 0 ? 0xe4fff2 : 0xa0ffd2) : u < 0 ? 0x5cf0ac : 0x24b880, 0.5, NOW);

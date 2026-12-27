@@ -250,6 +250,31 @@ WORLDS.push({
   swarm: [['mote', 'plume'], ['mote', 'ray']],
 });
 
+/** World Heaven, stage 2: the garden of stars (garden.ts) */
+WORLDS.push({
+  id: 22,
+  name: '별의 정원',
+  sub: '별이 꽃처럼 피는 밤의 정원',
+  hp: 3.8,
+  gold: 4.6,
+  bosses: [
+    { at: 240, type: 'flora', name: '플로라', color: '#ffd0e4', bar: '#ff9ac8', hp: 70000, music: 'boss_flora', dmg: 70 },
+    { at: 480, type: 'selene', name: '셀레네', color: '#d8e4ff', bar: '#a8c8ff', hp: 122000, music: 'boss_selene', dmg: 78 },
+  ],
+  battle: 'battle_garden',
+  swarms: [165, 385],
+  pools: [[
+    ['glim', 0, 10, 0],
+    ['dewdrop', 18, 2.2, 0.5],
+    ['gemini', 45, 1.9, 0.45],
+    ['dial', 75, 1.8, 0.45],
+    ['briar', 110, 1.7, 0.4],
+    ['topiary', 145, 1.5, 0.45],
+  ]],
+  elites: (t) => (t > 200 ? ['topiary', 'gemini', 'briar', 'dial', 'dewdrop'] : t > 90 ? ['dewdrop', 'gemini', 'dial'] : ['glim', 'dewdrop']),
+  swarm: [['glim', 'dewdrop'], ['glim', 'dial']],
+});
+
 /** World Arcade, stage 4: a hall with the three machines in it, and the counter they all ran on (`at` only sets the level for boss practice) */
 WORLDS.push({
   id: 14,
@@ -332,7 +357,7 @@ export function pickFoe(W: WorldDef, t: number, n: number): EType {
 export const swarmOf = (W: WorldDef, n: number) => upTo(W.swarm, n);
 /** how many lesser foes may be about at once: in the last world they are fewer and meaner, so blows can still be read;
  *  and next to nobody comes between a cube and the games of the bosses that play them */
-const PLAYERS: EType[] = [...YULE.bosses.map((b) => b.type), 'porta', 'aureola'];
-export const crowdCap = (W: WorldDef, t: number, boss: EType | undefined) => (boss === 'porta' || boss === 'aureola' ? 6 : boss && PLAYERS.includes(boss) ? 11 : W.busy ? (boss ? 22 : 26 + t * 0.06) : !W.toTheEnd ? 22 + t * 0.11 : boss ? 24 : 24 + t * 0.045);
+const PLAYERS: EType[] = [...YULE.bosses.map((b) => b.type)];
+export const crowdCap = (W: WorldDef, t: number, boss: EType | undefined) => (boss && W.id > 20 ? 6 : boss && PLAYERS.includes(boss) ? 11 : W.busy ? (boss ? 22 : 26 + t * 0.06) : !W.toTheEnd ? 22 + t * 0.11 : boss ? 24 : 24 + t * 0.045);
 /** how much the stream of lesser foes thins out while a boss stands */
 export const thin = (W: WorldDef, boss: EType | undefined) => (!boss ? 1 : isLast(boss) || PLAYERS.includes(boss) ? 0.16 : 0.35);

@@ -11,12 +11,12 @@ import type { Zone } from './zones';
 const INK = 0x0e1230, Q = Math.PI / 2, R = Math.round;
 
 /** a bar that runs out */
-function bar(g: Gfx, x: number, y: number, w: number, f: number, c: number) {
+export function bar(g: Gfx, x: number, y: number, w: number, f: number, c: number) {
   g.rect(R(x - w / 2) - 1, R(y) - 1, w + 2, 5, INK);
   g.rect(R(x - w / 2), R(y), R(w * clamp(f, 0, 1)), 3, c);
 }
 /** four corner marks round a place to be */
-function corners(g: Gfx, x: number, y: number, h: number, c: number, a = 1) {
+export function corners(g: Gfx, x: number, y: number, h: number, c: number, a = 1) {
   for (const u of [-1, 1]) for (const v of [-1, 1]) {
     g.rect(R(x + u * h) - (u > 0 ? 6 : 0), R(y + v * h) - (v > 0 ? 2 : 0), 6, 2, c, a);
     g.rect(R(x + u * h) - (u > 0 ? 2 : 0), R(y + v * h) - (v > 0 ? 6 : 0), 2, 6, c, a);
@@ -53,7 +53,7 @@ function shears(g: Gfx, x: number, y: number, a: number, open: number, c: number
   g.rect(R(x) - 1, R(y) - 1, 3, 3, GOLD, k);
 }
 /** a ray of danger along a line through (x, y): a band with its edges marked */
-function band(g: Gfx, x: number, y: number, a: number, L0: number, L1: number, h: number, f: number, blink: boolean) {
+export function band(g: Gfx, x: number, y: number, a: number, L0: number, L1: number, h: number, f: number, blink: boolean) {
   const hot = f > 0.7 && blink ? 0xffffff : 0xff5464;
   g.quad(x, y, a, L0, -h, L1 - L0, h * 2, RED, 0.1 + f * 0.24, 1, true);
   const u = Math.cos(a), v = Math.sin(a);

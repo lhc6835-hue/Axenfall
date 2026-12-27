@@ -27,6 +27,7 @@ import { drawZones, updateZones, type Zone } from './zones';
 import { ballComing } from './tricks';
 import { countFacing } from './counts';
 import { carolFacing } from './carols';
+import { bloomFacing } from './blooms';
 import { graceFacing } from './graces';
 import type { Tutorial } from './tutorial';
 import type { CoopDriver } from './coop';
@@ -299,7 +300,7 @@ export class Run {
     let best = -1, ang = fallback;
     // a ball in play comes before everything else
     for (const z of this.zones) {
-      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y) ?? graceFacing(z, x, y);
+      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y) ?? graceFacing(z, x, y) ?? bloomFacing(z, x, y);
       if (a !== null) return a;
     }
     for (const s of this.shots) {

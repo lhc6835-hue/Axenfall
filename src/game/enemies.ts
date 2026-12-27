@@ -24,6 +24,8 @@ import { drawZero } from './zeroArt';
 import { PIN_BOSSES, isPinball, pinFloor, pinUpdate, pinWind } from './pinballers';
 import { drawPinball } from './pinballArt';
 import { COAT, FULL, HEAVEN_BOSSES, heavenFloor, heavenUpdate, heavenWind, isAnchored, isHeaven } from './heavens';
+import { isGarden } from './garden';
+import { drawGarden } from './gardenArt';
 import { drawHeaven } from './heavensArt';
 
 export type EType =
@@ -35,7 +37,8 @@ export type EType =
   | 'mino' | 'bar' | 'fall' | 'wall' | 'crate' | 'crane' | 'press' | 'tetra'
   | 'pip' | 'elbow' | 'racer' | 'lamp' | 'post' | 'vault' | 'lock' | 'laby'
   | 'marble' | 'flipper' | 'popper' | 'spring' | 'dicer' | 'coiner' | 'chrome' | 'jackpot'
-  | 'mote' | 'plume' | 'halo' | 'hymn' | 'ray' | 'keystone' | 'porta' | 'aureola';
+  | 'mote' | 'plume' | 'halo' | 'hymn' | 'ray' | 'keystone' | 'porta' | 'aureola'
+  | 'glim' | 'dewdrop' | 'briar' | 'gemini' | 'dial' | 'topiary' | 'flora' | 'selene';
 type EState = 'chase' | 'windup' | 'strike' | 'recover' | 'stun' | 'air';
 
 interface Spec {
@@ -127,6 +130,15 @@ export const SPECS: Record<EType, Spec> = {
   keystone: { r: 12, hp: 150, spd: 27, dmg: 15, range: 118, windup: 0.8, color: 0xc8d4ff, xp: 6, gold: 1.1, mass: 5 },
   porta: { r: 27, hp: 6000, spd: 40, dmg: 34, range: 60, windup: 0.7, color: 0xffd070, xp: 140, gold: 460, mass: 1e6 },
   aureola: { r: 28, hp: 12000, spd: 40, dmg: 36, range: 60, windup: 0.7, color: 0xffe8b0, xp: 240, gold: 980, mass: 1e6 },
+  // ---- World Heaven, its garden (garden.ts) ----
+  glim: { r: 7, hp: 30, spd: 78, dmg: 10, range: 74, windup: 0.5, color: 0xffa8d0, xp: 1, gold: 0.3, mass: 0.9 },
+  dewdrop: { r: 7, hp: 44, spd: 40, dmg: 11, range: 170, windup: 0.6, color: 0x7ae0ff, xp: 3, gold: 0.65, mass: 1.1 },
+  briar: { r: 8, hp: 52, spd: 38, dmg: 13, range: 150, windup: 0.8, color: 0x5ce0a0, xp: 3, gold: 0.65, mass: 1.4 },
+  gemini: { r: 8, hp: 46, spd: 40, dmg: 12, range: 180, windup: 0.75, color: 0xffd870, xp: 3, gold: 0.65, mass: 1.2 },
+  dial: { r: 9, hp: 70, spd: 46, dmg: 14, range: 76, windup: 0.75, color: 0xb8a0ff, xp: 4, gold: 0.75, mass: 2 },
+  topiary: { r: 12, hp: 165, spd: 27, dmg: 16, range: 125, windup: 0.85, color: 0x4ad0a0, xp: 6, gold: 1.1, mass: 5 },
+  flora: { r: 27, hp: 7000, spd: 40, dmg: 36, range: 60, windup: 0.7, color: 0xff9ac8, xp: 150, gold: 520, mass: 1e6 },
+  selene: { r: 28, hp: 13000, spd: 40, dmg: 38, range: 60, windup: 0.7, color: 0xa8c8ff, xp: 260, gold: 1100, mass: 1e6 },
   jackpot: { r: 21, hp: 11000, spd: 36, dmg: 34, range: 50, windup: 0.6, color: 0xffc840, xp: 200, gold: 820, mass: 40 },
 };
 
@@ -1586,6 +1598,7 @@ export class Enemy {
     else if (arcade) drawArcade(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else if (mazer) drawMazer(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else if (pin) drawPinball(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
+    else if (isGarden(this.type)) drawGarden(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else if (heaven) drawHeaven(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else switch (this.type) {
       case 'grunt': {

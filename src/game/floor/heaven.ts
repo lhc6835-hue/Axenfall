@@ -4,11 +4,11 @@ import { ln, noise, pack, rnd, S, sD, sKey, sLit, slab, toChunk, wander, type Ch
 
 const GLASS = (k: number) => Math.max(1, Math.min(127, k * 127));
 const GLOW = (k: number) => 128 + Math.max(0, Math.min(127, k * 127));
-type RGB = [number, number, number];
-type Spot = [number, number, number, number];
+export type RGB = [number, number, number];
+export type Spot = [number, number, number, number];
 const TAU = Math.PI * 2;
-const mod = (v: number, m: number) => ((v % m) + m) % m;
-const GOLD: RGB = [176, 132, 62], PALE: RGB = [104, 120, 186], LAPIS: RGB = [28, 42, 104], ROSE: RGB = [98, 58, 104], NIGHT: RGB = [18, 24, 62];
+export const mod = (v: number, m: number) => ((v % m) + m) % m;
+export const GOLD: RGB = [176, 132, 62], PALE: RGB = [104, 120, 186], LAPIS: RGB = [28, 42, 104], ROSE: RGB = [98, 58, 104], NIGHT: RGB = [18, 24, 62];
 
 // ---------------- the sea of clouds ----------------
 export const VAULT = 512;
@@ -39,7 +39,7 @@ export function sunAt(i: number, j: number): [number, number, number] | null {
   return [Math.round((i + (rnd(i, j, 1311) - 0.5) * 0.4) * 540), Math.round((j + (rnd(i, j, 1312) - 0.5) * 0.4) * 460), 1 + Math.floor(rnd(i, j, 1313) * 3)];
 }
 /** a star of n points in two tones: brightness (0 outside), and how far from its edge */
-function star(x: number, y: number, n: number, R: number, r: number, turn = 0): [number, number] {
+export function star(x: number, y: number, n: number, R: number, r: number, turn = 0): [number, number] {
   const l = Math.hypot(x, y), t = mod(((Math.atan2(y, x) - turn) / TAU) * n + 0.5, 1) - 0.5, e = R - (R - r) * Math.abs(t) * 2;
   return l > e ? [0, l - e] : [t > 0 ? 1.22 : 0.74, e - l];
 }
@@ -48,7 +48,7 @@ function wreath(l: number, a: number, R: number, n: number) {
   const q = (mod((a / TAU) * n, 1) - 0.5) * ((TAU * R) / n);
   return R + Math.sqrt(Math.max(0, ((Math.PI * R) / n) ** 2 - q * q)) - l;
 }
-const gild = (x: number, y: number, l: number, k: number): Spot => { const f = k * (0.86 - ((x * 0.6 + y * 0.8) / (l || 1)) * 0.34); return [GOLD[0] * f, GOLD[1] * f, GOLD[2] * f, 0]; };
+export const gild = (x: number, y: number, l: number, k: number): Spot => { const f = k * (0.86 - ((x * 0.6 + y * 0.8) / (l || 1)) * 0.34); return [GOLD[0] * f, GOLD[1] * f, GOLD[2] * f, 0]; };
 function mosaic(x: number, y: number, kind: number): Spot {
   const l = Math.hypot(x, y), a = Math.atan2(y, x), at = rnd(Math.floor(x / 3), Math.floor(y / 3), 1320 + kind), tile = 0.9 + at * 0.2, c = (q: RGB, k: number, g = 0): Spot => [q[0] * k * tile, q[1] * k * tile, q[2] * k * tile, g];
   if (l > SUN - 2) return [12, 15, 42, 0];

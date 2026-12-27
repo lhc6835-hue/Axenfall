@@ -138,6 +138,28 @@ export function graceFacing(z: Zone, x: number, y: number): number | null {
   return d < 74 ? Math.atan2(z.mem[1] - y, z.mem[0] - x) : null;
 }
 
+/** a pillar of light comes down */
+export function pillar(run: Run, x: number, y: number, c: number, big = false) {
+  const fx = run.fx;
+  fx.tracer(x + (big ? 0 : 8), y - 190, x, y, c, big ? 7 : 4, 0.16);
+  fx.tracer(x + (big ? 0 : 8), y - 190, x, y, 0xffffff, big ? 3 : 2, 0.12);
+  fx.light(x, y, big ? 80 : 52, c, 1, 0.22);
+  fx.ring(x, y, 4, big ? 40 : 26, 0.26, c, 3);
+  fx.sparks(x, y, -Q, 1.4, big ? 10 : 6, 150, c, 0xffffff, 0.3);
+}
+/** a game well played flies back at its master as a mote of light */
+export function reward(run: Run, n: number) {
+  const e = run.boss, p = run.player, fx = run.fx;
+  if (!e || e.dead) return;
+  const a = Math.atan2(e.y - p.y, e.x - p.x);
+  fx.tracer(p.x, p.y, e.x, e.y, GOLD, 3, 0.16);
+  fx.ring(e.x, e.y, 8, e.r + 22, 0.28, GOLD, 4);
+  fx.shards(e.x, e.y, 8, GOLD, 0xffffff, 1.3);
+  fx.light(e.x, e.y, 90, GOLD, 1, 0.22);
+  run.hitstop(0.05, true);
+  run.damageEnemy(e, p.sword.dmg() * n + e.max * 0.0022 * n, Math.cos(a) * 60, Math.sin(a) * 60, true, 'parry');
+}
+
 // ---------------- a step ----------------
 export function stepGrace(run: Run, z: Zone, dt: number) {
   const p = run.player, fx = run.fx, t = z.t - z.w, was = t - dt, can = !p.dead && !run.over, on = was < 0 && t >= 0, first = !z.mem;
@@ -145,26 +167,7 @@ export function stepGrace(run: Run, z: Zone, dt: number) {
   const smite = (r: Run, dmg: number, a: number) => { const hit = blow(r, dmg, a); if (hit) z.dmg *= 0.8; return hit; };
   const pass = (T: number) => was < T && t >= T;
   const say = (s: string, c = '#8affc0', n = 1.4) => fx.pop(p.x, p.y - 20, s, c, n, true);
-  /** a pillar of light comes down */
-  const bolt = (x: number, y: number, c: number, big = false) => {
-    fx.tracer(x + (big ? 0 : 8), y - 190, x, y, c, big ? 7 : 4, 0.16);
-    fx.tracer(x + (big ? 0 : 8), y - 190, x, y, 0xffffff, big ? 3 : 2, 0.12);
-    fx.light(x, y, big ? 80 : 52, c, 1, 0.22);
-    fx.ring(x, y, 4, big ? 40 : 26, 0.26, c, 3);
-    fx.sparks(x, y, -Q, 1.4, big ? 10 : 6, 150, c, 0xffffff, 0.3);
-  };
-  /** a game well played flies back at it as a mote of light */
-  const win = (n: number) => {
-    const e = run.boss;
-    if (!e || e.dead) return;
-    const a = Math.atan2(e.y - p.y, e.x - p.x);
-    fx.tracer(p.x, p.y, e.x, e.y, GOLD, 3, 0.16);
-    fx.ring(e.x, e.y, 8, e.r + 22, 0.28, GOLD, 4);
-    fx.shards(e.x, e.y, 8, GOLD, 0xffffff, 1.3);
-    fx.light(e.x, e.y, 90, GOLD, 1, 0.22);
-    run.hitstop(0.05, true);
-    run.damageEnemy(e, p.sword.dmg() * n + e.max * 0.0022 * n, Math.cos(a) * 60, Math.sin(a) * 60, true, 'parry');
-  };
+  const bolt = (x: number, y: number, c: number, big = false) => pillar(run, x, y, c, big), win = (n: number) => reward(run, n);
   switch (z.k) {
     case SCAR: {
       // round by round: x, y of three marks, how many times it went well

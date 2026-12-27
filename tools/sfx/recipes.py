@@ -722,6 +722,7 @@ def ui():
     cabinet()
     carols()
     heaven()
+    garden()
 
 
 def jingle(at=0, n=4, gap=.09, g=.5, seed=900):
@@ -1082,3 +1083,57 @@ def heaven():
     r('gr_blade', lambda: [S('woosh/Slash', .9, 1.2), S('knife/Big Knife - Tap 1', .6, 1.3, .02, d=.25, fo=.1), S('kit/zip-out-hard', .4, 1.2)], .17)
     r('gr_shove', lambda: [S('kit/boom-hit-strong', .9, 1.1, d=.7, fo=.3), S('pl/wind-2', .7, 1, d=.7, fo=.3)], .19)
     r('gr_open', lambda: [S('pl/shield-off-2', .9, .8), S('pl/glass-break-4', .9, .9, .03, d=.8, fo=.35), S('k/impactBell_heavy_003', .6, .8, .03, d=1.2, fo=.7), S('kit/boom-hit-medium', .7)], .22, room=(.35, .9), fo=.4)
+
+
+def garden():
+    """World Heaven, stage 2: harp, glass, water and leaves for the garden, bells and night air for the moon. Recordings only."""
+    r('start_22', lambda: [S('sk/distant-star-sparkle', .8, 1, d=1.8, fo=.7), S('pl/harp-3', .7, .9, .1, d=1.8, fo=.8), S('sk/reverse-reverbed-breath-whoosh', .4)], .2, room=(.4, 1.2), fo=.6)
+    # foes
+    r('foe_glim', lambda: [S('kit/move-bounce', .8, 1.3, d=.24, fo=.08), S('woosh/Swish 3', .6, 1.5, d=.2)], .1)
+    r('foe_briar', lambda: [S('pl/dig-2', .8, 1.2, d=.4, fo=.15), S('k/cloth2', .7, .8, d=.3, fo=.1)], .11)
+    r('foe_gemini', lambda: [S('woosh/Twirl 2', .8, 1.3, d=.5, fo=.15), S('k/impactGlass_light_002', .5, 1.4, .05, d=.3, fo=.15)], .11)
+    r('foe_dial', lambda: [S('kit/time-clock', .8, .8, d=.3, fo=.1), S('k/impactBell_heavy_001', .25, 1.8, d=.6, fo=.4)], .11)
+    r('foe_topiary', lambda: [S('pl/dig-4', .9, .7, d=.5, fo=.2), S('pl/door-heavy-3', .4, 1.2, d=.4, fo=.15)], .13)
+    r('gd_drip', lambda: [S('kit/props-drip', 1, .9, d=.4, fo=.15)], .1)
+    r('gd_splash', lambda: [S('kit/props-splash', .9, 1.3, d=.4, fo=.15), S('pl/bubble-2', .4, 1.2)], .12)
+    r('gd_creep', lambda: [S('pl/dig-1', .7, 1.4, d=.35, fo=.12), S('k/cloth3', .8, 1.1, d=.3, fo=.1)], .1)
+    r('gd_thorn', lambda: [S('knife/Big Knife - Tap 1', .8, 1.4, d=.2, fo=.08), S('pl/arrow-hit-2', .8, 1.2, d=.25, fo=.1)], .14)
+    r('gd_whirl', lambda: [S('woosh/Twirl 1', .9, 1.2, d=.6, fo=.2)], .1)
+    r('gd_throw', lambda: [S('pl/fishing-cast-1', .7, 1.2, d=.45, fo=.15), S('woosh/Swish 4', .8, 1)], .12)
+    r('gd_sweep', lambda: [S('sk/big-whoosh-swipe', 1, 1.2, d=.45, fo=.15), S('batt/swish_4', .5, 1.2)], .14)
+    r('gd_hedge', lambda: [S('pl/debris-2', .7, .8, d=.6, fo=.25), S('pl/dig-3', .9, .7, d=.5, fo=.2)], .15)
+    # the flower
+    r('in_flora', lambda: [S('sk/orchestral-tension-riser', .4, 1.3, d=1, fo=.15), S('kit/cinematic-drum-massive', .8, 1.1, .8, d=1.4, fo=.6), S('pl/harp-2', .8, .8, .85, d=2, fo=.9), S('sk/sparkling-star-shimmer', .6, .9, .9, d=1.6, fo=.7)], .24, room=(.45, 1.3), fo=.7)
+    r('warn_flora', lambda: [S('kit/transform-grow', .7, .9, d=.6, fo=.2), S('pl/harp-4', .6, 1.1, d=.8, fo=.4)], .14, room=(.3, .8))
+    r('shot_flora', lambda: [S('kit/appear-burst', .8, .9, d=.6, fo=.25), S('pl/enchant-3', .6, .9, d=.7, fo=.3), S('retail/beefy thud 1', .5)], .17)
+    r('wake_flora', lambda: [S('kit/cinematic-slam-massive', .8, .9, d=1.5, fo=.6), S('pl/curse-2', .5, .9, .05, d=1.4, fo=.6), S('pl/harp-1', .7, .7, .25, d=1.6, fo=.8)], .24, room=(.4, 1.2), fo=.6)
+    r('gd_open', lambda: [S('kit/transform-stretch', .6, .9, d=.7, fo=.25), S('sk/warm-piano-bell', .7, .8, d=1.1, fo=.6)], .14)
+    r('gd_petal', lambda: [S('sk/paper-tear-8', .3, 1.6, d=.18, fo=.06), S('plop/2_ElectricPiano1_MidC', .8, 1, d=.4, fo=.2)], .14)
+    r('gd_burst', lambda: [S('pl/firework-3', .7, .9, d=.9, fo=.4), S('kit/impact-heavy-hard', .8, .9), S('sk/melodic-shimmer-sting', .3, 1.2, .03, d=.9, fo=.4)], .2)
+    r('gd_sprout', lambda: [S('kit/transform-inflate', .7, .8, d=.7, fo=.2), S('pl/dig-2', .7, .9, d=.5, fo=.2)], .14)
+    r('gd_streak', lambda: [S('pl/fall-whistle-2', .5, 1.3, d=.6, fo=.2), S('sk/distant-star-sparkle', .5, 1.4, d=.5, fo=.2)], .11)
+    r('gd_impact', lambda: [S('pl/explosion-small-1', .8, 1.1, d=.6, fo=.3), S('k/impactGlass_heavy_001', .5, 1, d=.4, fo=.2)], .17)
+    r('gd_burn', lambda: [S('pl/fireball-2', .8, 1.1, d=.7, fo=.3), S('pl/fire-crackle-2', .7, 1, .1, d=.7, fo=.4)], .16)
+    r('gd_path', lambda: [S('pl/door-slide-2', .7, .8, d=.7, fo=.25), S('sk/glassy-shimmer', .5, .9, d=1, fo=.5)], .14)
+    r('gd_flower', lambda: [S('kit/pop-large-in', .7, .9, d=.3, fo=.1), S('sk/warm-piano-bell', .7, 1.1, .02, d=.8, fo=.4)], .13)
+    r('gd_ripe', lambda: [S('sk/chime-notification', .8, 1, d=.7, fo=.3), S('kit/notification-success-ding-ding', .5, 1.1, d=.5, fo=.25)], .16)
+    r('gd_pick', lambda: [S('woosh/Slash', .8, 1.2), S('pl/crate-break-2', .3, 1.7, .02, d=.25, fo=.1), S('sk/glockenspiel-success-chime', .6, 1.1, .03, d=.8, fo=.4)], .19)
+    r('gd_rot', lambda: [S('pl/curse-3', .7, 1.2, d=.7, fo=.3), S('mud/mud_03', .7, .8, d=.4, fo=.15), S('kit/impact-heavy-hard', .6)], .19)
+    r('gd_soil', lambda: [S('pl/dig-1', 1, .7, d=.6, fo=.2), S('pl/dig-3', .8, .9, .15, d=.6, fo=.2)], .15)
+    r('gd_bloom', lambda: [S('kit/pop-small-bubble', .7, 1.1, d=.2, fo=.08), S('plop/2_ElectricPiano1_HigC', .7, 1, d=.4, fo=.22)], .13)
+    r('gd_wither', lambda: [S('kit/transform-deflate', .7, 1, d=.4, fo=.15), S('sk/paper-crumple', .5, 1.1, d=.3, fo=.1)], .13)
+    r('gd_full', lambda: [S('sk/success-fanfare', .5, 1, d=1.4, fo=.6), S('pl/harp-3', .8, 1, d=1.4, fo=.6), S('sk/magical-sparkle-shimmer', .6, 1, .1, d=1.2, fo=.5)], .2, room=(.3, .9), fo=.4)
+    # the moon
+    r('in_selene', lambda: [S('sk/reverse-cymbal-crash', .5, 1.2, d=.9, fo=.1), S('k/impactBell_heavy_000', .8, .55, .7, d=2, fo=1.1), S('kit/cinematic-drum-massive', .8, .9, .7, d=1.6, fo=.6), S('sk/distant-star-sparkle', .7, .7, .8, d=2, fo=.9)], .24, room=(.5, 1.5), fo=.8)
+    r('warn_selene', lambda: [S('sk/bell-chime-synth', .7, .8, d=.9, fo=.5), S('sk/reversed-cymbal-crash', .4, 1.5, d=.6, fo=.1)], .13, room=(.3, .9))
+    r('shot_selene', lambda: [S('sk/air-whoosh', .7, .8, d=.6, fo=.2), S('k/impactGlass_heavy_004', .7, .7, d=.5, fo=.25), S('retail/beefy thud 1', .5)], .17)
+    r('wake_selene', lambda: [S('sk/strong-cymbal-riser', .4, 1.5, d=.7, fo=.1), S('kit/cinematic-slam-massive', .8, .8, .4, d=1.5, fo=.6), S('k/impactBell_heavy_002', .7, .6, .4, d=1.8, fo=1)], .24, room=(.45, 1.3), fo=.7)
+    r('gd_night', lambda: [S('sk/reverse-reverbed-breath-whoosh', .6, .8, d=1, fo=.3), S('sk/synthetic-bell-tone', .5, .7, .1, d=1.2, fo=.6)], .14, room=(.35, .9), fo=.4)
+    r('gd_figure', lambda: [S('sk/sparkling-star-shimmer', .8, 1.1, d=.8, fo=.35), S('sk/bright-bell-synth-notification', .4, .9, d=.6, fo=.3)], .13)
+    r('gd_flip', lambda: [S('sk/echoed-pitch-bend-sweep', .6, .9, d=.9, fo=.35), S('pl/dive-splash-2', .5, .8, d=.7, fo=.3)], .16)
+    r('gd_held', lambda: [S('pl/ice-3', .5, 1.5, d=.3, fo=.12), S('sk/finger-snap', .3, .8, d=.15)], .09)
+    r('gd_halo', lambda: [S('sk/filtered-sweep-in-c', .5, .9, d=1, fo=.35), S('sk/crystal-shimmer', .6, .8, d=1.2, fo=.5)], .14)
+    r('gd_pulse', lambda: [S('kit/tone-step-3', .8, .8, d=.4, fo=.2), S('kit/shimmer-medium-sparkle', .5, 1.1, d=.6, fo=.25)], .13)
+    r('gd_sonar', lambda: [S('kit/tone-step-2', 1, 1, d=.22, fo=.12)], .1)
+    r('gd_found', lambda: [S('sk/magical-sparkle-shimmer', .8, 1.1, d=1, fo=.4), S('sk/level-complete-stinger', .4, 1.1, d=1, fo=.45), S('pl/harp-4', .6, 1.2, d=.9, fo=.4)], .18)
+
