@@ -173,6 +173,7 @@ export class Gfx {
       if (hw < 0) continue;
       const s = Math.sqrt(hw);
       const xa = Math.max(0, Math.ceil(cx - s - 0.5)), xb = Math.min(this.w - 1, Math.floor(cx + s - 0.5));
+      if (a >= 1 && !blend) { for (let i = iy * this.w + xa, e = iy * this.w + xb; i <= e; i++) this.col[i] = c; continue; }
       for (let ix = xa; ix <= xb; ix++) {
         if (blend) this.putBlend(ix, iy, c, a);
         else this.putA(ix, iy, c, a);

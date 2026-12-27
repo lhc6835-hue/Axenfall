@@ -1,6 +1,6 @@
-// The goblins of the wood, and two that are no goblins at all: a mushroom and an old stump. Those with hands are the
+// The goblins of the wood, and two that are no goblins at all: a mushroom and an old maple. Those with hands are the
 // player's cube again and move on the same springs as the folk of the open country (folkArt.ts). No faces, no black lines.
-import { Xf, type Gfx } from '../engine/gfx';
+import { Gfx, Xf } from '../engine/gfx';
 import { TAU, clamp, ease, lerp, mix } from '../engine/math';
 import { pulse, type Body, type Look } from './boss';
 import type { Enemy } from './enemies';
@@ -195,33 +195,96 @@ function shroom(g: Gfx, e: Enemy, x: number, y: number, k: number, time: number,
   for (const [u, v, s] of [[-0.1, -0.72, 0.2], [0.58, -0.42, 0.15], [-0.66, -0.3, 0.13], [0.24, -0.24, 0.1], [0.42, -0.94, 0.09]] as const) X.disc(W * u, T + H * v, Math.max(1.4, r * s * fat), q(0xfff6ec));
   for (let i = 0; i < 3 && k > 0; i++) g.px(x + Math.sin(time * 7 + i * 2) * W, y - H - ((time * 14 + i * 6) % 12), 0xf4c0ff);
 }
+/** a living branch: it bends and thins from one end to the other, lit from above */
+type Limb = [number, number, number, number, number, number, number, number];
+function limb(g: Gfx, [x0, y0, x1, y1, x2, y2, w0, w1]: Limb, c: number, q: Tone, part = 0) {
+  const n = Math.max(3, Math.ceil((Math.hypot(x1 - x0, y1 - y0) + Math.hypot(x2 - x1, y2 - y1)) / Math.max(1.8, (w0 + w1) * 0.42)));
+  const go = (grow: number, sc: number, dx: number, dy: number, col: number) => { for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; g.disc(u * u * x0 + 2 * u * t * x1 + t * t * x2 + dx, u * u * y0 + 2 * u * t * y1 + t * t * y2 + dy, Math.max(0.7, lerp(w0, w1, t) * sc + grow), col); } };
+  if (part !== 2) go(1.1, 1, 0, 0, edge(q(c)));
+  if (part !== 1) { go(0, 1, 0, 0, q(c)); if (w0 > 2.6) go(-0.2, 0.34, -w0 * 0.36, -w0 * 0.3, q(mix(c, 0xffe0b0, 0.34))); }
+}
+const BARK = 0x9a6842, BARKD = 0x744a34, FALL = [0xb8502e, 0xdc7a34, 0xf4a844, 0xffd67a];
+/** the clumps of its crown: where, how big. They overlap, wider than tall, heavier to one side */
+const CLUMPS: [number, number, number][] = [[-17, 0, 5.8], [16, -4, 6.2], [-7, -9, 7.4], [6, -11, 7.6], [-1, -17, 5.6], [-22, 5, 3.4], [22, 1, 3.2]];
+/** the crown is drawn once for every way it can lean and stir, and kept: there may be many of these about */
+interface Crown { w: number; h: number; ox: number; oy: number; px: Uint32Array }
+const crowns = new Map<number, Crown>();
+function crownOf(z: number, lean: number, stir: number): Crown {
+  const key = z * 1000 + (lean + 4) * 10 + stir, had = crowns.get(key);
+  if (had) return had;
+  if (crowns.size > 240) crowns.clear();
+  const Z = z / 20, w = Math.ceil(62 * Z) + 12, h = Math.ceil(44 * Z) + 8, t = new Gfx(w, h), ox = w >> 1, oy = Math.ceil(28 * Z) + 4, X = new Xf(t, 0, 0, 0);
+  t.clear(0); t.ox = ox; t.oy = oy;
+  const at = (i: number): [number, number, number] => { const [u, v, r] = CLUMPS[i]; return [u * Z + lean * (0.5 - v * 0.04) + Math.sin((stir * TAU) / 6 + i * 1.9) * 0.5, v * Z + Math.abs(lean) * 0.2 * (i & 1), r * Z]; };
+  const rim = (i: number, extra: number, c: number) => { const [u, v, r] = at(i); X.disc(u, v, r + extra, c); for (let n = 0; n < 9; n++) { const a = (n * TAU) / 9 + i * 0.7, R = r * (0.86 + ((n * 7 + i * 3) % 5) * 0.045); X.disc(u + Math.cos(a) * R, v + Math.sin(a) * R * 0.9, 2 * Z + extra, c); } };
+  for (let i = 0; i < CLUMPS.length; i++) rim(i, 1.1, edge(FALL[0]));
+  for (let i = 0; i < CLUMPS.length; i++) rim(i, 0, FALL[0]);
+  for (let i = 0; i < CLUMPS.length; i++) { const [u, v, r] = at(i); X.disc(u - r * 0.14, v - r * 0.24, r * 0.82, FALL[1]); for (let n = 0; n < 4; n++) { const a = Math.PI * (0.05 + n * 0.3) + i; X.disc(u - r * 0.14 + Math.cos(a) * r * 0.74, v - r * 0.24 + Math.sin(a) * r * 0.66, 1.5 * Z, FALL[n & 1]); } }
+  // light on the upper leaves: small strokes, not round spots
+  for (let i = 0; i < 5; i++) { const [u, v, r] = at(i); for (let n = 0; n < 7; n++) { const a = -Math.PI * (0.18 + ((n * 0.37 + i * 0.21) % 0.72)), R = r * (0.25 + ((n * 5 + i) % 4) * 0.16), X0 = u - r * 0.2 + Math.cos(a) * R, Y0 = v - r * 0.2 + Math.sin(a) * R; X.q(X0, Y0, 3 * Z, 1.5 * Z, FALL[2]); X.q(X0 + 1, Y0 - 1.2, 1.7 * Z, 1.3 * Z, n % 3 ? FALL[2] : FALL[3]); } }
+  const c = { w, h, ox, oy, px: Uint32Array.from(t.col) };
+  crowns.set(key, c);
+  return c;
+}
+function crown(g: Gfx, [x, y]: number[], grow: number, lean: number, time: number, q: Tone) {
+  const c = crownOf(Math.max(4, Math.round(grow * 20)), Math.round(lean), Math.floor(time * 1.5) % 6), x0 = Math.round(x + g.ox) - c.ox, y0 = Math.round(y + g.oy) - c.oy;
+  let was = 0, now = 0;
+  for (let v = Math.max(0, -y0); v < Math.min(c.h, g.h - y0); v++) for (let u = Math.max(0, -x0); u < Math.min(c.w, g.w - x0); u++) {
+    const p = c.px[v * c.w + u];
+    if (!p) continue;
+    if (p !== was) { was = p; now = q(p); }
+    g.col[(y0 + v) * g.w + x0 + u] = now;
+  }
+}
 function ent(g: Gfx, e: Enemy, x: number, y: number, k: number, time: number, look: Look, wink: boolean, grow: number) {
-  // an old stump with a young crown; its arms are roots
+  // an old maple that has pulled its roots out and walks on them; its arms are boughs
   const live = e.state === 'strike', F = live || k > 0 ? e.atk : e.face, s = Math.cos(F) >= 0 ? 1 : -1, up = k > 0 ? ease.outCubic(k) : live ? 1 - ease.outCubic(clamp((e.t + 0.02) / 0.1, 0, 1)) : 0, sunk = live ? clamp((e.t - 0.02) / 0.08, 0, 1) * (1 - ease.inOutCubic(clamp((e.t - 0.5) / 0.25, 0, 1))) : 0;
-  const low = live ? 0.16 : -0.08 * k, m = rigOf(e, x, y, time, { a: 0, ha: 0, hr: 0, oa: 0, or: 0, low, lean: live ? s * 0.16 : -s * 0.1 * k }), q = toned(look, wink), v = clamp(Math.hypot(m.vx, m.vy) / 26, 0, 1), sway = Math.sin(m.walk * 1.6) * v;
-  const w = 10.5 * grow * (1 + m.sq * 0.6), h = 14 * grow * (1 - m.sq * 0.8), X = new Xf(g, x, y + 2 - Math.abs(sway) * 1.6, m.tilt + sway * 0.05), bark = 0xa8744a;
-  for (let i = -1; i < 2; i++) { const u = i * 7.4 + sway * (i ? i : 1) * 1.6; X.poly2([u - 4, h * 0.7, u + 4, h * 0.7, u + 6.4 + i * 3, h + 3.4, u - 6.4 + i * 3, h + 3.4], edge(q(0x8a5a3a))); X.poly2([u - 3, h * 0.7, u + 3, h * 0.7, u + 4.8 + i * 3, h + 2.4, u - 4.8 + i * 3, h + 2.4], q(0x8a5a3a)); }
-  const arm = (o: number, front: boolean) => {
-    const rest = Q - o * (0.75 + sway * 0.2), aim = -Q + o * (0.5 - (o === s ? 0.2 : 0)), a0 = up > 0 ? lerp(rest, o > 0 ? aim : aim, up) : rest, a = sunk > 0 ? F + o * 0.35 : a0, d = sunk > 0 ? 17 + sunk * 5 : 17 + up * 5, [sx, sy] = X.pt(o * (w - 1), -h * 0.15), ex = x + Math.cos(a) * d + (sunk > 0 ? 0 : o * 6), ey = y + Math.sin(a) * d * 0.95 + (sunk > 0 ? 7 : 0);
-    const b = Math.atan2(ey - sy, ex - sx), L = Math.hypot(ex - sx, ey - sy), c = front ? bark : 0x8a5a3a;
-    g.quad(sx, sy, b, -2, -4, L + 2, 8, edge(q(c))); g.quad(sx, sy, b, -1, -3, L, 6, q(c)); g.quad(sx, sy, b, -1, -3, L, 2, q(mix(c, 0xffffff, 0.3)));
-    const H = new Xf(g, ex, ey, b); H.q(-4, -6, 11, 12, edge(q(c))); H.q(-3, -5, 9, 10, q(c)); H.q(-3, -5, 9, 2.4, q(mix(c, 0xffffff, 0.35))); for (const t of [-3.4, 0, 3.4]) { H.q(6, t - 1.7, 6, 3.4, edge(q(c))); H.q(6, t - 0.9, 5, 1.8, q(mix(c, 0xffffff, 0.12))); }
+  const m = rigOf(e, x, y, time, { a: 0, ha: 0, hr: 0, oa: 0, or: 0, low: live ? 0.16 : -0.08 * k, lean: live ? s * 0.16 : -s * 0.1 * k }), q = toned(look, wink), v = clamp(Math.hypot(m.vx, m.vy) / 26, 0, 1), step = m.walk * 1.6, sway = Math.sin(step) * v, Z = grow;
+  const X = new Xf(g, x, y + 2 - Math.abs(sway) * 1.4, m.tilt + sway * 0.05), breath = Math.sin(time * 1.7 + e.id) * 0.5, foot = y + 17 * Z;
+  // roots for feet: each is lifted, set down further on and drags the rest along
+  const root = (i: number) => {
+    const o = [-1, 1, -0.5, 0.56][i], lift = Math.max(0, Math.sin(step + [0, Math.PI, Math.PI * 1.2, 0.5][i])) * v, reach = Math.cos(step + [0, Math.PI, Math.PI * 1.2, 0.5][i]) * 3 * v, [a, b] = X.pt(o * 5 * Z, 7 * Z), ex = x + o * 18 * Z + reach * s, ey = foot + (i > 1 ? 2.4 : -2) - lift * 4;
+    limb(g, [a, b, x + o * 9 * Z + reach * s * 0.4, foot - 1.5 * Z - lift * 3, ex, ey, 4 * Z, 1], i < 2 ? BARKD : BARK, q);
+    limb(g, [lerp(a, ex, 0.62), lerp(b, ey, 0.72), ex - o * 3, ey - 1, ex - o * 4.5, ey + 2, 1.9 * Z, 0.7], i < 2 ? BARKD : BARK, q);
   };
+  const arm = (o: number, front: boolean) => {
+    // shoulder, elbow and wrist; the bough always bends outward at the elbow
+    const [sx, sy] = X.pt(o * 4.5 * Z, -5 * Z), c = front ? BARK : BARKD, sw = sway * o * 2.4, R = sunk > 0 ? 1 : up;
+    const rest = [x + o * 23 * Z, y + (o === s ? 4 : 1) * Z + sw + breath], high = [x + o * 11 * Z, y - 27 * Z], hit = [x + Math.cos(F) * 21 * Z + o * 5 * Math.abs(Math.sin(F)) , y + Math.sin(F) * 17 * Z + 9 * Z + (o === s ? 1 : -3)];
+    const T = sunk > 0 ? [lerp(high[0], hit[0], sunk), lerp(high[1], hit[1], sunk)] : [lerp(rest[0], high[0], up), lerp(rest[1], high[1], up)];
+    const bend = sunk > 0 ? [lerp(sx, T[0], 0.55) + o * 5 * (1 - Math.abs(Math.cos(F))), Math.min(sy, T[1]) - 5 * Z] : [x + o * lerp(15, 20, R) * Z, y + lerp(-10, -9, R) * Z + sw * 0.5];
+    const f = Math.atan2(T[1] - bend[1], T[0] - bend[0]), curl = sunk > 0 ? 0.1 : 0.3 - up * 0.12;
+    limb(g, [sx, sy, bend[0], bend[1], T[0], T[1], 3.3 * Z, 1.5 * Z], c, q);
+    // a side shoot with leaves on it, then the twigs it has for fingers
+    const mx = lerp(bend[0], T[0], 0.18), my = lerp(bend[1], T[1], 0.18) - 1;
+    limb(g, [mx, my, mx + o * 3, my - 3, mx + o * 4, my - 6, 1.4, 0.7], c, q);
+    { const L = new Xf(g, mx + o * 4, my - 6, 0); leaf(L, 0, 0, 7, 2.6, -Q + o * 0.9, FALL[2], q); leaf(L, 0, 0, 6, 2.4, -Q - o * 0.3, FALL[1], q); }
+    const twigs = [-1, 1, 0].map((n): Limb => { const a = f + n * 0.85, b = a - n * curl * 1.4, l = (n ? 8 : 9.5) * Z; return [T[0], T[1], T[0] + Math.cos(a) * l * 0.6, T[1] + Math.sin(a) * l * 0.6, T[0] + Math.cos(b) * l, T[1] + Math.sin(b) * l, 1.1 * Z, 0.6]; });
+    for (const w of twigs) limb(g, w, c, q, 1); for (const w of twigs) limb(g, w, mix(c, 0xffe0b0, 0.16), q, 2);
+  };
+  // leaves at the back, in the shade of the rest
+  for (const [u, w, r0] of [[-9, -19, 6], [0, -20, 7], [9, -21, 6]] as const) { X.disc(u * Z, w * Z, r0 * Z + 1.1, edge(q(0x8e3e2c))); } for (const [u, w, r0] of [[-9, -19, 6], [0, -20, 7], [9, -21, 6]] as const) X.disc(u * Z, w * Z, r0 * Z, q(0x8e3e2c));
+  root(0); root(1);
   arm(-s, false);
-  X.poly2([-w - 1, -h, w + 1, -h, w * 0.88, 0, w + 3, h + 1, -w - 3, h + 1, -w * 0.88, 0], edge(q(bark))); X.poly2([-w, -h + 1, w, -h + 1, w * 0.8, 0, w + 1.6, h, -w - 1.6, h, -w * 0.8, 0], q(bark)); X.poly2([-w, -h + 1, -w * 0.4, -h + 1, -w * 0.3, 0, -w * 0.5, h, -w - 1.6, h, -w * 0.8, 0], q(0xc89660));
-  for (const [u, a, b] of [[-1, -0.7, 0.5], [3.6, -0.3, 0.9], [6.6, -0.8, 0.1]] as const) X.q(u * grow, h * a, 1.5, h * (b - a), q(0x7c4e34)); X.q(-w * 0.9, h * 0.35, w * 0.8, 3, q(0x6ab050)); X.q(-w * 0.7, h * 0.35 + 3, w * 0.36, 2, q(0x6ab050));
-  // the crown shakes after every step
-  const J = clamp(m.sqv * 0.7 + sway * 1.4, -4, 4);
-  for (const [u, v0, r, c] of [[-10, -4, 8, 0x2f8a50], [10, -3, 8, 0x2f8a50], [0, -9, 11, 0x2f8a50]] as const) X.disc(u * grow + J * 0.4, -h + v0, r * grow + 1.2, edge(q(c)));
-  for (const [u, v0, r, c] of [[-10, -4, 8, 0x3a9c52], [10, -3, 8, 0x3a9c52], [0, -9, 11, 0x3a9c52], [-11, -7, 4.6, 0x72cc5e], [-2, -13, 6.4, 0x72cc5e], [9, -6, 4, 0x72cc5e], [-4, -16, 2.8, 0xb4f080]] as const) X.disc(u * grow + J * (v0 < -8 ? 0.8 : 0.4), -h + v0, r * grow, q(c));
-  leaf(X, 3 + J, -h - 17 * grow, 9, 3.4, -0.7 + J * 0.05, 0xa4e46a, q);
+  // the trunk leans a little, broad at the foot, and forks into boughs that vanish in the leaves
+  const [bx, by] = X.pt(0, 8 * Z), [cx, cy] = X.pt(-2.5 * Z, -1 * Z), [tx, ty] = X.pt(1 * Z, -13 * Z), forks: Limb[] = [[...X.pt(0, -8 * Z), ...X.pt(-6 * Z, -14 * Z), ...X.pt(-15 * Z, -19 * Z), 3.2 * Z, 1.6 * Z] as Limb, [...X.pt(1 * Z, -8 * Z), ...X.pt(6 * Z, -14 * Z), ...X.pt(15 * Z, -22 * Z), 3 * Z, 1.5 * Z] as Limb];
+  const trunk: Limb = [bx, by, cx, cy, tx, ty, 7.6 * Z, 4 * Z];
+  for (const part of [1, 2]) { for (const f of forks) limb(g, f, BARK, q, part); limb(g, trunk, BARK, q, part); }
+  root(2); root(3);
+  for (const [u, a, b, c] of [[3.4, -9, -3, 3], [5.6, -2, 2, 8], [0.4, 0, 4, 9]] as const) { const P = [u * 0.8, a, u * 0.62, b, u * 1.15, c].map((n) => n * Z); limb(g, [...X.pt(P[0], P[1]), ...X.pt(P[2], P[3]), ...X.pt(P[4], P[5]), 0.8, 0.8], BARKD, q, 2); }
+  // the crown follows a moment behind the trunk
+  const J = clamp(m.sqv * 0.7 + sway * 1.6 - (live ? s * 2 * sunk : 0), -4, 4);
+  crown(g, X.pt(0, -20 * Z), Z, J, time + e.id * 0.7, q);
   arm(s, true);
-  // roots break the ground, one after another
+  // a leaf or two comes loose
+  if (!look.flash) for (let i = 0; i < 2; i++) { const u = (time * 0.42 + i * 0.5 + e.id * 0.37) % 1, fx = x + (i ? 13 : -12) * Z + Math.sin(u * 9 + i) * 4, fy = y - 14 * Z + u * 30 * Z; leaf(new Xf(g, fx, fy, 0), 0, 0, 4 * (1 - u * 0.4), 1.5, u * 7 + i, FALL[1 + i], q); }
+  // roots break the ground, one after another: three of them, twisting up out of loose earth
   if (live) for (let i = 0; i < ROOTS.length; i++) {
     const f = rootUp(e, i), [rx, ry] = rootAt(e, i), ox = rx - e.x + x, oy = ry - e.y + y;
     if (f <= 0.02) continue;
-    g.ellipse(ox, oy + 2, 13 * f, 7 * f, 0x4a3226, 0.8, true);
-    for (const [u, l, L] of [[-7, -3, 15], [7, 3, 17], [0, -1, 26]] as const) { g.tri(ox + u - 5, oy + 5, ox + u + 5, oy + 5, ox + u + l, oy + 4 - L * f - 2, edge(q(bark))); g.tri(ox + u - 3.8, oy + 4, ox + u + 3.8, oy + 4, ox + u + l, oy + 4 - L * f, q(bark)); g.tri(ox + u - 3.8, oy + 4, ox + u - 0.6, oy + 4, ox + u + l, oy + 4 - L * f, q(0xd0a070)); }
+    g.ellipse(ox, oy + 3, 14 * Math.min(1, f), 7 * Math.min(1, f), 0x4a3226, 0.85, true);
+    for (const [u, b, l, L, w] of [[-7, -7, -3, 17, 2.8], [7, 8, 2, 20, 2.8], [0, -5, 5, 29, 4]] as const) limb(g, [ox + u, oy + 4, ox + u + b, oy + 3 - L * f * 0.55, ox + u + l, oy + 4 - L * f, w * Math.min(1, f + 0.2), 0.8], BARK, look.flash ? (n) => n : q);
+    for (const [u, r] of [[-10, 2.4], [-3, 3], [5, 2.6], [11, 2]] as const) { g.disc(ox + u, oy + 5, r * Math.min(1, f), 0x3a2620); g.disc(ox + u, oy + 4.4, r * 0.7 * Math.min(1, f), 0x7a5238); }
   }
 }
 export function drawWoods(g: Gfx, e: Enemy, x: number, y: number, k: number, time: number, look: Look, wink: boolean, grow: number) {
