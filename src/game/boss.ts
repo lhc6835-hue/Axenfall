@@ -16,6 +16,7 @@ import { flora, selene } from './gardenArt';
 import { cantor, prisma } from './choirArt';
 import { grab, hero } from './folkArt';
 import { uga, warg } from './woodsArt';
+import { durgan, krom } from './fortsArt';
 import { aureola, porta } from './heavensArt';
 import { bigbell, bigbox, xtree } from './yuleArt';
 
@@ -405,6 +406,8 @@ const YULE_BODY: Partial<Record<Enemy['type'], Body>> = {
   get hero() { return hero; },
   get uga() { return uga; },
   get warg() { return warg; },
+  get durgan() { return durgan; },
+  get krom() { return krom; },
   get herald() { return swordsman; },
   get rival() { return swordsman; },
   get seraph() { return swordsman; },

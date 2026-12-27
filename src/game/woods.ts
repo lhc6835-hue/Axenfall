@@ -117,6 +117,8 @@ export const rootAt = (e: Enemy, i: number): [number, number] => [e.x + Math.cos
 export const THROWS: Partial<Record<EType, number[][]>> = {
   uga: [[1.9, 1.5], [], [], [], [2.6, 2.1]],
   warg: [[2.7, 2.2], [], [1.9, 1.55], [0, 2.4], []],
+  durgan: [[0, 2.6], [2.4, 1.9], [], [0, 2.8], []],
+  krom: [[2.4, 1.9], [2.4, 1.9], [], [], []],
 };
 export const throwGap = (e: Enemy) => THROWS[e.type]?.[e.pattern]?.[e.phase || e.risen ? 1 : 0] ?? 0;
 function throws(e: Enemy, run: Run, lead: number, c: number) {
@@ -129,14 +131,14 @@ function throws(e: Enemy, run: Run, lead: number, c: number) {
   run.enemyShot(e.x + Math.cos(a) * 20, e.y + Math.sin(a) * 18 - 4, Math.cos(a) * 165, Math.sin(a) * 165, e.dmg * 0.45, 4.5, c, undefined, true);
 }
 /** he leaves the ground to the game and goes to stand at its edge */
-function aside(e: Enemy, dx: number, dy: number, T: number) {
+export function aside(e: Enemy, dx: number, dy: number, T: number) {
   const f = ease.inOutCubic(clamp(e.t / T, 0, 1));
   if (e.t > T + 0.1) return;
   e.x = e.homeX + dx * f;
   e.y = e.homeY + dy * f;
 }
-const enter = (e: Enemy) => { if (e.sub) return; e.homeX = Math.round(e.x); e.homeY = Math.round(e.y); e.guardCd = throwGap(e) * 0.6; };
-const awake = (e: Enemy, run: Run, w: number, c: number) => { if (e.state === 'strike') throws(e, run, w, c); };
+export const enter = (e: Enemy) => { if (e.sub) return; e.homeX = Math.round(e.x); e.homeY = Math.round(e.y); e.guardCd = throwGap(e) * 0.6; };
+export const awake = (e: Enemy, run: Run, w: number, c: number) => { if (e.state === 'strike') throws(e, run, w, c); };
 
 export function ugaStrike(e: Enemy, run: Run, q: number) {
   enter(e);

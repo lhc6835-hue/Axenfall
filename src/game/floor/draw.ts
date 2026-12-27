@@ -25,7 +25,7 @@ const asked = new Set<number>();
 const keyOf = (world: number, cx: number, cy: number) => ((cx + 32768) * 65536 + (cy + 32768)) * 64 + world;
 /** bare ground, shown for the moment before a square is ready */
 const bare = (c: number): Chunk => ({ px: new Uint32Array(S * S).fill(c >>> 0), vein: new Uint16Array(0), phase: new Float32Array(0), grain: [] });
-const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 7: bare(0x111128), 8: bare(0x22102a), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f), 13: bare(0x15122e), 14: bare(0x222c62), 15: bare(0x103240), 16: bare(0x2c2450), 17: bare(0x242d62), 18: bare(0x33704a), 19: bare(0x1f4a3c) };
+const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 7: bare(0x111128), 8: bare(0x22102a), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f), 13: bare(0x15122e), 14: bare(0x222c62), 15: bare(0x103240), 16: bare(0x2c2450), 17: bare(0x242d62), 18: bare(0x33704a), 19: bare(0x1f4a3c), 20: bare(0x7a4c3c) };
 
 function keep(k: number, c: Chunk) {
   asked.delete(k);
@@ -451,7 +451,7 @@ function drawRise(g: Gfx, clock: number, mood: Mood = CALM) {
 
 // ---------------- World Arcade, stage 1: the factory's grid ----------------
 /** which ground a stage lies on; the numbers from 9 to 12 are the classic four at Christmas */
-export const floorOf = (stage: number) => ({ 11: 6, 12: 7, 13: 8, 14: 13, 21: 14, 22: 15, 23: 16, 24: 17, 31: 18, 32: 19 } as Record<number, number>)[stage] ?? stage;
+export const floorOf = (stage: number) => ({ 11: 6, 12: 7, 13: 8, 14: 13, 21: 14, 22: 15, 23: 16, 24: 17, 31: 18, 32: 19, 33: 20 } as Record<number, number>)[stage] ?? stage;
 const PIPES = [0x3ad8f4, 0xc06aff, 0x5a8cff, 0xff5a9a];
 let city: Uint32Array | null = null, warren: Uint32Array | null = null, works: Uint32Array | null = null, beyond: Uint32Array | null = null, vault: Uint32Array | null = null, nebula: Uint32Array | null = null, dawn: Uint32Array | null = null, heights: Uint32Array | null = null;
 /** where the glass is this frame and how clear, so that what falls beneath it can be drawn after it */
@@ -771,6 +771,37 @@ function drawCanopy(g: Gfx, clock: number) {
   }
   drawFireflies(g, clock);
 }
+/** the melt under the grates is alive: brighter patches drift through it; fire baskets stand in the corners */
+function drawFort(g: Gfx, clock: number) {
+  const { w, col } = g, t = clock * 1.7;
+  squares(g, 20, (c, bx, by, ax, ay, ex, ey) => {
+    for (let y = ay; y < ey; y++) for (let x = ax; x < ex; x++) {
+      const p = c.px[(y - by) * S + (x - bx)];
+      if (p >>> 24 > 200) { col[y * w + x] = p & 0xffffff; continue; }
+      const u = x - g.ox, v = y - g.oy, k = Math.sin(u * 0.11 + v * 0.07 - t * 1.3) + Math.sin(v * 0.13 - u * 0.05 - t) + Math.sin((u + v) * 0.31 - t * 2.4) * 0.5, f = k > 1.1 ? 1.16 : k > 0.3 ? 1.05 : k < -1.2 ? 0.8 : 0.93;
+      col[y * w + x] = (Math.min(255, ((p >> 16) & 255) * f) << 16) | (Math.min(255, ((p >> 8) & 255) * f * (k > 1.1 ? 1.12 : 1)) << 8) | Math.min(255, (p & 255) * f);
+    }
+  });
+  squares(g, 20, (c) => {
+    for (let i = 0; i < c.grain.length; i += 3) { const k = Math.sin(clock * 2.6 + c.grain[i + 2]); if (k > 0.72) g.px(c.grain[i], c.grain[i + 1] - Math.round((k - 0.72) * 14), 0xffe890, 0.9); if (i % 9 === 0) g.glow(c.grain[i], c.grain[i + 1], 26, 0xff8a3a, 0.24 + 0.05 * Math.sin(clock * 3 + c.grain[i + 2])); }
+    const L = c.lamps ?? [];
+    for (let i = 0; i < L.length; i += 3) {
+      const x = L[i], y = L[i + 1], q = L[i + 2];
+      for (let j = -1; j < 2; j++) { const f = 5 + Math.sin(clock * 11 + q + j * 2) * 2 - Math.abs(j) * 2; g.tri(x + j * 2.4 - 2, y - 1, x + j * 2.4 + 2, y - 1, x + j * 2 + Math.sin(clock * 8 + q + j) * 1.2, y - 2 - f, j ? 0xff8a34 : 0xffd866); }
+      g.glow(x, y - 3, 44, 0xffa048, 0.46 + 0.07 * Math.sin(clock * 6 + q) + 0.04 * Math.sin(clock * 15 + q));
+    }
+  });
+  pools(g, clock, [0xffb868, 0xffd890, 0xff9a70, 0xffc880], 0.12);
+}
+/** thin smoke drawn over the yard by the wind, sparks rising through it */
+function drawSmoke(g: Gfx, clock: number) {
+  const W = g.w + 160, H = g.h + 60;
+  for (let i = 0; i < 5; i++) {
+    const x = wrap(rnd(i, 1, 2090) * W + clock * (7 + i * 1.6) + g.ox * 1.08, W) - 80 - g.ox, y = wrap(rnd(i, 2, 2090) * H + i * 41 - clock * 2 + g.oy * 1.08, H) - 30 - g.oy;
+    for (let j = 0; j < 4; j++) g.ellipse(x + (j - 1.5) * 24 + Math.sin(clock * 0.4 + i + j) * 5, y + Math.sin(j * 2.1 + i) * 5, 22 - Math.abs(j - 1.5) * 5, 6 - Math.abs(j - 1.5), 0xf4dcc4, 0.055, true);
+  }
+  drawEmbers(g, clock);
+}
 function drawButterflies(g: Gfx, clock: number) {
   const W = g.w + 40, H = g.h + 40, HUE = [0xfff2c0, 0xffb84a, 0x9ad0ff, 0xffa0c0];
   for (let i = 0; i < 9; i++) {
@@ -799,6 +830,7 @@ export function drawGround(g: Gfx, world: number, clock: number, festive: boolea
   if (world === 16) return drawChoirFloor(g, clock);
   if (world === 18) return drawMeadow(g, clock);
   if (world === 19) return drawWoods(g, clock);
+  if (world === 20) return drawFort(g, clock);
   if (world === 4) {
     drawThrone(g, clock, mood);
     if (yule) drawCandles(g, 4, clock);
@@ -829,6 +861,7 @@ export function drawAir(g: Gfx, world: number, clock: number, mood?: Mood) {
   if (world === 16) return drawIncense(g, clock);
   if (world === 18) return drawButterflies(g, clock);
   if (world === 19) return drawCanopy(g, clock);
+  if (world === 20) return drawSmoke(g, clock);
   if (yule) {
     if (world === 1) drawFlurry(g, clock, 44, 0xd8dcff, 0x8c92d0);
     else if (world === 2) drawFlurry(g, clock, 40, 0xf0e8e4, 0xa09aa4, true);

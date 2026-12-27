@@ -32,6 +32,7 @@ export const ETYPES: EType[] = [
   'taper', 'chime', 'quaver', 'psalter', 'lens', 'pipe', 'prisma', 'cantor', 'foil', 'sabre', 'crest', 'pennon', 'herald', 'rival', 'seraph', 'zero',
   'slime', 'goblin', 'slinger', 'boar', 'rider', 'orc', 'grab', 'hero',
   'pike', 'thief', 'barrel', 'hexer', 'shroom', 'ent', 'uga', 'warg',
+  'bulwark', 'axer', 'bolter', 'founder', 'direwolf', 'flail', 'durgan', 'krom',
 ];
 export const ESTATES = ['chase', 'windup', 'strike', 'recover', 'stun', 'air'] as const;
 

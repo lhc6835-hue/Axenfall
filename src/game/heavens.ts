@@ -17,13 +17,14 @@ import { isDuelist } from './last';
 import { cantorStrike, choirFloor, choirShow, choirUpdate, isChoir, prismaStrike, songWind } from './choir';
 import { kingly, watch, type Seen } from './yule';
 import { ugaStrike, wargStrike } from './woods';
+import { durganStrike, kromStrike } from './forts';
 import { folkFloor, folkShow, folkUpdate, folkWind, grabStrike, heroStrike, isFolk } from './legacy';
 import type { Zone } from './zones';
 
 type Foe = 'mote' | 'plume' | 'halo' | 'hymn' | 'ray' | 'keystone';
-type Boss = 'porta' | 'aureola' | 'flora' | 'selene' | 'prisma' | 'cantor' | 'grab' | 'hero' | 'uga' | 'warg';
+type Boss = 'porta' | 'aureola' | 'flora' | 'selene' | 'prisma' | 'cantor' | 'grab' | 'hero' | 'uga' | 'warg' | 'durgan' | 'krom';
 const FOES: EType[] = ['mote', 'plume', 'halo', 'hymn', 'ray', 'keystone'];
-export const HEAVEN_BOSSES: EType[] = ['porta', 'aureola', 'flora', 'selene', 'prisma', 'cantor', 'grab', 'hero', 'uga', 'warg'];
+export const HEAVEN_BOSSES: EType[] = ['porta', 'aureola', 'flora', 'selene', 'prisma', 'cantor', 'grab', 'hero', 'uga', 'warg', 'durgan', 'krom'];
 export const isHeaven = (t: EType) => FOES.includes(t) || isGarden(t) || isChoir(t) || isFolk(t) || (isDuel(t) && !isDuelist(t)) || HEAVEN_BOSSES.includes(t);
 /** bosses that nothing moves */
 export const isAnchored = (t: EType) => HEAVEN_BOSSES.includes(t);
@@ -33,7 +34,7 @@ export const COAT = 0.2;
 export const FULL = 6, OWED = 3;
 
 export const TINT: Record<Foe, number> = { mote: 0xfff0a8, plume: 0xf4f8ff, halo: 0x8affc8, hymn: 0xffa8d8, ray: 0xffc85a, keystone: 0xc8d4ff };
-export const HUE: Record<Boss, number> = { porta: 0xffd070, aureola: 0xffe8b0, flora: 0xff9ac8, selene: 0xa8c8ff, prisma: 0xbfefff, cantor: 0xffd890, grab: 0xb8e84a, hero: 0xffd860, uga: 0xc48aff, warg: 0xffb840 };
+export const HUE: Record<Boss, number> = { porta: 0xffd070, aureola: 0xffe8b0, flora: 0xff9ac8, selene: 0xa8c8ff, prisma: 0xbfefff, cantor: 0xffd890, grab: 0xb8e84a, hero: 0xffd860, uga: 0xc48aff, warg: 0xffb840, durgan: 0xffa04a, krom: 0xff6a5a };
 const LIGHTS = [0xffd870, 0xffffff, 0x8ad8ff, 0xffa8c0];
 
 // ---------------- the lesser foes ----------------
@@ -203,6 +204,8 @@ export function heavenUpdate(e: Enemy, run: Run, dt: number, d: number, toP: num
       else if (t === 'hero') heroStrike(e, run, q);
       else if (t === 'uga') ugaStrike(e, run, q);
       else if (t === 'warg') wargStrike(e, run, q);
+      else if (t === 'durgan') durganStrike(e, run, q);
+      else if (t === 'krom') kromStrike(e, run, q);
       else ({ flora: floraStrike, selene: seleneStrike, prisma: prismaStrike, cantor: cantorStrike })[t](e, run, q);
       break;
     case 'recover':
@@ -329,6 +332,8 @@ const WAKE: Record<Boss, [string, string, string]> = {
   hero: ['용사가 진심이 되었습니다', '이제 공격이 두 번씩 이어집니다', '#fff0b8'],
   uga: ['숲의 저주가 깨어납니다', '이제 주술이 두 번씩 이어집니다', '#ecd8ff'],
   warg: ['왕이 자리에서 일어섰습니다', '이제 놀이가 두 번씩 이어집니다', '#ffe8b0'],
+  durgan: ['용광로가 끓어오릅니다', '이제 작업이 두 번씩 이어집니다', '#ffdcb0'],
+  krom: ['대족장이 도끼를 고쳐 쥡니다', '이제 시합이 두 번씩 이어집니다', '#ffd0c8'],
 };
 /** what each game asks of you, said the first time it comes */
 const GIVEN = '벤 만큼 돌아옵니다. 받아치세요';
@@ -343,6 +348,8 @@ const ASK: Record<Boss, string[]> = {
   hero: ['용사의 행동에 맞는 칸에 서세요', '용사가 마시기 전에 물약을 깨세요', '항아리를 들고 베면 던집니다', '시간 안에 의뢰를 끝내세요', '병아리를 문까지 데려가세요', GIVEN],
   uga: ['그림을 외웠다가 같은 돌끼리 밟으세요', '북소리가 멈추면 빈 그루터기에 앉으세요', '발자국만 보입니다. 다가오면 베세요', '꽃에서 시작된 덩굴이 닿는 칸에 서세요', '저주를 베어 서로 떼어 놓으세요', GIVEN],
   warg: ['숫자는 둘레에 묻힌 지뢰 수입니다. 자루를 찾으세요', '깃발에서 나온 수만큼 옮겨 간 칸에 서세요', '빈칸에 서서 세 칸을 먼저 이으세요', '보물이 기우는 쪽으로 움직이세요', '멧돼지는 멈추지 않습니다. 초록 문을 지나세요', GIVEN],
+  durgan: ['관 위에서 베면 돌아갑니다. 쇳물길을 이으세요', '화로를 밟으면 양옆까지 바뀝니다. 모두 끄세요', '주문한 색이 되도록 쇳물 둘을 밟으세요', '모든 철판을 한 번씩만 밟으세요', '베면 내 반대쪽으로 화살이 나갑니다', GIVEN],
+  krom: ['보여 준 무기를 이기는 칸에 서세요', '도끼가 겹치지 않게 베어 던지세요', '상대를 베어 씨름판 밖으로 밀어내세요', '판을 밟아 초록으로 뒤집으세요', '머리를 피해 맨 뒤 꼬리를 베세요', GIVEN],
 };
 const told = new WeakMap<Enemy, Set<number>>();
 const taught = new WeakSet<Enemy>();

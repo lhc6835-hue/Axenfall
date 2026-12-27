@@ -32,6 +32,7 @@ import { hymnFacing } from './hymns';
 import { bladeFacing } from './blades';
 import { questFacing } from './quests';
 import { groveFacing } from './groves';
+import { siegeFacing } from './sieges';
 import { view as duelView } from './blades';
 import { WhiteDuel } from './whiteDuel';
 import { setWay } from './hymnsArt';
@@ -320,7 +321,7 @@ export class Run {
     let best = -1, ang = fallback;
     // a ball in play comes before everything else
     for (const z of this.zones) {
-      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y) ?? graceFacing(z, x, y) ?? bloomFacing(z, x, y) ?? hymnFacing(z, x, y) ?? bladeFacing(z, this, x, y) ?? questFacing(z, x, y) ?? groveFacing(z, x, y);
+      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y) ?? graceFacing(z, x, y) ?? bloomFacing(z, x, y) ?? hymnFacing(z, x, y) ?? bladeFacing(z, this, x, y) ?? questFacing(z, x, y) ?? groveFacing(z, x, y) ?? siegeFacing(z, x, y);
       if (a !== null) return a;
     }
     for (const s of this.shots) {
