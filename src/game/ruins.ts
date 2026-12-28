@@ -1,16 +1,14 @@
 // World Apocalypse, stage 1: the fallen city. What its mutants do, their warnings on the floor, what each screen shows and
-// plays for them, and which games the patchwork giant and the brood mother play. They live by the same rules as the folk
-// of World Legacy (legacy.ts hands them on to here); strains.ts holds the games, ruinsArt.ts how everybody looks and moves.
+// plays for them, and when the blows of the patchwork giant and the brood mother fall. They live by the same rules as the folk
+// of World Legacy (legacy.ts hands them on to here); strains.ts holds those blows, ruinsArt.ts how everybody looks and moves.
 import type { Gfx } from '../engine/gfx';
 import { TAU, angDiff, clamp, ease, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
 import type { Enemy, EType } from './enemies';
 import { PK } from './fx';
-import { play, standBack } from './heavens';
-import { ANTIDOTE, DOSE, FLOOD, GATES, LINEUP, MITOSIS, PUDDLE, SIZES, SPORE, STEPS, STITCH, STREAM, TANGLE, frameAt, onStream } from './strains';
-import { aside, awake, enter } from './woods';
+import { spent, standBack } from './heavens';
+import { BILE, BURST, CAR, GRAB, LIES, PUDDLE, RIBS, SHEARS, SLAM, SPLIT_R, SPORE, STAB, SWING, TENTACLE } from './strains';
 import type { Run } from './run';
-import type { Zone } from './zones';
 
 type Foe = 'husk' | 'lurker' | 'spitter' | 'fused' | 'tendril' | 'brood';
 const FOES: EType[] = ['husk', 'lurker', 'spitter', 'fused', 'tendril', 'brood'];
@@ -100,48 +98,147 @@ export function ruinsUpdate(e: Enemy, run: Run, dt: number, d: number, toP: numb
   }
 }
 
-// ---------------- the bosses' games: q is 0 as they come, 1 once they have woken ----------------
-type Game = Pick<Zone, 'k' | 'w' | 'd'> & Partial<Zone>;
-/** it stands to the left of its game: all of it in sight, and none of it over the signs */
-const SIDE = -146, FAR = -160, UP = -8;
-/** a game, how heavy a miss is, and where the boss goes to watch */
-const stage = (e: Enemy, run: Run, q: number, z: Game, k: number, dx: number, dy: number, c: number, lead = 1.8) => {
-  play(e, run, q, { a: q, ...z }, k);
-  if (e.state !== 'strike') return;
-  aside(e, dx, dy, 0.9);
-  awake(e, run, lead, c);
-};
-export function goliathStrike(e: Enemy, run: Run, q: number) {
-  enter(e);
-  const c = 0xff9a7a;
+// ---------------- the bosses' blows: q is 0 as they come, 1 once they have woken ----------------
+/** a string of blows that fall at set times. `sub` counts those already dealt; `end` is when it has spent itself */
+function string(e: Enemy, q: number, at: number[], end: number, deal: (i: number) => void) {
+  while (e.sub < at.length && e.t >= at[e.sub]) deal(e.sub++);
+  if (e.t > end) spent(e, q);
+}
+/** it keeps after its prey between blows, as far as `keep` */
+function stalk(e: Enemy, run: Run, dt: number, v: number, keep: number) {
+  const p = run.player, d = Math.hypot(p.x - e.x, p.y - e.y);
+  if (d <= keep) return;
+  const u = v * (d > 150 ? 2 : 1) * dt;
+  e.x += ((p.x - e.x) / d) * u; e.y += ((p.y - e.y) / d) * u;
+}
+/** right under where its prey is going */
+function hunt(e: Enemy, run: Run, dt: number, v: number, T: number) {
+  const p = run.player, dx = p.x + p.vx * T - e.x, dy = p.y + p.vy * T - e.y, d = Math.hypot(dx, dy), u = Math.min(d, v * dt);
+  if (d > 1) { e.x += (dx / d) * u; e.y += (dy / d) * u; }
+}
+/** where its prey will be in a moment, no further than L from it */
+function ahead(e: Enemy, run: Run, T: number, L: number) {
+  const p = run.player, x = p.x + p.vx * T, y = p.y + p.vy * T, a = Math.atan2(y - e.y, x - e.x), d = clamp(Math.hypot(x - e.x, y - e.y), 26, L);
+  return { a, d, x: Math.round(e.x + Math.cos(a) * d), y: Math.round(e.y + Math.sin(a) * d) };
+}
+const flip = (i: number) => (i & 1 ? -1 : 1);
+
+export const FIST = { at: [[0, 1.05, 1.85, 3], [0, 0.85, 1.4, 1.95, 3.05]], end: [4.9, 5.2] };
+export const SWINGS2 = { at: [[0, 1.75], [0, 1.35, 2.45]], end: [3.2, 4.7] };
+export const CARS = { at: [[0, 0.95, 1.9, 2.75, 3.9], [0, 0.75, 1.5, 2.35, 3.1, 4.2]], end: [5.9, 6.2] };
+export const GRABS = { at: [[0, 1.35, 2.6, 3.95], [0, 0.85, 1.95, 3.1, 4.05]], end: [5.4, 5.7] };
+export const CAGES = { at: [[0, 1.05, 2.1, 2.95, 3.8], [0, 0.8, 1.6, 2.2, 2.8, 3.4, 4.4]], end: [5, 5.9] };
+export function goliathStrike(e: Enemy, run: Run, q: number, dt: number) {
+  const c = 0xff8a7a;
   switch (e.pattern) {
-    // a swarm that grows and shrinks with every gate
-    case 0: { const n = [5, 7][q], v = [1.75, 1.5][q]; return stage(e, run, q, { k: GATES, n, v, w: 0.9, d: (n - 1) * v + 3.1 }, 0.85, SIDE, UP, c); }
-    // whoever has the wrong size is crushed
-    case 1: { const n = [5, 7][q], v = [2.4, 2][q], w = 0.9; return stage(e, run, q, { k: SIZES, n, v, w, d: frameAt({ v } as Zone, n - 1) + 0.6 }, 0.75, SIDE, UP, c); }
-    // only the sick ones
-    case 2: { const n = [12, 18][q], v = [0.82, 0.62][q]; return stage(e, run, q, { k: STREAM, n, v, w: 0.9, d: (n - 1) * v + onStream({ a: q } as Zone) + 0.1 }, 0.8, FAR, UP, c); }
-    // one of them is out of step
-    case 3: { const n = [3, 4][q], v = [4, 3.3][q]; return stage(e, run, q, { k: LINEUP, n, v, w: 0.9, d: n * v + 0.05 }, 0.85, SIDE, UP, c); }
-    // before it tears
-    default: return stage(e, run, q, { k: STITCH, n: [7, 9][q], w: 0.9, d: [10.5, 12.5][q] }, 0.85, SIDE, UP, c);
+    // the fist comes down, again and again, and the last time with all its weight behind it
+    case 0: {
+      const n = FIST.at[q].length;
+      if (e.t < FIST.at[q][n - 1] - 0.1) stalk(e, run, dt, 62, 84);
+      return string(e, q, FIST.at[q], FIST.end[q], (i) => {
+        const last = i === n - 1, o = ahead(e, run, last ? 0.6 : i & 1 ? 0.5 : 0.2, 170);
+        run.zone({ k: SLAM, x: o.x, y: o.y, a: o.a, n: Math.round(o.d), v: last ? (q ? SPLIT_R : 50) : 30, w: last ? 1.1 : [0.66, 0.54][q], d: last ? 1 : 0.22, dmg: e.dmg * (last ? 0.76 : 0.62), c });
+      });
+    }
+    // the arm goes round along the ground, and back; awake, right round
+    case 1: {
+      const s = e.id & 1 ? 1 : -1;
+      return string(e, q, SWINGS2.at[q], SWINGS2.end[q], (i) => {
+        const o = ahead(e, run, 0, 999), all = i === 2, n = s * flip(i) * (all ? 8.6 : 4.3);
+        run.zone({ k: SWING, x: Math.round(e.x), y: Math.round(e.y), a: o.a - n * (all ? 0.3 : 0.5), n, v: 142, w: i ? [0.5, 0.42][q] : 0.8, d: all ? 1.35 : [0.72, 0.58][q], dmg: e.dmg * 0.74, c });
+      });
+    }
+    // whatever stands in the street
+    case 2: {
+      const n = CARS.at[q].length, w = [0.78, 0.64][q];
+      return string(e, q, CARS.at[q], CARS.end[q], (i) => {
+        const last = i === n - 1, two = q && i === n - 2, o = ahead(e, run, last || i & 1 ? 0.45 : 0.1, 999), v = last ? 235 : [265, 300][q];
+        for (const f of two ? [-1, 1] : [0]) run.zone({ k: CAR, x: Math.round(e.x), y: Math.round(e.y - 6), a: o.a + f * 0.3, n: last ? 21 : 13, v, w: last ? 1 : w, d: 1.35, dmg: e.dmg * (last ? 0.76 : 0.6), c: last ? 0xe0a040 : [0xd05a5a, 0x5a9ad0, 0xd0d4e0, 0x6ab88a][(e.id + i + (f > 0 ? 1 : 0)) % 4] });
+      });
+    }
+    // it takes hold of its prey, and beats the ground with it
+    case 3: {
+      const plan = [[1, 0, 1, 0], [1, 1, 0, 1, 2]][q];
+      if (e.t < GRABS.end[q] - 1.6) stalk(e, run, dt, 58, 78);
+      return string(e, q, GRABS.at[q], GRABS.end[q], (i) => {
+        const o = ahead(e, run, plan[i] === 1 ? 0.45 : 0.4, 165);
+        if (plan[i] === 1) run.zone({ k: GRAB, x: Math.round(e.x), y: Math.round(e.y), a: o.a, n: i, v: 158, w: [0.8, 0.62][q], d: 0.75, dmg: e.dmg * 0.7, c: 0xc88aff });
+        else run.zone({ k: SLAM, x: o.x, y: o.y, a: o.a, n: Math.round(o.d), v: plan[i] === 2 ? SPLIT_R : 34, w: plan[i] === 2 ? 1 : 0.6, d: plan[i] === 2 ? 1 : 0.4, dmg: e.dmg * (plan[i] === 2 ? 0.76 : 0.65), c });
+      });
+    }
+    // its ribs come up out of the road on both sides, and shut
+    default: {
+      const n = CAGES.at[q].length;
+      stalk(e, run, dt, 40, 96);
+      return string(e, q, CAGES.at[q], CAGES.end[q], (i) => {
+        const last = i === n - 1, o = ahead(e, run, i & 1 ? 0.2 : 0.55, 999), a = o.a + (i & 1 ? Math.PI / 2 : 0);
+        for (const f of last ? [0, 1] : [0]) run.zone({ k: RIBS, x: o.x, y: o.y, a: a + (f * Math.PI) / 2, n: i, v: 46, w: (last ? 0.95 : [0.72, 0.56][q]) + f * 0.45, d: 0.5, dmg: e.dmg * 0.65, c: 0xf4e6cc });
+      });
+    }
   }
 }
 
-export function matronStrike(e: Enemy, run: Run, q: number) {
-  enter(e);
-  const c = 0xc8f07a;
+export const SNIPS = { at: [[0, 1.65, 3.3], [0, 1.4, 2.8, 4.2]], end: [4.9, 5.6] };
+export const LASHES = { at: [[0, 0.5, 1, 1.5, 2, 2.5, 3], [0, 0.5, 1, 1.5, 2, 2.5, 3.4, 3.4, 3.4, 3.4]], end: [5, 5.6] };
+/** under the road: when she goes down and when she breaks out again */
+export const DIVES = { down: [[0.15, 2.35, 4.55], [0.1, 1.9, 3.7, 5.1]], up: [[1.55, 3.75, 5.95], [1.35, 3.15, 4.65, 6.05]], end: [7, 7.1] };
+const DIVE_W = 0.6;
+/** how deep she is, 0..1 */
+export function depth(e: Enemy, q = e.phase ? 1 : 0) {
+  if (e.type !== 'matron' || e.state !== 'strike' || e.pattern !== 3) return 0;
+  for (let i = 0; i < DIVES.up[q].length; i++) { const a = DIVES.down[q][i], b = DIVES.up[q][i]; if (e.t < a) return 0; if (e.t < b) return ease.inCubic(clamp((e.t - a) / 0.32, 0, 1)); if (e.t < b + 0.12) return 1 - (e.t - b) / 0.12; }
+  return 0;
+}
+export const PRICKS = { at: [[0, 0.62, 1.24, 1.86, 2.4, 2.94, 3.95], [0, 0.54, 1.08, 1.62, 2.14, 2.66, 3.18, 3.86, 4.38, 5.3]], end: [5.5, 6.8] };
+export const SPEW = [3.6, 4.4], SPEW_GAP = 0.13;
+export function matronStrike(e: Enemy, run: Run, q: number, dt: number) {
+  const p = run.player, c = q ? 0xffa050 : 0xc8f07a;
   switch (e.pattern) {
-    // faster than they divide
-    case 0: return stage(e, run, q, { k: MITOSIS, w: 0.9, d: [11, 12.5][q] }, 0.85, SIDE, UP, c);
-    // no strand over another
-    case 1: return stage(e, run, q, { k: TANGLE, n: [5, 6][q], w: 0.9, d: [13, 14.5][q] }, 0.85, SIDE, UP, c, 2.4);
-    // which three, and in which order
-    case 2: return stage(e, run, q, { k: ANTIDOTE, n: [4, 5][q], w: 0.9, d: [15, 17][q] }, 0.85, SIDE, UP, c, 2.4);
-    // not a drop more, not a drop less
-    case 3: { const n = [2, 3][q], v = [6, 5.2][q]; return stage(e, run, q, { k: DOSE, n, v, w: 0.9, d: n * v + 0.05 }, 0.85, SIDE, UP, c); }
-    // up, before the ground is gone
-    default: { const n = [1, 2][q], v = [1.8, 1.55][q]; return stage(e, run, q, { k: FLOOD, n, v, w: 1.2, d: n * STEPS * v }, 0.8, FAR, UP, c); }
+    // two scythes shut like shears, and are flung wide again
+    case 0: {
+      const f = SNIPS.at[q].filter((T) => e.t >= T).length - 1, since = e.t - (SNIPS.at[q][f] ?? 0);
+      if (since > 1.35 && f < SNIPS.at[q].length - 1) stalk(e, run, dt, 170, 62);
+      return string(e, q, SNIPS.at[q], SNIPS.end[q], () => { const o = ahead(e, run, 0.4, 999); run.zone({ k: SHEARS, x: Math.round(e.x), y: Math.round(e.y), a: o.a, n: 0, v: 138, w: [0.72, 0.56][q], d: 0.95, dmg: e.dmg * 0.62, c }); });
+    }
+    // tentacles rise all round and fall across, one after another
+    case 1: {
+      const n = LASHES.at[q].length;
+      return string(e, q, LASHES.at[q], LASHES.end[q], (i) => {
+        const star = q && i >= n - 4, o = ahead(e, run, 0.2, 999), a = star ? ((i - n) / 4) * TAU + 0.4 : i * 2.4 + e.id, x = o.x + Math.cos(a) * 92, y = o.y + Math.sin(a) * 78;
+        run.zone({ k: TENTACLE, x: Math.round(x), y: Math.round(y), a: Math.atan2(o.y - y, o.x - x), n: i, v: 150, w: star ? 0.9 : [0.85, 0.7][q], d: LIES + 0.3, dmg: e.dmg * 0.6, c });
+      });
+    }
+    // a stream of bile that runs after its prey (homeX, homeY: where it is falling)
+    case 2: {
+      if (!e.sub) { const o = ahead(e, run, 0, 999), L = Math.min(o.d - 10, 44); e.homeX = e.x + Math.cos(o.a) * L; e.homeY = e.y + Math.sin(o.a) * L; }
+      const v = [86, 102][q] * (0.7 + 0.3 * Math.min(1, e.t)), dx = p.x - e.homeX, dy = p.y - e.homeY, d = Math.hypot(dx, dy) || 1;
+      if (d > 4) { e.homeX += (dx / d) * v * dt; e.homeY += (dy / d) * v * dt; }
+      while (e.sub * SPEW_GAP < SPEW[q] && e.t >= e.sub * SPEW_GAP) {
+        const i = e.sub++;
+        run.zone({ k: BILE, x: Math.round(e.homeX), y: Math.round(e.homeY), a: (i * 0.37) % 1, n: Math.round(e.x), v: Math.round(e.y + 14), w: 0.34, d: [2.1, 2.7][q], dmg: e.dmg * 0.5, c: 0xb8f04a });
+        // and while everyone runs from it, a tentacle bars the way
+        if (i % [9, 7][q] === 8 - q * 2) { const o = ahead(e, run, 0.5, 999), a = Math.atan2(p.vy, p.vx) || o.a, x = o.x + Math.cos(a) * 70, y = o.y + Math.sin(a) * 60; run.zone({ k: TENTACLE, x: Math.round(x), y: Math.round(y), a: Math.atan2(o.y - y, o.x - x), n: i, v: 135, w: 0.8, d: LIES + 0.3, dmg: e.dmg * 0.55, c }); }
+      }
+      if (e.t > SPEW[q] + 1.3) spent(e, q);
+      return;
+    }
+    // she goes under, and comes up beneath whoever stands there
+    case 3: {
+      const at = DIVES.up[q].map((T) => T - DIVE_W), k = depth(e, q), i = Math.floor(e.sub), last = at.length - 1;
+      if (k >= 1 && i <= last && e.t > DIVES.down[q][i] && e.t < at[i]) hunt(e, run, dt, [190, 220][q], 0.42);
+      return string(e, q, at, DIVES.end[q], (j) => run.zone({ k: BURST, x: Math.round(e.x), y: Math.round(e.y), a: Math.atan2(p.y - e.y, p.x - e.x) + (j & 1 ? 0.39 : 0), n: q || j === last ? 8 : 0, v: j === last ? 54 : 44, w: DIVE_W, d: 0.8, dmg: e.dmg * 0.66, c }));
+    }
+    // claws come up out of the ground and stab from every side in turn, then all at once
+    default: {
+      const n = PRICKS.at[q].length, side = [0, Math.PI, Math.PI / 2, -Math.PI / 2, 0.8, Math.PI + 0.8, -0.8, Math.PI - 0.8, 0][e.sub % 9];
+      return string(e, q, PRICKS.at[q], PRICKS.end[q], (i) => {
+        const last = i === n - 1, o = ahead(e, run, i & 1 ? 0.12 : 0.4, 999);
+        // (never out of its own belly: then from the other side)
+        let a = o.a + Math.PI + side;
+        if (!last && Math.hypot(o.x + Math.cos(a) * 74 - e.x, o.y + Math.sin(a) * 74 - e.y) < 84) a += Math.PI;
+        run.zone({ k: STAB, x: o.x, y: o.y, a, n: last ? 6 : 1, v: 0, w: last ? 0.95 : [0.62, 0.52][q], d: last ? 0.6 : 0.3, dmg: e.dmg * (last ? 0.67 : 0.5), c });
+      });
+    }
   }
 }
 

@@ -8,9 +8,14 @@ import { TAU, clamp, ease, lerp, mix } from '../engine/math';
 import { pulse, type Body, type Look } from './boss';
 import type { Enemy } from './enemies';
 import { blow, coat, rigOf, rigs, smear, spentPose, stars, type Pose, type Rig } from './figures';
-import { throwGap } from './woods';
+import { depth } from './ruins';
+import { CAR, FLING, GRAB, GRAB_T, HOLD_T, SHEARS, SLAM, SWING, WIDE, armAt, handOut, shearAt } from './strains';
+import type { Zone } from './zones';
 
 type P2 = [number, number];
+/** what a great one is reaching for just now, and where the cube is (strainsArt.ts notes it down before the bodies are drawn) */
+export const act: { t: number; z: Zone | null; px: number; py: number } = { t: -9, z: null, px: 0, py: 0 };
+const doing = (e: Enemy, time: number) => (act.z && Math.abs(time - act.t) < 0.05 && e.state === 'strike' ? act.z : null);
 type Tone = (n: number) => number;
 const Q = Math.PI / 2, INK = 0x180a24, BONE = 0xf4e6cc;
 /** the line round a part: its own colour, gone dark */
@@ -18,14 +23,14 @@ const line = (c: number) => mix(c, INK, 0.6 + (((c >> 16) & 255) + ((c >> 8) & 2
 const toned = (look: Look, wink: boolean): Tone => (n) => (look.flash ? mix(n, 0xffffff, 0.3) : look.stun ? mix(n, 0x7a7a88, 0.5) : wink ? mix(n, 0xffffff, 0.4) : n);
 
 /** a flat piece of any shape, with its line round it */
-function piece(X: Xf, p: number[], c: number, w = 1.5) {
+export function piece(X: Xf, p: number[], c: number, w = 1.5) {
   const o: P2[] = [];
   for (let i = 0; i < p.length; i += 2) o.push(X.pt(p[i], p[i + 1]));
   for (let i = 0; i < o.length; i++) { const a = o[i], b = o[(i + 1) % o.length]; X.g.beam(a[0], a[1], b[0], b[1], w * 2, line(c)); }
   X.g.poly(o.flat(), c);
 }
 /** a curved, tapering length of anything: flesh, bone, root. Its points come back so that something can sit on them */
-function curve(g: Gfx, a: P2, b: P2, bend: number, w0: number, w1: number, c: number, n = 10, wave = 0, t = 0, dark = 1.6) {
+export function curve(g: Gfx, a: P2, b: P2, bend: number, w0: number, w1: number, c: number, n = 10, wave = 0, t = 0, dark = 1.6) {
   const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, P: P2[] = [];
   for (let i = 0; i <= n; i++) { const u = i / n, q = Math.sin(u * Math.PI) * bend + Math.sin(u * 5 - t * 5) * wave * u; P.push([a[0] + dx * u + nx * q, a[1] + dy * u + ny * q]); }
   const w = (i: number) => lerp(w0, w1, i / n), lo = line(c), hi = mix(c, 0xffffff, 0.3), sh = mix(c, INK, 0.28);
@@ -91,8 +96,15 @@ export const goliath: Body = (g, e, { x, y, k, time }, look, hurt) => {
   if (open) { p = { ...spentPose(F, R, time), a: Q, ha: Q - s * 1, oa: Q + s * 0.9, or: 38 }; gape = 1; }
   else if (e.scene()) { p = { a: -Q + s * 0.5, ha: -Q + s * 0.9, hr: R, oa: -Q - s * 0.9, or: 40, low: -0.05 }; gape = 0.9; }
   else if (k > 0) { p = blow(F, 1, k, 0, R); gape = 0.18 * (1 - k); }
-  // it beats time on the ground while it watches
-  else if (live) { const b = Math.max(0, Math.sin(time * 5)) ** 2, thr = throwGap(e) && e.guardCd > throwGap(e) - 0.3; p = thr ? blow(F, 1, 1, clamp((throwGap(e) - e.guardCd) / 0.25, 0, 1), R) : { a: Q - s * 0.2, ha: Q - s * 0.86, hr: R + 2 - b * 13, oa: Q + s * 1.05, or: 38, low: 0.03 + b * 0.06 }; gape = thr ? 0.7 : 0.15 + b * 0.35; }
+  const A = doing(e, time), T = A ? A.t - A.w : 0, K = A ? clamp(A.t / A.w, 0, 1) : 0;
+  if (live && !A) p = { a: Q - s * 0.2, ha: Q - s * 0.86, hr: R + 2, oa: Q + s * 1.05, or: 38, low: 0.04 };
+  else if (live && A) {
+    const hit = T >= 0 && T < 0.25, lean = Math.cos(A.a);
+    p = { a: Q - s * 0.2, ha: Q - s * 0.86, hr: R, oa: Q + s * 1.05, or: 38, low: hit ? 0.16 : -0.1 * K, lean: hit ? lean * 0.2 : -lean * 0.16 * K };
+    // both hands over its head
+    if (A.k === CAR) p = T < 0 ? { ...p, a: -Q, ha: -Q + 0.5, hr: 50, oa: -Q - 0.5, or: 48 } : { ...p, a: A.a, ha: A.a, hr: 58, oa: A.a - s * 0.5, or: 52, sharp: T < 0.1 };
+    gape = A.k === GRAB ? 0.7 : 0.12 + (hit ? 0.5 : 0);
+  }
   const m = rigOf(e, x, y, time, p), q = toned(look, wink), v = clamp(Math.hypot(m.vx, m.vy) / 60, 0, 1), hop = Math.abs(Math.sin(m.walk)) * 2 * v, breath = Math.sin(time * 2.2) * 0.015, side = sideOf(e, s, time);
   const sx = 1 + m.sq * 0.8 + breath, sy = 1 - m.sq - breath, Y = y - 4 - hop + m.sq * 20, X = new Xf(g, x, Y, m.tilt * 0.55), at = (u: number, w: number) => X.pt(u * sx, w * sy), pl = (p: number[]) => p.map((n, i) => (i & 1 ? n * sy : n * sx));
   const arm = hot ? mix(ARM, 0xff7a3a, 0.35) : ARM, core = hot ? 0xffb03a : 0xff5a6a, beat = Math.max(0, Math.sin(time * (live || k > 0 ? 7 : 4))) ** 3;
@@ -112,13 +124,27 @@ export const goliath: Body = (g, e, { x, y, k, time }, look, hurt) => {
   { const [d, u] = step(1), L = at(3, 14); const Z = new Xf(g, L[0] + d, Y + 29 - u, 0); piece(Z, [-7, -14, 7, -14, 9, 1, 4, 4, -5, 4, -10, 1], q(mix(arm, INK, 0.25))); for (const [f, d] of [[-8, -3], [7, 3]] as const) curve(g, Z.pt(f, 1), Z.pt(f + d, 7), 0, 4, 1.2, q(BONE), 3, 0, 0, 1.2); }
   { const [d, u] = step(2), L = at(17, 12); const Z = new Xf(g, L[0] + d, Y + 27 - u, 0); Z.q(-4.5, -14, 9, 15, line(q(0x6c7690))); Z.q(-3, -13, 6, 13, q(0x7c86a0)); Z.q(-3, -13, 1.8, 13, q(0xb0bace)); piece(Z, [-7, 0, 7, 0, 9, 4, -8, 4], q(0x5a6480), 1.2); }
 
-  const root = (d: number): P2 => at(d * 25, -14), hx = x + Math.cos(m.ha) * m.hr, hy = Y + Math.sin(m.ha) * m.hr * 0.86, ox = x + Math.cos(m.oa) * m.or, oy = Y + 2 + Math.sin(m.oa) * m.or * 0.8, far = Math.sin(m.ha) < -0.25;
+  const root = (d: number): P2 => at(d * 25, -14);
+  let hx = x + Math.cos(m.ha) * m.hr, hy = Y + Math.sin(m.ha) * m.hr * 0.86, fa = m.a, bend = side * -9, thick = 1, size = 1;
+  const ox = x + Math.cos(m.oa) * m.or, oy = Y + 2 + Math.sin(m.oa) * m.or * 0.8;
+  if (live && A?.k === SLAM) {
+    // up over its head, hanging there, then down; it stays in the hole a moment
+    const big = A.v > 45, up = ease.outCubic(clamp(K / 0.5, 0, 1)), top: P2 = [lerp(x, A.x, 0.5), Math.min(y, A.y) - (big ? 72 : 54)], shake = K > 0.6 && T < 0 ? Math.sin(time * 60) * 1.5 : 0, down = clamp((T + 0.09) / 0.09, 0, 1), back = ease.inOutSine(clamp((T - A.d) / 0.3, 0, 1)), f = down * down;
+    const rest: P2 = [hx, hy], hang: P2 = [lerp(rest[0], top[0], up) + shake, lerp(rest[1], top[1], up)], land: P2 = [lerp(hang[0], A.x, f), lerp(hang[1], A.y - 9, f)];
+    hx = lerp(land[0], rest[0], back); hy = lerp(land[1], rest[1], back); fa = back > 0.5 ? m.a : lerp(-Q + s * 0.6, Q - s * 0.25, f); bend = side * -lerp(24 * up, 12, f); thick = big ? 1.25 : 1.08; size = big ? 1.55 : 1.2;
+    if (f > 0.1 && T < 0.06) for (const o of [-9, 0, 9]) g.beam(hang[0] + o, hang[1], hx + o, hy, 2.6, 0xffe0d0, 0.55);
+  } else if (live && A?.k === SWING) {
+    // along the ground, knuckles first
+    const a = T < 0 ? A.a - Math.sign(A.n) * 0.3 * ease.outCubic(K) : armAt(A), out = T < 0 ? lerp(0.45, 0.72, K) : lerp(0.72, 1, clamp(T / 0.1, 0, 1)) * (1 - 0.6 * clamp((T - A.d) / 0.28, 0, 1)), L = (A.v - 22) * out;
+    hx = x + Math.cos(a) * L; hy = y + 4 + Math.sin(a) * L - (T < 0 ? 16 * K : 0); fa = a; bend = Math.sign(A.n) * (T < 0 ? 10 : 24 * clamp(1 - (T - A.d) / 0.2, 0, 1)); thick = 1.15; size = 1.3;
+  } else if (live && A?.k === CAR && T < 0) { hx = A.x + 15; hy = A.y - 52 * ease.outBack(clamp(K * 1.7, 0, 1)) + 10; fa = -Q; size = 0.9; }
+  const far = hy < Y - 12;
   const great = () => {
-    smear(g, m, 14, 50, hot ? 0xffc890 : 0xffb0a8, time);
-    const r = root(side), P = curve(g, r, [hx, hy], side * -9, 19, 14, q(arm), 9);
+    if (!A) smear(g, m, 14, 50, hot ? 0xffc890 : 0xffb0a8, time);
+    const r = root(side), P = curve(g, r, [hx, hy], bend, 19 * thick, 14 * thick, q(arm), 9);
     // cords of muscle down the length of it, and a wound that never closed
     for (const d of [-0.22, 0.24]) for (let i = 1; i < 8; i++) { const w = lerp(19, 14, i / 9) * d, nx = P[i + 1][1] - P[i][1], ny = P[i][0] - P[i + 1][0], n = Math.hypot(nx, ny) || 1; g.line(P[i][0] + (nx / n) * w, P[i][1] + (ny / n) * w, P[i + 1][0] + (nx / n) * w, P[i + 1][1] + (ny / n) * w, q(mix(arm, INK, 0.36)), 0.9); }
-    maul(g, hx, hy, m.a, Math.cos(m.a) >= 0 ? 1 : -1, arm, hot, q, time);
+    maul(g, hx, hy, fa, Math.cos(fa) >= 0 ? size : -size, arm, hot, q, time);
     // the shoulder it grows from
     const Z = new Xf(g, r[0], r[1], m.tilt * 0.5, side >= 0 ? 1 : -1), f = side >= 0 ? 1 : -1;
     piece(Z, [-12 * f, 3, -10 * f, -9, 0, -14, 10 * f, -10, 14 * f, 1, 8 * f, 11, -5 * f, 12], q(arm));
@@ -176,6 +202,16 @@ export const goliath: Body = (g, e, { x, y, k, time }, look, hurt) => {
 
   lesser();
   if (!far) great();
+  if (live && A?.k === GRAB) {
+    const held = (A.mem?.[0] ?? 0) > 0, o = at(6, -24), C = Math.cos(A.a), S = Math.sin(A.a), L = A.v * handOut(A), cock = ease.outBack(clamp(K * 1.5, 0, 1));
+    const h: P2 = held ? [act.px, act.py - 3] : T < 0 ? [o[0] - C * 26 * cock + Math.sin(time * 50) * K, o[1] - 30 * cock] : [x + C * Math.max(18, L), y + S * Math.max(18, L)], w = held ? 1 : T < 0 ? 0 : clamp(T / GRAB_T, 0, 1), c = 0x9a5ac8;
+    curve(g, o, h, held ? 20 : T < 0 ? -14 * cock : 6, 13, 10, q(c), 11, T < 0 ? 3 : 1, time * 2, 1.8);
+    const a = T < 0 ? A.a : held ? Math.atan2(h[1] - o[1], h[0] - o[0]) : A.a;
+    // five long fingers: wide open, then shut
+    for (let i = -2; i <= 2; i++) { const b = a + i * lerp(0.62, 0.42, w), k1: P2 = [h[0] + Math.cos(b) * 12, h[1] + Math.sin(b) * 12], d = b - i * lerp(-0.05, 0.75, w), k2: P2 = [k1[0] + Math.cos(d) * 12, k1[1] + Math.sin(d) * 12]; curve(g, h, k1, 0, 6.4, 5, q(c), 3, 0, 0, 1.4); curve(g, k1, k2, 0, 4.6, 1.4, q(BONE), 4, 0, 0, 1.4); }
+    piece(new Xf(g, h[0], h[1], a), [-8, -6, 3, -9, 8, -4, 8, 4, 3, 9, -8, 6], q(c)); g.glow(h[0], h[1], 26, 0xc080ff, 0.4);
+    void HOLD_T;
+  }
   coat(g, e, x, y - 4, 68, hot ? 0xffa050 : 0xe86a6a, time, open);
   if (open) stars(g, x, y - 66, time);
 };
@@ -203,9 +239,21 @@ function husked(g: Gfx, x: number, y: number, r: number, a: number, q: Tone, tim
   X.poly2([-r * 0.32, -r * 1.18, 0, -r * 1.18, -r * 0.16, -r * 0.2, -r * 0.5, -r * 0.2], q(mix(c, 0xffffff, 0.24)));
   const d = (time * 0.9 + seed * 0.37) % 1; g.rect(Math.round(x - 1), Math.round(y + r * 0.6 + d * d * 16), 2, 3, q(0xa8d84a), 1 - d);
 }
+/** broken paving, pushed up from below and still sliding off */
+function heave(g: Gfx, x: number, y: number, time: number, wide = 1) {
+  g.ellipse(x, y + 4, 36 * wide, 17, 0x0a0614, 0.5, true);
+  for (let i = 0; i < 9 * wide; i++) {
+    const a = i * 2.4 + Math.floor(time * 7 + i * 0.37) * 0.9, d = 8 + ((i * 11) % 22), u = x + Math.cos(a) * d * wide, v = y + Math.sin(a) * d * 0.45, h = (12 - d * 0.28) * (0.8 + 0.3 * Math.sin(time * 22 + i)), X = new Xf(g, u, v - h, a * 0.3 + Math.sin(time * 14 + i) * 0.2), z = 6 + (i % 3) * 2;
+    piece(X, [-z, -z * 0.5, z * 0.6, -z * 0.7, z, z * 0.3, -z * 0.4, z * 0.6], i & 1 ? 0x6a667e : 0x565270, 1.2); X.poly2([-z, -z * 0.5, z * 0.6, -z * 0.7, z * 0.4, -z * 0.3, -z * 0.6, -z * 0.1], 0x9a96ae);
+  }
+}
 export const matron: Body = (g, e, { x, y, k, time }, look, hurt) => {
-  const live = e.state === 'strike' && !e.scene(), open = e.opened, hot = e.phase ? 1 : 0, wink = k > 0.6 && Math.sin(time * 30) > 0.4, q = toned(look, wink), thr = live && throwGap(e) > 0 && e.guardCd > throwGap(e) - 0.3;
-  const m: Rig = rigOf(e, x, y, time, { a: 0, ha: 0, hr: 0, oa: 0, or: 0, low: open ? 0.12 : k * 0.12 }), up = open ? 0 : k > 0 ? ease.outCubic(k) : thr ? 1 : 0, bob = Math.sin(time * 1.8) * 2, Y = y - 6 + bob + m.sq * 16 + (open ? 5 : 0), tilt = m.tilt * 0.6 + Math.sin(time * 0.9) * 0.03;
+  const live = e.state === 'strike' && !e.scene(), open = e.opened, hot = e.phase ? 1 : 0, wink = k > 0.6 && Math.sin(time * 30) > 0.4, q = toned(look, wink), A = live ? doing(e, time) : null, cutting = A?.k === SHEARS ? A : null, T = A ? A.t - A.w : 0, K = A ? clamp(A.t / A.w, 0, 1) : 0, thr = !!cutting && T >= 0, sunk = depth(e);
+  const m: Rig = rigOf(e, x, y, time, { a: 0, ha: 0, hr: 0, oa: 0, or: 0, low: open ? 0.12 : k * 0.12 }), up = open ? 0 : k > 0 ? ease.outCubic(k) : cutting ? K : live ? 0.45 + Math.sin(time * 3) * 0.1 : 0, bob = Math.sin(time * 1.8) * 2, Y = y - 6 + bob + m.sq * 16 + (open ? 5 : 0), tilt = m.tilt * 0.6 + Math.sin(time * 0.9) * 0.03;
+  // under the road: only the ground that heaves above her is seen
+  if (sunk >= 1) return heave(g, x, y + 8, time);
+  const kept = sunk > 0 ? g.keep(x - 110, y + 42, 220, 130) : null;
+  if (sunk > 0) y += sunk * 116;
   const FL = hot ? 0xa82a48 : 0x8a3a74, SAC = hot ? 0xff8a3a : 0xa6d83c, ROOT = hot ? 0xc8445a : 0xb8548c, split = open ? 1 : up * 0.05 + pulse(time, 1.8) * 0.03;
   const X = new Xf(g, x, Y, tilt);
   g.glow(x, Y + 12, 70, SAC, 0.2 + up * 0.22);
@@ -257,13 +305,23 @@ export const matron: Body = (g, e, { x, y, k, time }, look, hurt) => {
     g.beam(...X.pt(0, -36), ...X.pt(0, 11), 3, q(INK)); g.beam(...X.pt(0, -34), ...X.pt(0, 9), 1.4, q(mix(INK, SAC, up * (0.6 + Math.sin(time * 20) * 0.3)))); for (let i = 0; i < 6; i++) g.beam(...X.pt(-4 - split * 8, -31 + i * 7.4 + (i & 1)), ...X.pt(4 + split * 8, -29 + i * 7.4), 1.4, q(BONE));
   }
   // two long arms, folded like a mantis: they rise as she gathers herself and stab when she lets go
-  for (const d of [-1, 1]) {
+  if (cutting) for (const d of [-1, 1]) {
+    // the whole length of them, from the shoulder to the point: open, shut, open
+    const Z = cutting, off = (T < 0 ? WIDE + 0.24 * ease.outCubic(K) : shearAt(Z)) * d, a = Z.a + off, out = T < 0 ? 0.5 + 0.4 * ease.outCubic(K) : T > FLING + 0.3 ? lerp(1, 0.55, clamp((T - FLING - 0.3) / 0.35, 0, 1)) : 1;
+    const o = X.pt((Math.sin(off) * Math.cos(Z.a + Q) + Math.cos(Z.a) * 0.6 >= 0 ? 1 : -1) * 26, -4), L = Z.v * out, b = a + d * 0.42, E: P2 = [x + Math.cos(b) * L * 0.42, y - 14 + Math.sin(b) * L * 0.42], P: P2 = [x + Math.cos(a) * L, y + Math.sin(a) * L];
+    curve(g, o, E, d * 5, 11, 7.5, q(ROOT), 7);
+    curve(g, E, P, d * 13, 13, 1.4, q(BONE), 14, 0, 0, 2);
+    // teeth along the inner edge
+    for (const u of [0.22, 0.4, 0.58, 0.74]) { const n = Math.sin(u * Math.PI) * d * 13, dx = P[0] - E[0], dy = P[1] - E[1], l = Math.hypot(dx, dy) || 1, p0: P2 = [E[0] + dx * u - (dy / l) * n, E[1] + dy * u + (dx / l) * n]; curve(g, p0, [p0[0] + (dy / l) * d * 11 + (dx / l) * 4, p0[1] - (dx / l) * d * 11 + (dy / l) * 4], 0, 4.4, 1, q(BONE), 3, 0, 0, 1.2); }
+    g.disc(E[0], E[1], 7, line(q(ROOT))); g.disc(E[0], E[1], 5.4, q(ROOT));
+  } else for (const d of [-1, 1]) {
     const o = X.pt(d * 36, -4), lift = open ? -0.5 : up, sn = Math.sin(time * 1.6 + d) * 0.06, a1 = -Q + d * (0.95 - lift * 0.45 + sn) + (open ? d * 0.7 : 0), E: P2 = [o[0] + Math.cos(a1) * 27, o[1] + Math.sin(a1) * 27], a2 = thr ? Q + d * 0.1 : Q + d * (-0.1 - lift * 1.5 + sn * 2) + (open ? d * -0.1 : 0), T: P2 = [E[0] + Math.cos(a2) * (36 + (thr ? 8 : 0)), E[1] + Math.sin(a2) * (36 + (thr ? 8 : 0))];
     curve(g, o, E, d * -3, 7, 5, q(ROOT), 6);
     curve(g, E, T, d * 7, 7.5, 1.2, q(BONE), 10);
     for (const u of [0.3, 0.52]) { const p0: P2 = [lerp(E[0], T[0], u) - d * 5.4 * Math.sin(u * Math.PI) * Math.sin(a2), lerp(E[1], T[1], u)]; curve(g, p0, [p0[0] - d * 6, p0[1] + 3], 0, 2.6, 0.9, q(BONE), 3, 0, 0, 1.1); }
     g.disc(E[0], E[1], 5, line(q(ROOT))); g.disc(E[0], E[1], 3.6, q(ROOT));
   }
+  if (kept) { g.lay(kept); heave(g, x, y - sunk * 116 + 40, time, 2.1); return; }
   coat(g, e, x, y, 72, hot ? 0xff9a50 : 0xb8e85a, time, open);
   if (open) stars(g, x, y - 66, time);
 };

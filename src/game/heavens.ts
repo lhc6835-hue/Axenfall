@@ -214,8 +214,8 @@ export function heavenUpdate(e: Enemy, run: Run, dt: number, d: number, toP: num
       else if (t === 'mortis') mortisStrike(e, run, q);
       else if (t === 'izak') izakStrike(e, run, q);
       else if (t === 'valzer') valzerStrike(e, run, q);
-      else if (t === 'goliath') goliathStrike(e, run, q);
-      else if (t === 'matron') matronStrike(e, run, q);
+      else if (t === 'goliath') goliathStrike(e, run, q, dt);
+      else if (t === 'matron') matronStrike(e, run, q, dt);
       else ({ flora: floraStrike, selene: seleneStrike, prisma: prismaStrike, cantor: cantorStrike })[t](e, run, q);
       break;
     case 'recover':
@@ -230,7 +230,7 @@ export function heavenUpdate(e: Enemy, run: Run, dt: number, d: number, toP: num
 }
 
 /** a game is over: once awake it goes straight on to a second before it is spent */
-function spent(e: Enemy, q: number) {
+export function spent(e: Enemy, q: number) {
   if (q && e.chain < (e.type === 'valzer' ? e.phase : 1) && e.pattern !== GIVE) {
     e.chain++;
     e.state = 'chase';
@@ -347,8 +347,8 @@ const WAKE: Record<Boss, [string, string, string]> = {
   mortis: ['기사단장이 투구를 고쳐 씁니다', '이제 공격이 두 번씩 이어집니다', '#e4d4ff'],
   izak: ['금서가 스스로 펼쳐집니다', '이제 주문이 두 번씩 이어집니다', '#c8ffee'],
   valzer: ['', '', '#ffd4dc'],
-  goliath: ['꿰맨 자리가 벌어집니다', '이제 실험이 두 번씩 이어집니다', '#ffd8cc'],
-  matron: ['모체가 붉게 달아오릅니다', '이제 실험이 두 번씩 이어집니다', '#ecffc0'],
+  goliath: ['꿰맨 자리가 벌어집니다', '이제 공격이 더 빠르게 이어집니다', '#ffd8cc'],
+  matron: ['모체가 붉게 달아오릅니다', '이제 공격이 더 빠르게 이어집니다', '#ecffc0'],
 };
 /** what each game asks of you, said the first time it comes */
 const GIVEN = '벤 만큼 돌아옵니다. 받아치세요';
@@ -368,8 +368,8 @@ const ASK: Record<Boss, string[]> = {
   mortis: ['체스 말이 노리지 않는 칸에 서세요', '해골을 모두 눕히세요. 늦으면 다시 일어납니다', '굴러오는 해골을 베어 핀을 쓰러뜨리세요', '', '', GIVEN],
   izak: ['책 사이를 베면 두 권이 바뀝니다. 낮은 책부터 줄 세우세요', '색을 밟아 잉크를 넓히세요. 한 색으로 채우면 됩니다', '얼음 위에서는 막힐 때까지 미끄러집니다. 출구로 가세요', '', '', GIVEN],
   valzer: ['달콤한 거짓말입니다. 대답을 골라 서세요', '행진하는 군대 사이를 건너 깃발을 뽑으세요', '돌이 맞물릴 때 베어 탑을 쌓으세요', '길목에 서서 수호석을 세우고 성문을 지키세요', '나보다 약한 영혼만 삼키며 힘을 키우세요', GIVEN, '베면 위아래가 뒤집힙니다. 벽의 틈으로 날아가세요'],
-  goliath: ['무리가 커지는 문으로 지나가세요', '발판을 밟아 다가오는 틀에 몸집을 맞추세요', '붉은 세포만 베세요. 초록은 건강합니다', '혼자 다르게 움직이는 감염자를 베세요', '상처를 건너며 실을 꿰세요. 벌어질 때는 멈추세요', GIVEN],
-  matron: ['세포가 나뉘어 넘치기 전에 모두 베세요', '매듭 두 개를 차례로 베면 자리가 바뀝니다. 엉킨 줄을 푸세요', '약병 셋의 순서를 맞히세요. 초록은 정답, 노랑은 자리가 다릅니다', '발판 숫자의 합을 정확히 맞추세요', '산이 차오릅니다. 더 높은 더미로 옮겨 가세요', GIVEN],
+  goliath: ['주먹이 떨어질 때 맞받아 베세요', '바닥을 쓸며 옵니다. 팔이 닿을 때 베세요', '날아오는 차를 베어 가르세요', '보랏빛 손은 막을 수 없습니다. 대시로 피하세요', '갈비뼈가 닫힐 때 베거나 빠져나가세요', GIVEN],
+  matron: ['낫은 닫혔다가 다시 벌어집니다. 두 번 베세요', '쓰러진 촉수를 베면 모체가 아파합니다', '산성이 쫓아옵니다. 멈추지 말고 도망치세요', '발밑이 흔들리면 곧 솟구칩니다', '찔러 오는 쪽을 보고 베세요', GIVEN],
 };
 const told = new WeakMap<Enemy, Set<number>>();
 const taught = new WeakSet<Enemy>();

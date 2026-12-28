@@ -542,8 +542,8 @@ WORLDS.push({
   hp: 3.9,
   gold: 4.8,
   bosses: [
-    { at: 240, type: 'goliath', name: '누더기 골리앗', color: '#ffd8cc', bar: '#ff9a7a', hp: 72000, music: 'boss_goliath', dmg: 76 },
-    { at: 480, type: 'matron', name: '모체', color: '#ecffc0', bar: '#c8f07a', hp: 126000, music: 'boss_matron', dmg: 86 },
+    { at: 240, type: 'goliath', name: '누더기 골리앗', color: '#ffd8cc', bar: '#ff9a7a', hp: 98000, music: 'boss_goliath', dmg: 76 },
+    { at: 480, type: 'matron', name: '모체', color: '#ecffc0', bar: '#c8f07a', hp: 176000, music: 'boss_matron', dmg: 86 },
   ],
   battle: 'battle_ruins',
   mutant: true,

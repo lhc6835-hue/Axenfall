@@ -233,6 +233,7 @@ export class Run {
   swarms: number[];
   parries = 0;
   perfects = 0;
+  private parriedAt = -9;
   demoT = 0;
   demoShotT = 1.5;
   lastParryText = 0;
@@ -646,6 +647,9 @@ export class Run {
 
   parryFx(x: number, y: number, a: number, perfect: boolean) {
     const fx = this.fx, duel = fx.lamp < 1;
+    // one after another: the first is the big one, those right behind it run on without blinding anybody
+    const w = clamp((this.clock - this.parriedAt) / 2.2, 0, 1), k = this.boss ? 0.3 + 0.35 * w : 0.55 + 0.45 * w;
+    this.parriedAt = this.clock;
     if (duel) {
       // steel on steel: a hard short spark, and the exchange runs on
       fx.flare(x, y, perfect ? 13 : 9, 0xfff0b0, 0.09);
@@ -665,12 +669,12 @@ export class Run {
       fx.sparks(x, y, a + Math.PI, 0.6, perfect ? 10 : 5, 120, 0xffffff, 0xffffff, 0.2);
       for (let i = 0; i < (perfect ? 8 : 4); i++)
         fx.spawn(PK.Star, x + rand(-10, 10), y + rand(-10, 10), rand(-20, 20), rand(-30, 0), rand(0.3, 0.6), 0xffe46a, { s: rand(1, 3) });
-      fx.light(x, y, perfect ? 110 : 70, 0xffe0a0, perfect ? 1.5 : 1, perfect ? 0.35 : 0.22);
-      this.hitstop(perfect ? 0.2 : 0.12, true);
-      this.slowmo(perfect ? 0.5 : 0.28, perfect ? 0.3 : 0.5);
-      this.flash(perfect ? 0.55 : 0.3, perfect ? 0xfff4d0 : 0xffffff);
+      fx.light(x, y, perfect ? 110 : 70, 0xffe0a0, (perfect ? 1.5 : 1) * k, perfect ? 0.35 : 0.22);
+      this.hitstop((perfect ? 0.2 : 0.12) * (0.45 + 0.55 * k), true);
+      this.slowmo((perfect ? 0.5 : 0.28) * k, perfect ? 0.3 : 0.5);
+      this.flash((perfect ? 0.55 : 0.3) * k * k, perfect ? 0xfff4d0 : 0xffffff);
       this.shake(perfect ? 8 : 5, true);
-      this.g.mono = perfect ? 0.6 : 0.3;
+      this.g.mono = (perfect ? 0.6 : 0.3) * k;
       sfx.parry(perfect);
     }
     if (this.clock - this.lastParryText > 0.15) {

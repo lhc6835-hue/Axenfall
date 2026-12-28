@@ -3,6 +3,7 @@ import { BULBS, XMAS, dress, hoop, mint, stick } from './costume';
 import { Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, mix, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
+import { depth } from './ruins';
 import type { Run } from './run';
 import { PK } from './fx';
 import { Fuel } from './fire';
@@ -362,7 +363,7 @@ export class Enemy {
   }
   /** nothing can harm it now, and nothing should aim at it */
   /** down a hole: nothing finds him there, but a knock on the head still counts */
-  get hidden() { return this.type === 'grab' && this.state === 'strike' && this.pattern === 0 && this.t > 0.3; }
+  get hidden() { return (this.type === 'grab' && this.state === 'strike' && this.pattern === 0 && this.t > 0.3) || (this.type === 'matron' && depth(this) > 0.6); }
   untouchable() {
     return this.scene() > 0;
   }

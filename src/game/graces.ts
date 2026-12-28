@@ -155,7 +155,7 @@ export function reward(run: Run, n: number) {
   fx.tracer(p.x, p.y, e.x, e.y, GOLD, 3, 0.16);
   fx.ring(e.x, e.y, 8, e.r + 22, 0.28, GOLD, 4);
   fx.shards(e.x, e.y, 8, GOLD, 0xffffff, 1.3);
-  fx.light(e.x, e.y, 90, GOLD, 1, 0.22);
+  fx.light(e.x, e.y, 70, GOLD, 0.45, 0.2);
   run.hitstop(0.05, true);
   run.damageEnemy(e, p.sword.dmg() * n + e.max * 0.0022 * n, Math.cos(a) * 60, Math.sin(a) * 60, true, 'parry');
 }

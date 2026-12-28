@@ -77,6 +77,16 @@ export class Gfx {
   }
 
   // ---------- world-space API ----------
+  /** a piece of the picture taken aside, to be laid back over whatever is drawn there next: so a thing can stand in the ground */
+  keep(x: number, y: number, w: number, h: number) {
+    const x0 = Math.max(0, Math.min(this.w, Math.round(x + this.ox))), y0 = Math.max(0, Math.min(this.h, Math.round(y + this.oy))), x1 = Math.max(x0, Math.min(this.w, Math.round(x + this.ox + w))), y1 = Math.max(y0, Math.min(this.h, Math.round(y + this.oy + h))), rows: [Uint32Array, Float32Array][] = [];
+    for (let j = y0; j < y1; j++) rows.push([this.col.slice(j * this.w + x0, j * this.w + x1), this.L.slice((j * this.w + x0) * 3, (j * this.w + x1) * 3)]);
+    return { x: x0, y: y0, rows };
+  }
+  lay(k: ReturnType<Gfx['keep']>) {
+    k.rows.forEach(([c, l], j) => { this.col.set(c, (k.y + j) * this.w + k.x); this.L.set(l, ((k.y + j) * this.w + k.x) * 3); });
+  }
+
   px(x: number, y: number, c: number, a = 1) {
     this.putA(Math.floor(x + this.ox), Math.floor(y + this.oy), c, a);
   }
