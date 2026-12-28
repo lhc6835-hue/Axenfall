@@ -431,9 +431,9 @@ WORLDS.push({
   hp: 3.2,
   gold: 3.7,
   bosses: [
-    { at: 160, type: 'mortis', name: '검은 기사단장 모르티스', color: '#e4d4ff', bar: '#b07aff', hp: 46000, music: 'boss_mortis', dmg: 74 },
-    { at: 320, type: 'izak', name: '금서의 마도사 이자크', color: '#c8ffee', bar: '#5af0c8', hp: 68000, music: 'boss_izak', dmg: 80 },
-    { at: 480, type: 'valzer', name: '마왕 발제르', color: '#ffd4dc', bar: '#ff5a7a', hp: 140000, music: 'boss_valzer', dmg: 78 },
+    { at: 160, type: 'mortis', name: '검은 기사단장 모르티스', color: '#e4d4ff', bar: '#b07aff', hp: 92000, music: 'boss_mortis', dmg: 74 },
+    { at: 320, type: 'izak', name: '금서의 마도사 이자크', color: '#c8ffee', bar: '#5af0c8', hp: 135000, music: 'boss_izak', dmg: 80 },
+    { at: 480, type: 'valzer', name: '마왕 발제르', color: '#ffd4dc', bar: '#ff5a7a', hp: 230000, music: 'boss_valzer', dmg: 78 },
   ],
   battle: 'battle_castle',
   toTheEnd: true,

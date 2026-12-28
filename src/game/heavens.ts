@@ -162,8 +162,8 @@ function foeUpdate(e: Enemy, run: Run, dt: number, d: number, toP: number) {
 /** (come back in a last stage, it starts out awake) */
 const ph = (e: Enemy) => (e.phase || e.risen ? 1 : 0);
 /** what it may begin next: most know five games, those of the castle fewer, and its lord more with every act */
-const FIVE = [0, 1, 2, 3, 4], THREE = [0, 1, 2], ACTS = [[0, 1, 2], [3, 4, 6, 3, 4, 6, 0, 1, 2], [0, 1, 2, 3, 4, 6]];
-const movesOf = (e: Enemy) => e.type === 'valzer' ? ACTS[e.phase] : e.type === 'mortis' || e.type === 'izak' ? THREE : FIVE;
+const FIVE = [0, 1, 2, 3, 4], FOUR = [0, 1, 2, 3], ACTS = [[0, 1, 2], [3, 4, 3, 4, 0, 1, 2], [6, 7, 6, 7, 0, 1, 2, 3, 4]];
+const movesOf = (e: Enemy) => e.type === 'valzer' ? ACTS[e.phase] : e.type === 'mortis' || e.type === 'izak' ? FOUR : FIVE;
 /** the sixth of their moves: what has been spent on the coat comes back */
 export const GIVE = 5;
 const WINDUP = 0.7, REACH_FOR = 64;
@@ -211,9 +211,9 @@ export function heavenUpdate(e: Enemy, run: Run, dt: number, d: number, toP: num
       else if (t === 'warg') wargStrike(e, run, q, dt);
       else if (t === 'durgan') durganStrike(e, run, q, dt);
       else if (t === 'krom') kromStrike(e, run, q, dt);
-      else if (t === 'mortis') mortisStrike(e, run, q);
-      else if (t === 'izak') izakStrike(e, run, q);
-      else if (t === 'valzer') valzerStrike(e, run, q);
+      else if (t === 'mortis') mortisStrike(e, run, q, dt);
+      else if (t === 'izak') izakStrike(e, run, q, dt);
+      else if (t === 'valzer') valzerStrike(e, run, q, dt);
       else if (t === 'goliath') goliathStrike(e, run, q, dt);
       else if (t === 'matron') matronStrike(e, run, q, dt);
       else ({ flora: floraStrike, selene: seleneStrike, prisma: prismaStrike, cantor: cantorStrike })[t](e, run, q);
@@ -345,7 +345,7 @@ const WAKE: Record<Boss, [string, string, string]> = {
   durgan: ['용광로가 끓어오릅니다', '이제 공격이 두 번씩 이어집니다', '#ffdcb0'],
   krom: ['대족장이 도끼를 고쳐 쥡니다', '이제 공격이 두 번씩 이어집니다', '#ffd0c8'],
   mortis: ['기사단장이 투구를 고쳐 씁니다', '이제 공격이 두 번씩 이어집니다', '#e4d4ff'],
-  izak: ['금서가 스스로 펼쳐집니다', '이제 주문이 두 번씩 이어집니다', '#c8ffee'],
+  izak: ['금서가 스스로 펼쳐집니다', '이제 공격이 두 번씩 이어집니다', '#c8ffee'],
   valzer: ['', '', '#ffd4dc'],
   goliath: ['꿰맨 자리가 벌어집니다', '이제 공격이 더 빠르게 이어집니다', '#ffd8cc'],
   matron: ['모체가 붉게 달아오릅니다', '이제 공격이 더 빠르게 이어집니다', '#ecffc0'],
@@ -365,9 +365,9 @@ const ASK: Record<Boss, string[]> = {
   warg: ['보물 자루가 점점 넓게 돕니다. 올 때마다 베세요', '떨어진 몽둥이는 내 쪽으로 한 번 더 쓰러집니다', '돌 조각이 부채꼴로 날아옵니다', '나무는 멀리 한 번, 가까이 한 번 휩쓸고 갑니다', '보라색 망토는 대시로 피하고, 이어지는 몽둥이를 막으세요', GIVEN],
   durgan: ['망치가 지나간 자리에 쇳물이 남아 탑니다', '망치 자국은 잠시 뒤 한 번 더 터집니다', '증기가 터지면 물러났다가, 뛰어드는 망치를 막으세요', '떨어진 모루가 내 쪽으로 날아옵니다', '큰 망치를 막은 뒤 흩어지는 쇳물을 피하세요', GIVEN],
   krom: ['도끼가 양옆으로 휩쓴 뒤 똑바로 내려옵니다', '던진 도끼를 막고, 달려드는 길에서 비켜서세요', '도끼 바람이 날아옵니다. 닿을 때 베세요', '도끼 자루를 잡고 한 바퀴 돕니다. 지나갈 때 막으세요', '도끼를 끌며 달려와 올려 칩니다. 흙덩이도 조심하세요', GIVEN],
-  mortis: ['체스 말이 노리지 않는 칸에 서세요', '해골을 모두 눕히세요. 늦으면 다시 일어납니다', '굴러오는 해골을 베어 핀을 쓰러뜨리세요', '', '', GIVEN],
-  izak: ['책 사이를 베면 두 권이 바뀝니다. 낮은 책부터 줄 세우세요', '색을 밟아 잉크를 넓히세요. 한 색으로 채우면 됩니다', '얼음 위에서는 막힐 때까지 미끄러집니다. 출구로 가세요', '', '', GIVEN],
-  valzer: ['달콤한 거짓말입니다. 대답을 골라 서세요', '행진하는 군대 사이를 건너 깃발을 뽑으세요', '돌이 맞물릴 때 베어 탑을 쌓으세요', '길목에 서서 수호석을 세우고 성문을 지키세요', '나보다 약한 영혼만 삼키며 힘을 키우세요', GIVEN, '베면 위아래가 뒤집힙니다. 벽의 틈으로 날아가세요'],
+  mortis: ['그림자가 같은 자리에서 한 번 더 벱니다', '유령마가 휘어 달려옵니다. 지나갈 때 막으세요', '창을 찌른 뒤 옆으로 크게 후려칩니다', '모여드는 불길은 대시로 지나고, 이어지는 회전 베기를 막으세요', '', GIVEN],
+  izak: ['붓이 지나가는 순간에 베세요. 마지막은 큰 마침표입니다', '먹물 손이 내려친 뒤 바닥을 훑습니다. 옆으로 피하세요', '떨어진 책이 양옆으로 펼쳐집니다. 펼쳐지는 쪽에서 비켜서세요', '책장이 차례로 쓰러집니다. 내 차례에 막으세요', '', GIVEN],
+  valzer: ['불의 장막은 대시로 지나세요. 마왕이 곧 뚫고 나옵니다', '멈춰 있던 불씨가 셋씩 날아듭니다. 닿을 때 베세요', '불길 검을 피한 뒤, 옆으로 번지는 불길도 대시로 지나세요', '검은 태양이 끌어당깁니다. 가르는 검을 막고 바로 벗어나세요', '위압에 발이 무거워집니다. 천천히 오는 검을 끝까지 보고 막으세요', GIVEN, '다음에 타오를 바닥이 보입니다. 타지 않는 쪽으로 옮기세요', '불용이 크게 돌아 날아듭니다. 닿을 때 베세요'],
   goliath: ['주먹이 떨어질 때 맞받아 베세요', '바닥을 쓸며 옵니다. 팔이 닿을 때 베세요', '날아오는 차를 베어 가르세요', '보랏빛 손은 막을 수 없습니다. 대시로 피하세요', '갈비뼈가 닫힐 때 베거나 빠져나가세요', GIVEN],
   matron: ['낫은 닫혔다가 다시 벌어집니다. 두 번 베세요', '쓰러진 촉수를 베면 모체가 아파합니다', '산성이 쫓아옵니다. 멈추지 말고 도망치세요', '발밑이 흔들리면 곧 솟구칩니다', '찔러 오는 쪽을 보고 베세요', GIVEN],
 };

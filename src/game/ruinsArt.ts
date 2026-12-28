@@ -8,7 +8,6 @@ import type { Enemy } from './enemies';
 import { beat, block, blow, carry, coat, edge, figure, legs, palm, rigOf, rigs, spentPose, stars, type Arm, type Fig, type Pose, type Rig } from './figures';
 import { limb } from './mutateArt';
 import { FISTS, LASH_L, LASH_T, PAIR, PAIR_L, RUINS, UNDER, lashAt } from './ruins';
-import { throwGap } from './woods';
 
 const Q = Math.PI / 2, CORAL = 0xff7a72, CORALD = 0xc84a68, BONE = 0xffeedd, LIME = 0xb8f04a, PINK = 0xff7ab8, VIOLET = 0xb47aff;
 type Tone = (n: number) => number;

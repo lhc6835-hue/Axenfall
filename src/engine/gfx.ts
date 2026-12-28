@@ -226,15 +226,23 @@ export class Gfx {
   arc(x: number, y: number, r: number, w: number, a0: number, a1: number, c: number, a = 1) {
     if (a < 1) {
       const cx = x + this.ox, cy = y + this.oy, ro = r + w / 2, ri = Math.max(0, r - w / 2), span = a1 - a0, T = Math.PI * 2;
-      const xa = Math.max(0, Math.floor(cx - ro)), xb = Math.min(this.w - 1, Math.ceil(cx + ro));
-      const ya = Math.max(0, Math.floor(cy - ro)), yb = Math.min(this.h - 1, Math.ceil(cy + ro));
+      if (span <= 0) return;
+      // only the box round this piece of the ring is looked at, and its two edges are told by their sides
+      const full = span >= T, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1), slim = span <= Math.PI;
+      let x0 = -ro, x1 = ro, y0 = -ro, y1 = ro;
+      if (!full) {
+        x0 = Math.min(c0 * ri, c0 * ro, c1 * ri, c1 * ro); x1 = Math.max(c0 * ri, c0 * ro, c1 * ri, c1 * ro);
+        y0 = Math.min(s0 * ri, s0 * ro, s1 * ri, s1 * ro); y1 = Math.max(s0 * ri, s0 * ro, s1 * ri, s1 * ro);
+        for (let k = Math.ceil(a0 / (Math.PI / 2)); k * (Math.PI / 2) <= a1; k++) { const m = ((k % 4) + 4) % 4; if (m === 0) x1 = ro; else if (m === 1) y1 = ro; else if (m === 2) x0 = -ro; else y0 = -ro; }
+      }
+      const xa = Math.max(0, Math.floor(cx + x0)), xb = Math.min(this.w - 1, Math.ceil(cx + x1));
+      const ya = Math.max(0, Math.floor(cy + y0)), yb = Math.min(this.h - 1, Math.ceil(cy + y1)), ro2 = ro * ro, ri2 = ri * ri;
       for (let iy = ya; iy <= yb; iy++)
         for (let ix = xa; ix <= xb; ix++) {
           const dx = ix + 0.5 - cx, dy = iy + 0.5 - cy, d2 = dx * dx + dy * dy;
-          if (d2 > ro * ro || d2 < ri * ri) continue;
-          let q = (Math.atan2(dy, dx) - a0) % T;
-          if (q < 0) q += T;
-          if (q <= span) this.putA(ix, iy, c, a);
+          if (d2 > ro2 || d2 < ri2) continue;
+          if (!full) { const p = c0 * dy - s0 * dx >= 0, q = s1 * dx - c1 * dy >= 0; if (slim ? !(p && q) : !(p || q)) continue; }
+          this.putA(ix, iy, c, a);
         }
       return;
     }

@@ -1,15 +1,16 @@
 // World Legacy, stage 4: the demon lord's castle. What its foes do, their warnings on the floor, what each screen shows
-// and plays for them, and which games the black knight, the keeper of forbidden books and the demon lord play. They live
-// by the same rules as the folk of the open country (legacy.ts hands them on to here); rites.ts holds the games,
-// keepArt.ts how everybody looks and moves, climb.ts how the castle is taken floor by floor.
+// and plays for them, and which blows the black knight, the keeper of forbidden books and the demon lord deal. They live
+// by the same rules as the folk of the open country (legacy.ts hands them on to here); reigns.ts holds the
+// blows, keepArt.ts how everybody looks and moves, climb.ts how the castle is taken floor by floor.
 import type { Gfx } from '../engine/gfx';
 import { TAU, angDiff, clamp, ease, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
 import type { Enemy, EType } from './enemies';
 import { PK } from './fx';
-import { play, standBack } from './heavens';
-import { BAT, BOWL, BREW, CHARGE, CHESS, DEFEND, INK, LIES, SLIDE, SORT, SWALLOW, TEMPT, TOWER, TROOPS, UNDEAD, WALL_FROM, WALL_V } from './rites';
-import { aside, awake, enter } from './woods';
+import { ahead, close, flip, glide, go, string } from './blows';
+import { standBack } from './heavens';
+import { BREW, BURST, CURTAIN, DOMINO, DRAKE, ECHO, ECHO_AT, EMBER, FLIPS, HAND, HARVEST, HEAVE, HEAVE_D, HELL, JUDGE, PIKE, PRESS, PRESS_D, REEL, RIDE, RIDE_D, RIP, SCOOP, STROKE, SUN, SURGE_D, TOME, VEIL_FROM, rideAt, shelfT } from './reigns';
+import { HUES } from './valzer';
 import type { Run } from './run';
 
 type Foe = 'bones' | 'imp' | 'garg' | 'dread' | 'witch' | 'mimic' | 'gate';
@@ -111,43 +112,95 @@ export function keepUpdate(e: Enemy, run: Run, dt: number, d: number, toP: numbe
 
 // ---------------- the bosses' games: q is 0 as they come, 1 once they have woken ----------------
 const STEEL = 0xc8a0ff, PAGE = 0x8affd8, FIRE = 0xff5a7a;
-export function mortisStrike(e: Enemy, run: Run, q: number) {
-  enter(e);
+const JADE = 0x5af0c8;
+export const ECHOES = { at: [[0, 1.1, 2.2], [0, 1.62, 3.24]], end: [4, 5.3] };
+export const RIDES = { at: [[0, 1.7, 3.1], [0, 1.45, 2.7, 3.95]], end: [4.8, 5.5] };
+export const PIKES = { at: [[0, 1.75], [0, 1.5, 3]], end: [3.7, 4.8] };
+export const HOMES = { at: [[0, 2.6], [0, 2.3, 4.6]], end: [5, 6.9] };
+export function mortisStrike(e: Enemy, run: Run, q: number, dt: number) {
+  const x = Math.round(e.x), y = Math.round(e.y), dmg = e.dmg, p = run.player, i = e.sub - 1;
+  if (!e.sub) e.guardCd = 0;
+  glide(e, dt);
   switch (e.pattern) {
-    // rook, bishop, knight and queen strike as they always have
-    case 0: { const n = [3, 4][q], v = [3.4, 2.8][q]; play(e, run, q, { k: CHESS, a: q, n, v, w: 0.9, d: n * v + 0.05 }, 0.9); if (e.state === 'strike') aside(e, 116, -8, 0.9); return; }
-    // they get up again, unless all of them lie down at once
-    case 1: play(e, run, q, { k: UNDEAD, a: q, n: [4, 6][q], v: LIES[q], w: 0.9, d: [12, 14][q] }, 0.85); if (e.state === 'strike') aside(e, 138, -24, 0.9); return;
-    // a skull makes a fine ball
-    default: play(e, run, q, { k: BOWL, a: q, n: 3, w: 0.9, d: [10, 11][q] }, 0.85); if (e.state === 'strike') aside(e, 104, -30, 0.9); return awake(e, run, 2, STEEL);
+    // his shade stays where he stood and does as he did; awake, twice
+    case 0: return string(e, q, ECHOES.at[q], ECHOES.end[q], (j) => run.zone({ k: ECHO, ...close(e, run, j & 1 ? 0.2 : 0.6, 70, 110), n: flip(j) * [1, 2][q], v: 116, w: [0.72, 0.62][q], d: ECHO_AT * [1, 2][q] + 0.3, dmg: dmg * 0.62, c: STEEL }));
+    // up on his dead horse, and past his prey in a bow
+    case 1: {
+      const wind = (j: number) => (j ? [0.66, 0.58][q] : [0.95, 0.82][q]);
+      if (i >= 0) { const T = e.t - RIDES.at[q][i] - wind(i); if (T > 0 && T < RIDE_D + dt) [e.x, e.y] = rideAt({ x: e.homeX, y: e.homeY, a: e.atk, n: e.tx, v: e.ty }, T); }
+      return string(e, q, RIDES.at[q], RIDES.end[q], (j) => {
+        const L = j & 1 ? 0.25 : wind(j) + 0.2, X = p.x + p.vx * L, Y = p.y + p.vy * L, D = Math.max(40, Math.hypot(X - x, Y - y)), b = Math.atan2(Y - y, X - x), o = flip(j + e.id), v = Math.max(112, D * 0.62), h = Math.sqrt(v * v - (D * D) / 4);
+        // the middle of the bow lies to one side of the line between them
+        const cx = Math.round((x + X) / 2 - Math.sin(b) * h * o), cy = Math.round((y + Y) / 2 + Math.cos(b) * h * o), a = Math.atan2(y - cy, x - cx), n = angDiff(a, Math.atan2(Y - cy, X - cx)), way = Math.sign(n) || 1;
+        e.guardCd = 0; e.homeX = cx; e.homeY = cy; e.atk = a; e.tx = n + way * 0.85; e.ty = Math.hypot(x - cx, y - cy);
+        run.zone({ k: RIDE, x: cx, y: cy, a, n: e.tx, v: e.ty, w: wind(j), d: RIDE_D + 0.1, dmg: dmg * 0.68, c: STEEL });
+      });
+    }
+    // the spear off his back: in, and round
+    case 2: return string(e, q, PIKES.at[q], PIKES.end[q], (j) => run.zone({ k: PIKE, ...close(e, run, j & 1 ? 0.2 : 0.7, 84, 90), n: flip(j + e.id), v: 178, w: [0.76, 0.64][q], d: HEAVE + HEAVE_D + 0.15, dmg: dmg * 0.62, c: STEEL }));
+    // every candle in the hall burns for him
+    default: return string(e, q, HOMES.at[q], HOMES.end[q], (j) => run.zone({ k: HARVEST, ...close(e, run, 0.4, 52, 110), n: flip(j), v: 205, w: [0.85, 0.72][q], d: REEL + 0.25, dmg: dmg * 0.7, c: STEEL }));
   }
 }
-export function izakStrike(e: Enemy, run: Run, q: number) {
-  enter(e);
+export const STROKES = { at: [[0, 0.55, 1.1, 1.65, 2.45], [0, 0.55, 1.1, 1.65, 2.2, 2.75, 3.55]], end: [4.1, 5.1] };
+export const HANDS = { at: [[0, 1.6, 3.2], [0, 1.35, 2.7, 4.05]], end: [5.2, 6] };
+export const TOMES = { at: [[0, 2.1], [0, 1.85, 3.7]], end: [4.7, 6.2] };
+export const DOMINOS = { at: [[0, 1.9], [0, 1.5, 3]], end: [4.2, 5.2] };
+export function izakStrike(e: Enemy, run: Run, q: number, dt: number) {
+  const x = Math.round(e.x), y = Math.round(e.y), dmg = e.dmg, p = run.player;
+  if (!e.sub) e.guardCd = 0;
+  glide(e, dt);
   switch (e.pattern) {
-    // his shelves have been disturbed
-    case 0: play(e, run, q, { k: SORT, a: q, w: 1, d: [10, 13][q] }, 0.9); if (e.state === 'strike') aside(e, 128, 6, 0.9); return;
-    // spilt ink takes on the colour of what it touches
-    case 1: play(e, run, q, { k: INK, a: q, w: 0.9, d: [9.5, 12][q] }, 0.9); if (e.state === 'strike') aside(e, 122, 0, 0.9); return;
-    // nothing to hold on to
-    default: play(e, run, q, { k: SLIDE, a: q, w: 1.1, d: [8.5, 9.5][q] }, 0.9); if (e.state === 'strike') aside(e, 140, 0, 0.9);
+    // he writes it across the floor, stroke by stroke, and then the full stop
+    case 0: return string(e, q, STROKES.at[q], STROKES.end[q], (j) => {
+      const end = j === STROKES.at[q].length - 1, L = j & 1 ? 0.2 : 0.65;
+      run.zone({ k: STROKE, x: Math.round(p.x + p.vx * L), y: Math.round(p.y + p.vy * L), a: end ? 0 : [-0.35, 1.2, 0.5, -1.1, 0.05, 1.75][j % 6] + rand(-0.12, 0.12), n: flip(j), v: end ? 0 : 165, w: end ? [0.95, 0.84][q] : [0.76, 0.66][q], d: end ? 0.9 : 1.1, dmg: dmg * 0.56, c: JADE });
+    });
+    // something in the ink has fingers
+    case 1: return string(e, q, HANDS.at[q], HANDS.end[q], (j) => { const o = ahead(e, run, j & 1 ? 0.25 : 0.8, 260), a = o.a + (j ? flip(j) * rand(0.5, 1.1) : 0); run.zone({ k: HAND, x: o.x, y: o.y, a, n: Math.round(o.x - Math.cos(a) * 60), v: Math.round(o.y - Math.sin(a) * 60), w: [0.84, 0.72][q], d: SCOOP + 0.45, dmg: dmg * 0.6, c: JADE }); });
+    // the heaviest of them all, and it opens to both sides
+    case 2: return string(e, q, TOMES.at[q], TOMES.end[q], (j) => { const o = ahead(e, run, j & 1 ? 0.3 : 0.85, 260); run.zone({ k: TOME, x: o.x, y: o.y, a: o.a, n: p.x > x === !(j & 1) ? 1 : -1, v: 0, w: [0.92, 0.8][q], d: FLIPS[1] + 0.35, dmg: dmg * 0.66, c: JADE }); });
+    // one shelf knocks over the next
+    default: return string(e, q, DOMINOS.at[q], DOMINOS.end[q], (j) => { const a = ahead(e, run, j & 1 ? 0.4 : 1, 999).a; run.zone({ k: DOMINO, x: Math.round(x + Math.cos(a) * 26), y: Math.round(y + Math.sin(a) * 26), a, n: 7, v: 34, w: [0.86, 0.74][q], d: shelfT(6) + 0.5, dmg: dmg * 0.62, c: JADE }); });
   }
 }
-export function valzerStrike(e: Enemy, run: Run, q: number) {
-  enter(e);
+export const CURTAINS = { at: [[0, 2.5], [0, 2.2, 4.4]], end: [5, 6.9] };
+export const EMBERS = { n: [5, 7], v: [0.56, 0.5], w: [1, 0.86], end: [4.2, 4.7] };
+export const JUDGES = { at: [[0, 2.5], [0, 2.2, 4.4]], end: [5, 6.7] };
+export const SUNS = { at: [0, 3], w: 1.45, end: 5.8 };
+export const PRESSES = { at: [0, 1.55, 2.6, 4.1, 5.15], w: [1.15, 0.64, 1.05, 0.64, 1.25], end: 7 };
+export const HELLS = { w: 0.95, n: 5, v: 0.74, end: 5.4 };
+export const DRAKES = { at: [0, 0.8, 1.6, 2.7, 3.3, 3.9], w: 1.08, end: 5.9 };
+export function valzerStrike(e: Enemy, run: Run, q: number, dt: number) {
+  const x = Math.round(e.x), y = Math.round(e.y), dmg = e.dmg, p = run.player, i = e.sub - 1, c = HUES[e.phase];
+  if (!e.sub) e.guardCd = 0;
+  glide(e, dt);
   switch (e.pattern) {
-    // half the world, for a word
-    case 0: { const n = [4, 5][q], v = [2.9, 2.5][q]; play(e, run, q, { k: TEMPT, a: q, n, v, w: 0.9, d: n * v + 0.05 }, 0.9); if (e.state === 'strike') aside(e, 0, -84, 0.9); return; }
-    // his army goes by, and it does not stop for anybody
-    case 1: play(e, run, q, { k: TROOPS, a: q, n: [2, 3][q], w: 1.4, d: [11, 13][q] }, 0.85); if (e.state === 'strike') aside(e, 146, -92, 0.9); return;
-    // his tower wants another floor
-    case 2: play(e, run, q, { k: TOWER, a: q, n: [5, 7][q], w: 0.9, d: [11, 13.5][q] }, 0.85); if (e.state === 'strike') aside(e, 132, 4, 0.9); return;
-    // his soldiers walk to the crystal
-    case 3: { const n = [8, 11][q], v = [1.15, 0.95][q]; play(e, run, q, { k: DEFEND, a: q, n, v, w: 0.9, d: (n - 1) * v + 9.2 }, 0.8); if (e.state === 'strike') aside(e, 156, 12, 0.9); return awake(e, run, CHARGE * 1.4, FIRE); }
-    // eat or be eaten
-    case 4: play(e, run, q, { k: SWALLOW, a: q, n: [7, 8][q], w: 1, d: [12.5, 14][q] }, 0.9); if (e.state === 'strike') aside(e, 152, -30, 0.9); return;
-    // a curse: the cube is a bat
-    default: { const n = [6, 9][q], v = [1.2, 1.06][q]; play(e, run, q, { k: BAT, a: q, n, v, w: 1.1, d: (WALL_FROM + 90) / WALL_V[q] + (n - 1) * v + 0.2 }, 0.85); if (e.state === 'strike') aside(e, 178, 0, 0.9); }
+    // a wall of fire goes before him, and he comes through it
+    case 0: {
+      const w = [0.8, 0.68][q], T = i >= 0 ? e.t - CURTAINS.at[q][i] - w : -9;
+      go(e, T, 0.45, RIP - 0.45, dt);
+      return string(e, q, CURTAINS.at[q], CURTAINS.end[q], (j) => { const o = ahead(e, run, 0.5, 999), v = [92, 104][q], R = VEIL_FROM + v * RIP - 24; e.guardCd = 0; e.tx = x + Math.cos(o.a) * R; e.ty = y + Math.sin(o.a) * R; run.zone({ k: CURTAIN, x, y, a: o.a, n: flip(j), v, w, d: RIP + 0.3, dmg: dmg * 0.7, c }); });
+    }
+    // sparks from the hem of his cloak hang in the air until he shuts his hand
+    case 1: {
+      const n = EMBERS.n[q], v = EMBERS.v[q];
+      return string(e, q, [0], EMBERS.end[q], () => run.zone({ k: EMBER, x: Math.round(p.x + p.vx * 0.5), y: Math.round(p.y + p.vy * 0.5), a: rand(0, TAU), n, v, w: EMBERS.w[q], d: (n - 1) * v + 0.3, dmg: dmg * 0.52, c }));
+    }
+    // all the fire there is, in one blade
+    case 2: return string(e, q, JUDGES.at[q], JUDGES.end[q], (j) => run.zone({ k: JUDGE, ...close(e, run, j & 1 ? 0.3 : 0.9, 70, 60), n: flip(j), v: 300, w: [1.12, 0.96][q], d: SURGE_D + 0.1, dmg: dmg * 0.74, c }));
+    // he hangs a sun in the hall, and cuts it in two
+    case 3: {
+      const T = i >= 0 ? e.t - SUNS.at[i] - SUNS.w : -9;
+      go(e, T, -0.05, 0.13, dt);
+      return string(e, q, SUNS.at, SUNS.end, () => { const o = ahead(e, run, 0.3, 150), D = clamp(o.d, 84, 150), X = Math.round(x + Math.cos(o.a) * D), Y = Math.round(y + Math.sin(o.a) * D); e.guardCd = 0; e.tx = X + Math.cos(o.a) * 74; e.ty = Y + Math.sin(o.a) * 74; run.zone({ k: SUN, x: X, y: Y, a: o.a, n: x, v: y, w: SUNS.w, d: BURST + 0.3, dmg: dmg * 0.7, c }); });
+    }
+    // he does not hurry
+    case 4: return string(e, q, PRESSES.at, PRESSES.end, (j) => run.zone({ k: PRESS, ...close(e, run, 0.25, 72, 130), n: flip(j), v: 122, w: PRESSES.w[j], d: PRESS_D + 0.2, dmg: dmg * (j === 4 ? 0.74 : 0.62), c }));
+    // the blade in the floor, and the floor on fire
+    case 6: return string(e, q, [0], HELLS.end, () => run.zone({ k: HELL, ...close(e, run, 0.3, 60, 90), n: HELLS.n, v: HELLS.v, w: HELLS.w, d: (HELLS.n - 1) * HELLS.v + 0.95, dmg: dmg * 0.7, c }));
+    // the fire takes wing
+    default: return string(e, q, DRAKES.at, DRAKES.end, (j) => { const o = ahead(e, run, j & 1 ? 0.25 : 0.7, 300); run.zone({ k: DRAKE, x: o.x, y: o.y, a: o.a + flip(j) * rand(1, 1.9), n: x, v: y - 20, w: DRAKES.w, d: 0.95, dmg: dmg * 0.6, c }); });
   }
 }
 

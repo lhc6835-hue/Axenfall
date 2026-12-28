@@ -1,5 +1,5 @@
 // The staging of World Legacy's last stage, played out on this screen: the doors that fall shut between two floors, the
-// gates and where they are, the words of an offer, and the demon lord's three scenes: he sits in the dark while candle
+// gates and where they are, and the demon lord's three scenes: he sits in the dark while candle
 // after candle lights itself, rises, and draws; he is brought to his knee and gets up; and the sun comes in at last.
 // As in finale.ts all of it is read off the boss's own scene clock, so a room sees it together.
 import { Xf, type Gfx } from '../engine/gfx';
@@ -11,7 +11,6 @@ import { edge } from './figures';
 import type { Mood, Title } from './finale';
 import { floorOf, prewarm } from './floor/draw';
 import { PK } from './fx';
-import { PAD_AT, SWALLOW, TEMPT, askOf, feastOf, yesSide } from './rites';
 import type { Run } from './run';
 import { BIRTH, BURNS, CALLS, CANDLES, CRACKS, EMBERS, FALL, GATHER, GONE, HUES, KNEEL, OPENS, PLANT, RISES, ROSE, SHIFT, STANDS, SUN, SWINGS, TOPPLE } from './valzer';
 
@@ -92,26 +91,6 @@ export class Castle {
     this.run.fx.sparks(e.x, e.y, 0, Math.PI, 4, 120, e.spec.color, 0xffffff, 0.3);
   }
   private say(text: string, sub: string, life: number, big = false) { this.title = { text, sub, t: 0, life, big }; }
-
-  /** the offers, their two answers and the strength of souls, for the HUD to write */
-  labels() {
-    const out: { x: number; y: number; a: number; text: string; c: string; s?: number }[] = [];
-    if (this.scene() || !Array.isArray(this.run.zones)) return out;
-    for (const z of this.run.zones) {
-      const t = z.t - z.w;
-      if (t > z.d || !z.mem) continue;
-      if (z.k === TEMPT && t > 0) {
-        const r = clamp(Math.floor(t / z.v), 0, z.n - 1), u = t - r * z.v, a = clamp(u / 0.2, 0, 1), s = yesSide(z, r);
-        out.push({ x: z.x, y: z.y + 47.5, a, text: askOf(z, r)[0], c: '#fff0c8', s: 9 }, { x: z.x + s * PAD_AT, y: z.y + 17, a, text: '예', c: '#ffffff', s: 11 }, { x: z.x - s * PAD_AT, y: z.y + 17, a, text: '아니요', c: '#ffffff', s: 11 });
-      }
-      const F = z.k === SWALLOW ? feastOf(z) : undefined;
-      if (F) {
-        for (const s of F.souls) if (!s.gone) out.push({ x: s.x, y: s.y, a: clamp(z.t / 0.4, 0, 1), text: `${s.v}`, c: '#ffffff', s: s.big ? 11 : 8 });
-        out.push({ x: this.run.player.x, y: this.run.player.y + 17, a: 1, text: `내 힘 ${F.power}`, c: '#b8ffe0', s: 8 });
-      }
-    }
-    return out;
-  }
 
   private floors(C: Climb) {
     const run = this.run;

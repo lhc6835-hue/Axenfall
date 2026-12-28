@@ -6,10 +6,12 @@ import { Xf, type Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, lerp, mix } from '../engine/math';
 import { pulse, type Body, type Look } from './boss';
 import type { Enemy } from './enemies';
-import { beat, belt, blow, carry, coat, edge, figure, rigOf, rigs, spentPose, stars, type Arm, type Fig, type Pose, type Rig } from './figures';
+import { beat, belt, blow, carry, coat, edge, figure, hew, rigOf, rigs, spentPose, stars, type Arm, type Fig, type Pose, type Rig } from './figures';
 import { EDGES, HACKS, HOPS, HOP_T, LUNGE_T, SPILL, stoneZ } from './keep';
 import { BIRTH, BURNS, CALLS, CRACKS, EMBERS, FALL, GATHER, GONE, HUES, KNEEL, OPENS, PLANT, RISES, SHIFT, STANDS, SWINGS, TOPPLE } from './valzer';
-import { throwGap } from './woods';
+import { doing } from './blows';
+import { CURTAIN, DOMINO, DRAKE, ECHO, EMBER, HAND, HARVEST, HEAVE, HEAVE_D, HELL, HOME_D, JUDGE, PIKE, PRESS, PRESS_D, REEL, RIDE, RIDE_D, RIP, STROKE, SUN, TOME, heaveAt, pressAt, rideA, rideAt, tearT } from './reigns';
+import { tongue } from './reignsArt';
 
 const Q = Math.PI / 2, IRON = 0x7c87a6, STEEL = 0xd4dcf4, DARK = 0x3a3458, WOOD = 0x6a3c38, WOODL = 0xb07a58, GOLD = 0xffc850, BONE = 0xf0e6d4, BONED = 0xb8a48e, VIO = 0xb07aff, HOT = 0xff8a4a, BLOOD = 0xd0384e, NIGHT = 0x443a6c, NIGHTL = 0x6a5ca0;
 type Tone = (n: number) => number;
@@ -186,12 +188,34 @@ export function drawKeep(g: Gfx, e: Enemy, x: number, y: number, k: number, time
 }
 
 // ---------------- the three who command ----------------
+let drawn = false;
+/** the banner spear, in both hands: twice as long as he is, cold fire for a flag */
+const standard: Arm = (X, c) => {
+  const f = (i: number) => Math.sin(X.x * 0.05 + X.y * 0.07 + i * 1.1) * 2.6;
+  X.poly2([72, 2, 112, 2, 110 + f(3), 20, 104 + f(4), 34, 98 + f(3), 26, 90 + f(2), 37, 84 + f(2), 27, 74 + f(1), 33], edge(c(VIO))); X.poly2([73, 2, 110.6, 2, 108.6 + f(3), 19, 103 + f(4), 31, 98 + f(3), 23, 90 + f(2), 34, 84 + f(2), 24, 75 + f(1), 30], c(VIO)); X.poly2([73, 2, 110.6, 2, 109 + f(3), 12, 74, 12], c(0xd0b0ff)); X.poly2([92, 10, 98, 17, 92, 24, 86, 17], c(PALE));
+  X.q(-34, -2.2, 152, 4.4, edge(c(IRON))); X.q(-33, -1.2, 150, 2.4, c(0xa8b4d8)); for (const u of [-20, 10, 40, 66]) X.q(u, -2.8, 4, 5.6, c(GOLD));
+  X.poly2([116, -5, 124, -9, 150, 0, 124, 9, 116, 5], edge(c(STEEL))); X.poly2([117, -4, 124.6, -7.4, 146, 0, 124.6, 7.4, 117, 4], c(STEEL)); X.poly2([117, -4, 124.6, -7.4, 146, 0, 117, 0], c(0xffffff)); X.glow(128, 0, 26, VIO, 0.6);
+};
+const PALE = 0xf0e4ff;
+/** his horse died long before he did: a dark body, a mane, tail and hooves of cold fire. d which way it goes, run 0..1 */
+function steed(g: Gfx, x: number, y: number, d: number, time: number, run: number, al: number) {
+  if (al <= 0) return;
+  const p = time * (run ? 25 : 5), b = run ? Math.sin(p) * 3 : 0, X = new Xf(g, x, y + b, run ? Math.sin(p + 0.7) * 0.07 * d : 0, 1.22), D = 0x6a58a8, L = 0x9a88dc, P = (v: number[], c: number) => X.poly2(v.map((q, i) => (i & 1 ? q : q * d)), c, al);
+  g.ellipse(x, y + 34, 34, 8, 0x120a18, 0.4 * al, true); g.glow(x, y + 10, 60, VIO, 0.4 * al);
+  for (let i = 0; i < 4; i++) { const front = i < 2, far = i & 1, u = (front ? 21 : -22) + (far ? 4 : 0), q = run ? Math.sin(p + (front ? 0 : 2.4) + far * 0.6) : front ? Math.max(0, Math.sin(time * 6 + i)) * 0.6 : 0, kx = u + q * 11, fx = u + q * 23 + (run ? -4 : 0), fy = 33 - Math.max(0, run ? Math.cos(p + (front ? 0 : 2.4) + far * 0.6) : q) * 10; P([u - 5, 8, u + 6, 8, kx + 4, 21, fx + 3, fy, fx - 3, fy, kx - 4, 21], far ? edge(D) : D); const [hx, hy] = X.pt(fx * d, fy); tongue(g, hx, hy + 3, run ? 13 : 8, 4.4, i, time, VIO, al, PALE); }
+  // tail, body, neck and head, the barding over them
+  for (let i = 0; i < 4; i++) { const w = Math.sin(time * 11 + i) * 3; P([-29, -8 + i * 3, -44 - (run ? 14 : 2) - i * 3, -8 + i * 5 + w, -30, -1 + i * 3], [0x7a3ad8, VIO, 0xd0b0ff, VIO][i]); }
+  P([-32, -10, -20, -14, 18, -13, 30, -8, 30, 8, 16, 14, -22, 13, -32, 6], edge(D)); P([-30.6, -9, -20, -12.6, 18, -11.6, 28.6, -7, 28.6, 7, 16, 12.6, -22, 11.6, -30.6, 5], D);
+  P([12, -10, 30, -4, 46, -26, 42, -38, 30, -34], edge(D)); P([14, -10, 29, -5, 44, -27, 41, -36, 31, -32], D); P([34, -40, 44, -42, 62, -27, 60, -19, 50, -19, 38, -28], edge(L)); P([35.6, -38.6, 44, -40.4, 60, -26.6, 58.6, -20.4, 50.6, -20.4, 39, -29], L); P([36, -38, 41, -50, 44, -39], edge(L)); P([37.6, -38, 41, -47, 43, -39], L); P([49, -34, 58, -46, 53, -30], 0xd4dcf4);
+  for (let i = 0; i < 5; i++) { const [mx, my] = X.pt((38 - i * 6) * d, -37 + i * 6), w = run ? 17 : 6; g.poly([mx, my - 4, mx - d * w, my - 9 + Math.sin(time * 14 + i) * 3, mx - d * 2, my + 5], [0xffffff, 0xd0b0ff, VIO, 0x7a3ad8, VIO][i], al); }
+  P([-20, -13, 14, -12, 18, 6, 12, 12, 4, 7, -4, 13, -12, 7, -20, 12, -25, 4], edge(0x8a3a6a)); P([-19, -12, 13, -11, 16.6, 5, 12, 9.6, 4, 4.6, -4, 10.6, -12, 4.6, -20, 9.6, -23.6, 3], 0xa84a80); P([-19, -12, 13, -11, 13.6, -8, -20, -9], GOLD);
+}
 const MORTIS: Fig = {
   s: 34, sx: 1.06, sy: 1.16, a: 0x5a4e8c, b: 0x2e2650, h: 0x8a7cc4, arm: reaver, len: [16, 64], both: -11, big: 2.2, smear: 0xd4c0ff,
   back: (X, w, h, q, m) => {
     cloak(X, w, h, 28, m, 0x5a2a5e, 0xa03a6a, q, 6);
     // a banner spear on his back with a tatter of cold fire
-    const f = Math.sin(m.clock * 5) * 2 + m.cape * 10; X.line2(w * 0.5, 0, w * 0.86, -h - 32, edge(q(IRON))); X.poly2([w * 0.5 - 1.4, 0, w * 0.5 + 1.4, 0, w * 0.86 + 1.4, -h - 32, w * 0.86 - 1.4, -h - 32], q(IRON)); X.poly2([w * 0.86 - 4, -h - 32, w * 0.86, -h - 44, w * 0.86 + 4, -h - 32], q(STEEL));
+    if (drawn) return; const f = Math.sin(m.clock * 5) * 2 + m.cape * 10; X.line2(w * 0.5, 0, w * 0.86, -h - 32, edge(q(IRON))); X.poly2([w * 0.5 - 1.4, 0, w * 0.5 + 1.4, 0, w * 0.86 + 1.4, -h - 32, w * 0.86 - 1.4, -h - 32], q(IRON)); X.poly2([w * 0.86 - 4, -h - 32, w * 0.86, -h - 44, w * 0.86 + 4, -h - 32], q(STEEL));
     X.poly2([w * 0.86, -h - 30, w * 0.86 - 19 + f, -h - 27, w * 0.86 - 13 + f, -h - 20, w * 0.86 - 20 + f, -h - 12, w * 0.8, -h - 12], edge(q(VIO))); X.poly2([w * 0.86, -h - 28.6, w * 0.86 - 16 + f, -h - 26, w * 0.86 - 11 + f, -h - 20, w * 0.82, -h - 20], q(0xd0b0ff)); X.poly2([w * 0.82, -h - 20, w * 0.86 - 11 + f, -h - 20, w * 0.86 - 17 + f, -h - 13, w * 0.8, -h - 13], q(VIO));
   },
   front: (X, w, h, q, m) => {
@@ -262,48 +286,70 @@ const lord = (ph: number, fire: number, hue: number): Fig => ({
 });
 
 // ---------------- how they stand ----------------
-const cast = (R: number, s: number, time: number): Pose => ({ a: -Q + s * 0.14, ha: -Q + s * 0.7, hr: R + 6, oa: -Q - s * 0.8 + Math.sin(time * 5) * 0.2, or: R + 5, low: Math.sin(time * 6) * 0.03 });
-function flung(e: Enemy, F: number, R: number, p: Pose): Pose {
-  const gap = throwGap(e), c = e.guardCd;
-  if (!gap || e.t > e.tx - 0.9) return p;
-  if (e.sub && gap - c < 0.2) return blow(F, 1, 1, clamp((gap - c + 0.05) / 0.2, 0, 1), R, 0.95);
-  return c < 0.5 ? blow(F, 1, clamp(1 - c / 0.5, 0, 1), 0, R, 0.95) : p;
-}
-const every = (F: number, t: number, T0: number, v: number, R: number, draw: number) => beat(F, t, Array.from({ length: 24 }, (_, i) => T0 + i * v), R, draw, 1);
-
+/** the angle a, written the way that is nearest to b */
+const near = (a: number, b: number) => { const d = (a - b) % TAU; return b + (d > Math.PI ? d - TAU : d < -Math.PI ? d + TAU : d); };
+/** a turning blade that is at a, going n: the hand goes before it, the body leans into it */
+const along = (a: number, n: number, A: number, R: number, live: boolean): Pose => ({ a: a + n * 0.1, ha: a - n * 0.12, hr: R, oa: a - n * 0.9, or: R * 0.8, lean: Math.cos(A) * 0.14, low: 0.08, sharp: true, trail: live });
+const SPEAR: Fig = { ...MORTIS, arm: standard, len: undefined, both: -26 };
 export const mortis: Body = (g, e, { x, y, k, time }, look, hurt) => {
-  const live = e.state === 'strike' && !e.scene(), P = e.pattern, t = e.t, F = e.face, R = 25, open = e.opened, m = rigs.get(e), s = Math.cos(F) >= 0 ? 1 : -1, wink = k > 0.6 && Math.sin(time * 30) > 0.4, q = e.phase ? 1 : 0;
-  // the sword stands before him, both hands on it, while the game is his to watch
-  const vigil: Pose = { a: Q, ha: Q - 0.02, hr: 7, oa: Q, or: 7, low: Math.sin(time * 2.4) * 0.03 };
-  let p: Pose = carry(F, R, m?.walk ?? 0);
+  const F = e.face, R = 25, open = e.opened, m = rigs.get(e), s = Math.cos(F) >= 0 ? 1 : -1, wink = k > 0.6 && Math.sin(time * 30) > 0.4, z = doing(e, time), t = z ? z.t - z.w : 0, u = z ? clamp(z.t / z.w, 0, 1) : 0;
+  let p: Pose = carry(F, R, m?.walk ?? 0), fig = MORTIS; drawn = false;
   if (open) p = spentPose(F, R, time);
   else if (e.scene()) p = { a: -Q, ha: -Q + s * 0.3, hr: R + 8, oa: -Q - s * 0.5, or: R, low: -0.06 };
   else if (k > 0) p = blow(F, 1, k, 0, R);
-  else if (live) { const v = [3.4, 2.8][q]; p = P === 0 ? every(Q - s * 0.3, t, 0.9 + v - 0.4, v, R, 0.7) : P === 5 ? p : flung(e, F, R, vigil); }
-  figure(g, e, Math.round(x), y, time, MORTIS, p, look, 1, wink);
+  else if (z && z.k === ECHO && t < 0.24) p = blow(z.a, Math.sign(z.n), u, clamp((t + 0.06) / 0.18, 0, 1), R);
+  else if (z && z.k === RIDE && t < RIDE_D + 0.12) {
+    // up he goes; the blade hangs out to the inside of the bow
+    const live = t > 0 && t < RIDE_D, w = Math.sign(z.n), a = rideA(z, t) + (w * Math.PI) / 2, d = Math.cos(a) >= 0 ? 1 : -1, in0 = rideA(z, t) + Math.PI, f = clamp(z.t / 0.3, 0, 1), off = clamp((t - RIDE_D) / 0.12, 0, 1);
+    if (live) [x, y] = rideAt(z, t).map(Math.round);
+    if (live) for (let i = 5; i; i--) { const [X, Y] = rideAt(z, t - i * 0.03); if (t > i * 0.03) g.ellipse(X, Y + 4, 34 - i * 3, 22 - i * 2, VIO, 0.13, true); }
+    steed(g, x + d * 6, y + 8, d, time, live ? 1 : 0, f * (1 - off)); y -= Math.round(22 * f * (1 - off)) - (live ? Math.round(Math.sin(time * 25) * 3) : 0);
+    p = live ? { a: in0 - w * 0.75, ha: in0 - w * 0.3, hr: R + 6, oa: a, or: R, lean: Math.cos(a) * 0.24, sharp: true, trail: true } : { a: in0 + w * lerp(0.4, 1.9, u), ha: in0 + w * lerp(0.2, 1.1, u), hr: R + 3, oa: a, or: R, lean: -Math.cos(a) * 0.14 * u };
+  } else if (z && z.k === PIKE && t < HEAVE + 0.4) {
+    fig = SPEAR; drawn = true; const f = clamp((t + 0.07) / 0.09, 0, 1), T = t - HEAVE, C = Math.cos(z.a);
+    if (t < 0.2) p = { a: z.a, ha: z.a - s * 0.2 * (1 - f), hr: lerp(R - 24 * u, R + 24, f), oa: z.a, or: R, lean: C * lerp(-0.2 * u, 0.3, f), low: 0.1 * u, sharp: f > 0 };
+    else if (T < 0) { const q = clamp((t - 0.2) / (HEAVE - 0.24), 0, 1); p = { a: z.a - z.n * 0.3 * q, ha: z.a - z.n * 0.25 * q, hr: lerp(R + 24, R - 6, q), oa: z.a, or: R, lean: -C * 0.18 * q, low: 0.12 * q }; }
+    else { const a = heaveAt(z); p = { ...along(a, z.n, z.a, R + 6, false), a, sharp: true }; if (T > HEAVE_D) p.sharp = false; }
+  } else if (z && z.k === HARVEST) {
+    const T = t - REEL, up: Pose = { a: -Q + s * 0.1, ha: -Q + s * 0.35, hr: R + 9, oa: -Q - s * 0.35, or: R + 9, low: -0.08 };
+    if (T < -0.34) p = u < 0.4 ? { ...up, ha: lerp(Q - s, -Q + s * 0.35, u / 0.4), a: lerp(s > 0 ? 0 : -Math.PI, -Q + s * 0.1, u / 0.4) } : up;
+    else if (T < -0.05) { const q = clamp((T + 0.34) / 0.26, 0, 1); p = { a: z.a - z.n * lerp(1.2, 2.2, q), ha: z.a - z.n * lerp(0.8, 1.4, q), hr: R, oa: z.a, or: R, low: 0.16 * q, lean: -Math.cos(z.a) * 0.12 * q }; }
+    else { const f = clamp((T + 0.05) / 0.24, 0, 1); p = along(z.a + z.n * (f * (2 - f) * TAU - 1.4), z.n, z.a, R + 6, f < 1); }
+    // what has come home sits along the blade
+    if (t > 0) { const q = clamp(t / HOME_D, 0, 1); for (let i = 0; i < 6; i++) { const M = rigs.get(e); if (!M || T > 0.1) break; const d = 20 + i * 8; tongue(g, M.x + Math.cos(M.ha) * M.hr + Math.cos(M.a) * d, M.y + Math.sin(M.ha) * M.hr * 0.9 + Math.sin(M.a) * d + 3, 22 * q, 6, i, time, VIO, 0.9, PALE); } }
+  }
+  figure(g, e, Math.round(x), y, time, fig, p, look, 1, wink); drawn = false;
   void hurt;
   coat(g, e, x, y, 52, VIO, time, open);
   if (open) stars(g, x, y - 50, time);
 };
 export const izak: Body = (g, e, { x, y, k, time }, look, hurt) => {
-  const live = e.state === 'strike' && !e.scene(), F = e.face, R = 24, open = e.opened, m = rigs.get(e), s = Math.cos(F) >= 0 ? 1 : -1, wink = k > 0.6 && Math.sin(time * 30) > 0.4, up = open ? 0 : 5 + Math.sin(time * 2.6) * 2.4;
-  let p: Pose = { a: -Q + s * 0.12, ha: Q - s * 1.2, hr: R, oa: Q + s * 0.9, or: R };
+  const F = e.face, R = 24, open = e.opened, m = rigs.get(e), s = Math.cos(F) >= 0 ? 1 : -1, wink = k > 0.6 && Math.sin(time * 30) > 0.4, up = open ? 0 : 5 + Math.sin(time * 2.6) * 2.4, z = doing(e, time), t = z ? z.t - z.w : 0, u = z ? clamp(z.t / z.w, 0, 1) : 0;
+  let p: Pose = { a: -Q + s * 0.12, ha: Q - s * 1.2, hr: R, oa: Q + s * 0.9, or: R }, lit = 0;
   if (open) p = spentPose(F, R, time);
-  else if (e.scene() || live) p = flung(e, F, R, cast(R, s, time));
+  else if (e.scene()) p = { a: -Q + s * 0.14, ha: -Q + s * 0.7, hr: R + 6, oa: -Q - s * 0.8 + Math.sin(time * 5) * 0.2, or: R + 5 };
   else if (k > 0) p = { a: -Q + s * 0.1, ha: lerp(Q - s * 1.2, -Q + s * 0.7, ease.outCubic(k)), hr: R + 6 * k, oa: lerp(Q + s * 0.9, -Q - s * 0.7, k), or: R + 4 * k, lean: -s * 0.1 * k };
+  // he writes in the air what stands on the floor a moment later
+  else if (z && z.k === STROKE) { p = z.v ? blow(F, z.n * s, u, clamp((t + 0.08) / 0.2, 0, 1), R, 0.8) : hew(F, u, clamp((t + 0.1) / 0.12, 0, 1), R); lit = u * (t > 0 ? clamp(1 - t / 0.3, 0.15, 1) : 1); }
+  else if (z && z.k === HAND) {
+    // the hand in the ink does as his own does
+    const f = clamp((t + 0.13) / 0.14, 0, 1), g0 = clamp((t - 0.45) / 0.2, 0, 1), A = Math.atan2(z.y - y, z.x - x), n = Math.cos(A) >= 0 ? 1 : -1; p = { a: -Q + s * 0.12, ha: Q - s * 1.2, hr: R, oa: lerp(lerp(Q + n * -0.6, -Q + n * 0.3, ease.outCubic(u)), -Q + n * 1.9, f), or: R + 12 * u + 8 * g0, lean: Math.cos(A) * lerp(-0.12 * u, 0.2, f), low: 0.08 * f, sharp: f > 0 }; lit = u * (t > 0 ? clamp(1 - t / 0.3, 0.15, 1) : 1);
+  } else if (z && z.k === TOME) { const f = clamp((t + 0.1) / 0.11, 0, 1); p = { a: lerp(-Q + s * 0.14, -Q + s * 0.9, f), ha: lerp(lerp(Q - s * 1.2, -Q + s * 0.45, ease.outCubic(u)), Q - s * 1.1, f), hr: R + 10 * u, oa: lerp(lerp(Q + s * 0.9, -Q - s * 0.45, ease.outCubic(u)), Q + s * 1.1, f), or: R + 10 * u, low: lerp(-0.12 * u, 0.2, f), sharp: f > 0 }; lit = u * (t > 0 ? clamp(1 - t / 0.3, 0.15, 1) : 1); }
+  else if (z && z.k === DOMINO) { const f = clamp((t + 0.08) / 0.12, 0, 1), C = Math.cos(z.a); p = { a: lerp(-Q + s * 0.14, z.a, f), ha: lerp(z.a - s * 1.2 * u, z.a, f), hr: lerp(R - 8 * u, R + 16, f), oa: z.a + s * 0.5 * (1 - f), or: lerp(R - 8 * u, R + 14, f), lean: C * lerp(-0.18 * u, 0.28, f), low: 0.1 * u, sharp: f > 0 }; lit = u * (t > 0 ? clamp(1 - t / 0.3, 0.15, 1) : 1); }
   // pages go round him, flat, in one ring
-  const page = (i: number) => { const a = time * 0.9 + (i * TAU) / 5, r = 41 + Math.sin(time * 2 + i) * 2, B = new Xf(g, x + Math.cos(a) * r, y - up + Math.sin(a) * r * 0.86, Math.sin(time * 1.6 + i) * 0.3); B.q(-6, -7, 12, 14, edge(0xe8d8a8)); B.q(-5, -6, 10, 12, 0xfff4d4); for (let j = 0; j < 3; j++) B.q(-3.4, -4 + j * 3.4, j === 2 ? 4 : 6.8, 1.2, 0xc89a78); };
+  const page = (i: number) => { const a = time * (0.9 + lit * 0.6) + (i * TAU) / 5, r = 41 + Math.sin(time * 2 + i) * 2 + lit * 5, B = new Xf(g, x + Math.cos(a) * r, y - up + Math.sin(a) * r * 0.86, Math.sin(time * 1.6 + i) * 0.3); B.q(-6, -7, 12, 14, edge(0xe8d8a8)); B.q(-5, -6, 10, 12, 0xfff4d4); for (let j = 0; j < 3; j++) B.q(-3.4, -4 + j * 3.4, j === 2 ? 4 : 6.8, 1.2, 0xc89a78); };
   if (!open) for (let i = 0; i < 5; i++) page(i);
-  figure(g, e, Math.round(x), y - up, time, IZAK, p, look, 1, wink);
+  const M = figure(g, e, Math.round(x), y - up, time, IZAK, p, look, 1, wink);
   void hurt;
+  if (lit > 0) g.glow(M.x + Math.cos(M.ha) * M.hr + Math.cos(M.a) * 46, M.y + Math.sin(M.ha) * M.hr * 0.9 + Math.sin(M.a) * 46, 20 + lit * 24, 0x5af0c8, 0.4 + lit * 0.5);
   coat(g, e, x, y, 56, 0x5af0c8, time, open);
   if (open) stars(g, x, y - 52, time);
 };
 
 /** the lord's body, wherever a scene wants him */
 export const valzer: Body = (g, e, { x, y, k, time }, look, hurt) => {
-  const sc = e.scene(), t = e.t, ph = sc === SHIFT && t < RISES ? e.phase - 1 : e.phase, hue = HUES[ph], live = e.state === 'strike' && !sc, P = e.pattern, F = e.face, R = [28, 29, 34][ph], open = e.opened && !sc, m = rigs.get(e), s = Math.cos(F) >= 0 ? 1 : -1, wink = k > 0.6 && Math.sin(time * 30) > 0.4;
-  let p: Pose = carry(F, R, m?.walk ?? 0), fire = 1, grow = 1, Y = y, X0 = Math.round(x), armed = true, L = look;
+  const sc = e.scene(), t = e.t, ph = sc === SHIFT && t < RISES ? e.phase - 1 : e.phase, hue = HUES[ph], z = sc ? null : doing(e, time), F = e.face, R = [28, 29, 34][ph], open = e.opened && !sc, m = rigs.get(e), s = Math.cos(F) >= 0 ? 1 : -1, wink = k > 0.6 && Math.sin(time * 30) > 0.4;
+  let p: Pose = carry(F, R, m?.walk ?? 0), fire = 1, grow = 1, Y = y, X0 = Math.round(x), armed = true, L = look, both = true;
   if (sc === BIRTH) {
     fire = clamp((t - BURNS) / 0.7, 0, 1);
     const sit = 1 - ease.inOutCubic(clamp((t - STANDS) / 0.8, 0, 1)), w = clamp((t - SWINGS) / 0.22, 0, 1), up = ease.outCubic(clamp((t - BURNS - 0.35) / 0.6, 0, 1));
@@ -324,12 +370,24 @@ export const valzer: Body = (g, e, { x, y, k, time }, look, hurt) => {
     armed = false;
   } else if (open) p = spentPose(F, R, time);
   else if (k > 0) p = ph === 2 ? { ...blow(F, 1, k, 0, R), oa: -Q - s * 0.8, or: R + 8 } : blow(F, 1, k, 0, R);
-  else if (live) {
-    // he offers a hand; he waves his army on; he sets the beat with his blade; he only watches
-    if (P === 0) { const u = Math.sin(time * 2.2) * 0.14; p = { a: Q, ha: Q - 1.1, hr: R - 2, oa: Q + 0.55 + u, or: R + 5, low: 0.03 }; }
-    else if (P === 1) p = { a: Math.PI - 0.7 + Math.sin(time * 3) * 0.1, ha: Math.PI - 0.5, hr: R + 6, oa: Q + 0.5, or: R, low: Math.sin(time * 7.5) * 0.03 };
-    else if (P === 2) p = every(Q - s * 0.3, t, 1.4, 1.5, R, 0.6);
-    else p = flung(e, F, R, cast(R, s, time));
+  else if (z) {
+    const T = z.t - z.w, u = clamp(z.t / z.w, 0, 1), one: Pose = ph === 2 ? { a: 0, ha: 0, hr: 0, oa: -Q - s * 0.8, or: R + 8 } : { a: 0, ha: 0, hr: 0, oa: 0, or: 0 }, own = (q: Pose): Pose => (ph === 2 ? { ...q, oa: one.oa, or: one.or } : q), hand = (n: number, o: number): Pose => ({ ...carry(F, R, 0), oa: lerp(Q + s * 0.6, -Q - s * 0.5, n), or: R + o });
+    if (z.k === CURTAIN) {
+      // he draws it across the floor, walks behind it, and is through
+      const f = clamp((T + 0.08) / 0.2, 0, 1), V = T - RIP; p = V > -0.5 ? blow(z.a, z.n, clamp((V + 0.5) / 0.38, 0, 1), clamp((V + 0.07) / 0.18, 0, 1), R + 3) : T < 0.35 ? blow(z.a, -z.n, u, f, R) : { ...carry(F, R, m?.walk ?? 0) };
+    } else if (z.k === EMBER) {
+      // the free hand opens, and shuts on every third of them
+      const n = Math.floor((T + 0.3) / z.v), V = T - n * z.v, shut = T > -0.3 && n < z.n ? clamp(1 - Math.abs(V) / 0.13, 0, 1) : 0; p = hand(ease.outBack(clamp(u * 1.8, 0, 1)), 12 - shut * 9); p.low = shut * 0.1 - 0.04; p.lean = -s * 0.08 + s * 0.16 * shut; both = false;
+      if (T < 0) { const c = u * TAU; X0 += Math.round(Math.sin(c) * 3); }
+    } else if (z.k === JUDGE) { const f = clamp((T + 0.12) / 0.13, 0, 1); p = T > 0.3 ? { a: z.a, ha: z.a, hr: lerp(R + 13, R, clamp((T - 0.3) / 0.3, 0, 1)), oa: z.a - s * 0.5, or: R, low: 0.1 } : { a: lerp(-Q - s * 0.12, near(z.a, -Q), f * f), ha: lerp(-Q + s * 0.26, near(z.a, -Q), f * f), hr: lerp(lerp(R, R + 5, u), R + 13, f), oa: -Q, or: R, lean: s * lerp(-0.12 * u, 0.26, f), low: lerp(-0.1 * u, 0.12, f), sharp: true }; if (T < 0) X0 += Math.round(Math.sin(time * 46) * 1.4 * u); fire = 1; }
+    else if (z.k === SUN) {
+      const V = T; if (V < -0.5) { p = hand(ease.outBack(clamp(u * 2, 0, 1)), 14); both = false; } else p = blow(z.a, 1, clamp((V + 0.5) / 0.4, 0, 1), clamp((V + 0.06) / 0.2, 0, 1), R + 4, 1.05);
+      if (V > -0.05 && V < 0.2) for (let i = 5; i; i--) g.ellipse(x - Math.cos(z.a) * i * 13, y - Math.sin(z.a) * i * 13, 26 - i * 2, 26 - i * 2, hue, 0.12, true);
+    } else if (z.k === PRESS) { p = T > 0 && T < PRESS_D + 0.05 ? along(pressAt(z), z.n, z.a, R + 5, true) : T > 0 ? own(blow(z.a, z.n, 1, 1, R)) : own(blow(z.a, z.n, ease.inOutCubic(clamp(u * 1.15, 0, 1)), 0, R, 0.95)); }
+    else if (z.k === HELL) {
+      const V = T - tearT(z); if (V > -0.05) { const f = clamp((V + 0.05) / 0.26, 0, 1); p = along(z.a + f * (2 - f) * TAU, 1, z.a, R + 6, f < 1); }
+      else { const f = clamp((T + 0.62) / 0.1, 0, 1), pull = clamp((V + 0.4) / 0.3, 0, 1); p = { a: Q, ha: Q - 0.02, hr: f < 1 ? lerp(-R * 0.9, -2, f * f) : -2 - pull * 3, oa: Q, or: 4, low: lerp(-0.12 * u, 0.12, f) + pull * 0.08, sharp: f > 0 }; if (pull > 0) X0 += Math.round(Math.sin(time * 60) * 1.5 * pull); }
+    } else if (z.k === DRAKE) { const V = z.t - (z.w - 0.86); p = own(blow(F, e.sub & 1 ? 1 : -1, clamp(1 + V / 0.24, 0, 1), clamp((V + 0.04) / 0.2, 0, 1), R)); }
   }
     if (sc === FALL && t > EMBERS) {
     // he goes from the feet up; what is left of him is drawn above the line only
@@ -337,7 +395,7 @@ export const valzer: Body = (g, e, { x, y, k, time }, look, hurt) => {
     if (f < 1) { figure(g, e, X0, Y - f * 10, time, { ...lord(ph, 0, hue), arm: undefined, len: undefined, both: undefined }, p, { ...look, flash: Math.sin(time * 30) > 0.9 - f * 1.6 }, 1 - ease.inCubic(f), false); }
   } else {
     const fig = lord(ph, fire, hue);
-    figure(g, e, X0, Y, time, armed ? fig : { ...fig, arm: undefined, len: undefined, both: undefined }, p, L, grow, wink);
+    figure(g, e, X0, Y, time, armed ? (both ? fig : { ...fig, both: undefined }) : { ...fig, arm: undefined, len: undefined, both: undefined }, p, L, grow, wink);
   }
   void hurt;
   // his own blade, standing in the floor before him, until it falls over
