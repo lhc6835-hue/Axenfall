@@ -20,6 +20,7 @@ import { durgan, krom } from './fortsArt';
 import { izak, mortis, valzer } from './keepArt';
 import { goliath, matron } from './ruinsBoss';
 import { karka, moray } from './tunnelsBoss';
+import { omega, serum } from './wardsBoss';
 import { aureola, porta } from './heavensArt';
 import { bigbell, bigbox, xtree } from './yuleArt';
 
@@ -418,6 +419,8 @@ const YULE_BODY: Partial<Record<Enemy['type'], Body>> = {
   get matron() { return matron; },
   get karka() { return karka; },
   get moray() { return moray; },
+  get serum() { return serum; },
+  get omega() { return omega; },
   get herald() { return swordsman; },
   get rival() { return swordsman; },
   get seraph() { return swordsman; },

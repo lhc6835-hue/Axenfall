@@ -15,6 +15,8 @@ import { SLAM, stepStrain, strainsFor } from './strains';
 import { drawStrain } from './strainsArt';
 import { SNAP, floodsFor, stepFlood } from './floods';
 import { drawFlood } from './floodsArt';
+import { DRUM, stepSurgery, surgeryFor } from './surgery';
+import { drawSurgery } from './surgeryArt';
 import { ECHO, reignsFor, stepReign } from './reigns';
 import { drawReign } from './reignsArt';
 import { TRADE, bladesFor, stepBlade } from './blades';
@@ -50,7 +52,7 @@ const SHAPE: [number, number][][] = [
 ];
 
 /** seconds it stays after its warning is over */
-export const lasts = (z: Zone) => (z.k >= SNAP ? floodsFor(z) : z.k >= ECHO ? reignsFor(z) : z.k >= SMELT ? forgesFor(z) : z.k >= WHIP ? wildsFor(z) : z.k >= CHOP ? brawlsFor(z) : z.k >= SLAM ? strainsFor(z) : z.k >= TRADE ? bladesFor(z) : z.k >= SHIELD ? hymnsFor(z) : z.k >= DAISY ? bloomsFor(z) : z.k >= SCAR ? gracesFor(z) : z.k >= UNTIE ? carolsFor(z) : z.k >= NOTES ? countsFor(z) : z.k >= RALLY ? tricksFor(z) : z.k >= SIGNAL ? staysFor(z) : z.k === BOMB ? 0.42 : z.k === LAMP ? 0 : z.k === BOARD ? 0.4 : z.d + (z.k === STAIR ? 0.35 : 0.25));
+export const lasts = (z: Zone) => (z.k >= DRUM ? surgeryFor(z) : z.k >= SNAP ? floodsFor(z) : z.k >= ECHO ? reignsFor(z) : z.k >= SMELT ? forgesFor(z) : z.k >= WHIP ? wildsFor(z) : z.k >= CHOP ? brawlsFor(z) : z.k >= SLAM ? strainsFor(z) : z.k >= TRADE ? bladesFor(z) : z.k >= SHIELD ? hymnsFor(z) : z.k >= DAISY ? bloomsFor(z) : z.k >= SCAR ? gracesFor(z) : z.k >= UNTIE ? carolsFor(z) : z.k >= NOTES ? countsFor(z) : z.k >= RALLY ? tricksFor(z) : z.k >= SIGNAL ? staysFor(z) : z.k === BOMB ? 0.42 : z.k === LAMP ? 0 : z.k === BOARD ? 0.4 : z.d + (z.k === STAIR ? 0.35 : 0.25));
 
 const into = (z: Zone, x: number, y: number, a = z.a): [number, number] => {
   const c = Math.cos(a), s = Math.sin(a), dx = x - z.x, dy = y - z.y;
@@ -79,6 +81,7 @@ export const boardKey = (cells: [number, number][]) => cells.reduce((s, [x, y], 
 const safeCells = (z: Zone) => [0, 1, 2].map((i) => Math.floor(z.n / 25 ** i) % 25).map((q): [number, number] => [(q % 5) - 2, Math.floor(q / 5) - 2]);
 
 export function stepMachine(run: Run, z: Zone, dt: number) {
+  if (z.k >= DRUM) return stepSurgery(run, z, dt);
   if (z.k >= SNAP) return stepFlood(run, z, dt);
   if (z.k >= ECHO) return stepReign(run, z, dt);
   if (z.k >= SMELT) return stepForge(run, z, dt);
@@ -211,6 +214,7 @@ function block(g: Gfx, x: number, y: number, a: number, s: number, c: number, fa
 }
 
 export function drawMachine(g: Gfx, z: Zone, clock: number, over: boolean, px: number, py: number) {
+  if (z.k >= DRUM) return drawSurgery(g, z, clock, over, px, py);
   if (z.k >= SNAP) return drawFlood(g, z, clock, over, px, py);
   if (z.k >= ECHO) return drawReign(g, z, clock, over, px, py);
   if (z.k >= SMELT) return drawForge(g, z, clock, over, px, py);

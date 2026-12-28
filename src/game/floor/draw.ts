@@ -26,7 +26,7 @@ const asked = new Set<number>();
 const keyOf = (world: number, cx: number, cy: number) => ((cx + 32768) * 65536 + (cy + 32768)) * 64 + world;
 /** bare ground, shown for the moment before a square is ready */
 const bare = (c: number): Chunk => ({ px: new Uint32Array(S * S).fill(c >>> 0), vein: new Uint16Array(0), phase: new Float32Array(0), grain: [] });
-const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 7: bare(0x111128), 8: bare(0x22102a), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f), 13: bare(0x15122e), 14: bare(0x222c62), 15: bare(0x103240), 16: bare(0x2c2450), 17: bare(0x242d62), 18: bare(0x33704a), 19: bare(0x1f4a3c), 20: bare(0x7a4c3c), 21: bare(0x1c1e3a), 22: bare(0x18283a), 23: bare(0x241632), 24: bare(0x3a4058), 25: bare(0x1c3040) };
+const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 7: bare(0x111128), 8: bare(0x22102a), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f), 13: bare(0x15122e), 14: bare(0x222c62), 15: bare(0x103240), 16: bare(0x2c2450), 17: bare(0x242d62), 18: bare(0x33704a), 19: bare(0x1f4a3c), 20: bare(0x7a4c3c), 21: bare(0x1c1e3a), 22: bare(0x18283a), 23: bare(0x241632), 24: bare(0x3a4058), 25: bare(0x1c3040), 26: bare(0x2c3452) };
 
 function keep(k: number, c: Chunk) {
   asked.delete(k);
@@ -452,7 +452,7 @@ function drawRise(g: Gfx, clock: number, mood: Mood = CALM) {
 
 // ---------------- World Arcade, stage 1: the factory's grid ----------------
 /** which ground a stage lies on; the numbers from 9 to 12 are the classic four at Christmas */
-export const floorOf = (stage: number) => ({ 11: 6, 12: 7, 13: 8, 14: 13, 21: 14, 22: 15, 23: 16, 24: 17, 31: 18, 32: 19, 33: 20, 34: 21, 35: 22, 36: 23, 41: 24, 42: 25 } as Record<number, number>)[stage] ?? stage;
+export const floorOf = (stage: number) => ({ 11: 6, 12: 7, 13: 8, 14: 13, 21: 14, 22: 15, 23: 16, 24: 17, 31: 18, 32: 19, 33: 20, 34: 21, 35: 22, 36: 23, 41: 24, 42: 25, 43: 26 } as Record<number, number>)[stage] ?? stage;
 const PIPES = [0x3ad8f4, 0xc06aff, 0x5a8cff, 0xff5a9a];
 let city: Uint32Array | null = null, warren: Uint32Array | null = null, works: Uint32Array | null = null, beyond: Uint32Array | null = null, vault: Uint32Array | null = null, nebula: Uint32Array | null = null, dawn: Uint32Array | null = null, heights: Uint32Array | null = null;
 /** where the glass is this frame and how clear, so that what falls beneath it can be drawn after it */
@@ -952,6 +952,44 @@ function drawSubway(g: Gfx, clock: number) {
     if (f < 0.7) { g.ring(x, y, 1 + f * 13, 1, 0xb8f0ec, 0.5 * (1 - f / 0.7), 0.7); if (f > 0.12) g.ring(x, y, (f - 0.12) * 11, 1, 0xb8f0ec, 0.3 * (1 - f / 0.7), 0.7); }
   }
 }
+/** the ward: the tanks breathe light, it runs along the cables, and whatever was spilled shimmers */
+const VATS = [0x6affa0, 0xc07aff, 0xffc060];
+function drawWard(g: Gfx, clock: number) {
+  const { w, h, col, ox, oy } = g;
+  squares(g, 26, (c, bx, by, ax, ay, ex, ey) => {
+    for (let y = ay; y < ey; y++) {
+      const v = y - oy, s1 = Math.sin(v * 0.11 + clock * 1.1) * 1.4;
+      for (let x = ax; x < ex; x++) {
+        const p = c.px[(y - by) * S + (x - bx)], o = p >>> 24;
+        if (o > 200) { col[y * w + x] = p & 0xffffff; continue; }
+        const u = x - ox, k = Math.sin(u * 0.09 + s1 + clock * 0.7) + Math.sin(u * 0.05 - v * 0.13 - clock * 0.9), n = Math.abs(k);
+        const f = o < 90 ? 0.98 + 0.1 * Math.sin(clock * 1.3 + (o - 60) * 2) + (n < 0.12 ? 0.18 : 0) : 1 + (n < 0.14 ? 0.22 : 0);
+        col[y * w + x] = (Math.min(255, ((p >> 16) & 255) * f) << 16) | (Math.min(255, ((p >> 8) & 255) * f) << 8) | Math.min(255, (p & 255) * f);
+      }
+    }
+    for (let i = 0; i < c.vein.length; i++) {
+      const x = bx + (c.vein[i] & (S - 1)), y = by + Math.floor(c.vein[i] / S);
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      const f = (((c.phase[i] - clock * 0.55) % 1) + 1) % 1;
+      if (f < 0.3) { const q = y * w + x, p = col[q], k = 1 + (1 - f / 0.3) * 1.1, e = 60 * (1 - f / 0.3); col[q] = (Math.min(255, ((p >> 16) & 255) * k + e) << 16) | (Math.min(255, ((p >> 8) & 255) * k + e) << 8) | Math.min(255, (p & 255) * k + e); }
+    }
+  });
+  squares(g, 26, (c) => {
+    for (let i = 0; i < c.grain.length; i += 3) { const k = Math.sin(clock * 1.6 + c.grain[i + 2]); if (k > 0.4) g.disc(c.grain[i], c.grain[i + 1], 0.5 + k * 0.8, 0xffd0b0, 0.7 * k, true); }
+    const L = c.lamps ?? [];
+    for (let i = 0; i < L.length; i += 3) { const n = L[i + 2], big = n < 0, hue = VATS[big ? -1 - n : n % 4]; g.glow(L[i], L[i + 1], big ? 132 : 62, hue, (big ? 0.26 : 0.24) + 0.05 * Math.sin(clock * 1.3 + n)); }
+  });
+  // bubbles rising in the tanks, seen against the pane
+  squares(g, 26, (c) => { const L = c.lamps ?? []; for (let i = 0; i < L.length; i += 3) { const n = L[i + 2], big = n < 0, R = big ? 70 : 24, hue = VATS[big ? -1 - n : n % 4]; for (let j = 0; j < (big ? 9 : 4); j++) { const f = (clock * (0.16 + (j % 3) * 0.05) + rnd(j, n, 2770)) % 1, x = L[i] + (rnd(j, n, 2771) - 0.5) * R * 1.5 + Math.sin(clock * 2 + j) * 2, y = L[i + 1] + R * (0.7 - f * 1.4); g.ring(x, y, 1 + (j % 3) * (big ? 1.2 : 0.6), 1, mix(hue, 0xffffff, 0.5), 0.7 * Math.sin(f * Math.PI)); } } });
+}
+/** a thin vapour of the stuff over everything, and motes in it */
+function drawVapour(g: Gfx, clock: number) {
+  const W = g.w + 60, H = g.h + 60;
+  for (let i = 0; i < 18; i++) {
+    const t = clock * 0.5 + i * 2.7, c = VATS[i % 3], x = wrap(rnd(i, 4, 2774) * W + Math.sin(t) * 16 + g.ox * 1.06, W) - 30 - g.ox, y = wrap(rnd(i, 5, 2774) * H - clock * (6 + (i % 4) * 3) + g.oy * 1.06, H) - 30 - g.oy, k = 0.5 + 0.5 * Math.sin(t * 2.3);
+    g.glow(x, y, 9, c, 0.12 + 0.2 * k); g.px(x, y, mix(c, 0xffffff, 0.4), 0.5 + 0.5 * k);
+  }
+}
 /** drops on their way down, and spores of light adrift over the water */
 function drawDrip(g: Gfx, clock: number) {
   const W = g.w + 40, H = g.h + 40;
@@ -982,6 +1020,7 @@ export function drawGround(g: Gfx, world: number, clock: number, festive: boolea
   if (world === 20) return drawFort(g, clock);
   if (world === 24) return drawRuins(g, clock);
   if (world === 25) return drawSubway(g, clock);
+  if (world === 26) return drawWard(g, clock);
   if (world > 20) return drawCastle(g, world, clock, mood);
   if (world === 4) {
     drawThrone(g, clock, mood);
@@ -1016,6 +1055,7 @@ export function drawAir(g: Gfx, world: number, clock: number, mood?: Mood) {
   if (world === 20) return drawSmoke(g, clock);
   if (world === 24) return drawAsh(g, clock);
   if (world === 25) return drawDrip(g, clock);
+  if (world === 26) return drawVapour(g, clock);
   if (world > 20) return drawCastleAir(g, world, clock, mood);
   if (yule) {
     if (world === 1) drawFlurry(g, clock, 44, 0xd8dcff, 0x8c92d0);

@@ -732,6 +732,7 @@ def ui():
     tunnels()
 
 
+    wards()
 def jingle(at=0, n=4, gap=.09, g=.5, seed=900):
     """sleigh bells: handfuls of small bright bells shaken together"""
     return [B([3520 + 37 * i, 4186 - 29 * i, 5274, 6272 + 41 * i], .16, g * (1 if i % 2 == 0 else .6), at=at + i * gap, dec=.05, seed=seed + i) for i in range(n)] + \
@@ -1481,6 +1482,61 @@ def tunnels():
     # the lesser ones
     r('tn_clip', lambda: [S('kit/click-snap-firm', .9, .8, d=.2, fo=.08), S('kit/whoosh-medium-hard', .5, 1.3, d=.3, fo=.12)], .13)
     r('tn_jet', lambda: [S('slime/splash_02', .7, 1.4, d=.3, fo=.13), S('sk/compressed-air-whoosh', .4, 1.4, d=.25, fo=.1)], .11)
+
+
+def wards():
+    """World Apocalypse, stage 3: instruments, glass, gauze, bone and jelly for the quarantine ward. Recordings only."""
+    r('start_43', lambda: [S('pl/siren-2', .4, .7, d=1.8, fo=.7), S('pl/door-heavy-2', .8, .75, .4, d=1.2, fo=.5), S('sfx1/glass_03', .5, .8, 1.1, d=.9, fo=.4), S('kit/cinematic-metal-massive', .7, .6, 1.1, d=2.2, fo=1), S('cre2/monster_10', .5, .5, 1.3, d=1.4, fo=.6)], .2, room=(.45, 1.6), fo=.8)
+    # foes
+    r('foe_sleeve', lambda: [S('kit/props-tape', .7, .9, d=.5, fo=.2), S('cre/breath', .5, 1.2, d=.5, fo=.2)], .11)
+    r('foe_sprayer', lambda: [S('misc/hiss1', .6, .8, d=.6, fo=.25), S('slime/slime_04', .5, .8, .1, d=.35, fo=.15)], .11)
+    r('foe_lancet', lambda: [S('smol/springloaded blade 2', .8, 1.1, d=.3, fo=.1), S('k/impactGlass_light_001', .5, 1.3, .08, d=.25, fo=.1)], .11)
+    r('foe_glower', lambda: [S('sk/glassy-tension-riser', .8, 1.3, d=.9, fo=.2), S('wf/laserstronghum', .3, 1.2, d=.7, fo=.25)], .12)
+    r('foe_hound', lambda: [S('pl/dog-bark-2', .7, .75, d=.35, fo=.12), S('pl/dog-bark-3', .7, .9, .13, d=.35, fo=.12)], .12)
+    r('foe_ridger', lambda: [S('kar/bones_up', .7, .7, d=.6, fo=.25), S('cre2/monster_08', .6, .8, d=.6, fo=.25)], .13)
+    r('qz_lash', lambda: [S('sk/fast-cloth-whoosh', .9, .85, d=.35, fo=.14), S('plop/10clothingslap', .8, 1, .03, d=.3, fo=.12)], .13)
+    r('qz_spray', lambda: [S('sk/compressed-air-whoosh', .8, .8, d=.6, fo=.2), S('slime/splash_04', .6, 1, .03, d=.6, fo=.25), S('misc/hiss1', .5, 1.1, d=.6, fo=.2)], .13)
+    r('qz_dart', lambda: [S('sk/fast-metal-whoosh', .6, 1.3, d=.28, fo=.1), S('pl/stab-2', .7, 1.15, .04, d=.25, fo=.1)], .13)
+    r('qz_ray', lambda: [S('pl/laser-heavy-3', .7, .8, d=.5, fo=.22), S('k/impactGlass_heavy_002', .6, .9, d=.4, fo=.18), S('kit/impact-deep-firm', .4, 1.1, d=.3, fo=.12)], .14)
+    r('qz_pounce', lambda: [S('kit/whoosh-medium-hard', .7, 1.05, d=.32, fo=.12), S('pl/growl-small-2', .4, 1.1, d=.3, fo=.12)], .11)
+    r('qz_paw', lambda: [S('pl/stomp-3', .7, 1.25, d=.28, fo=.12), S('retail/beefythud1', .5, 1.2, d=.25, fo=.1)], .12)
+    # the surgeon
+    r('qz_raise', lambda: [S('smol/jagged scissors 1', .8, .8, d=.4, fo=.15), S('tool/metalhinge2', .4, 1.2, .1, d=.5, fo=.2)], .12)
+    r('qz_tap', lambda: [S('knife/bigknifetap1', .9, .7, d=.25, fo=.1), S('wm/metal_hit_02', .4, .9, d=.3, fo=.14), S('retail/beefythud2', .6, .9, d=.25, fo=.1)], .15)
+    r('qz_reach', lambda: [S('knife/bigknifeunsheath2', .8, .7, d=.5, fo=.2), S('kit/whoosh-medium-hard', .5, .7, .05, d=.45, fo=.2)], .13)
+    r('qz_rake', lambda: [S('knife/bigknifescrape4', 1, .7, d=.55, fo=.2), S('knife/serratedknifescrape2', .6, .8, d=.5, fo=.2), S('sk/fast-metal-whoosh', .4, .7, d=.4, fo=.18)], .16)
+    r('qz_thread', lambda: [S('kit/props-zip', .7, 1.2, d=.35, fo=.14), S('smol/springloaded blade 4', .4, 1.2, d=.25, fo=.1)], .11)
+    r('qz_needle', lambda: [S('pl/stab-4', .8, 1, d=.28, fo=.1), S('knife/bigknifetap3', .6, 1.2, d=.2, fo=.08)], .14)
+    r('qz_yank', lambda: [S('sk/whoosh-for-whip-zoom', .8, 1.1, d=.35, fo=.14), S('kit/zip-out-hard', .8, .9, d=.4, fo=.15), S('mud/mud_04', .5, .9, .04, d=.35, fo=.15)], .17)
+    r('qz_throw', lambda: [S('k/drawKnife2', .7, 1.1, d=.25, fo=.1), S('sk/fast-metal-whoosh', .7, 1.1, d=.3, fo=.12)], .12)
+    r('qz_stick', lambda: [S('wf/bladehitwall1', .8, 1, d=.3, fo=.12), S('smol/springloaded blade 1', .4, .9, d=.3, fo=.12)], .12)
+    r('qz_recall', lambda: [S('k/drawKnife3', .7, .85, d=.3, fo=.12), S('kit/whoosh-fast-hard', .6, 1.2, d=.35, fo=.15), S('rpg/blade_02', .4, 1.1, d=.4, fo=.2)], .14)
+    r('qz_climb', lambda: [S('smol/jagged scissors 3', .8, .6, d=.6, fo=.25), S('tool/metalhinge2', .6, .5, .1, d=.8, fo=.3), S('cre2/monster_11', .5, .7, .1, d=.7, fo=.3)], .14)
+    r('qz_cage', lambda: [S('knife/bigknifetap2', .9, .55, d=.3, fo=.12), S('bfh/metal_hit_03', .7, .8, d=.5, fo=.25), S('pl/stomp-2', .7, 1, d=.3, fo=.12)], .17)
+    r('qz_drop', lambda: [S('kit/impact-heavy-hard', .9, .8, d=.6, fo=.25), S('mud/mud_07', .7, .7, .01, d=.5, fo=.22), S('wm/metal_hit_04', .4, .6, d=.6, fo=.3)], .2)
+    r('qz_shut', lambda: [S('smol/jagged scissors 2', 1, .55, d=.4, fo=.15), S('wf/bladestrike2', .8, .8, d=.45, fo=.2), S('bfh/metal_hit_05', .5, .9, .02, d=.4, fo=.2)], .19)
+    r('in_serum', lambda: [S('knife/bigknifetap1', .7, .5, .1, d=.4, fo=.2), S('knife/bigknifetap2', .7, .5, .5, d=.4, fo=.2), S('knife/bigknifetap3', .8, .5, .8, d=.4, fo=.2), S('kit/cinematic-metal-big', .8, .6, 1.1, d=2, fo=.9), S('cre2/monster_13', .8, .5, 1.2, d=1.8, fo=.8), S('kit/cinematic-drum-massive', .7, .8, 1.1, d=1.8, fo=.8)], .24, room=(.45, 1.6), fo=.8)
+    r('warn_serum', lambda: [S('smol/jagged scissors 1', .8, .6, d=.5, fo=.2), S('cre2/monster_15', .6, .7, d=.6, fo=.25)], .15)
+    r('shot_serum', lambda: [S('k/drawKnife1', .8, .9, d=.35, fo=.14), S('sk/fast-metal-whoosh', .5, .9, d=.35, fo=.15)], .14)
+    r('wake_serum', lambda: [S('cre2/monster_13', .6, .9, d=1.2, fo=.6), S('kit/cinematic-metal-big', .8, .8, .1, d=1.6, fo=.8), S('pl/roar-2', .8, .6, .15, d=1.8, fo=.8)], .24, room=(.4, 1.4), fo=.8)
+    # the last experiment
+    r('qz_tear', lambda: [S('sk/paper-tear-8', .7, .5, d=.8, fo=.3), S('mud/mud_12', .9, .6, d=.8, fo=.3), S('cre2/monster_16', .5, .7, .1, d=.7, fo=.3)], .15)
+    r('qz_clap', lambda: [S('pl/slap-2', .9, .5, d=.4, fo=.18), S('slime/splash_08', .9, .7, d=.7, fo=.3), S('kit/impact-heavy-hard', .9, .9, d=.5, fo=.2)], .21)
+    r('qz_morph', lambda: [S('mud/mud_02', .8, .9, d=.45, fo=.18), S('kar/bones_down', .6, 1.1, .05, d=.45, fo=.2)], .13)
+    r('qz_hammer', lambda: [S('kit/impact-heavy-hard', 1, .7, d=.7, fo=.3), S('pl/rock-crumble-2', .5, .9, .02, d=.6, fo=.28), S('kar/bones_down', .4, .7, d=.4, fo=.2)], .21)
+    r('qz_cleave', lambda: [S('kit/whoosh-fast-hard', .8, .75, d=.5, fo=.2), S('wf/bladehitflsh2', .7, .7, .03, d=.5, fo=.2), S('woosh/Slash', .5, .7, d=.4, fo=.18)], .17)
+    r('qz_lance', lambda: [S('sk/whoosh-for-whip-zoom', .7, .9, d=.35, fo=.14), S('pl/stab-1', .9, .7, .02, d=.35, fo=.14), S('kit/impact-deep-firm', .5, 1, .02, d=.3, fo=.12)], .17)
+    r('qz_rattle', lambda: [S('kar/bones_up', .8, 1.4, d=.5, fo=.2), S('cre/bug_02', .6, .8, d=.5, fo=.2)], .12)
+    r('qz_sting', lambda: [S('pl/stab-4', .9, .65, d=.35, fo=.14), S('slime/slime_11', .6, .8, .02, d=.4, fo=.18), S('retail/beefythud1', .7, .8, d=.3, fo=.12)], .17)
+    r('qz_crash', lambda: [S('kit/impact-heavy-hard', .9, .75, d=.6, fo=.25), S('mud/mud_09', .9, .7, d=.6, fo=.28), S('knife/bigknifescrape8', .4, .5, d=.5, fo=.22)], .2)
+    r('qz_swell', lambda: [S('kit/transform-inflate', .8, .7, d=.7, fo=.2), S('kar/bones_up', .5, .9, .2, d=.5, fo=.2)], .13)
+    r('qz_spikes', lambda: [S('kar/bones_down', .9, .75, d=.5, fo=.22), S('pl/stab-1', .7, .8, d=.35, fo=.15), S('bfh/rock_hit_01', .7, .7, d=.45, fo=.2)], .18)
+    r('qz_inhale', lambda: [S('cre/breath', .9, .5, d=1.4, fo=.4), S('sk/glassy-reverse-sweep', .4, .6, d=1.3, fo=.3), S('slime/loop_bubbles_1', .4, .6, d=1.3, fi=.1, fo=.4)], .16)
+    r('qz_gulp', lambda: [S('pl/fish-bite-2', 1, .55, d=.45, fo=.18), S('cre/eat_01', .8, .6, d=.5, fo=.2), S('kit/impact-heavy-hard', .8, .9, d=.45, fo=.2)], .2)
+    r('in_omega', lambda: [S('bfh/glass_breaking_02', .7, .7, .1, d=1, fo=.45), S('bfh/glass_falling_01', .5, .8, .4, d=1, fo=.45), S('slime/splash_10', .9, .5, .5, d=1.2, fo=.5), S('kit/cinematic-drum-massive', .9, .7, 1.1, d=2, fo=.9), S('pl/roar-3', .9, .5, 1.1, d=2.2, fo=.9)], .25, room=(.45, 1.6), fo=.8)
+    r('warn_omega', lambda: [S('cre2/monster_17', .8, .6, d=.7, fo=.3), S('slime/slime_06', .5, .6, d=.5, fo=.2)], .15)
+    r('shot_omega', lambda: [S('cre/spit_02', .8, .6, d=.4, fo=.15), S('slime/splash_03', .7, .8, d=.45, fo=.2)], .14)
+    r('wake_omega', lambda: [S('bfh/glass_breaking_04', .6, .8, d=.9, fo=.4), S('pl/roar-1', .9, .5, .1, d=2, fo=.9), S('kit/transform-inflate', .6, .5, .1, d=1.1, fo=.4)], .24, room=(.4, 1.4), fo=.8)
 
 
 def castle():

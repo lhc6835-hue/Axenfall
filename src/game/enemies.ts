@@ -5,6 +5,7 @@ import { TAU, clamp, ease, mix, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
 import { depth } from './ruins';
 import { submerged } from './tunnels';
+import { apart, climbed } from './wards';
 import type { Run } from './run';
 import { PK } from './fx';
 import { Fuel } from './fire';
@@ -55,7 +56,8 @@ export type EType =
   | 'bulwark' | 'axer' | 'bolter' | 'founder' | 'direwolf' | 'flail' | 'durgan' | 'krom'
   | 'bones' | 'imp' | 'garg' | 'dread' | 'witch' | 'mimic' | 'gate' | 'mortis' | 'izak' | 'valzer'
   | 'husk' | 'lurker' | 'spitter' | 'fused' | 'tendril' | 'brood' | 'goliath' | 'matron'
-  | 'gulper' | 'pincer' | 'elver' | 'urchin' | 'medusa' | 'gill' | 'karka' | 'moray';
+  | 'gulper' | 'pincer' | 'elver' | 'urchin' | 'medusa' | 'gill' | 'karka' | 'moray'
+  | 'sleeve' | 'sprayer' | 'lancet' | 'glower' | 'hound' | 'ridger' | 'serum' | 'omega';
 type EState = 'chase' | 'windup' | 'strike' | 'recover' | 'stun' | 'air';
 
 interface Spec {
@@ -225,6 +227,14 @@ export const SPECS: Record<EType, Spec> = {
   gill: { r: 9, hp: 86, spd: 46, dmg: 10.5, range: 175, windup: 0.8, color: 0xff8ac8, xp: 3, gold: 0.7, mass: 1.3 },
   karka: { r: 28, hp: 13000, spd: 40, dmg: 40, range: 60, windup: 0.7, color: 0xff8a6a, xp: 260, gold: 950, mass: 1e6 },
   moray: { r: 27, hp: 17000, spd: 40, dmg: 42, range: 60, windup: 0.7, color: 0x7af0ff, xp: 380, gold: 1600, mass: 1e6 },
+  sleeve: { r: 9, hp: 88, spd: 64, dmg: 12.5, range: 50, windup: 0.8, color: 0xffd8a0, xp: 2, gold: 0.5, mass: 1.3 },
+  sprayer: { r: 10, hp: 104, spd: 52, dmg: 11.5, range: 82, windup: 0.9, color: 0xffd040, xp: 3, gold: 0.6, mass: 1.8 },
+  lancet: { r: 9, hp: 78, spd: 66, dmg: 10.5, range: 96, windup: 0.78, color: 0x5af0d8, xp: 3, gold: 0.7, mass: 1.2 },
+  glower: { r: 10, hp: 82, spd: 44, dmg: 10.5, range: 190, windup: 1.1, color: 0x7aff9a, xp: 3, gold: 0.7, mass: 1.4 },
+  hound: { r: 11, hp: 90, spd: 82, dmg: 9.5, range: 116, windup: 0.75, color: 0xff8a6a, xp: 3, gold: 0.7, mass: 1.5 },
+  ridger: { r: 13, hp: 160, spd: 38, dmg: 13.5, range: 130, windup: 1, color: 0xc8a0ff, xp: 5, gold: 0.9, mass: 3 },
+  serum: { r: 26, hp: 15000, spd: 42, dmg: 42, range: 60, windup: 0.7, color: 0x7affd8, xp: 300, gold: 1100, mass: 1e6 },
+  omega: { r: 30, hp: 19000, spd: 40, dmg: 44, range: 60, windup: 0.7, color: 0xc07aff, xp: 420, gold: 1800, mass: 1e6 },
 };
 
 const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin', 'zero', ...YULE_BOSSES, ...ARCADE_BOSSES, ...MAZE_BOSSES, ...PIN_BOSSES, ...HEAVEN_BOSSES, ...DUELISTS];
@@ -373,7 +383,7 @@ export class Enemy {
   }
   /** nothing can harm it now, and nothing should aim at it */
   /** down a hole: nothing finds him there, but a knock on the head still counts */
-  get hidden() { return (this.type === 'matron' && depth(this) > 0.6) || (this.type === 'moray' && submerged(this) > 0.6); }
+  get hidden() { return (this.type === 'matron' && depth(this) > 0.6) || (this.type === 'moray' && submerged(this) > 0.6) || climbed(this) > 0.6; }
   untouchable() {
     return this.scene() > 0;
   }
@@ -382,7 +392,7 @@ export class Enemy {
     return isAnchored(this.type) || isDuelist(this.type);
   }
   /** up on its legs over everybody, or under water: one may stand where it stands */
-  get strides() { return this.state === 'strike' && ((this.type === 'karka' && this.pattern === 2) || (this.type === 'moray' && this.pattern === 1)); }
+  get strides() { return this.state === 'strike' && ((this.type === 'karka' && this.pattern === 2) || (this.type === 'moray' && this.pattern === 1) || apart(this)); }
   /** it has spent itself, or its stance is broken: now blows count for more */
   get opened() {
     if (isDuelist(this.type)) return this.state === 'recover' && !this.scene();

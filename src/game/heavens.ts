@@ -22,12 +22,13 @@ import { izakStrike, mortisStrike, valzerStrike } from './keep';
 import { folkFloor, folkShow, folkUpdate, folkWind, grabStrike, heroStrike, isFolk } from './legacy';
 import { goliathStrike, matronStrike } from './ruins';
 import { karkaStrike, morayStrike } from './tunnels';
+import { omegaStrike, serumStrike } from './wards';
 import type { Zone } from './zones';
 
 type Foe = 'mote' | 'plume' | 'halo' | 'hymn' | 'ray' | 'keystone';
-type Boss = 'porta' | 'aureola' | 'flora' | 'selene' | 'prisma' | 'cantor' | 'grab' | 'hero' | 'uga' | 'warg' | 'durgan' | 'krom' | 'mortis' | 'izak' | 'valzer' | 'goliath' | 'matron' | 'karka' | 'moray';
+type Boss = 'porta' | 'aureola' | 'flora' | 'selene' | 'prisma' | 'cantor' | 'grab' | 'hero' | 'uga' | 'warg' | 'durgan' | 'krom' | 'mortis' | 'izak' | 'valzer' | 'goliath' | 'matron' | 'karka' | 'moray' | 'serum' | 'omega';
 const FOES: EType[] = ['mote', 'plume', 'halo', 'hymn', 'ray', 'keystone'];
-export const HEAVEN_BOSSES: EType[] = ['porta', 'aureola', 'flora', 'selene', 'prisma', 'cantor', 'grab', 'hero', 'uga', 'warg', 'durgan', 'krom', 'mortis', 'izak', 'valzer', 'goliath', 'matron', 'karka', 'moray'];
+export const HEAVEN_BOSSES: EType[] = ['porta', 'aureola', 'flora', 'selene', 'prisma', 'cantor', 'grab', 'hero', 'uga', 'warg', 'durgan', 'krom', 'mortis', 'izak', 'valzer', 'goliath', 'matron', 'karka', 'moray', 'serum', 'omega'];
 export const isHeaven = (t: EType) => FOES.includes(t) || isGarden(t) || isChoir(t) || isFolk(t) || (isDuel(t) && !isDuelist(t)) || HEAVEN_BOSSES.includes(t);
 /** bosses that nothing moves */
 export const isAnchored = (t: EType) => HEAVEN_BOSSES.includes(t);
@@ -37,7 +38,7 @@ export const COAT = 0.2;
 export const FULL = 6, OWED = 3;
 
 export const TINT: Record<Foe, number> = { mote: 0xfff0a8, plume: 0xf4f8ff, halo: 0x8affc8, hymn: 0xffa8d8, ray: 0xffc85a, keystone: 0xc8d4ff };
-export const HUE: Record<Boss, number> = { porta: 0xffd070, aureola: 0xffe8b0, flora: 0xff9ac8, selene: 0xa8c8ff, prisma: 0xbfefff, cantor: 0xffd890, grab: 0xb8e84a, hero: 0xffd860, uga: 0xc48aff, warg: 0xffb840, durgan: 0xffa04a, krom: 0xff6a5a, mortis: 0xb07aff, izak: 0x5af0c8, valzer: 0xff5a7a, goliath: 0xff9a7a, matron: 0xc8f07a, karka: 0xff8a6a, moray: 0x7af0ff };
+export const HUE: Record<Boss, number> = { porta: 0xffd070, aureola: 0xffe8b0, flora: 0xff9ac8, selene: 0xa8c8ff, prisma: 0xbfefff, cantor: 0xffd890, grab: 0xb8e84a, hero: 0xffd860, uga: 0xc48aff, warg: 0xffb840, durgan: 0xffa04a, krom: 0xff6a5a, mortis: 0xb07aff, izak: 0x5af0c8, valzer: 0xff5a7a, goliath: 0xff9a7a, matron: 0xc8f07a, karka: 0xff8a6a, moray: 0x7af0ff, serum: 0x7affd8, omega: 0xc07aff };
 const LIGHTS = [0xffd870, 0xffffff, 0x8ad8ff, 0xffa8c0];
 
 // ---------------- the lesser foes ----------------
@@ -219,6 +220,8 @@ export function heavenUpdate(e: Enemy, run: Run, dt: number, d: number, toP: num
       else if (t === 'matron') matronStrike(e, run, q, dt);
       else if (t === 'karka') karkaStrike(e, run, q, dt);
       else if (t === 'moray') morayStrike(e, run, q, dt);
+      else if (t === 'serum') serumStrike(e, run, q, dt);
+      else if (t === 'omega') omegaStrike(e, run, q, dt);
       else ({ flora: floraStrike, selene: seleneStrike, prisma: prismaStrike, cantor: cantorStrike })[t](e, run, q);
       break;
     case 'recover':
@@ -354,6 +357,8 @@ const WAKE: Record<Boss, [string, string, string]> = {
   matron: ['모체가 붉게 달아오릅니다', '이제 공격이 더 빠르게 이어집니다', '#ecffc0'],
   karka: ['열차에 불이 켜집니다', '이제 공격이 더 빠르게 이어집니다', '#ffd8c8'],
   moray: ['물속이 번쩍입니다', '이제 공격이 더 빠르게 이어집니다', '#c8fbff'],
+  serum: ['수술이 끝나지 않습니다', '이제 공격이 더 빠르게 이어집니다', '#c8fff0'],
+  omega: ['격리가 풀립니다', '이제 공격이 더 빠르게 이어집니다', '#ecd0ff'],
 };
 /** what each game asks of you, said the first time it comes */
 const GIVEN = '벤 만큼 돌아옵니다. 받아치세요';
@@ -377,6 +382,8 @@ const ASK: Record<Boss, string[]> = {
   matron: ['낫은 닫혔다가 다시 벌어집니다. 두 번 베세요', '쓰러진 촉수를 베면 모체가 아파합니다', '산성이 쫓아옵니다. 멈추지 말고 도망치세요', '발밑이 흔들리면 곧 솟구칩니다', '찔러 오는 쪽을 보고 베세요', GIVEN],
   karka: ['집게가 닫힐 때 베고, 뒤에 남는 거품도 조심하세요', '열차를 벗고 찌릅니다. 다 막으면 열차가 떨어집니다', '다리가 내려오는 곳을 보고 하나씩 베세요', '선로를 타고 혹이 갔다가 되돌아옵니다', '문이 번갈아 열립니다. 팔이 나올 때 베세요', GIVEN],
   moray: ['턱 안에 턱이 하나 더 있습니다. 두 번 베세요', '머리가 떨어진 뒤 몸통도 내려칩니다', '보랏빛 전류는 막을 수 없습니다. 구슬 사이로 빠지세요', '앞에서 문 뒤 꼬리가 등 뒤에서 옵니다', '날아오는 가시를 베어 되돌려 주세요', GIVEN],
+  serum: ['긴 팔이 옆에서부터 차례로 내려옵니다', '갈고리가 등 뒤에서 끌려옵니다. 뒤를 향해 베세요', '바늘을 막은 뒤 보랏빛 실에서 벗어나세요', '지나간 칼이 등 뒤에서 돌아옵니다', '다리에 갇히면 몸통이 떨어집니다. 끝까지 막으세요', GIVEN],
+  omega: ['둘로 갈라졌다가 맞부딪칩니다', '팔이 망치, 칼날, 창으로 바뀝니다', '꼬리가 꽂힌 뒤 몸이 끌려옵니다', '가시가 안쪽과 바깥쪽에서 번갈아 솟습니다', '빨아들인 뒤 뭅니다. 보라색이라 대시로 피하세요', GIVEN],
 };
 const told = new WeakMap<Enemy, Set<number>>();
 const taught = new WeakSet<Enemy>();

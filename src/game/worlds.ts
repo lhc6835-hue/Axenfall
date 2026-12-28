@@ -584,3 +584,28 @@ WORLDS.push({
   elites: (t) => (t > 200 ? ['elver', 'medusa', 'pincer', 'gill', 'urchin'] : t > 90 ? ['pincer', 'elver', 'gill'] : ['gulper', 'pincer']),
   swarm: [['gulper', 'pincer'], ['gulper', 'elver']],
 });
+
+WORLDS.push({
+  id: 43,
+  name: '격리 구역',
+  sub: '봉인된 연구소, 수조에서 깨어난 것들',
+  hp: 4.3,
+  gold: 7.8,
+  bosses: [
+    { at: 240, type: 'serum', name: '집도의 세룸', color: '#c8fff0', bar: '#5af0d0', hp: 116000, music: 'boss_serum', dmg: 83 },
+    { at: 480, type: 'omega', name: '실험체 오메가', color: '#ecd0ff', bar: '#c07aff', hp: 208000, music: 'boss_omega', dmg: 93 },
+  ],
+  battle: 'battle_ward',
+  mutant: true,
+  swarms: [165, 385],
+  pools: [[
+    ['sleeve', 0, 9, 1],
+    ['hound', 20, 2.2, 0.6],
+    ['sprayer', 45, 2.4, 0.7],
+    ['lancet', 75, 2.2, 0.7],
+    ['glower', 105, 1.5, 0.45],
+    ['ridger', 140, 1.6, 0.5],
+  ]],
+  elites: (t) => (t > 200 ? ['ridger', 'lancet', 'hound', 'glower', 'sprayer'] : t > 90 ? ['sprayer', 'hound', 'lancet'] : ['sleeve', 'hound']),
+  swarm: [['sleeve', 'hound'], ['sleeve', 'lancet']],
+});
