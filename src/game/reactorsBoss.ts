@@ -27,9 +27,9 @@ export function bigRod(g: Gfx, x: number, y: number, a: number, b: number, L: nu
   piece(X, [L - 44, -5.4, L - 36, -5.4, L - 36, 5.4, L - 44, 5.4], q(0xffc040), 1.2); piece(X, [L - 36, -4, L - 4, -4, L, 0, L - 4, 4, L - 36, 4], q(mix(0x5ad0ff, 0xffffff, hot * 0.6)), 1.4); X.q(L - 35, -1.4, 31, 2.4, q(0xf0fdff)); for (let i = 0; i < 3; i++) X.q(L - 30 + i * 8, -4, 1.8, 8, q(0x3a4468));
 }
 /** a round lid of caps, seen flat on; fy squeezes it */
-export function lidDisc(g: Gfx, x: number, y: number, r: number, a: number, fy: number, q: Tone, heat = 0) {
+export function lidDisc(g: Gfx, x: number, y: number, r: number, a: number, fy: number, q: Tone, heat = 0, C = r > 30 ? 9 : 5.4) {
   g.ellipse(x, y, r + 2, (r + 2) * fy, line(q(STEEL))); g.ellipse(x, y, r, r * fy, q(STEEL)); g.ellipse(x, y, r - 2.4, (r - 2.4) * fy, q(0x3a3a5a));
-  const C = r > 30 ? 9 : 5.4, n = Math.floor((r - 4) / C), c = Math.cos(a), s = Math.sin(a);
+  const n = Math.floor((r - 4) / C), c = Math.cos(a), s = Math.sin(a);
   for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { if (Math.hypot(i, j) * C > r - 5) continue; const u = i * C, v = j * C, px = x + u * c - v * s, py = y + (u * s + v * c) * fy, k = (Math.abs(i * 7 + j * 13) + Math.abs(i * j)) % 9, col = k < 5 ? CAPS[0] : CAPS[k - 4]; const w = C * 0.42; g.poly([px - w * c + w * s, py - (w * s + w * c) * fy, px + w * c + w * s, py + (w * s - w * c) * fy, px + w * c - w * s, py + (w * s + w * c) * fy, px - w * c - w * s, py + (-w * s + w * c) * fy], q(mix(col, HOT, heat * ((k % 3) / 2)))); }
 }
 /** a fist of melt under a cracking crust: knuckles forward */

@@ -1,15 +1,25 @@
 // The heart under the reactor, last of World Apocalypse. It is heard long before it is seen: the hall goes dark, a pulse runs
 // through the floor, what is left of the two that fell is drawn back in, and a cage comes up out of the pool with the heart in
 // it. Broken once, its arteries weave it a body; broken twice, there is nothing left but the light. It dies as hearts do.
-// This file holds the beats of those scenes; reactors.ts its blows, kardiaArt.ts its looks, meltdown.ts the staging.
+// The birth is staged in heartBirth.ts. This file holds the beats of those scenes; reactors.ts its blows, kardiaArt.ts its looks, meltdown.ts the staging.
 import type { Enemy } from './enemies';
 import { BIRTH, FALL, SHIFT } from './origin';
 import type { Run } from './run';
 
 export { BIRTH, FALL, SHIFT };
-export const LONG: Record<number, number> = { [BIRTH]: 7.6, [SHIFT]: 3.6, [FALL]: 7.2 };
-/** birth: beats, nearer each time; the remains fly in; the floor bursts; it comes up; the first beat in the open */
-export const KNOCKS = [0.35, 1.45, 2.4, 3.2, 3.85, 4.4], REMAINS = 1.6, BURST = 4.4, RISES = 4.6, OPENS = 5.9;
+export const LONG: Record<number, number> = { [BIRTH]: 10.6, [SHIFT]: 3.6, [FALL]: 7.2 };
+/** birth: a flat line starts to beat, nearer each time, and the clamps on the lid go; what is left of the two before it is
+ *  dragged under; two hooks take the lid by its rim, lift it, and throw it into the picture; */
+export const KNOCKS = [0.9, 2, 2.95, 3.7, 4.3, 4.8], REMAINS = 2.1, GRIPS = [5, 5.3], LIFTS = 5.55, BURST = 6.1, COVERS = 0.3;
+/** they plant themselves on the edge and haul up what they belong to, three pulls, no light on it; then not a sound; the first beat
+ *  in the open; the hooks come down */
+export const RISES = 6.6, PLANTS = [6.62, 7.2, 7.5, 6.88], HAULS = [6.95, 7.3, 7.66], HUSH = 8.05, OPENS = 8.75, SLAMS = 9.45;
+/** how deep it still hangs in the shaft */
+export function depthAt(t: number) {
+  let d = 116;
+  for (const [i, T] of HAULS.entries()) { const f = Math.max(0, Math.min(1, (t - T) / 0.36)); d -= [34, 40, 42][i] * (1 - (1 - f) ** 3); }
+  return t > HAULS[0] && t < HAULS[2] ? d + 2.4 * Math.sin((t - HAULS[0]) * 11) : d;
+}
 /** shift: it cracks; it gathers; it stands */
 export const CRACK = 0, WEAVE = 0.8, STANDS = 2.15;
 /** fall: the last beats, each later than the one before; then none; it opens; the pool goes blue again */

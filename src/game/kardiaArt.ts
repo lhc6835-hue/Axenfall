@@ -9,7 +9,7 @@ import type { Body } from './boss';
 import type { Enemy } from './enemies';
 import { coat, rigOf, stars } from './figures';
 import { BEAM, BEATS, BLINK, FIST, JET, MAW, NOVA, SCYTHE, SPEAR, SPLIT, turnAt } from './fission';
-import { BIRTH, FALL, FLAT, GONE, LASTS, LIGHT, OPENS, RISES, SHIFT, STANDS, WEAVE } from './kardia';
+import { BIRTH, FALL, FLAT, GONE, HUSH, LASTS, LIGHT, OPENS, PLANTS, RISES, SHIFT, SLAMS, STANDS, WEAVE, depthAt } from './kardia';
 import { BONE as OS, Flesh, MEAT, METAL, along, girth, mass } from './flesh';
 import { curve, line, sideOf, toned, type Tone } from './ruinsBoss';
 import { thump } from './thump';
@@ -67,20 +67,49 @@ function claw(F: Flesh, x: number, y: number, a: number, s: number, shut: number
   F.tube([O(-4, 7), O(4, 12), O(12 - shut * 3, 12 - shut * 3)], [4 * s, 3 * s, 0.4], [P.flesh, P.bone], { m: OS, k: 3 });
 }
 
+/** an arm that ends in a hook of bone: out of b, over m, down on t, the hook pointing along z */
+export interface Hook { b: P2; m: P2; t: P2; z: number; s: number; w: number }
+function hook(F: Flesh, { b, m, t, z, s, w }: Hook, P: Pal, time: number, i: number) {
+  const L: P2[] = []; for (let j = 0; j <= 9; j++) { const u = j / 9, v = 1 - u, n = Math.sin(u * 6 - time * 5 + i) * 1.2 * u * v * 4; L.push([v * v * b[0] + 2 * u * v * m[0] + u * u * t[0] + n, v * v * b[1] + 2 * u * v * m[1] + u * u * t[1]]); }
+  const d = Math.cos(z) >= 0 ? 1 : -1; F.tube(L, girth(9, 8, 5, 3.8, 4.4).map((n) => n * s * w), [P.dark, P.flesh], { m: MEAT, k: 6 * s });
+  F.tube([t, [t[0] + Math.cos(z) * 9 * s, t[1] + Math.sin(z) * 9 * s], [t[0] + Math.cos(z + d * 0.5) * 20 * s, t[1] + Math.sin(z + d * 0.5) * 20 * s]], [4.4 * s * w, 3.2 * s * w, 0.4], [P.flesh, P.bone], { m: OS, k: 3 });
+}
+export function hooks(g: Gfx, H: Hook[], time: number, dim = 0) { mass(g, (n) => mix(n, 0x1a0820, dim), (F) => H.forEach((h, i) => hook(F, h, RAW, time, i)), { rim: 0xff90b0 }); }
+
 /** the cage: act one, and what bursts at the start of act two */
-function caged(g: Gfx, e: Enemy, x: number, y: number, k: number, time: number, q: Tone, o: { grow: number; brk: number; beat: number; open: boolean; hurt: number }) {
-  const P = RAW, live = e.state === 'strike' && !e.scene(), A = live ? doing(e, time) : null, T = A ? A.t - A.w : 0, K = A ? clamp(A.t / A.w, 0, 1) : 0, c = A ? Math.cos(A.a) : 0, n = A ? Math.sin(A.a) : 0, { grow, brk, beat } = o;
+function caged(g: Gfx, e: Enemy, x: number, y: number, k: number, time: number, q: Tone, o: { grow: number; brk: number; beat: number; open: boolean; hurt: number; up?: { deep: number; legs: number; lamp: number; hold: number[]; rear: number; out: number; slam: number } }) {
+  const P = RAW, U = o.up, ox = x, oy = y; if (U) y += U.deep;
+  const live = e.state === 'strike' && !e.scene(), A = live ? doing(e, time) : null, T = A ? A.t - A.w : 0, K = A ? clamp(A.t / A.w, 0, 1) : 0, c = A ? Math.cos(A.a) : 0, n = A ? Math.sin(A.a) : 0, { grow, brk, beat } = o;
   const m = rigOf(e, x, y, time, { a: 0, ha: 0, hr: 0, oa: 0, or: 0, low: o.open ? 0.24 : k * 0.12 }), sway = Math.sin(time * 1.7) * 0.03 + m.tilt * 0.5 + (o.open ? 0.12 : 0), squeeze = A?.k === BEATS ? (T < 0 ? K * 0.24 : -0.22 * Math.exp(-T * 9)) : A?.k === JET ? (T < 0 ? -0.14 * K + 0.03 * Math.sin(time * 40) * K : 0.12) : 0;
   const cx = x, cy = y - 20 - Math.sin(time * 2.2) * 1.6 + m.sq * 18 + (1 - grow) * 30 + (o.open ? 6 : 0), X = new Xf(g, cx, cy, sway), hs = (1.06 + beat * 0.1 + squeeze) * grow, W = 27 * (1 + Math.max(0, squeeze) * 0.7) * grow, H = 31 * grow;
-  g.ellipse(x, y + 26, 40 * grow, 12 * grow, 0x140616, 0.45, true); g.glow(cx, cy, 80 * grow, P.heart, 0.24 + 0.16 * beat);
+  if (!U || U.deep < 2) g.ellipse(x, y + 26, 40 * grow, 12 * grow, 0x140616, 0.45, true); g.glow(cx, cy, 80 * grow, P.heart, (0.24 + 0.16 * beat) * (U ? U.lamp : 1));
+  // coming up: only what is above the near edge of the shaft shows
+  const cut = U && U.deep > 0 ? Array.from({ length: 34 }, (_, i) => { const u = -51 + i * 3, r = 50; return g.keep(ox + u, oy + 8 + 31 * Math.sqrt(Math.max(0, 1 - ((u + 1.5) / r) ** 2)), 3, 170); }) : null;
   const at = (u: number, v: number) => X.pt(u * grow, v * grow), G = (n: number) => n * grow;
   // the bars: bent out by what beats behind them, and overgrown
   const bar = (F: Flesh, u: number, bulge: number, w: number, C: number, over: number) => { const j = brk * (u < 0 ? -1 : 1) * 40, n = Math.sin(u * 9) * 2, p: P2[] = [X.pt(u * W * 0.72 + j * 0.6, -H + 2), X.pt(u * W * bulge * 0.94 + j + n, -H * 0.4), X.pt(u * W * bulge + j - n, H * 0.3), X.pt(u * W * 0.72 + j * 0.7, H - 2)]; F.tube(p, [w * 0.6, w * 0.5, w * 0.5, w * 0.6], C, { m: METAL, k: 1.6, over, root: 0.5 }); };
+  // four more, free, that do its hitting: they rear when it is about to. Climbing, each has hold of the edge of the shaft
+  const free = (F: Flesh, tip = false) => {
+    for (let i = 0; i < 4; i++) {
+      const d = i & 1 ? 1 : -1, hi = i > 1 ? 1 : 0, up = U ? U.rear : A?.k === SPEAR ? (T < -0.08 ? K : -0.6) : k * 0.7, a0 = -Q + d * (0.75 + hi * 0.55 - up * 0.42) + Math.sin(time * 1.9 + i * 1.7) * 0.12, L = (52 - hi * 8 + up * 9) * grow, b = at(d * 17, -20 + hi * 18);
+      let t: P2 = [b[0] + Math.cos(a0) * L, b[1] + Math.sin(a0) * L - (up < 0 ? up * 24 : 0)], bend = d * (13 + Math.sin(time * 2.3 + i) * 4), z = Math.atan2(t[1] - b[1], t[0] - b[0]) + d * 0.7, w = 1;
+      if (U) {
+        const f = U.hold[i], E: P2 = hi ? [ox + d * 58, oy + 4] : [ox + d * 40, oy + 33], S: P2 = hi ? [ox + d * 74, oy + 16] : [ox + d * 46, oy + 44], n = U.slam;
+        if (f < 0) continue;
+        w = Math.min(1, f * 3); b[1] = Math.min(b[1], oy + 14);
+        // over the edge from below, then flat on it
+        if (U.deep > 0 || f < 1) { const e2 = ease.outCubic(clamp(f, 0, 1)); t = [lerp(ox + d * 26, E[0], e2), lerp(oy + 12, E[1], e2) - Math.sin(e2 * Math.PI) * 30]; bend = -d * lerp(20, 13, e2); z = lerp(-Q, Q - d * 0.35, e2); }
+        const l = U.deep > 0 ? 0 : clamp(U.out, 0, 1);
+        if (U.deep <= 0 && f >= 1) { const r: P2 = [b[0] + Math.cos(a0) * L, b[1] + Math.sin(a0) * L], u = l; t = [lerp(E[0], r[0], u), lerp(E[1], r[1], u)]; bend = lerp(-d * 13, d * 13, u); z = lerp(Q - d * 0.35, Math.atan2(r[1] - b[1], r[0] - b[0]) + d * 0.7, u); }
+        if (n > 0) { t = [lerp(t[0], S[0], n), lerp(t[1], S[1], n)]; bend = lerp(bend, -d * 22, n); z = lerp(z, Q - d * 0.5, n); }
+      }
+      const o = tip ? 5 : 0; F.tube(along(b, t, bend, 9, 1.4, time).slice(o), girth(9, 8, 4.4, 3.4, 4).slice(o).map((n) => G(n) * w), [P.dark, P.flesh], { m: MEAT, k: G(8) }); F.tube([t, [t[0] + Math.cos(z) * G(9), t[1] + Math.sin(z) * G(9)], [t[0] + Math.cos(z + d * 0.4) * G(20), t[1] + Math.sin(z + d * 0.4) * G(20)]], [G(4) * w, G(3) * w, 0.4], [P.flesh, P.bone], { m: OS, k: 3 });
+    }
+  };
   mass(g, q, (F) => {
     // it hangs on arteries: down into the floor, where they feel their way
-    for (let i = 0; i < 7; i++) { const u = (i - 3) / 3, ph = time * 2.4 + i * 1.8 + m.walk * 0.6, lash = A?.k === SPEAR && T > -0.14 && T < 0.16 ? 1 : 0, f: P2 = [x + u * 54 * grow - m.vx * 0.12 + Math.sin(ph) * 5, y + 25 - Math.abs(u) * 7 + Math.cos(ph) * 2 + lash * 6], L = along(at(u * 15, 20), f, (i < 3 ? 1 : -1) * (9 + 3 * Math.sin(ph * 0.7)), 9, 1, time); L.push([f[0] + Math.sign(u || 1) * G(6), f[1] + 1]); F.tube(L, girth(10, 8 - Math.abs(u) * 2, 4.6, 3.6, 0.6).map(G), [i % 2 ? P.flesh : P.dark, i % 2 ? P.dark : P.flesh], { m: MEAT, k: G(7) }); }
-    // four more, free, that do its hitting: they rear when it is about to
-    for (let i = 0; i < 4; i++) { const d = i & 1 ? 1 : -1, hi = i > 1 ? 1 : 0, up = A?.k === SPEAR ? (T < -0.08 ? K : -0.6) : k * 0.7, a0 = -Q + d * (0.75 + hi * 0.55 - up * 0.42) + Math.sin(time * 1.9 + i * 1.7) * 0.12, L = (52 - hi * 8 + up * 9) * grow, b = at(d * 17, -20 + hi * 18), t: P2 = [b[0] + Math.cos(a0) * L, b[1] + Math.sin(a0) * L - (up < 0 ? up * 24 : 0)], z = Math.atan2(t[1] - b[1], t[0] - b[0]) + d * 0.7; F.tube(along(b, t, d * (13 + Math.sin(time * 2.3 + i) * 4), 9, 1.4, time), girth(9, 8, 4.4, 3.4, 4).map(G), [P.dark, P.flesh], { m: MEAT, k: G(8) }); F.tube([t, [t[0] + Math.cos(z) * G(9), t[1] + Math.sin(z) * G(9)], [t[0] + Math.cos(z + d * 0.4) * G(20), t[1] + Math.sin(z + d * 0.4) * G(20)]], [G(4), G(3), 0.4], [P.flesh, P.bone], { m: OS, k: 3 }); }
+    for (let i = 0; i < 7; i++) { const u = (i - 3) / 3, ph = time * 2.4 + i * 1.8 + m.walk * 0.6, lash = A?.k === SPEAR && T > -0.14 && T < 0.16 ? 1 : 0, f: P2 = [x + u * (54 * (U ? 0.25 + 0.75 * U.legs : 1)) * grow - m.vx * 0.12 + Math.sin(ph) * 5, y + 25 - Math.abs(u) * 7 + Math.cos(ph) * 2 + lash * 6], L = along(at(u * 15, 20), f, (i < 3 ? 1 : -1) * (9 + 3 * Math.sin(ph * 0.7)), 9, 1, time); L.push([f[0] + Math.sign(u || 1) * G(6), f[1] + 1]); F.tube(L, girth(10, 8 - Math.abs(u) * 2, 4.6, 3.6, 0.6).map(G), [i % 2 ? P.flesh : P.dark, i % 2 ? P.dark : P.flesh], { m: MEAT, k: G(7) }); }
+    free(F);
     if (brk < 0.9) for (const u of [-0.5, 0, 0.5]) bar(F, u, 1, 4 * grow, P.steelD, 0);
     // a net of it, grown through the back of the cage
     F.blob(...at(0, -1), G(25), G(28), sway, mix(P.dark, 0x180a24, 0.35), { m: MEAT, k: 8 });
@@ -94,7 +123,10 @@ function caged(g: Gfx, e: Enemy, x: number, y: number, k: number, time: number, 
     if (brk < 0.5) for (const [u, v, u1, v1, b] of [[-22, 27, -29, 2, 5], [-29, 4, -20, -18, -4], [24, 26, 30, 6, -6], [16, 28, 8, 10, 4], [22, -26, 30, -10, 4], [-8, 28, -10, 14, -3]] as const) F.tube(along(at(u, v), at(u1, v1), b, 6), girth(6, 4.6, 2.6, 0.6).map(G), [P.flesh, mix(P.flesh, P.heartL, 0.3)], { m: MEAT, k: 3, over: 1, root: 0.5 });
     const cut = Math.floor(o.hurt * 5); for (let i = 0; i < cut; i++) { const [u, w] = [[-9, -4], [8, 3], [-4, 10], [10, -8], [2, -10]][i]; F.gash([at(u - 5, w - 3), at(u, w), at(u + 5, w + 4)], [0.4, 2, 0.4], P.core, 2, 1, P.lit); }
   }, { rim: 0xff90b0 }, { e, key: poseKey(e, A, 0), t: time, x, y });
-  heartGlow(g, ...at(0, -1), hs, beat, P, brk);
+  heartGlow(g, ...at(0, -1), hs, beat, P, brk, U ? U.lamp : 1);
+  if (cut) for (const k of cut) g.lay(k);
+  // the ends of its arms lie on this side of the edge
+  if (cut) mass(g, q, (F) => free(F, true), { rim: 0xff90b0 });
   void c; void n;
 }
 
@@ -166,7 +198,15 @@ function titan(g: Gfx, e: Enemy, x: number, y: number, k: number, time: number, 
 export const kardia: Body = (g, e, { x, y, k, time }, look, hurt) => {
   const sc = e.scene(), t = e.t, wink = k > 0.6 && Math.sin(time * 30) > 0.4, q = toned(look, wink), open = e.opened, fast = 1 + e.phase * 0.25;
   let beat = thump(time * fast);
-  if (sc === BIRTH) { if (t < RISES) return; const f = ease.outBack(clamp((t - RISES) / 0.8, 0, 1)); beat = t < OPENS ? 0.1 : Math.exp(-(t - OPENS) * 3); return caged(g, e, x, y, 0, time, t < RISES + 0.12 ? (n) => mix(n, 0xffffff, 0.8) : q, { grow: Math.max(0.05, f), brk: 0, beat, open: false, hurt: 0 }); }
+  if (sc === BIRTH) {
+    if (t < RISES) return;
+    // black against the light it climbs out of, until the first beat goes through it from the middle outward
+    const lit = clamp((t - OPENS) / 0.16, 0, 1), rear = ease.outBack(clamp((t - OPENS - 0.1) / 0.34, 0, 1)) * (1 - clamp((t - SLAMS + 0.02) / 0.5, 0, 1)), down = clamp((t - SLAMS + 0.09) / 0.09, 0, 1) ** 2 * (1 - ease.inOutCubic(clamp((t - SLAMS - 0.4) / 0.6, 0, 1)));
+    // still leaning on the edge until it rears; after the blow the arms rise to where they always hang
+    const free = t > SLAMS ? 1 : rear, deep = depthAt(t) < 0.4 ? 0 : depthAt(t);
+    beat = t < OPENS ? 0 : Math.max(Math.exp(-(t - OPENS) * 3), t > SLAMS + 0.4 ? thump(time) : 0);
+    return caged(g, e, x + (t > HUSH || !deep ? 0 : Math.sin(time * 34) * 0.7), y, 0, time, (n) => mix(lit > 0 && lit < 1 ? mix(n, 0xffffff, 0.7 * (1 - lit)) : n, 0x1a0822, (1 - lit) * 0.8), { grow: 1, brk: 0, beat, open: false, hurt: 0, up: { deep, legs: ease.outBack(clamp((t - OPENS) / 0.4, 0, 1)), lamp: lit ? lerp(0.45, 1, clamp((t - SLAMS) / 1, 0, 1)) : 0.1, hold: PLANTS.map((T) => (t < T ? -1 : clamp((t - T) / 0.16, 0.05, 1))), rear, out: free, slam: down } });
+  }
   if (sc === SHIFT && e.phase === 1) {
     const jit = t < STANDS ? Math.sin(time * 62) * 1.6 : 0, f = clamp((t - WEAVE - 0.3) / (STANDS - WEAVE - 0.3), 0, 1);
     if (f < 0.12) { caged(g, e, x + jit, y, 0, time, q, { grow: 1, brk: ease.outCubic(clamp((t - 0.3) / 0.7, 0, 1)), beat: 1, open: false, hurt: 0.9 }); }
