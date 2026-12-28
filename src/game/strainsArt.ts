@@ -173,7 +173,7 @@ export function drawStrain(g: Gfx, z: Zone, clock: number, top: boolean, px: num
       const near = flow.of.slice(-6);
       pool(me, 2, 0x34541c, 0);
       for (const q of near) pool(q, 0, 0x7cb428, 0);
-      for (const q of near) pool(q, -4, 0x98d038, -1);
+      for (const q of flow.of.slice(-11)) pool(q, -4, 0x98d038, -1);
       const q = (clock * 1.1 + jag) % 1; g.ring(z.x + (jag - 0.5) * 12, z.y + 2, 1 + q * 3.4, 1, 0xf4ffc0, (1 - q) * f, 0.8);
       if (z.a < 0.4) g.glow(z.x, z.y, r * 2, LIME, 0.22 * f);
       return;
