@@ -17,6 +17,8 @@ import { drawForts } from './fortsArt';
 import { isKeep } from './keep';
 import { isRuins } from './ruins';
 import { drawMutants } from './ruinsArt';
+import { isTunnels } from './tunnels';
+import { drawTunnels } from './tunnelsArt';
 import { drawKeep } from './keepArt';
 
 const Q = Math.PI / 2, IRON = 0x8a94a8, STEEL = 0xd4dcec, WOOD = 0x8a5a34, WOODL = 0xb8824a, BONE = 0xfff0d0, GOLD = 0xffcc50, LEATHER = 0x7a4a30;
@@ -122,6 +124,7 @@ export function drawFolk(g: Gfx, e: Enemy, x: number, y: number, r: number, k: n
   if (isForts(e.type)) return drawForts(g, e, x, y, k, time, look, wink, grow);
   if (isKeep(e.type)) return drawKeep(g, e, x, y, k, time, look, wink, grow);
   if (isRuins(e.type)) { inked.k = 0.4; drawMutants(g, e, x, y, k, time, look, wink, grow); inked.k = 0.24; return; }
+  if (isTunnels(e.type)) { inked.k = 0.4; drawTunnels(g, e, x, y, k, time, look, wink, grow); inked.k = 0.24; return; }
   switch (e.type) {
     case 'slime': return slimeBody(g, e, x, y, k, time, look, wink);
     case 'boar': return boarBody(g, e, x, y, k, time, look, wink);

@@ -14,14 +14,14 @@ type Tone = (n: number) => number;
 type P2 = [number, number];
 const toned = (look: Look, wink: boolean): Tone => (n) => (look.flash ? mix(n, 0xffffff, 0.85) : look.stun ? mix(n, 0x7a7a88, 0.5) : wink ? mix(n, 0xffffff, 0.42) : n);
 /** a lump of the other flesh: flat, lit from above on the left */
-const lump = (X: Xf, u: number, v: number, r: number, c: number, q: Tone) => { X.disc(u, v, r + 0.9, edge(q(c))); X.disc(u, v, r, q(c)); if (r > 2) X.disc(u - r * 0.3, v - r * 0.35, r * 0.46, q(mix(c, 0xffffff, 0.35))); };
+export const lump = (X: Xf, u: number, v: number, r: number, c: number, q: Tone) => { X.disc(u, v, r + 0.9, edge(q(c))); X.disc(u, v, r, q(c)); if (r > 2) X.disc(u - r * 0.3, v - r * 0.35, r * 0.46, q(mix(c, 0xffffff, 0.35))); };
 /** where the skin has turned: one stain of square patches spreading in from a corner, always the same one for the same body */
-const patches = (X: Xf, w: number, h: number, id: number, n: number, c: number, q: Tone) => {
+export const patches = (X: Xf, w: number, h: number, id: number, n: number, c: number, q: Tone) => {
   const sx = id & 1 ? 1 : -1, sy = id & 2 ? 1 : -1;
   for (let i = 0; i < n; i++) { const far = i / n, z = 4.4 - far * 2.4, u = sx * (w - z / 2 - far * w * 1.15 * hash2(i, id + 1)), v = sy * (h - z / 2 - far * h * 1.2 * hash2(i, id + 3)); X.q(u - z / 2, v - z / 2, z, z, q(i % 3 === 2 ? mix(c, 0xffffff, 0.3) : c)); }
 };
 /** what is left of their trousers: whole across, one leg of them torn away */
-const rag = (X: Xf, w: number, h: number, c: number, q: Tone) => { X.q(-w, h * 0.36, w * 2, h * 0.64, q(c)); X.q(-w, h * 0.36, w * 2, 1.2, q(mix(c, 0xffffff, 0.4))); X.q(w * 0.3, h * 0.72, w * 0.7, h * 0.28, q(mix(c, 0x1a1430, 0.45))); };
+export const rag = (X: Xf, w: number, h: number, c: number, q: Tone) => { X.q(-w, h * 0.36, w * 2, h * 0.64, q(c)); X.q(-w, h * 0.36, w * 2, 1.2, q(mix(c, 0xffffff, 0.4))); X.q(w * 0.3, h * 0.72, w * 0.7, h * 0.28, q(mix(c, 0x1a1430, 0.45))); };
 
 // ---------------- the lesser ones ----------------
 /** a fist as big as its owner */

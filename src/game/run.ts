@@ -37,6 +37,7 @@ import { wildFacing } from './wilds';
 import { forgeFacing } from './forges';
 import { reignFacing } from './reigns';
 import { strainFacing } from './strains';
+import { floodFacing } from './floods';
 import { view as duelView } from './blades';
 import { WhiteDuel } from './whiteDuel';
 import { setWay } from './hymnsArt';
@@ -332,7 +333,7 @@ export class Run {
     let best = -1, ang = fallback;
     // a ball in play comes before everything else
     for (const z of this.zones) {
-      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y) ?? graceFacing(z, x, y) ?? bloomFacing(z, x, y) ?? hymnFacing(z, x, y) ?? bladeFacing(z, this, x, y) ?? brawlFacing(z, x, y) ?? wildFacing(z, x, y) ?? forgeFacing(z, x, y) ?? reignFacing(z, x, y) ?? strainFacing(z, x, y);
+      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y) ?? graceFacing(z, x, y) ?? bloomFacing(z, x, y) ?? hymnFacing(z, x, y) ?? bladeFacing(z, this, x, y) ?? brawlFacing(z, x, y) ?? wildFacing(z, x, y) ?? forgeFacing(z, x, y) ?? reignFacing(z, x, y) ?? strainFacing(z, x, y) ?? floodFacing(z, x, y);
       if (a !== null) return a;
     }
     for (const s of this.shots) {
@@ -1528,7 +1529,7 @@ export class Run {
         }
       // keep bodies off the player (no contact damage, only real attacks hurt)
       const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy), rr = e.r + 6;
-      if (d < rr && d > 0 && e.z < 5 && !p.hopping && !(isDuelist(e.type) && (e.scene() || (e.state === 'strike' && e.pattern === 1)))) {
+      if (d < rr && d > 0 && e.z < 5 && !p.hopping && !e.strides && !(isDuelist(e.type) && (e.scene() || (e.state === 'strike' && e.pattern === 1)))) {
         const push = rr - d, give = e.anchored ? 0 : 0.7;
         e.x += (dx / d) * push * give;
         e.y += (dy / d) * push * give;

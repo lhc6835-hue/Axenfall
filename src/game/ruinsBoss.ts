@@ -16,11 +16,11 @@ type P2 = [number, number];
 /** what a great one is reaching for just now, and where the cube is (strainsArt.ts notes it down before the bodies are drawn) */
 export const act: { t: number; z: Zone | null; px: number; py: number } = { t: -9, z: null, px: 0, py: 0 };
 const doing = (e: Enemy, time: number) => (act.z && Math.abs(time - act.t) < 0.05 && e.state === 'strike' ? act.z : null);
-type Tone = (n: number) => number;
+export type Tone = (n: number) => number;
 const Q = Math.PI / 2, INK = 0x180a24, BONE = 0xf4e6cc;
 /** the line round a part: its own colour, gone dark */
-const line = (c: number) => mix(c, INK, 0.6 + (((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255)) / 765 * 0.24);
-const toned = (look: Look, wink: boolean): Tone => (n) => (look.flash ? mix(n, 0xffffff, 0.3) : look.stun ? mix(n, 0x7a7a88, 0.5) : wink ? mix(n, 0xffffff, 0.4) : n);
+export const line = (c: number) => mix(c, INK, 0.6 + (((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255)) / 765 * 0.24);
+export const toned = (look: Look, wink: boolean): Tone => (n) => (look.flash ? mix(n, 0xffffff, 0.3) : look.stun ? mix(n, 0x7a7a88, 0.5) : wink ? mix(n, 0xffffff, 0.4) : n);
 
 /** a flat piece of any shape, with its line round it */
 export function piece(X: Xf, p: number[], c: number, w = 1.5) {
@@ -42,7 +42,7 @@ export function curve(g: Gfx, a: P2, b: P2, bend: number, w0: number, w1: number
   return P;
 }
 /** a thin human arm with an elbow too many, and three fingers that open and close */
-function reach(g: Gfx, a: P2, ang: number, L: number, bend: number, grip: number, c: number, q: Tone, w = 4.4) {
+export function reach(g: Gfx, a: P2, ang: number, L: number, bend: number, grip: number, c: number, q: Tone, w = 4.4) {
   const e1: P2 = [a[0] + Math.cos(ang) * L * 0.42, a[1] + Math.sin(ang) * L * 0.42], a2 = ang + bend, e2: P2 = [e1[0] + Math.cos(a2) * L * 0.36, e1[1] + Math.sin(a2) * L * 0.36], a3 = a2 - bend * 1.5, h: P2 = [e2[0] + Math.cos(a3) * L * 0.26, e2[1] + Math.sin(a3) * L * 0.26];
   const lo = line(q(c)), C = q(c), hi = q(mix(c, 0xffffff, 0.32));
   for (const f of [-1, 0, 1]) { const b = a3 + f * (0.3 + grip * 0.55), k: P2 = [h[0] + Math.cos(b) * 4, h[1] + Math.sin(b) * 4], d = b - f * 0.7 * (1 - grip) + 0.2, t: P2 = [k[0] + Math.cos(d) * 4, k[1] + Math.sin(d) * 4]; g.beam(...h, ...k, 3.8, lo); g.beam(...k, ...t, 3.2, lo); g.beam(...h, ...k, 1.8, C); g.beam(...k, ...t, 1.3, hi); }
@@ -50,13 +50,13 @@ function reach(g: Gfx, a: P2, ang: number, L: number, bend: number, grip: number
   for (const [u, v, z] of [[a, e1, w], [e1, e2, w * 0.82], [e2, h, w * 0.7]] as const) { g.beam(...u, ...v, z, C); g.line(u[0], u[1] - z * 0.3, v[0], v[1] - z * 0.3, hi, 0.8); }
 }
 /** one of those it has taken: a plain cube, sunk askew */
-function taken(g: Gfx, x: number, y: number, a: number, s: number, c: number, q: Tone) {
+export function taken(g: Gfx, x: number, y: number, a: number, s: number, c: number, q: Tone) {
   const X = new Xf(g, x, y, a);
   X.q(-s - 1.5, -s - 1.5, s * 2 + 3, s * 2 + 3, line(q(c))); X.q(-s, -s, s * 2, s * 2, q(c)); X.q(-s, -s, s * 2, 1.6, q(mix(c, 0xffffff, 0.5))); X.q(s * 0.4, -s + 1.6, s * 0.6, s * 2 - 1.6, q(mix(c, INK, 0.26)));
 }
 /** which side a limb hangs on, eased so that it never jumps across */
 const sides = new WeakMap<Enemy, { s: number; t: number }>();
-function sideOf(e: Enemy, s: number, time: number) {
+export function sideOf(e: Enemy, s: number, time: number) {
   let o = sides.get(e);
   if (!o || time < o.t || time - o.t > 0.5) sides.set(e, (o = { s, t: time }));
   o.s += (s - o.s) * Math.min(1, (time - o.t) * 7); o.t = time;

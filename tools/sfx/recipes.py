@@ -729,6 +729,7 @@ def ui():
     fort()
     castle()
     ruins()
+    tunnels()
 
 
 def jingle(at=0, n=4, gap=.09, g=.5, seed=900):
@@ -1433,6 +1434,53 @@ def ruins():
     r('warn_matron', lambda: [S('pl/heartbeat-4', .9, .8, d=.6, fo=.25), S('cre2/slime_03', .7, .6, .05, d=.6, fo=.25)], .15)
     r('shot_matron', lambda: [S('cre/spit_03', .7, .6, d=.4, fo=.18), S('pl/plant-seed-3', .5, .7, .02, d=.3, fo=.12)], .14)
     r('wake_matron', lambda: [S('cre2/monster_16', .9, .45, d=2.2, fo=.9), S('pl/horror-sting-2', .6, .8, d=1.8, fo=.8), S('pl/heartbeat-2', 1, .7, .2, d=1.4, fo=.5)], .24, room=(.4, 1.4), fo=.8)
+
+
+def tunnels():
+    """World Apocalypse, stage 2: water, wet flesh, shell and railway iron for the drowned station. Recordings only."""
+    r('start_42', lambda: [S('wf/underwater', .5, .7, d=1.6, fo=.7), S('mm/trainwhistle1', .4, .55, .3, d=1.8, fo=.9), S('pl/door-heavy-3', .8, .7, .1, d=1.2, fo=.5), S('kit/cinematic-metal-massive', .6, .6, .9, d=2.2, fo=1), S('pl/water-drop-2', .5, .8, 1.5, d=.5, fo=.2)], .2, room=(.5, 1.8), fo=.8)
+    # foes
+    r('foe_gulper', lambda: [S('cre/burble_02', .8, .7, d=.6, fo=.2), S('wf/waterout', .5, 1.2, .05, d=.45, fo=.2)], .12)
+    r('foe_pincer', lambda: [S('kit/click-snap-firm', .8, .7, d=.18, fo=.06), S('kit/click-snap-firm', .8, .85, .14, d=.18, fo=.06), S('cre/bug_01', .6, .7, d=.5, fo=.2)], .12)
+    r('foe_elver', lambda: [S('misc/electric2', .4, 1.5, d=.45, fo=.2), S('slime/slime_09', .8, 1.1, d=.4, fo=.15)], .11)
+    r('foe_urchin', lambda: [S('kit/transform-inflate', .8, 1.1, d=.7, fo=.25), S('kar/bones_up', .3, 1.7, .2, d=.35, fo=.15)], .12)
+    r('foe_medusa', lambda: [S('wf/electrobolthum', .5, 1.2, d=.7, fo=.3), S('pl/bubble-4', .6, .8, d=.6, fo=.25)], .11)
+    r('foe_gill', lambda: [S('wf/waterin', .8, .9, d=.6, fo=.2), S('cre/breath', .4, .9, d=.5, fo=.2)], .12)
+    # the hermit
+    r('tn_cock', lambda: [S('smol/Ratchet Muted 1', .6, .6, d=.4, fo=.15), S('paper/lidsnap', .5, .7, .1, d=.25, fo=.1)], .13)
+    r('tn_snap', lambda: [S('kit/click-snap-firm', 1, .5, d=.2, fo=.08), S('pl/thunder-crack-2', .7, 1.3, d=.6, fo=.35), S('slime/splash_05', .6, 1, .02, d=.5, fo=.25)], .2)
+    r('tn_burst', lambda: [S('kit/pop-large-bubble', .9, .6, d=.35, fo=.15), S('pl/dive-splash-2', .7, 1.2, .02, d=.6, fo=.3), S('kit/impact-deep-firm', .6, 1, .01, d=.4, fo=.2)], .17)
+    r('tn_groan', lambda: [S('k/creak2', .9, .5, d=1, fo=.35), S('wm/metal_sheet_02', .5, .6, .1, d=.8, fo=.4)], .15)
+    r('tn_wreck', lambda: [S('kit/cinematic-metal-big', .9, .8, d=1.4, fo=.7), S('bfh/metal_falling_03', .7, .8, .03, d=1, fo=.45), S('pl/dive-splash-1', .7, .8, .04, d=.9, fo=.4), S('retail/metalrattling1', .3, .8, .2, d=.8, fo=.4)], .23)
+    r('tn_scuttle', lambda: [S('cre/bug_03', .8, .7, d=.4, fo=.15), S('kit/click-snap-medium', .4, .8, .08, d=.15, fo=.05)], .1)
+    r('tn_jab', lambda: [S('pl/stab-3', .8, .7, d=.3, fo=.12), S('sk/fast-metal-whoosh', .3, .8, d=.35, fo=.15), S('pl/step-water-2', .6, .8, .02, d=.35, fo=.15)], .15)
+    r('tn_foot', lambda: [S('pl/stomp-2', .9, .9, d=.4, fo=.18), S('pl/step-water-3', .8, .7, .01, d=.4, fo=.18), S('bfh/rock_hit_01', .3, 1, .01, d=.3, fo=.12)], .16)
+    r('tn_pry', lambda: [S('k/creak3', .9, .55, d=.9, fo=.3), S('tool/metalhinge2', .6, .6, .05, d=.7, fo=.25), S('rpg/chain_02', .3, .7, .1, d=.6, fo=.25)], .15)
+    r('tn_rail', lambda: [S('wm/metal_spring_01', .7, .6, d=.6, fo=.3), S('mm/trainloop2', .6, 1.2, d=.7, fi=.05, fo=.3), S('k/impactMetal_heavy_002', .6, .7, d=.4, fo=.2)], .18)
+    r('tn_door', lambda: [S('pl/door-slide-2', .9, .85, d=.6, fo=.2), S('retail/metallid3', .3, .7, .2, d=.35, fo=.15)], .13)
+    r('tn_hands', lambda: [S('zom/zombie-9', .6, .7, d=.6, fo=.25), S('kit/whoosh-medium-hard', .7, .7, d=.45, fo=.2), S('pl/slap-3', .5, .8, .05, d=.25, fo=.1)], .15)
+    r('in_karka', lambda: [S('mm/trainwhistle1', .5, .45, d=1.8, fo=.9), S('pl/stomp-1', .9, .7, .3, d=.5, fo=.2), S('pl/stomp-3', .9, .65, .7, d=.6, fo=.25), S('kit/cinematic-metal-massive', .9, .7, 1.1, d=2.2, fo=.9), S('cre2/monster_08', .7, .5, 1.1, d=1.8, fo=.7)], .23, room=(.45, 1.6), fo=.8)
+    r('warn_karka', lambda: [S('cre2/monster_09', .7, .7, d=.7, fo=.3), S('kit/click-snap-firm', .6, .6, .06, d=.2, fo=.08)], .15)
+    r('shot_karka', lambda: [S('k/impactMetal_heavy_003', .7, .8, d=.4, fo=.2), S('cre/bug_04', .5, .7, d=.4, fo=.15)], .15)
+    r('wake_karka', lambda: [S('mm/trainwhistle1', .6, .6, d=1.6, fo=.7), S('misc/electric3', .5, .7, .2, d=.8, fo=.4), S('cre2/roar_04', .8, .55, .15, d=1.9, fo=.8)], .24, room=(.4, 1.4), fo=.8)
+    # the moray
+    r('tn_gape', lambda: [S('cre2/monster_14', .7, .8, d=.6, fo=.25), S('slime/slime_12', .5, .7, d=.4, fo=.15)], .13)
+    r('tn_bite', lambda: [S('pl/fish-bite-3', .9, .7, d=.35, fo=.15), S('cre/eat_02', .7, .7, d=.35, fo=.15), S('kit/impact-deep-firm', .5, 1, d=.3, fo=.15)], .17)
+    r('tn_inner', lambda: [S('sk/whoosh-for-whip-zoom', .8, .8, d=.3, fo=.12), S('mud/mud_10', .8, .8, .02, d=.4, fo=.18), S('kit/click-snap-firm', .6, .7, .06, d=.2, fo=.08)], .17)
+    r('tn_under', lambda: [S('wf/underwater', .7, .9, d=.8, fo=.35), S('slime/loop_bubbles_1', .6, .8, d=.8, fi=.05, fo=.35)], .13)
+    r('tn_leap', lambda: [S('pl/dive-splash-4', .9, 1, d=.7, fo=.3), S('kit/whoosh-fast-hard', .6, .7, d=.5, fo=.2)], .17)
+    r('tn_splash', lambda: [S('pl/dive-splash-3', 1, .7, d=1, fo=.45), S('pl/ocean-wave-2', .5, 1, .05, d=1.1, fo=.5), S('kit/impact-heavy-hard', .7, .8, d=.5, fo=.2)], .2)
+    r('tn_slap', lambda: [S('pl/slap-1', .9, .6, d=.35, fo=.15), S('slime/splash_09', .8, .8, .01, d=.6, fo=.28), S('pl/hit-heavy-3', .6, .8, d=.35, fo=.15)], .18)
+    r('tn_beads', lambda: [S('pl/bubble-1', .7, 1.1, d=.6, fo=.25), S('wf/electrobolthum', .4, 1.6, .05, d=.6, fo=.3), S('cre/spit_01', .6, .7, d=.35, fo=.15)], .13)
+    r('tn_hum', lambda: [S('misc/electric1loop', .6, 1, d=.5, fi=.05, fo=.2)], .09)
+    r('tn_shock', lambda: [S('wf/electroboltstrong', .8, .9, d=.6, fo=.3), S('misc/electric3', .6, 1, d=.45, fo=.2), S('pl/thunder-crack-3', .3, 1.5, d=.4, fo=.2)], .17)
+    r('in_moray', lambda: [S('wf/underlava', .6, .6, d=1.8, fo=.7), S('pl/ocean-wave-3', .7, .7, .2, d=1.8, fo=.7), S('pl/dive-splash-3', 1, .6, 1, d=1.4, fo=.6), S('pl/roar-2', .9, .45, 1.1, d=2.2, fo=.9), S('kit/cinematic-drum-massive', .8, .7, 1.1, d=1.8, fo=.8)], .23, room=(.45, 1.6), fo=.8)
+    r('warn_moray', lambda: [S('cre2/monster_12', .7, .65, d=.7, fo=.3), S('wf/waterout', .6, .8, d=.5, fo=.2)], .15)
+    r('shot_moray', lambda: [S('slime/splash_12', .7, .9, d=.45, fo=.2), S('cre2/attack_01', .5, .7, d=.4, fo=.18)], .14)
+    r('wake_moray', lambda: [S('pl/roar-4', .9, .45, d=2.2, fo=.9), S('wf/electroboltstrong', .7, .6, .15, d=1.2, fo=.6), S('pl/thunder-crack-4', .6, .8, .2, d=1.4, fo=.7)], .24, room=(.4, 1.4), fo=.8)
+    # the lesser ones
+    r('tn_clip', lambda: [S('kit/click-snap-firm', .9, .8, d=.2, fo=.08), S('kit/whoosh-medium-hard', .5, 1.3, d=.3, fo=.12)], .13)
+    r('tn_jet', lambda: [S('slime/splash_02', .7, 1.4, d=.3, fo=.13), S('sk/compressed-air-whoosh', .4, 1.4, d=.25, fo=.1)], .11)
 
 
 def castle():

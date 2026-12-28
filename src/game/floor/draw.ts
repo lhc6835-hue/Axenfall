@@ -26,7 +26,7 @@ const asked = new Set<number>();
 const keyOf = (world: number, cx: number, cy: number) => ((cx + 32768) * 65536 + (cy + 32768)) * 64 + world;
 /** bare ground, shown for the moment before a square is ready */
 const bare = (c: number): Chunk => ({ px: new Uint32Array(S * S).fill(c >>> 0), vein: new Uint16Array(0), phase: new Float32Array(0), grain: [] });
-const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 7: bare(0x111128), 8: bare(0x22102a), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f), 13: bare(0x15122e), 14: bare(0x222c62), 15: bare(0x103240), 16: bare(0x2c2450), 17: bare(0x242d62), 18: bare(0x33704a), 19: bare(0x1f4a3c), 20: bare(0x7a4c3c), 21: bare(0x1c1e3a), 22: bare(0x18283a), 23: bare(0x241632), 24: bare(0x3a4058) };
+const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 7: bare(0x111128), 8: bare(0x22102a), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f), 13: bare(0x15122e), 14: bare(0x222c62), 15: bare(0x103240), 16: bare(0x2c2450), 17: bare(0x242d62), 18: bare(0x33704a), 19: bare(0x1f4a3c), 20: bare(0x7a4c3c), 21: bare(0x1c1e3a), 22: bare(0x18283a), 23: bare(0x241632), 24: bare(0x3a4058), 25: bare(0x1c3040) };
 
 function keep(k: number, c: Chunk) {
   asked.delete(k);
@@ -452,7 +452,7 @@ function drawRise(g: Gfx, clock: number, mood: Mood = CALM) {
 
 // ---------------- World Arcade, stage 1: the factory's grid ----------------
 /** which ground a stage lies on; the numbers from 9 to 12 are the classic four at Christmas */
-export const floorOf = (stage: number) => ({ 11: 6, 12: 7, 13: 8, 14: 13, 21: 14, 22: 15, 23: 16, 24: 17, 31: 18, 32: 19, 33: 20, 34: 21, 35: 22, 36: 23, 41: 24 } as Record<number, number>)[stage] ?? stage;
+export const floorOf = (stage: number) => ({ 11: 6, 12: 7, 13: 8, 14: 13, 21: 14, 22: 15, 23: 16, 24: 17, 31: 18, 32: 19, 33: 20, 34: 21, 35: 22, 36: 23, 41: 24, 42: 25 } as Record<number, number>)[stage] ?? stage;
 const PIPES = [0x3ad8f4, 0xc06aff, 0x5a8cff, 0xff5a9a];
 let city: Uint32Array | null = null, warren: Uint32Array | null = null, works: Uint32Array | null = null, beyond: Uint32Array | null = null, vault: Uint32Array | null = null, nebula: Uint32Array | null = null, dawn: Uint32Array | null = null, heights: Uint32Array | null = null;
 /** where the glass is this frame and how clear, so that what falls beneath it can be drawn after it */
@@ -919,6 +919,54 @@ function drawAsh(g: Gfx, clock: number) {
   }
 }
 
+/** the drowned station: light plays on the water in a slow net, over whatever lies at the bottom */
+function drawSubway(g: Gfx, clock: number) {
+  const { w, col, ox, oy } = g, a = clock * 0.9, b = clock * 0.7;
+  squares(g, 25, (c, bx, by, ax, ay, ex, ey) => {
+    for (let y = ay; y < ey; y++) {
+      const v = y - oy, s1 = Math.sin(v * 0.19 + a) * 1.1, s2 = Math.sin(v * 0.14 - b) * 1.3;
+      for (let x = ax; x < ex; x++) {
+        const p = c.px[(y - by) * S + (x - bx)], o = p >>> 24;
+        if (o > 200) { col[y * w + x] = p & 0xffffff; continue; }
+        // two sets of ripples cross; where their crests meet, a thread of light
+        const u = x - ox, k = Math.sin(u * 0.17 + s2 + b * 1.3) + Math.sin(u * 0.11 - v * 0.21 + s1 - a * 0.8), n = Math.abs(k), sh = o < 60 ? 1 : o < 100 ? 0.8 : 0.5;
+        const f = 1 + (n < 0.11 ? 0.3 : n < 0.24 ? 0.13 : k < -1.4 ? -0.1 : 0) * sh, e = n < 0.11 ? 5 * sh : 0;
+        col[y * w + x] = (Math.min(255, ((p >> 16) & 255) * f + e * 0.6) << 16) | (Math.min(255, ((p >> 8) & 255) * f + e) << 8) | Math.min(255, (p & 255) * f + e);
+      }
+    }
+  });
+  squares(g, 25, (c) => {
+    for (let i = 0; i < c.grain.length; i += 3) { const k = Math.sin(clock * 1.6 + c.grain[i + 2]); if (k > 0.4) g.disc(c.grain[i], c.grain[i + 1], 0.5 + k * 0.8, 0xffd0b0, 0.7 * k, true); }
+    const L = c.lamps ?? [];
+    for (let i = 0; i < L.length; i += 3) {
+      const n = L[i + 2];
+      if (!(n & 1)) { g.glow(L[i], L[i + 1], 26, n % 3 ? 0xff7a70 : 0x5affc0, 0.24 + 0.1 * Math.sin(clock * 1.7 + n)); continue; }
+      // tubes on the pillars: most burn, some stutter
+      const bad = n % 5 === 0, on = !bad || Math.sin(clock * 31 + n) + Math.sin(clock * 7.3 + n * 2) > 0.2;
+      g.glow(L[i], L[i + 1], 84, n % 4 === 1 ? 0xffe0a8 : 0xa8f0ea, on ? 0.27 : 0.06);
+    }
+  });
+  // drops from the roof: rings where they fall
+  for (let i = 0; i < 16; i++) {
+    const T = clock * 0.55 + i * 0.37, n = Math.floor(T), f = T - n, x = wrap(rnd(i, n, 2672) * 520 + ox, g.w + 40) - 20 - ox, y = wrap(rnd(i, n, 2673) * 320 + oy, g.h + 40) - 20 - oy;
+    if (f < 0.7) { g.ring(x, y, 1 + f * 13, 1, 0xb8f0ec, 0.5 * (1 - f / 0.7), 0.7); if (f > 0.12) g.ring(x, y, (f - 0.12) * 11, 1, 0xb8f0ec, 0.3 * (1 - f / 0.7), 0.7); }
+  }
+}
+/** drops on their way down, and spores of light adrift over the water */
+function drawDrip(g: Gfx, clock: number) {
+  const W = g.w + 40, H = g.h + 40;
+  for (let i = 0; i < 16; i++) {
+    const T = clock * 0.55 + i * 0.37 + 0.12, n = Math.floor(T), f = T - n;
+    if (f > 0.12 ) continue;
+    const x = wrap(rnd(i, n, 2672) * 520 + g.ox, W) - 20 - g.ox, y = wrap(rnd(i, n, 2673) * 320 + g.oy, H) - 20 - g.oy, h = (1 - f / 0.12) * 70;
+    g.line(x, y - h - 7, x, y - h, 0xd0fffa, 0.6);
+  }
+  for (let i = 0; i < 15; i++) {
+    const t = clock * 0.6 + i * 3, x = wrap(rnd(i, 4, 2674) * W + Math.sin(t) * 14 + g.ox * 1.05, W) - 20 - g.ox, y = wrap(rnd(i, 5, 2674) * H - clock * (5 + (i % 4) * 2) + g.oy * 1.05, H) - 20 - g.oy, c = i % 4 === 0 ? 0xffb890 : i % 4 === 1 ? 0xb8ffc8 : 0x8af0f0, k = 0.5 + 0.5 * Math.sin(t * 2.1);
+    g.glow(x, y, 9, c, 0.12 + 0.2 * k); g.px(x, y, c, 0.5 + 0.5 * k);
+  }
+}
+
 export function drawGround(g: Gfx, world: number, clock: number, festive: boolean, mood?: Mood) {
   yule = world < 6 ? +festive : 0;
   if (world === 6) return drawFactory(g, clock);
@@ -933,6 +981,7 @@ export function drawGround(g: Gfx, world: number, clock: number, festive: boolea
   if (world === 19) return drawWoods(g, clock);
   if (world === 20) return drawFort(g, clock);
   if (world === 24) return drawRuins(g, clock);
+  if (world === 25) return drawSubway(g, clock);
   if (world > 20) return drawCastle(g, world, clock, mood);
   if (world === 4) {
     drawThrone(g, clock, mood);
@@ -966,6 +1015,7 @@ export function drawAir(g: Gfx, world: number, clock: number, mood?: Mood) {
   if (world === 19) return drawCanopy(g, clock);
   if (world === 20) return drawSmoke(g, clock);
   if (world === 24) return drawAsh(g, clock);
+  if (world === 25) return drawDrip(g, clock);
   if (world > 20) return drawCastleAir(g, world, clock, mood);
   if (yule) {
     if (world === 1) drawFlurry(g, clock, 44, 0xd8dcff, 0x8c92d0);

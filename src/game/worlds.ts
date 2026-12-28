@@ -559,3 +559,28 @@ WORLDS.push({
   elites: (t) => (t > 200 ? ['tendril', 'fused', 'lurker', 'spitter', 'brood'] : t > 90 ? ['lurker', 'fused', 'spitter'] : ['husk', 'lurker']),
   swarm: [['husk', 'lurker'], ['husk', 'fused']],
 });
+
+WORLDS.push({
+  id: 42,
+  name: '잠긴 지하철',
+  sub: '물에 잠긴 승강장, 깊은 곳에서 자란 것들',
+  hp: 4.15,
+  gold: 6.8,
+  bosses: [
+    { at: 240, type: 'karka', name: '열차 소라게 카르카', color: '#ffd8c8', bar: '#ff8a6a', hp: 108000, music: 'boss_karka', dmg: 80 },
+    { at: 480, type: 'moray', name: '심연의 곰치 네레그', color: '#c8fbff', bar: '#7af0ff', hp: 192000, music: 'boss_moray', dmg: 90 },
+  ],
+  battle: 'battle_tunnels',
+  mutant: true,
+  swarms: [165, 385],
+  pools: [[
+    ['gulper', 0, 9, 1],
+    ['pincer', 18, 2.8, 0.7],
+    ['gill', 45, 2.2, 0.6],
+    ['elver', 75, 2.2, 0.7],
+    ['medusa', 105, 2, 0.6],
+    ['urchin', 140, 1.7, 0.5],
+  ]],
+  elites: (t) => (t > 200 ? ['elver', 'medusa', 'pincer', 'gill', 'urchin'] : t > 90 ? ['pincer', 'elver', 'gill'] : ['gulper', 'pincer']),
+  swarm: [['gulper', 'pincer'], ['gulper', 'elver']],
+});
