@@ -5,12 +5,13 @@ import { clamp, ease, hex } from '../engine/math';
 import { mix } from '../engine/math';
 import { SEAT_COLORS } from '../net/coop/protocol';
 import type { Run } from '../game/run';
-import { bossInfo, fallen } from '../game/worlds';
+import { fallen } from '../game/worlds';
 import type { Castle } from '../game/castle';
 import type { Finale } from '../game/finale';
 import { isLast } from '../game/last';
 import type { Overtime } from '../game/overtime';
 import type { WhiteDuel } from '../game/whiteDuel';
+import { bossBar, drawBossBar } from './bossBar';
 import { drawCoin, drawIcon } from './icons';
 
 // Everything here is laid out in whole HUD pixels; one HUD pixel is PX device pixels.
@@ -490,23 +491,25 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
   }
 
   // boss bar, in what is left between the two
-  if (run.boss && !run.boss.dead) {
-    const b = run.boss;
+  const bar = bossBar(run);
+  if (bar) {
+    const b = bar.boss;
     const l = touch ? 108 : 160, r = touch ? W - 128 : W - 6 - statW;
     const w = Math.min(230, r - l) & ~1;
     const x = Math.round(clamp(W / 2 - w / 2, l, r - w)), y = H - 27;
-    const info = bossInfo(run.world, b.type);
+    ctx.globalAlpha = bar.alpha;
     panel(ctx, x, y, w, 24, '#8a2f48');
     if (b.risen) {
       // its stance: parries left until it breaks
       const n = poiseOf(b.phase), broken = b.state === 'stun';
-      txt(ctx, info.name, x + 5, y + 7.5, 5, info.color, 'left', false);
+      txt(ctx, bar.name, x + 5, y + 7.5, 5, bar.color, 'left', false);
       for (let i = 0; i < n; i++) gauge(ctx, x + w - 5 - (n - i) * 6 + 1, y + 5, 5, 5, i < b.poise && !broken ? 1 : 0, '#ffd878', '#3a3044');
       txt(ctx, broken ? '무너짐' : '자세', x + w - 7 - n * 6, y + 7.5, 4.6, broken ? '#ffe46a' : '#c8b898', 'right', false);
-    } else txt(ctx, info.name, x + w / 2, y + 7.5, 5, info.color, 'center', false);
-    gauge(ctx, x + 4, y + 14, w - 8, 7, b.hp / b.max, info.bar);
+    } else txt(ctx, bar.name, x + w / 2, y + 7.5, 5, bar.color, 'center', false);
+    drawBossBar(ctx, x + 4, y + 14, w - 8, 7, bar);
     ctx.fillStyle = '#0c0a18';
     if (isLast(b.type) || b.risen) for (const q of b.risen ? [0.5] : [0.34, 0.67]) ctx.fillRect(Math.round(x + 4 + (w - 8) * q), y + 13, 1, 9);
+    ctx.globalAlpha = 1;
   }
 
   // co-op: the connection, the teammate, and being down
