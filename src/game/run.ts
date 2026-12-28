@@ -1414,7 +1414,9 @@ export class Run {
     // camera follows with a little lead toward where the gun points
     const lead = 10;
     // in the tutorial the lesson card sits at the top: frame the player a little lower
-    const tx = p.x + Math.cos(p.gun.aim) * lead, ty = p.y + Math.sin(p.gun.aim) * lead - (this.tutorial ? 16 : 0);
+    // the great mutants stand beside their games: lean towards them, so that they stay in the picture
+    const huge = this.world.mutant && this.boss && !this.boss.dead && Math.hypot(this.boss.x - p.x, this.boss.y - p.y) < 300 ? this.boss : null;
+    const tx = p.x + Math.cos(p.gun.aim) * lead + (huge ? clamp((huge.x - p.x) * 0.32, -46, 46) : 0), ty = p.y + Math.sin(p.gun.aim) * lead - (this.tutorial ? 16 : 0) + (huge ? clamp((huge.y - p.y) * 0.32, -26, 26) : 0);
     const look = this.finale?.look();
     this.camX += ((look?.x ?? tx) - this.camX) * Math.min(1, dt * (look ? 3.2 : 7));
     this.camY += ((look?.y ?? ty) - this.camY) * Math.min(1, dt * (look ? 3.2 : 7));

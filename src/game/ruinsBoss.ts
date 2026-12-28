@@ -15,7 +15,7 @@ type Tone = (n: number) => number;
 const Q = Math.PI / 2, INK = 0x180a24, BONE = 0xf4e6cc;
 /** the line round a part: its own colour, gone dark */
 const line = (c: number) => mix(c, INK, 0.6 + (((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255)) / 765 * 0.24);
-const toned = (look: Look, wink: boolean): Tone => (n) => (look.flash ? mix(n, 0xffffff, 0.85) : look.stun ? mix(n, 0x7a7a88, 0.5) : wink ? mix(n, 0xffffff, 0.4) : n);
+const toned = (look: Look, wink: boolean): Tone => (n) => (look.flash ? mix(n, 0xffffff, 0.3) : look.stun ? mix(n, 0x7a7a88, 0.5) : wink ? mix(n, 0xffffff, 0.4) : n);
 
 /** a flat piece of any shape, with its line round it */
 function piece(X: Xf, p: number[], c: number, w = 1.5) {

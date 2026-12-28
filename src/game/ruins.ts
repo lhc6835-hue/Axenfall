@@ -103,7 +103,7 @@ export function ruinsUpdate(e: Enemy, run: Run, dt: number, d: number, toP: numb
 // ---------------- the bosses' games: q is 0 as they come, 1 once they have woken ----------------
 type Game = Pick<Zone, 'k' | 'w' | 'd'> & Partial<Zone>;
 /** it stands to the left of its game: all of it in sight, and none of it over the signs */
-const SIDE = -146, FAR = -160, UP = -30;
+const SIDE = -146, FAR = -160, UP = -8;
 /** a game, how heavy a miss is, and where the boss goes to watch */
 const stage = (e: Enemy, run: Run, q: number, z: Game, k: number, dx: number, dy: number, c: number, lead = 1.8) => {
   play(e, run, q, { a: q, ...z }, k);
