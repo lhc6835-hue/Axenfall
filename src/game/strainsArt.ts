@@ -3,7 +3,8 @@
 // they are reaching for. Red: can be met with the blade. Violet: can only be dashed through.
 import { TAU, clamp, ease, hash2, lerp, mix } from '../engine/math';
 import { Xf, type Gfx } from '../engine/gfx';
-import { act, curve, piece } from './ruinsBoss';
+import { BONE as OS, MEAT, along, girth, limbTo, mass } from './flesh';
+import { act, piece } from './ruinsBoss';
 import {
   BILE, BILE_R, BURST, CAR, FLING, FLUNG, GRAB, LIES, PUDDLE, RIBS, RIB_IN, RIB_L, ROOTS_L, ROOTS_T, ROOTS_W, SHEARS, SHUT, SLAM, SPLIT_L, SPLIT_R, SPLIT_T, SPLIT_W, SPORE, STAB, STAB_FROM, STAB_W, SWING, TENTACLE, TENT_W, WIDE, WIDER,
   armAt, carAt, puddleR, shearAt, splitAt, stabSide,
@@ -110,7 +111,7 @@ export function drawStrain(g: Gfx, z: Zone, clock: number, top: boolean, px: num
         const v = -RIB_L + 4 + i * ((RIB_L * 2 - 8) / 4), rx = z.x + c * d * z.v - s * v, ry = z.y + s * d * z.v + c * v, L = (33 + (i === 2 ? 5 : 0)) * up * (1 - gone), cock = Math.sin(clock * 30 + i) * k * (1 - shut);
         const inn = lerp(-7 - k * 5, z.v + 5, shut) + cock, tip: P2 = [rx - c * d * inn, ry - s * d * inn - L * lerp(1, 0.42, shut)];
         g.ellipse(rx, ry + 1, 6 * up, 3 * up, 0x0a0614, 0.6, true);
-        curve(g, [rx, ry], tip, (c * d >= 0 ? 1 : -1) * (Math.abs(c) > 0.3 ? 9 : 4) * (shut > 0.5 ? 1.3 : 1), 6.5 * (1 - gone * 0.6), 1.4, late && blink ? 0xffffff : BONE, 8, 0, 0, 1.5);
+        { const P = along([rx, ry], tip, (c * d >= 0 ? 1 : -1) * (Math.abs(c) > 0.3 ? 9 : 4) * (shut > 0.5 ? 1.3 : 1), 8), w = 1 - gone * 0.6, lit = late && blink; mass(g, (q) => (lit ? 0xffffff : q), (F) => { F.tube(P, girth(8, 4.6, 3.3, 3, 0.6).map((n) => n * w), [mix(BONE, 0x9a5a5a, 0.35), BONE], { m: OS, k: 3 }); F.tube([P[0], P[1], P[2], P[3]], [4.4 * w, 4 * w, 2.8 * w, 0.6], 0xb8405a, { m: MEAT, k: 3, over: 0.5 }); }); }
       }
       if (t >= 0 && t < 0.12) for (const d of [-1, 1]) g.beam(z.x - s * d * 8, z.y + c * d * 8, z.x - s * d * (RIB_L + 26 * (t / 0.12)), z.y + c * d * (RIB_L + 26 * (t / 0.12)), 5 * (1 - t / 0.12), 0xffffff, 0.9);
       return;
@@ -127,7 +128,7 @@ export function drawStrain(g: Gfx, z: Zone, clock: number, top: boolean, px: num
       }
       // light left along the edge
       const was = shearAt(z, t - 0.07), now = shearAt(z);
-      if (t > 0 && Math.abs(was - now) > 0.02) for (const d of [-1, 1]) for (let i = 0; i < 9; i++) { const f = (i + 1) / 9, a = z.a + d * lerp(was, now, i / 9), b = z.a + d * lerp(was, now, f), W = z.v * 0.24 * f; g.arc(z.x, z.y, z.v - W / 2, W, Math.min(a, b), Math.max(a, b), mix(z.c, 0xffffff, f * 0.6), 0.06 + f * f * 0.5); }
+      if (t > 0 && Math.abs(was - now) > 0.02) for (const d of [-1, 1]) for (let i = 0; i < 9; i++) { const f = (i + 1) / 9, a = z.a + d * lerp(was, now, i / 9), b = z.a + d * lerp(was, now, f), W = z.v * 0.24 * f; g.arc(z.x, z.y, z.v - W / 2, W, Math.min(a, b), Math.max(a, b), mix(z.c, 0xffffff, f * 0.6), (0.06 + f * f * 0.5) * clamp(Math.abs(was - now) * 3, 0, 1)); }
       if (t > SHUT && t < SHUT + 0.14) { const f = (t - SHUT) / 0.14; g.beam(z.x + c * 40, z.y + s * 40, z.x + c * (z.v + 30 * f), z.y + s * (z.v + 30 * f), 7 * (1 - f), 0xffffff); g.glowLine(z.x + c * 40, z.y + s * 40, z.x + c * z.v, z.y + s * z.v, 20, z.c, 0.8 * (1 - f)); }
       return;
     }
@@ -143,12 +144,20 @@ export function drawStrain(g: Gfx, z: Zone, clock: number, top: boolean, px: num
       const col = late && blink ? 0xffffff : flesh, cutAt = m?.[0] ?? 0, len = cutAt || z.v, slack = ease.inCubic(gone);
       const sway = Math.sin(clock * 5 + z.x) * 7 * (1 - f), stand: P2 = [z.x - c * 26 * back + sway, z.y - H], lie: P2 = [z.x + c * len, z.y + s * len], tip: P2 = [lerp(stand[0], lie[0], f), lerp(stand[1], lie[1], f) - Math.sin(f * Math.PI) * 30], end: P2 = [lerp(tip[0], z.x, slack), lerp(tip[1], z.y + 2, slack)];
       if (f > 0.5) g.beam(z.x + 2, z.y + 5, end[0] + 2, end[1] + 5, 15, 0x0a0614, 0.4);
-      const P = curve(g, [z.x, z.y], end, (c >= 0 ? -1 : 1) * lerp(16 * up, 5, f), 17 * (1 - slack * 0.5), cutAt ? 9 : 3.4, col, 13, f < 1 ? 5 : 3.5, clock + z.y, 1.8);
+      const P = along([z.x, z.y], end, (c >= 0 ? -1 : 1) * lerp(16 * up, 5, f), 13, f < 1 ? 5 : 3.5, clock + z.y), W = P.map((_, i) => Math.max(0.6, (lerp(18, cutAt ? 9 : 3, i / 13) * (1 - slack * 0.5)) / 2)), sd = c >= 0 ? 1 : -1;
+      const off = (i: number, v: number): P2 => { const [ax, ay] = P[i], [bx, by] = P[Math.min(13, i + 1)], n = Math.hypot(bx - ax, by - ay) || 1; return [ax - ((by - ay) / n) * sd * v, ay + ((bx - ax) / n) * sd * v]; };
+      mass(g, (q) => (col === 0xffffff ? 0xffffff : q), (F) => {
+        F.tube(P, W, [mix(flesh, 0x4a1440, 0.3), flesh], { m: MEAT, k: 4 });
+        if (cutAt) F.blob(...P[13], 4.6, 4.2, 0, 0x7a1c3c, { m: MEAT, k: 1.4, over: 0.8 });
+        // a pale underside with suckers, and thorns along the back
+        const U = [2, 4, 6, 8, 10, 12].map((i) => off(i, W[i] * 0.55)); F.paint(U, U.map((_, i) => W[2 + i * 2] * 0.5), mix(flesh, 0xffd8c8, 0.5), 0.75); for (let i = 2; i < 12; i++) F.spot(...off(i, W[i] * 0.55), W[i] * 0.24, mix(flesh, 0x4a1440, 0.45), 0.8);
+        if (slack < 0.6) for (const i of [2, 5, 8, 10]) { const b = off(i, -W[i] * 0.7), e = off(i, -W[i] - 7), j = P[Math.min(13, i + 1)], h = P[i]; F.tube([b, [(b[0] + e[0]) / 2, (b[1] + e[1]) / 2], [e[0] + (j[0] - h[0]) * 0.8, e[1] + (j[1] - h[1]) * 0.8]], [2.8, 2, 0.4], [mix(flesh, BONE, 0.4), BONE], { m: OS, k: 2.4 }); }
+      });
       // a pale underside, and thorns along the back
       for (let i = 2; i < 12; i++) { const [ax, ay] = P[i], [bx, by] = P[i + 1], n = Math.hypot(bx - ax, by - ay) || 1, w = lerp(17, 3.4, i / 13) * 0.5, sd = c >= 0 ? 1 : -1, ux = (-(by - ay) / n) * sd, uy = ((bx - ax) / n) * sd; g.beam(ax + ux * w * 0.5, ay + uy * w * 0.5, bx + ux * w * 0.46, by + uy * w * 0.46, w * 0.62, mix(flesh, 0xffd8c8, 0.42)); if (i % 3 === 2 && slack < 0.6) g.tri(ax - ux * w * 0.8, ay - uy * w * 0.8, bx - ux * w * 0.8, by - uy * w * 0.8, ax - ux * (w + 6) + (bx - ax) * 0.8, ay - uy * (w + 6) + (by - ay) * 0.8, BONE); }
       if (cutAt) { // the length that was cut off writhes and dries up
         const q = clamp((t - (z.d - 0.5)) / 0.7, 0, 1), a0: P2 = [z.x + c * (cutAt + 6 + q * 10), z.y + s * (cutAt + 6 + q * 10)], b0: P2 = [z.x + c * (z.v + q * 6) - s * Math.sin(clock * 30) * 9 * (1 - q), z.y + s * (z.v + q * 6) + c * Math.sin(clock * 30) * 9 * (1 - q)];
-        if (z.v - cutAt > 14 && q < 0.95) curve(g, a0, b0, Math.sin(clock * 24) * 10 * (1 - q), 11 * (1 - q), 2.5 * (1 - q) + 0.5, mix(flesh, 0x5a4458, q), 7, 3, clock, 1.4);
+        if (z.v - cutAt > 14 && q < 0.95) limbTo(g, a0, b0, Math.sin(clock * 24) * 10 * (1 - q), 11 * (1 - q), 2.5 * (1 - q) + 0.5, mix(flesh, 0x5a4458, q), 7, 3, clock);
       }
       return;
     }
@@ -190,8 +199,8 @@ export function drawStrain(g: Gfx, z: Zone, clock: number, top: boolean, px: num
         const a = z.a + (i / z.n) * TAU, C = Math.cos(a), S = Math.sin(a), u = 26 + j * 26, q = clamp((t - ROOTS_T + 0.03 - j * 0.025) / 0.08, 0, 1), down = clamp((t - ROOTS_T - 0.3 - j * 0.03) / 0.3, 0, 1), h = (j === 2 ? 26 : 13) * ease.outBack(q) * (1 - down), x = z.x + C * u, y = z.y + S * u, w = 9 - j * 1.6;
         if (h <= 1) continue;
         // two humps of it, then the point
-        if (j < 2) { const m: P2 = [x + C * 11, y + S * 11 - h]; g.ellipse(x + C * 11, y + S * 11 + 2, 13, 5, 0x0a0614, 0.4, true); curve(g, [x, y], m, C >= 0 ? -3 : 3, w * 0.8, w, flesh, 4, 0, 0, 1.4); curve(g, m, [x + C * 23, y + S * 23], C >= 0 ? -3 : 3, w, w * 0.75, flesh, 4, 0, 0, 1.4); }
-        else { g.ellipse(x, y + 1, 7, 3.4, 0x0a0614, 0.7, true); curve(g, [x, y + 1], [x + C * 14, y + S * 8 - h], C >= 0 ? -5 : 5, 8, 1, BONE, 7, 0, 0, 1.4); }
+        if (j < 2) { const m: P2 = [x + C * 11, y + S * 11 - h]; g.ellipse(x + C * 11, y + S * 11 + 2, 13, 5, 0x0a0614, 0.4, true); mass(g, (q) => q, (F) => F.tube([[x, y], [x + C * 4, y + S * 4 - h * 0.7], m, [x + C * 18, y + S * 18 - h * 0.7], [x + C * 23, y + S * 23]], [w * 0.6, w * 0.62, w * 0.6, w * 0.52, w * 0.46], [mix(flesh, 0x4a1440, 0.3), flesh], { m: MEAT, k: 3 })); }
+        else { g.ellipse(x, y + 1, 7, 3.4, 0x0a0614, 0.7, true); limbTo(g, [x, y + 1], [x + C * 14, y + S * 8 - h], C >= 0 ? -5 : 5, 9, 1, BONE, 7, 0, 0, OS); }
       }
       return;
     }
@@ -204,8 +213,7 @@ export function drawStrain(g: Gfx, z: Zone, clock: number, top: boolean, px: num
         // a jointed claw: elbow high, the blade drawn back, then through
         const col = z.c === 0xffa050 ? 0xc8445a : 0xb8548c, draw = ease.inOutSine(clamp((k - 0.45) / 0.45, 0, 1)), far = n > 1 ? 12 : -16, h = 46 * up * (1 - gone);
         const E: P2 = [bx + C * (6 + draw * 8) * (1 - out) - C * 16 * out, by - h * lerp(1, 0.8, out)], T: P2 = [lerp(bx - C * (20 - draw * 22), z.x + C * far, out), lerp(by - h * 0.72 - draw * 6, z.y + S * far, out)], B: P2 = [lerp(T[0], bx, gone), lerp(T[1], by, gone)];
-        curve(g, [bx, by], E, C >= 0 ? 4 : -4, 8, 5.4, col, 5);
-        curve(g, E, B, C >= 0 ? -5 : 5, 7.5, 1, late && blink ? 0xffffff : BONE, 8, 0, 0, 1.5);
+        { const lit = late && blink; mass(g, (q) => (lit ? 0xffffff : q), (F) => { F.tube(along([bx, by], E, C >= 0 ? 4 : -4, 5), girth(5, 5.4, 3.8, 4.8), [mix(col, 0x4a1440, 0.3), col], { m: MEAT, k: 3 }); F.tube(along(E, B, C >= 0 ? -5 : 5, 8), girth(8, 4.6, 3.8, 2.8, 0.5), [mix(col, BONE, 0.4), BONE], { m: OS, k: 3 }); F.tube([E, [E[0] - C * 5, E[1] - 8]], [3, 0.4], BONE, { m: OS, k: 3 }); }); }
         if (out > 0.2 && t < 0.1) g.beam(lerp(E[0], T[0], 0.4), lerp(E[1], T[1], 0.4), T[0], T[1], 4 * (1 - clamp(t / 0.1, 0, 1)), 0xffffff, 0.8);
       }
       return;

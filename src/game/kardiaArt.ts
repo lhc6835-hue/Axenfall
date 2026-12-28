@@ -9,7 +9,8 @@ import type { Enemy } from './enemies';
 import { coat, rigOf, stars } from './figures';
 import { BEAM, BEATS, BLINK, FIST, JET, MAW, NOVA, SCYTHE, SPEAR, SPLIT, turnAt } from './fission';
 import { BIRTH, FALL, FLAT, GONE, LASTS, LIGHT, OPENS, RISES, SHIFT, STANDS, WEAVE } from './kardia';
-import { curve, line, piece, sideOf, toned, type Tone } from './ruinsBoss';
+import { BONE as OS, Flesh, MEAT, METAL, along, girth, mass } from './flesh';
+import { curve, line, sideOf, toned, type Tone } from './ruinsBoss';
 import { thump } from './thump';
 
 const Q = Math.PI / 2;
@@ -18,23 +19,24 @@ const RAW: Pal = { flesh: 0xc83a56, dark: 0x8a2450, bone: 0xf4e4cc, steel: 0x8e9
 const PURE: Pal = { flesh: 0x56b4f0, dark: 0x2a62d0, bone: 0xe4f6ff, steel: 0xffb060, steelD: 0xe07040, lit: 0xffffff, core: 0xffffff, heart: 0xff6a4a, heartL: 0xffe090, heartD: 0xe03a50 };
 const blend = (f: number): Pal => { const o = {} as Pal; for (const k in RAW) o[k as keyof Pal] = mix(RAW[k as keyof Pal], PURE[k as keyof Pal], f); return o; };
 
-/** the heart itself: flat facets, a seam of light, the great vessels cut off short at the top */
-function heart(g: Gfx, x: number, y: number, s: number, a: number, b: number, q: Tone, P: Pal, open = 0, glow = 1) {
-  const X = new Xf(g, x, y, a), S = (p: number[]) => p.map((n) => n * s);
-  g.glow(x, y, 46 * s, P.heart, (0.4 + 0.4 * b) * glow);
-  for (const [u, v, u1, v1, w] of [[-8, -11, -13, -23, 6.6], [1, -13, 2, -28, 8.4], [9, -11, 15, -21, 6]] as const) { const o = X.pt(u * s, v * s), t = X.pt(u1 * s, v1 * s); g.beam(...o, ...t, w * s + 3, line(q(P.heartD))); g.beam(...o, ...t, w * s, q(P.heartD)); g.beam(o[0] - s, o[1], t[0] - s, t[1], w * s * 0.4, q(P.heart)); const T = new Xf(g, ...t, a + (u1 - u) * 0.05); T.q(-w * s * 0.6, -1.6 * s, w * s * 1.2, 3 * s, line(q(P.heartL))); T.q(-w * s * 0.5, -s, w * s, 1.8 * s, q(P.heartL)); }
-  piece(X, S([-17, -6, -13, -14, -4, -15.4, 6, -14.6, 14, -12, 18, -3, 15, 9, 7, 19, -1, 24, -8, 17, -15, 6]), q(P.heart), 2.2 * s);
-  X.poly2(S([-16, -5, -12.4, -13, -4, -14.4, -1, -6, -7, 4, -14, 5]), q(P.heartL)); X.poly2(S([17, -3, 14.4, 8.4, 7, 18, -1, 23, 1, 10, 8, -1]), q(P.heartD)); X.poly2(S([-14, 6, -7, 4, 1, 10, -1, 22, -8, 16]), q(mix(P.heart, P.heartD, 0.4)));
-  X.q(-13 * s, -10 * s, 4.6 * s, 2.6 * s, q(0xffffff), 0.85); X.q(-14.4 * s, -6.6 * s, 2.2 * s, 2.2 * s, q(0xffffff), 0.6);
-  // vessels over it
-  const seam = [[-3, -14], [-1, -6], [4, -1], [1, 8], [3, 14], [-1, 22]] as P2[]; for (let i = 0; i < 5; i++) { const o = X.pt(seam[i][0] * s, seam[i][1] * s), t = X.pt(seam[i + 1][0] * s, seam[i + 1][1] * s); g.beam(...o, ...t, (2.2 + b * 1.6 + open * 7) * s, q(P.core)); }
-  for (const [u0, v0, u1, v1] of [[4, -1, 11, 2], [11, 2, 13, 8], [1, 8, -6, 10], [-1, -6, -9, -3], [3, 14, 8, 12]]) g.beam(...X.pt(u0 * s, v0 * s), ...X.pt(u1 * s, v1 * s), (1.3 + b * 0.6 + open * 3) * s, q(mix(P.lit, P.core, b)));
-  if (open > 0.3) g.glow(x, y, 60 * s * open, P.core, open * glow);
+const frame = (x: number, y: number, a: number, s = 1, fy = 1) => { const c = Math.cos(a), n = Math.sin(a); return (u: number, v: number): P2 => [x + (u * c - v * fy * n) * s, y + (u * n + v * fy * c) * s]; };
+/** the heart itself: four chambers wound round each other, the great vessels torn off short at the top, a tear of light down it */
+function heart(F: Flesh, x: number, y: number, s: number, a: number, b: number, P: Pal, open = 0, over = 1) {
+  const O = frame(x, y, a, s), m = { m: MEAT, k: 5 * s, over };
+  // vessels: each forks, and ends in a ragged mouth
+  for (const [u, v, u1, v1, w] of [[-7, -9, -14, -25, 4.4], [2, -11, 1, -31, 5.6], [9, -10, 17, -23, 4]] as const) { F.tube([O(u, v), O((u + u1) / 2 - 1, (v + v1) / 2), O(u1, v1)], [w * 1.2 * s, w * 0.86 * s, w * s], [P.heartD, P.heart], { ...m, k: 5 * s }); F.blob(...O(u1, v1), w * 0.66 * s, w * 0.5 * s, a, mix(P.dark, 0x180a24, 0.5), { k: 0.8, over: 1, round: 0.3 }); }
+  F.blob(...O(-6, -5), 12 * s, 11.4 * s, a - 0.3, P.heart, m); F.blob(...O(8, -4), 11 * s, 11 * s, a + 0.4, mix(P.heart, P.heartD, 0.5), { ...m, k: 4 * s, over: over * 0.5 });
+  F.blob(...O(-2, 8), 13.6 * s, 14 * s, a + 0.2, P.heart, { ...m, k: 6 * s, over: over * 0.5 }); F.tube([O(1, 6), O(2, 16), O(0, 25)], [11 * s, 8 * s, 2.4 * s], [P.heart, P.heartD], { ...m, k: 7 * s, over: 0 });
+  F.paint([O(-12, -9), O(-8, -11)], [4 * s, 3 * s], P.heartL, 0.6); F.paint([O(-12, 4), O(-9, 10)], [3 * s, 2.4 * s], P.heartL, 0.4);
+  // what feeds it lies over it
+  for (const V of [[-1, -10, -4, -2, -10, 3, -12, 10], [-4, -2, -2, 6, -6, 13], [9, -9, 10, 0, 6, 8, 7, 14], [10, 0, 15, 3]]) { const L: P2[] = []; for (let i = 0; i < V.length; i += 2) L.push(O(V[i], V[i + 1])); F.vein(L, L.map((_, i) => (1.7 - i * 0.34) * s), mix(P.dark, P.heartL, 0.35 + b * 0.4), 0.85); }
+  F.gash([O(3, -12), O(1, -5), O(4, 1), O(1, 8), O(2, 15), O(0, 21)], [0.4, 1.3 + b * 0.8 + open * 4, 1.5 + b + open * 5, 1.4 + b + open * 5, 1 + b * 0.6 + open * 3, 0.4].map((n) => n * s), P.core, 2.6 * s, 1, P.lit);
 }
-/** a plate off the pressure vessel, with its bolts and its warning stripe */
-function plate(X: Xf, w: number, h: number, q: Tone, P: Pal) {
-  piece(X, [-w, -h + 2, -w + 4, -h, w - 4, -h, w, -h + 2, w - 2, h, -w + 2, h], q(P.steel), 1.8); X.q(-w + 3, -h, w * 2 - 6, 1.6, q(mix(P.steel, 0xffffff, 0.55))); X.q(-w + 3, h - 5, w * 2 - 6, 4, q(mix(0xffc040, P.steel, P === RAW ? 0 : 0.3)));
-  for (let u = -w + 4; u < w - 6; u += 9) X.poly2([u, h - 1, u + 4, h - 1, u + 7, h - 5, u + 3, h - 5], q(P.steelD)); for (let u = -w + 6; u < w - 3; u += 10) X.q(u, -h + 4, 2.6, 2.6, q(P.steelD));
+const heartGlow = (g: Gfx, x: number, y: number, s: number, b: number, P: Pal, open = 0, glow = 1) => { g.glow(x, y, 46 * s, P.heart, (0.26 + 0.34 * b) * glow); if (open > 0.3) g.glow(x, y, 60 * s * open, P.core, open * glow); };
+/** a plate off the pressure vessel, bitten into by what has grown round it */
+function plate(F: Flesh, x: number, y: number, a: number, w: number, h: number, P: Pal, over = 1) {
+  F.slab(x, y, a, [-w, -h + 2, -w + 4, -h, w * 0.2, -h - 1, w - 4, -h, w, -h + 2, w - 2, h, -w + 2, h], P.steel, { m: METAL, k: 2.4, over, bev: 3, rd: 1 }); const O = frame(x, y, a);
+  for (let u = -w + 5; u < w - 3; u += 9) { F.spot(...O(u, -h * 0.3), 1.4, P.steelD, 1); F.paint([O(u, h - 1.4), O(u + 3, h - 1.4)], [1.1, 1.1], P === RAW ? 0xffc040 : P.core, 0.8); }
 }
 /** hands follow after: every body keeps its own four, so an arm never jumps to where it is wanted */
 interface Hand { x: number; y: number; a: number }
@@ -49,16 +51,19 @@ function follow(e: Enemy, time: number, want: Hand[], stiff: number[]) {
 function scythe(g: Gfx, x: number, y: number, a: number, L: number, way: number, q: Tone, P: Pal, glow: number) {
   const X = new Xf(g, x, y, a, way), n = 7, pt = (i: number): P2 => X.pt(lerp(-26, L - 8, i / n), Math.sin((i / n) * Math.PI) * -5);
   g.glowLine(...X.pt(L - 40, 0), ...X.pt(L, 0), 34, P.lit, 0.4 + glow * 0.5);
-  for (let i = 0; i < n; i++) g.beam(...pt(i), ...pt(i + 1), 9.6, line(q(P.bone))); for (let i = 0; i < n; i++) g.beam(...pt(i), ...pt(i + 1), 6.4, q(P.bone)); for (let i = 1; i < n; i++) { const o = pt(i); g.disc(...o, 4.6, line(q(P.bone))); g.disc(...o, 3.4, q(mix(P.bone, 0xffffff, 0.4))); }
-  const B = [L - 14, -7, L + 1, -5, L + 2, 10, L - 5, 27, L - 20, 43, L - 40, 52, L - 25, 35, L - 16, 19, L - 13, 6]; X.poly2(B.map((v, i) => v + (i & 1 ? (i > 8 ? 2.4 : i < 3 ? -2.4 : 0.6) : i > 1 && i < 9 ? 2.4 : -1.6)), line(q(P.bone)));
-  X.poly2([L - 13, -5, L, -4, L + 1, 10, L - 6, 26, L - 14, 18, L - 12, 6], q(P.bone)); X.poly2([L - 6, 26, L - 20, 42, L - 38, 50.6, L - 24, 34, L - 14, 18], q(P.bone)); X.poly2([L - 13, 6, L - 9, 6, L - 11, 19, L - 21, 34, L - 38, 50.6, L - 24, 34, L - 15, 19], q(mix(0xffffff, P.lit, 0.25)));
-  piece(X, [L - 17, -8, L - 6, -9, L - 5, 6, L - 16, 7], q(P.steel), 1.4);
+  const O = (u: number, v: number): P2 => X.pt(u, v);
+  mass(g, q, (F) => {
+    F.tube(Array.from({ length: n + 1 }, (_, i) => pt(i)), Array.from({ length: n + 1 }, (_, i) => 3.8 + (i % 2) * 0.9), [mix(P.flesh, P.bone, 0.5), P.bone], { m: OS, k: 3 });
+    F.tube([O(L - 12, -3), O(L - 3, 5), O(L - 8, 22), O(L - 19, 38), O(L - 40, 52)], [6, 8, 7.4, 5, 0.5], P.bone, { m: OS, k: 4 }); F.tube([O(L - 8, -4), O(L + 6, -13)], [4.4, 0.5], P.bone, { m: OS, k: 4 }); F.tube([O(L - 18, 36), O(L - 14, 46)], [3, 0.4], P.bone, { m: OS, k: 3 });
+    F.paint([O(L - 12, 9), O(L - 16, 22), O(L - 27, 38), O(L - 38, 50)], [1.4, 1.6, 1.5, 0.8], mix(0xffffff, P.lit, 0.4), 0.95);
+    // it is still held together by what it was torn out of
+    for (const u of [8, 24, L - 20]) F.tube([O(u, -6), O(u + 3, 0), O(u + 9, 5)], [2.4, 3, 1.4], P.flesh, { m: MEAT, k: 2, over: 0.9, root: 0.5 }); F.tube([O(L - 24, 0), O(L - 10, 4), O(L - 6, 14)], [3, 3.4, 0.6], P.flesh, { m: MEAT, k: 3, over: 0.8, root: 1 });
+  }, { rim: P.lit });
 }
-function claw(g: Gfx, x: number, y: number, a: number, s: number, shut: number, q: Tone, P: Pal, pure: number) {
-  const X = new Xf(g, x, y, a, Math.cos(a) >= 0 ? 1 : -1), S = (p: number[]) => p.map((n) => n * s);
-  piece(X, S([-10, -10, 5, -11, 11, -6, 11, 7, 5, 11, -9, 9]), q(P.flesh), 2); X.poly2(S([-8, -8.6, 4, -9.6, 8, -5, -6, -3]), q(mix(P.flesh, 0xffffff, 0.3)));
-  for (let i = 0; i < 4; i++) { const v = -8.4 + i * 5.4, L = lerp(17 + pure * 9, 6.4, shut); piece(X, S([7, v - 2.6, 9 + L * 0.6, v - 2.4 + shut, 9 + L, v + 1.6 + shut * 2, 8 + L * 0.5, v + 2.8, 7, v + 2.6]), q(P.bone), 1.2); }
-  piece(X, S([-7, 7, 2, 8, 9 - shut * 2, 14, 1, 13, -7, 11]), q(P.bone), 1.1);
+function claw(F: Flesh, x: number, y: number, a: number, s: number, shut: number, P: Pal, pure: number) {
+  const O = frame(x, y, a, s, Math.cos(a) >= 0 ? 1 : -1); F.blob(...O(0, 0), 11 * s, 9.6 * s, a, P.flesh, { m: MEAT, k: 5 * s });
+  for (let i = 3; i >= 0; i--) { const v = -7.6 + i * 5, L = lerp(21 + pure * 9 - Math.abs(i - 1) * 2, 8, shut), sp = (i - 1.5) * lerp(2.4, 0, shut); F.tube([O(3, v), O(8 + L * 0.35, v + sp - 1.4), O(9 + L, v + sp + 2 + shut * 3)], [3.8 * s, 2.8 * s, 0.4], [mix(P.flesh, P.bone, 0.3), P.bone], { m: OS, k: 2.4, over: 0.8, root: 5 }); }
+  F.tube([O(-4, 7), O(4, 12), O(12 - shut * 3, 12 - shut * 3)], [4 * s, 3 * s, 0.4], [P.flesh, P.bone], { m: OS, k: 3 });
 }
 
 /** the cage: act one, and what bursts at the start of act two */
@@ -67,19 +72,28 @@ function caged(g: Gfx, e: Enemy, x: number, y: number, k: number, time: number, 
   const m = rigOf(e, x, y, time, { a: 0, ha: 0, hr: 0, oa: 0, or: 0, low: o.open ? 0.24 : k * 0.12 }), sway = Math.sin(time * 1.7) * 0.03 + m.tilt * 0.5 + (o.open ? 0.12 : 0), squeeze = A?.k === BEATS ? (T < 0 ? K * 0.24 : -0.22 * Math.exp(-T * 9)) : A?.k === JET ? (T < 0 ? -0.14 * K + 0.03 * Math.sin(time * 40) * K : 0.12) : 0;
   const cx = x, cy = y - 20 - Math.sin(time * 2.2) * 1.6 + m.sq * 18 + (1 - grow) * 30 + (o.open ? 6 : 0), X = new Xf(g, cx, cy, sway), hs = (1.06 + beat * 0.1 + squeeze) * grow, W = 27 * (1 + Math.max(0, squeeze) * 0.7) * grow, H = 31 * grow;
   g.ellipse(x, y + 26, 40 * grow, 12 * grow, 0x140616, 0.45, true); g.glow(cx, cy, 80 * grow, P.heart, 0.24 + 0.16 * beat);
-  // it hangs on arteries: up into the dark, and down into the floor, where they feel their way
-  for (let i = 0; i < 7; i++) { const u = (i - 3) / 3, ph = time * 2.4 + i * 1.8 + m.walk * 0.6, lash = A?.k === SPEAR && T > -0.14 && T < 0.16 ? 1 : 0, f: P2 = [x + u * 50 * grow - m.vx * 0.12 + Math.sin(ph) * 5, y + 24 - Math.abs(u) * 7 + Math.cos(ph) * 2 + lash * 6]; curve(g, X.pt(u * 17 * grow, H - 4), f, (i < 3 ? 1 : -1) * (9 + 3 * Math.sin(ph * 0.7)), (8.6 - Math.abs(u) * 2) * grow, 4.6 * grow, q(i % 2 ? P.flesh : P.dark), 8, 1, time, 1.6); g.ellipse(f[0], f[1] + 1, 6 * grow, 2.6 * grow, 0x2a0a20, 0.8); }
-  // four more, free, that do its hitting: they rear when it is about to
-  for (let i = 0; i < 4; i++) { const d = i & 1 ? 1 : -1, hi = i > 1 ? 1 : 0, up = A?.k === SPEAR ? (T < -0.08 ? K : -0.6) : k * 0.7, a0 = -Q + d * (0.75 + hi * 0.55 - up * 0.42) + Math.sin(time * 1.9 + i * 1.7) * 0.12, L = (50 - hi * 8 + up * 9) * grow, b: P2 = X.pt(d * 20 * grow, (-20 + hi * 18) * grow), t: P2 = [b[0] + Math.cos(a0) * L, b[1] + Math.sin(a0) * L - (up < 0 ? up * 24 : 0)]; curve(g, b, t, d * (13 + Math.sin(time * 2.3 + i) * 4), 7.6 * grow, 4 * grow, q(P.flesh), 9, 1.4, time, 1.5); const z = Math.atan2(t[1] - b[1], t[0] - b[0]) + d * 0.7, Y = new Xf(g, ...t, z); piece(Y, [-4 * grow, -4 * grow, 13 * grow, 0, -4 * grow, 4 * grow], q(P.bone), 1.3); }
-  // back of the cage, the heart, the front of it
-  const bar = (u: number, bulge: number, w: number, C: number) => { const j = brk * (u < 0 ? -1 : 1) * 40, p: P2[] = [X.pt(u * W * 0.72 + j * 0.6, -H + 4), X.pt(u * W * bulge + j, 0), X.pt(u * W * 0.72 + j * 0.7, H - 4)]; g.beam(...p[0], ...p[1], w + 3, line(q(C))); g.beam(...p[1], ...p[2], w + 3, line(q(C))); g.beam(...p[0], ...p[1], w, q(C)); g.beam(...p[1], ...p[2], w, q(C)); g.beam(p[0][0] - w * 0.2, p[0][1], p[1][0] - w * 0.2, p[1][1], w * 0.3, q(mix(C, 0xffffff, 0.5))); };
-  if (brk < 0.9) for (const u of [-0.5, 0, 0.5]) bar(u, 1, 4 * grow, P.steelD);
-  heart(g, ...X.pt(0, -1 * grow), hs, sway + 0.12 + Math.sin(time * 1.3) * 0.04, beat, q, P, brk);
-  if (A?.k === JET) { // its great vessel comes round between the bars and points
-    const a = T < 0 ? A.a : turnAt(A), r = (T < 0 ? 18 + 8 * K : 25), o0 = X.pt(2, -26), t: P2 = [x + Math.cos(a) * r, y + Math.sin(a) * r - 4]; curve(g, o0, t, Math.cos(a) >= 0 ? 12 : -12, 10, 11 + 3 * K, q(P.heart), 8, 0.6, time, 1.7); const Y = new Xf(g, ...t, a); piece(Y, [-3, -8, 4, -9, 4, 9, -3, 8], q(P.heartL), 1.4); Y.q(3, -5, 2.6, 10, q(P.dark)); }
-  if (brk < 0.9) { for (const u of [-1, 1, -0.28, 0.34]) bar(u, Math.abs(u) === 1 ? 1.2 : 1.06, (Math.abs(u) === 1 ? 6 : 4.6) * grow, P.steel); }
-  { const Y = new Xf(g, ...X.pt(0, -H - brk * 60), sway + brk * 0.9), Z = new Xf(g, ...X.pt(0, H + brk * 14), sway - brk * 0.3); if (brk < 1) { plate(Y, 25 * grow, 6 * grow, q, P); piece(Y, [-9 * grow, -13 * grow, 9 * grow, -13 * grow, 12 * grow, -6 * grow, -12 * grow, -6 * grow], q(P.steelD), 1.6); Y.q(-6 * grow, -12 * grow, 12 * grow, 2 * grow, q(P.steel)); } plate(Z, 25 * grow, 6 * grow, q, P); }
-  const cut = Math.floor(o.hurt * 5); for (let i = 0; i < cut; i++) { const [u, w] = [[-9, -4], [8, 3], [-4, 10], [10, -8], [2, -10]][i], Z = new Xf(g, ...X.pt(u, w), 0.8 + i); Z.poly2([-7, 0, -1, -2.4, 7, -0.6, 1, 2.2], q(P.core)); }
+  const at = (u: number, v: number) => X.pt(u * grow, v * grow), G = (n: number) => n * grow;
+  // the bars: bent out by what beats behind them, and overgrown
+  const bar = (F: Flesh, u: number, bulge: number, w: number, C: number, over: number) => { const j = brk * (u < 0 ? -1 : 1) * 40, n = Math.sin(u * 9) * 2, p: P2[] = [X.pt(u * W * 0.72 + j * 0.6, -H + 2), X.pt(u * W * bulge * 0.94 + j + n, -H * 0.4), X.pt(u * W * bulge + j - n, H * 0.3), X.pt(u * W * 0.72 + j * 0.7, H - 2)]; F.tube(p, [w * 0.6, w * 0.5, w * 0.5, w * 0.6], C, { m: METAL, k: 1.6, over, root: 0.5 }); };
+  mass(g, q, (F) => {
+    // it hangs on arteries: down into the floor, where they feel their way
+    for (let i = 0; i < 7; i++) { const u = (i - 3) / 3, ph = time * 2.4 + i * 1.8 + m.walk * 0.6, lash = A?.k === SPEAR && T > -0.14 && T < 0.16 ? 1 : 0, f: P2 = [x + u * 54 * grow - m.vx * 0.12 + Math.sin(ph) * 5, y + 25 - Math.abs(u) * 7 + Math.cos(ph) * 2 + lash * 6], L = along(at(u * 15, 20), f, (i < 3 ? 1 : -1) * (9 + 3 * Math.sin(ph * 0.7)), 9, 1, time); L.push([f[0] + Math.sign(u || 1) * G(6), f[1] + 1]); F.tube(L, girth(10, 8 - Math.abs(u) * 2, 4.6, 3.6, 0.6).map(G), [i % 2 ? P.flesh : P.dark, i % 2 ? P.dark : P.flesh], { m: MEAT, k: G(7) }); }
+    // four more, free, that do its hitting: they rear when it is about to
+    for (let i = 0; i < 4; i++) { const d = i & 1 ? 1 : -1, hi = i > 1 ? 1 : 0, up = A?.k === SPEAR ? (T < -0.08 ? K : -0.6) : k * 0.7, a0 = -Q + d * (0.75 + hi * 0.55 - up * 0.42) + Math.sin(time * 1.9 + i * 1.7) * 0.12, L = (52 - hi * 8 + up * 9) * grow, b = at(d * 17, -20 + hi * 18), t: P2 = [b[0] + Math.cos(a0) * L, b[1] + Math.sin(a0) * L - (up < 0 ? up * 24 : 0)], z = Math.atan2(t[1] - b[1], t[0] - b[0]) + d * 0.7; F.tube(along(b, t, d * (13 + Math.sin(time * 2.3 + i) * 4), 9, 1.4, time), girth(9, 8, 4.4, 3.4, 4).map(G), [P.dark, P.flesh], { m: MEAT, k: G(8) }); F.tube([t, [t[0] + Math.cos(z) * G(9), t[1] + Math.sin(z) * G(9)], [t[0] + Math.cos(z + d * 0.4) * G(20), t[1] + Math.sin(z + d * 0.4) * G(20)]], [G(4), G(3), 0.4], [P.flesh, P.bone], { m: OS, k: 3 }); }
+    if (brk < 0.9) for (const u of [-0.5, 0, 0.5]) bar(F, u, 1, 4 * grow, P.steelD, 0);
+    // a net of it, grown through the back of the cage
+    F.blob(...at(0, -1), G(25), G(28), sway, mix(P.dark, 0x180a24, 0.35), { m: MEAT, k: 8 });
+    heart(F, ...at(0, -1), hs, sway + 0.12 + Math.sin(time * 1.3) * 0.04, beat, P, brk);
+    if (A?.k === JET) { // its great vessel comes round between the bars and points
+      const a = T < 0 ? A.a : turnAt(A), r = (T < 0 ? 18 + 8 * K : 25), t: P2 = [x + Math.cos(a) * r, y + Math.sin(a) * r - 4]; F.tube(along(at(2, -22), t, Math.cos(a) >= 0 ? 12 : -12, 8, 0.6, time), girth(8, 5, 5.4 + 1.5 * K, 8 + 2 * K), [P.heartD, P.heart], { m: MEAT, k: 4, over: 1, root: 4 }); F.blob(t[0] + Math.cos(a) * 5, t[1] + Math.sin(a) * 5, 3, 6, a, mix(P.dark, 0x180a24, 0.4), { k: 0.8, over: 1, round: 0.3 }); }
+    if (brk < 0.9) for (const u of [-1, 1, -0.28, 0.34]) bar(F, u, Math.abs(u) === 1 ? 1.16 : 1.06, (Math.abs(u) === 1 ? 6.4 : 4.8) * grow, P.steel, 1);
+    if (brk < 1) { const t = X.pt(0, -H - brk * 60), a = sway + brk * 0.9, O = frame(t[0], t[1], a, grow); F.tube([O(0, -3), O(0, -12)], [G(11), G(8)], P.steelD, { m: METAL, k: 2 }); plate(F, t[0], t[1], a, G(25), G(6), P); }
+    { const t = X.pt(0, H + brk * 14); plate(F, t[0], t[1], sway - brk * 0.3, G(25), G(6), P); }
+    // and it has begun to climb the bars
+    if (brk < 0.5) for (const [u, v, u1, v1, b] of [[-22, 27, -29, 2, 5], [-29, 4, -20, -18, -4], [24, 26, 30, 6, -6], [16, 28, 8, 10, 4], [22, -26, 30, -10, 4], [-8, 28, -10, 14, -3]] as const) F.tube(along(at(u, v), at(u1, v1), b, 6), girth(6, 4.6, 2.6, 0.6).map(G), [P.flesh, mix(P.flesh, P.heartL, 0.3)], { m: MEAT, k: 3, over: 1, root: 0.5 });
+    const cut = Math.floor(o.hurt * 5); for (let i = 0; i < cut; i++) { const [u, w] = [[-9, -4], [8, 3], [-4, 10], [10, -8], [2, -10]][i]; F.gash([at(u - 5, w - 3), at(u, w), at(u + 5, w + 4)], [0.4, 2, 0.4], P.core, 2, 1, P.lit); }
+  }, { rim: 0xff90b0 });
+  heartGlow(g, ...at(0, -1), hs, beat, P, brk);
   void c; void n;
 }
 
@@ -90,7 +104,10 @@ function titan(g: Gfx, e: Enemy, x: number, y: number, k: number, time: number, 
   let lean = m.tilt * 0.6 + Math.sin(time * 1.5) * 0.02 + (o.open ? side * 0.16 : 0);
   // where the four hands are: two above, two below. On the way to hit something they are where it is
   const X0 = x, Y0 = y - 40 - hover + down + m.sq * 20 + (o.open ? 8 : 0) + (1 - grow) * 34, br = Math.sin(time * 2.1) * 2;
-  const rest = (i: number): Hand => { const d = i & 1 ? 1 : -1, lo = i > 1, w = Math.sin(m.walk + (lo ? 1.6 : 0)) * 5 * v; return o.open || o.kneel ? { x: X0 + d * (lo ? 36 : 54), y: y + (lo ? 18 : 12), a: Q + d * -0.3 } : { x: X0 + d * ((lo ? 40 : 56) + k * 6) + w, y: Y0 + (lo ? 34 : 6) + (lo ? -br : br) - k * (lo ? 6 : 30) - pure * 6, a: lo ? Q - d * 0.5 : Q - d * (0.9 + k * 1.2) }; };
+  const rest = (i: number): Hand => { const d = i & 1 ? 1 : -1, lo = i > 1, w = Math.sin(m.walk + (lo ? 1.6 : 0)) * 5 * v; 
+    // down: on two fists, the other two held to the wound. Up: all four thrown wide, none level with another
+    if (o.open || o.kneel) return lo ? { x: X0 + d * 9 + side * 5, y: Y0 + 20 + d * 5, a: d > 0 ? Math.PI - 0.5 : 0.5 } : { x: X0 + d * 60, y: y + 13 + d * 3, a: Q - d * 0.35 };
+    const up = lo ? 0 : d > 0 ? 1 : 0.35, j = Math.sin(time * 1.3 + i * 1.9) * 3; return { x: X0 + d * ((lo ? 62 : 58) + k * 8 - (lo && d < 0 ? 8 : 0)) + w, y: Y0 + (lo ? (d > 0 ? 14 : 30) : lerp(-14, -40, up)) + j + (lo ? -br : br) - k * (lo ? 4 : 16) - pure * 6, a: lo ? (d > 0 ? 0.35 : Math.PI - 0.75) : -Q + d * lerp(1.15, 0.6, up) }; };
   const W = [0, 1, 2, 3].map(rest), st = [13, 13, 12, 12], fist = [0.4 + k * 0.4, 0.4 + k * 0.4, 0.5, 0.5]; let sc: [number, number, number, number, number] | null = null, open = clamp(k * 0.2, 0, 0.3);
   if (A?.k === FIST) {
     const four = A.n === 4, list = four ? [0, 1, 2, 3] : [[0, 1, 2, 3][(A.n + (s > 0 ? 1 : 0)) % 2 + (A.n > 1 ? 2 : 0)]], up = clamp(K * 1.6, 0, 1), f = T < -0.1 ? 0 : clamp((T + 0.1) / 0.1, 0, 1) ** 2;
@@ -106,37 +123,41 @@ function titan(g: Gfx, e: Enemy, x: number, y: number, k: number, time: number, 
   else if (A?.k === BEATS) { open = T < 0 ? 0.5 * K : 0.7 * Math.exp(-T * 6); }
   if (e.state === 'chase' || e.state === 'windup') for (const i of [0, 1, 2, 3]) st[i] = 11;
   const H = follow(e, time, W, st), X = new Xf(g, X0, Y0, lean), S = (p: number[]) => p.map((n) => n * grow), hue = mix(0xff5a6a, 0x8ae8ff, pure);
-  g.ellipse(x, y + 24, 44 * grow, 13 * grow, 0x140616, 0.45, true); g.glow(X0, Y0 + 8, 100 * grow, hue, 0.22 + 0.14 * beat - pure * 0.04);
+  g.ellipse(x, y + 24, 44 * grow, 13 * grow, 0x140616, 0.45, true); g.glow(X0, Y0 + 8, 100 * grow, hue, 0.1 + 0.08 * beat);
   // behind it, once it is light: what is left of the vessel's rim, broken in three
   if (pure > 0.1 && o.arms > 0.2) for (let i = 0; i < 3; i++) { const a = time * 0.35 + i * (TAU / 3), r = 58 + i * 3; g.arc(X0, Y0 - 6, r, 7 * pure, a, a + 1.5, line(q(P.steel)), pure); g.arc(X0, Y0 - 6, r, 4.4 * pure, a + 0.03, a + 1.47, q(P.steel), pure); g.arc(X0, Y0 - 6, r + 1, 1.4, a + 0.03, a + 1.47, 0xfff4d0, pure); }
-  // it stands on what it is made of
-  for (let i = 0; i < 8; i++) { const u = (i - 3.5) / 3.5, ph = time * 2 + i * 1.7, f: P2 = [x + u * 42 * grow * (1 - pure * 0.42) - m.vx * (0.1 + pure * 0.16) + Math.sin(ph) * (4 + pure * 4), y + 22 - Math.abs(u) * 6 - hover * 0.4 + Math.sin(m.walk * 1.4 + i * 2.1) * -4 * v]; curve(g, X.pt(u * 13 * grow, 30 * grow), f, (i < 4 ? 1 : -1) * (7 + 2 * Math.sin(ph)), 10 * grow, (pure > 0.5 ? 2 : 5) * grow, q(i % 2 ? P.flesh : P.dark), 8, 1, time, 1.6); }
-  const arm = (i: number) => {
+  const at = (u: number, v: number) => X.pt(u * grow, v * grow), G = (n: number) => n * grow, near = s > 0 ? 1 : 0;
+  const arm = (F: Flesh, i: number, over: number) => {
     const d = i & 1 ? 1 : -1, lo = i > 1, gone = clamp(o.arms * 4 - (3 - i), 0, 1); if (gone <= 0.02) return;
-    const h = H[i], b = X.pt(d * (lo ? 23 : 31) * grow, (lo ? 9 : -17) * grow), t: P2 = [lerp(b[0], h.x, grow * gone), lerp(b[1], h.y, grow * gone)], D = Math.hypot(t[0] - b[0], t[1] - b[1]), bend = d * (Math.max(6, 34 - D * 0.24)) * (t[1] < b[1] - 10 ? 1 : -1), w = (lo ? 11 : 13.6) * grow * (1 - pure * 0.24), E = curve(g, b, t, bend, w, w * 0.7, q(P.flesh), 9, 0.6, time, 1.8);
-    // fibres, and a clamp off some pipe round the forearm
-    for (const f of [-0.24, 0.24]) for (let j = 0; j < 8; j++) g.line(E[j][0], E[j][1] + f * w, E[j + 1][0], E[j + 1][1] + f * w * 0.8, q(f > 0 ? P.dark : mix(P.flesh, 0xffffff, 0.3)), 0.8);
-    { const z = Math.atan2(E[7][1] - E[6][1], E[7][0] - E[6][0]), Y = new Xf(g, E[6][0], E[6][1], z); piece(Y, [-5 * grow, -w * 0.62, 6 * grow, -w * 0.56, 6 * grow, w * 0.56, -5 * grow, w * 0.62], q(P.steel), 1.5); Y.q(-4 * grow, -w * 0.6, 9 * grow, 1.8, q(mix(P.steel, 0xffffff, 0.6))); Y.q(-1, -w * 0.5, 2.6, w, q(P.steelD)); }
-    if (sc && !lo) return; claw(g, t[0], t[1], h.a, (lo ? 0.86 : 1.04) * grow * gone, fist[i], q, P, pure);
+    const h = H[i], b = at(d * (lo ? 21 : 29), lo ? 9 : -17), t: P2 = [lerp(b[0], h.x, grow * gone), lerp(b[1], h.y, grow * gone)], D = Math.hypot(t[0] - b[0], t[1] - b[1]), bend = d * (Math.max(6, 34 - D * 0.24)) * (t[1] < b[1] - 10 ? 1 : -1), w = G(lo ? 7 : 9) * (1 - pure * 0.2), E = along(b, t, bend, 10, 0.6, time);
+    F.tube(E, girth(10, 1.5, 0.94, 0.7, 0.9, 0.7).map((n) => n * w), [P.flesh, mix(P.flesh, P.heartL, 0.2)], { m: MEAT, k: G(8), over, root: G(12) });
+    // cords wound round it, and a clamp off some pipe that it has grown over
+    F.vein(E.map(([u, v], j) => [u + Math.sin(j * 1.3) * w * 0.4, v + Math.cos(j * 1.3) * w * 0.4] as P2), girth(10, 1.5, 0.9), P.dark, 0.7); F.tube([E[5], [E[5][0] + d * w * 0.4, E[5][1] - w * 1.7]], [w * 0.55, 0.4], [P.flesh, P.bone], { m: OS, k: 3 });
+    if (!lo) { const z = Math.atan2(E[8][1] - E[7][1], E[8][0] - E[7][0]); F.slab(E[8][0], E[8][1], z, [-4, -w * 0.94, 4, -w * 0.86, 4, w * 0.86, -4, w * 0.94], P.steel, { m: METAL, k: 1.2, over: 1, bev: 2.4, rd: 0.6 }); }
+    if (sc && !lo) return; claw(F, t[0], t[1], h.a, (lo ? 0.9 : 1.08) * grow * gone, fist[i], P, pure);
   };
-  arm(2); arm(3); arm(s > 0 ? 0 : 1);
-  // shoulders to waist, bundled
-  piece(X, S([-15, 34, -25, 12, -37, -10, -32, -26, -12, -31, 12, -31, 32, -26, 37, -10, 25, 12, 15, 34]), q(P.dark), 2.6);
-  for (const d of [-1, 1]) { X.poly2(S([d * 14, 33, d * 23, 12, d * 35, -10, d * 30, -24, d * 20, -26, d * 19, -4, d * 15, 14]), q(P.flesh)); for (let i = 0; i < 4; i++) X.g.beam(...X.pt(d * (33 - i * 4) * grow, (-13 + i * 2) * grow), ...X.pt(d * (15 - i * 2.4) * grow, (28 - i) * grow), 1.8 * grow, q(i & 1 ? P.dark : mix(P.flesh, 0xffffff, 0.34))); }
-  X.poly2(S([-11, -29, 11, -29, 17, -18, 15, 8, 0, 22, -15, 8, -17, -18]), q(mix(0x3a0c2c, 0x2a5ac0, pure))); g.glow(...X.pt(0, -5 * grow), 40 * grow, P.heart, (0.5 + 0.4 * beat) * (1 - pure * 0.72));
-  heart(g, ...X.pt(0, -5 * grow), (0.74 + beat * 0.1 + open * 0.1) * grow, lean + 0.1, beat, q, P, Math.max(o.crack, open > 0.6 && pure > 0.5 ? open * 0.7 : 0), 1 - pure * 0.7);
-  // the ribs: shut over it like fingers, or swung wide
-  for (const d of [-1, 1]) for (let i = 0; i < 4; i++) { const v0 = (-22 + i * 10) * grow, a0 = lerp(0.28 + i * 0.1, -0.7 + i * 0.34, open), L = (21 - i * 1.6) * grow * (1 + open * 0.34), b = X.pt(d * (22 - i * 2) * grow, v0), z = d > 0 ? Math.PI + lean - a0 * 0.3 - open * 2.1 : lean + a0 * 0.3 + open * 2.1, mid: P2 = [b[0] + Math.cos(z) * L * 0.6, b[1] + Math.sin(z) * L * 0.6 - 2 * (1 - open)], t: P2 = [b[0] + Math.cos(z) * L, b[1] + Math.sin(z) * L + 4 * (1 - open)]; g.beam(...b, ...mid, 7.4 * grow, line(q(P.bone))); g.tri(mid[0] - Math.sin(z) * 3.7 * grow, mid[1] + Math.cos(z) * 3.7 * grow, mid[0] + Math.sin(z) * 3.7 * grow, mid[1] - Math.cos(z) * 3.7 * grow, t[0] + Math.cos(z) * 3, t[1] + Math.sin(z) * 3, line(q(P.bone))); g.beam(...b, ...mid, 4.6 * grow, q(P.bone)); g.tri(mid[0] - Math.sin(z) * 2.3 * grow, mid[1] + Math.cos(z) * 2.3 * grow, mid[0] + Math.sin(z) * 2.3 * grow, mid[1] - Math.cos(z) * 2.3 * grow, ...t, q(P.bone)); g.line(b[0], b[1] - 1.6 * grow, mid[0], mid[1] - 1.6 * grow, 0xffffff, 0.9); }
-  // the cage, worn: a collar over the shoulders, bars bent up out of it, no two alike
-  for (const [u, h, b] of [[-15, 24, -7], [-6, 34, -2], [5, 29, 3], [15, 20, 8]] as const) { const p0 = X.pt(u * grow, -31 * grow), p1 = X.pt((u + b * 0.4) * grow, (-31 - h * 0.6) * grow), p2 = X.pt((u + b) * grow, (-31 - h) * grow); g.beam(...p0, ...p1, 7.4 * grow, line(q(P.steel))); g.beam(...p1, ...p2, 6.4 * grow, line(q(P.steel))); g.beam(...p0, ...p1, 4.6 * grow, q(P.steel)); g.beam(...p1, ...p2, 3.8 * grow, q(P.steel)); g.line(p0[0] - 1, p0[1], p1[0] - 1, p1[1], q(mix(P.steel, 0xffffff, 0.6)), 0.9); }
-  if (o.arms > 0.3) { const [fx, fy] = X.pt(0, -44 * grow); g.glow(fx, fy, 20 * grow, P.lit, 0.4 + 0.4 * beat); for (let i = 0; i < 4; i++) { const u = (time * 1.1 + i * 0.25) % 1; g.disc(fx + Math.sin(i * 5 + time * 3) * 5, fy + 8 - u * 22, 2.8 * (1 - u) * grow, i & 1 ? P.core : P.lit, 1 - u); } }
-  plate(new Xf(g, ...X.pt(0, -31 * grow), lean), 29 * grow, 6.4 * grow, q, P);
-  for (const d of [-1, 1]) { const Y = new Xf(g, ...X.pt(d * 33 * grow, -23 * grow), lean + d * 0.42); plate(Y, 13 * grow, 8 * grow, q, P); }
-  piece(X, S([-15, 26, 15, 26, 13, 34, -13, 34]), q(P.steelD), 1.6); X.q(-13 * grow, 27 * grow, 26 * grow, 1.8 * grow, q(P.steel));
-  const cut = Math.floor(o.hurt * 5); for (let i = 0; i < cut; i++) { const [u, w] = [[-27, -8], [25, -2], [-20, 14], [20, 20], [28, -16]][i], Z = new Xf(g, ...X.pt(u * grow, w * grow), 0.8 + i); Z.poly2([-8, 0, -1, -2.6, 8, -0.6, 1, 2.4], q(P.core)); }
-  if (sc) scythe(g, sc[0], sc[1], sc[2], sc[3], sc[4], q, P, T > 0 ? 1 : K * 0.5);
-  arm(s > 0 ? 1 : 0);
-  if (sc) for (const i of [0, 1]) claw(g, H[i].x, H[i].y, H[i].a, 0.95 * grow, 1, q, P, 0);
+  mass(g, q, (F) => {
+    // it stands on what it is made of
+    for (let i = 0; i < 8; i++) { const u = (i - 3.5) / 3.5, ph = time * 2 + i * 1.7, f: P2 = [x + u * 46 * grow * (1 - pure * 0.42) - m.vx * (0.1 + pure * 0.16) + Math.sin(ph) * (4 + pure * 4), y + 23 - Math.abs(u) * 6 - hover * 0.4 + Math.sin(m.walk * 1.4 + i * 2.1) * -4 * v], L = along(at(u * 11, 24), f, (i < 4 ? 1 : -1) * (7 + 2 * Math.sin(ph)), 9, 1, time); if (pure < 0.5) L.push([f[0] + Math.sign(u) * G(7), f[1] + 1]); F.tube(L, girth(L.length - 1, 8, 5, pure > 0.5 ? 1.6 : 3.4, 0.5).map(G), [i % 2 ? P.flesh : P.dark, i % 2 ? P.dark : P.flesh], { m: MEAT, k: G(8) }); }
+    // the cage, worn: bars bent up out of its shoulders, no two alike
+    for (const [u, h, b] of [[-15, 26, -9], [-6, 38, -4], [5, 32, 4], [15, 22, 10]] as const) F.tube([at(u, -26), at(u + b * 0.3, -31 - h * 0.5), at(u + b, -31 - h)], [G(4.4), G(3), 0.6], [P.steelD, P.steel], { m: METAL, k: G(4) });
+    arm(F, 2, 0); arm(F, 3, 0); arm(F, 1 - near, 0);
+    // shoulders to waist, bundled: long muscles that cross and dive under one another
+    F.tube([at(0, -18), at(0, 4), at(0, 30)], [G(24), G(20), G(13)], P.dark, { m: MEAT, k: G(9) });
+    for (const d of [-1, 1]) { F.blob(...at(d * 27, -18), G(14), G(12), lean + d * 0.4, P.flesh, { m: MEAT, k: G(9) }); F.tube([at(d * 31, -16), at(d * 27, 0), at(d * 17, 16), at(d * 9, 32)], [10, 9, 8, 5].map(G), [mix(P.flesh, P.dark, 0.5), mix(P.dark, 0x180a24, 0.2)], { m: MEAT, k: G(4), over: 0.5, root: 8 }); F.tube([at(d * 22, -22), at(d * 20, -4), at(d * 12, 14), at(d * 2, 28)], [8, 7, 6, 4].map(G), [P.flesh, P.dark], { m: MEAT, k: G(3), over: 0.7, root: 8 }); }
+    // the breast stands open, and in it hangs what it was all made for
+    F.gash([at(0, -27), at(0, -14), at(0, 4), at(0, 20)], [G(8), G(16.6 + open * 3), G(15 + open * 3), 2], mix(0x32081f, 0x1c4ab0, pure), G(4), 0, P.heartL);
+    heart(F, ...at(0, -5), (0.8 + beat * 0.1 + open * 0.1) * grow, lean + 0.1, beat, P, Math.max(o.crack, open > 0.6 && pure > 0.5 ? open * 0.7 : 0));
+    // the ribs: shut over it like fingers, or swung wide
+    for (const d of [-1, 1]) for (let i = 0; i < 4; i++) { const a0 = lerp(0.28 + i * 0.1, -0.7 + i * 0.34, open), L = (15.6 - i * 1.3) * grow * (1 + open * 0.9), b = at(d * (21 - i * 2), -23 + i * 10), z = d > 0 ? Math.PI + lean - a0 * 0.3 - open * 2.1 : lean + a0 * 0.3 + open * 2.1, mid: P2 = [b[0] + Math.cos(z) * L * 0.55, b[1] + Math.sin(z) * L * 0.55 - 3 * (1 - open)], t: P2 = [b[0] + Math.cos(z) * L, b[1] + Math.sin(z) * L + 5 * (1 - open)]; F.tube([b, mid, t], [G(4.6), G(2.9), 0.5], [mix(P.flesh, P.bone, 0.35), P.bone], { m: OS, k: 3.4, over: 1, root: 1.6 }); }
+    // plates of the vessel, grown into the shoulders
+    plate(F, ...at(0, -31), lean, G(27), G(5.4), P); for (const d of [-1, 1]) { plate(F, ...at(d * 32, -24), lean + d * 0.5, G(12), G(7), P); F.tube([at(d * 20, -24), at(d * 27, -29), at(d * 36, -30)], [G(4), G(3), 0.6], P.flesh, { m: MEAT, k: 3, over: 1, root: 0.5 }); }
+    const cut = Math.floor(o.hurt * 5); for (let i = 0; i < cut; i++) { const [u, w] = [[-27, -8], [25, -2], [-20, 14], [20, 20], [28, -16]][i]; F.gash([at(u - 6, w - 5), at(u, w), at(u + 6, w + 6)], [0.4, 2.6, 0.4], P.core, 2.4, 1, P.lit); }
+    if (!sc) arm(F, near, 1);
+  }, { rim: pure > 0.5 ? 0xb0f4ff : 0xff80a0 });
+  heartGlow(g, ...at(0, -5), 0.5 * grow, beat, P, (open > 0.6 && pure > 0.5 ? open * 0.7 : o.crack) * 0.7, 0.8 - pure * 0.4);
+  if (o.arms > 0.3) { const [fx, fy] = at(0, -44); g.glow(fx, fy, 20 * grow, P.lit, 0.4 + 0.4 * beat); for (let i = 0; i < 4; i++) { const u = (time * 1.1 + i * 0.25) % 1; g.disc(fx + Math.sin(i * 5 + time * 3) * 5, fy + 8 - u * 22, 2.8 * (1 - u) * grow, i & 1 ? P.core : P.lit, 1 - u); } }
+  if (sc) { scythe(g, sc[0], sc[1], sc[2], sc[3], sc[4], q, P, T > 0 ? 1 : K * 0.5); mass(g, q, (F) => { arm(F, near, 0); for (const i of [0, 1]) claw(F, H[i].x, H[i].y, H[i].a, 0.98 * grow, 1, P, 0); }, { rim: pure > 0.5 ? 0xb0f4ff : 0xff80a0 }); }
   if (pure > 0.4 && o.arms > 0.4) for (let i = 0; i < 5; i++) { const u = (time * 0.6 + i * 0.2) % 1, a = i * 2.3 + Math.floor(time * 0.6 + i * 0.2); g.rect(Math.round(X0 + Math.cos(a) * 30), Math.round(Y0 + 20 - u * 66), 2, 2, i & 1 ? 0xffffff : 0xffd890, 1 - u); }
 }
 

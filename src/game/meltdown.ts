@@ -11,7 +11,8 @@ import type { Mood, Title } from './finale';
 import { PK } from './fx';
 import { BIRTH, BURST, DAWN, FALL, FLAT, GONE, HUES, KNOCKS, LASTS, LIGHT, OPENS, REMAINS, RISES, SHIFT, STANDS, WEAVE } from './kardia';
 import { CRUST, CRUSTL, bigRod, lidDisc } from './reactorsBoss';
-import { curve, line, piece } from './ruinsBoss';
+import { limbTo as curve } from './flesh';
+import { line, piece } from './ruinsBoss';
 import type { Run } from './run';
 import { thump } from './thump';
 
@@ -199,7 +200,7 @@ export class Meltdown {
     if (sc === BIRTH && b!.t < OPENS + 0.3) for (let i = 0; i < 9; i++) {
       const u = ease.outBack(clamp((b!.t - BURST) * 3 - i * 0.12, 0, 1)) * clamp((OPENS + 0.3 - b!.t) / 0.5, 0, 1), a = i * (TAU / 9) + 0.3; if (u <= 0.05) continue;
       const c = Math.cos(a), n = Math.sin(a), r0 = HOLE - 8, r1 = r0 + 34 * u;
-      curve(g, [x + c * r0, y + 9 + n * r0 * 0.62], [x + c * r1, y + 9 + n * r1 * 0.62], (i & 1 ? 1 : -1) * 10 * u, 9, 3.4, i % 2 ? 0xe8405a : 0xa82a56, 8, 1.4, t, 1.5);
+      curve(g, [x + c * r0, y + 9 + n * r0 * 0.62], [x + c * r1, y + 9 + n * r1 * 0.62], (i & 1 ? 1 : -1) * 10 * u, 9, 3.4, i % 2 ? 0xe8405a : 0xa82a56, 8, 1.4, t);
     }
     if (sc === BIRTH && b!.t < OPENS + 0.6) { const f = clamp((b!.t - BURST) / 0.3, 0, 1) * clamp((OPENS + 0.6 - b!.t) / 0.6, 0, 1); for (const o of [-1, 0, 1]) g.tri(x + o * 12, y + 8, x + o * 60 - 26, y - 170, x + o * 60 + 26, y - 170, [0xff7a80, 0xffc090, 0xff5a70][o + 1], 0.16 * f, true); }
   }

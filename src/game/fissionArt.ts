@@ -7,7 +7,8 @@ import { noted, type P2 } from './blows';
 import { VIOLET, marks, sweep } from './blowsArt';
 import { BEAM, BEAM_W, BEATS, BLINK, BLINK_W, CHOP, CLENCH, CLENCH_R, FIST, FIST_R, FLICK, JET, JET_W, MAW, MELT, NOVA, PALM_L, PALM_W, PUNCH, PUNCH_T, PUNCH_W, RING_T, RISE_R, RISE_T, SCYTHE, SCY_0, SLAB, SLIDE, SLIDE_T, SLIDE_W, SNAPS, SPEAR, SPILL, SPLIT, STAFF, STAFF_A, STAFF_R, TOPPLE, UPPER, UPPER_R, VAULT, VAULT_R, VENT, ringAt, turnAt } from './fission';
 import { lidDisc, moltenFist } from './reactorsBoss';
-import { curve, line } from './ruinsBoss';
+import { CRUST as ROCK, limbTo as curve } from './flesh';
+import { line } from './ruinsBoss';
 import type { Zone } from './zones';
 
 const same = (n: number) => n, BLOOD = 0xe8405a, DARK = 0x140a1c;
@@ -63,7 +64,7 @@ export function drawFission(g: Gfx, z: Zone, clock: number, top: boolean, px: nu
         if (t < 0) M.spot(z.x, z.y, FIST_R); else if (u < 0) { M.spot(z.x, z.y, RISE_R, clamp(t / RISE_T, 0, 1)); g.ellipse(z.x, z.y, 34, 22, line(0xff8a30)); g.ellipse(z.x, z.y, 32, 20, 0xff8a30); g.ellipse(z.x, z.y - 1, 22, 13, 0xffd060); } else burst(g, z.x, z.y, RISE_R, 1 - clamp(u / 0.3, 0, 1), 0xffa040);
         return;
       }
-      if (t > -0.05 && u < 0) { const h = 44 * ease.outBack(clamp((t + 0.05) / 0.14, 0, 1)) * (1 - ease.inCubic(clamp((t - 0.34) / 0.24, 0, 1))); if (h > 2) { curve(g, [z.x, z.y + 6], [z.x, z.y - h], 3, 22, 17, 0xff8a30, 6, 0.6, clock, 1.8); moltenFist(g, z.x, z.y - h - 6, -Math.PI / 2, 1.25, same, 0.4); } }
+      if (t > -0.05 && u < 0) { const h = 44 * ease.outBack(clamp((t + 0.05) / 0.14, 0, 1)) * (1 - ease.inCubic(clamp((t - 0.34) / 0.24, 0, 1))); if (h > 2) { curve(g, [z.x, z.y + 6], [z.x, z.y - h], 3, 26, 20, 0x8a6478, 6, 0.6, clock, ROCK); moltenFist(g, z.x, z.y - h - 6, -Math.PI / 2, 1.25, same, 0.4); } }
       boom(g, z.x, z.y - 4, 24, t / 0.16, 0xffb050); boom(g, z.x, z.y, 46, u / 0.2, 0xffa040);
       return;
     }
@@ -110,7 +111,7 @@ export function drawFission(g: Gfx, z: Zone, clock: number, top: boolean, px: nu
       const f = t < 0 ? clamp((t + 0.05) / 0.06, 0, 1) : 1 - ease.inCubic(clamp((t - 0.12) / 0.28, 0, 1)), L = t < -0.05 ? 0 : z.n * f;
       if (t < -0.05) { const h = 13 * ease.outBack(clamp(z.t / 0.4, 0, 1)) + Math.sin(clock * 30) * k; g.beam(z.x, z.y + 2, z.x - c * 4, z.y - h, 10, line(BLOOD)); g.beam(z.x, z.y + 2, z.x - c * 4, z.y - h, 7, BLOOD); g.tri(z.x - c * 4 - 4, z.y - h, z.x - c * 4 + 4, z.y - h, z.x + c * 5, z.y - h - 7 + s * 5, 0xffd8c0); return; }
       if (L < 6) return;
-      curve(g, [z.x, z.y], [z.x + c * L, z.y + s * L], Math.sin(z.a * 9) * 7, 13, 7, BLOOD, 10, 1, clock, 1.6);
+      curve(g, [z.x, z.y], [z.x + c * L, z.y + s * L], Math.sin(z.a * 9) * 7, 14, 8, BLOOD, 10, 1, clock);
       { const x = z.x + c * L, y = z.y + s * L, P = (w: number, l: number) => [x - s * w - c * 4, y + c * w - s * 4, x + c * l, y + s * l, x + s * w - c * 4, y - c * w - s * 4]; g.poly(P(9, 20), line(0xffe0c8)); g.poly(P(7, 17), 0xffe0c8); g.poly([x - c * 3, y - s * 3, x + c * 16, y + s * 16, x + s * 6, y - c * 6], 0xffffff); }
       if (t < 0.08) g.beam(z.x + c * 20, z.y + s * 20, z.x + c * z.n, z.y + s * z.n, 5, 0xffffff, 0.8);
       return;
@@ -137,7 +138,7 @@ export function drawFission(g: Gfx, z: Zone, clock: number, top: boolean, px: nu
       // where it has just been
       for (let i = 1; i < 5; i++) { const b = a - Math.sign(z.n) * i * 0.07; g.beam(z.x + Math.cos(b) * r0, z.y + Math.sin(b) * r0, z.x + Math.cos(b) * L, z.y + Math.sin(b) * L, W * (1 - i * 0.16) * q, hue, 0.2 * q); }
       if (beam) { g.glowLine(z.x + C * r0, z.y + S * r0, z.x + C * L, z.y + S * L, W * 5, hue, 0.9 * q); g.beam(z.x + C * r0, z.y + S * r0, z.x + C * L, z.y + S * L, W * 2 * q, 0x3a9aff, 0.9); g.beam(z.x + C * r0, z.y + S * r0, z.x + C * L, z.y + S * L, W * 1.4 * q, 0xa8f0ff); g.beam(z.x + C * r0, z.y + S * r0, z.x + C * L, z.y + S * L, W * 0.7 * q, 0xffffff); for (let i = 0; i < 7; i++) { const u = r0 + ((i * 53 + clock * 620) % (L - r0)), o = Math.sin(i * 7 + clock * 30) * W * 1.1; g.beam(z.x + C * u - S * o, z.y + S * u + C * o, z.x + C * (u + 16) - S * o, z.y + S * (u + 16) + C * o, 2, 0xffffff, q); } }
-      else { curve(g, [z.x + C * r0, z.y + S * r0], [z.x + C * L, z.y + S * L], -Math.sign(z.n) * 12, W * 1.5 * q, W * 2.1 * q, BLOOD, 12, 2, clock * 4, 1.4); for (let i = 0; i < 6; i++) { const u = r0 + ((i * 41 + clock * 420) % Math.max(1, L - r0)), o = Math.sin(i * 7 + clock * 24) * W * 0.6; g.disc(z.x + C * u - S * o, z.y + S * u + C * o, 2.6 * q, 0xffa0a0); } g.disc(z.x + C * L, z.y + S * L, W * 1.4 * q, 0xff7a88, 0.9); }
+      else { curve(g, [z.x + C * r0, z.y + S * r0], [z.x + C * L, z.y + S * L], -Math.sign(z.n) * 12, W * 1.5 * q, W * 2.1 * q, BLOOD, 12, 2, clock * 4); for (let i = 0; i < 6; i++) { const u = r0 + ((i * 41 + clock * 420) % Math.max(1, L - r0)), o = Math.sin(i * 7 + clock * 24) * W * 0.6; g.disc(z.x + C * u - S * o, z.y + S * u + C * o, 2.6 * q, 0xffa0a0); } g.disc(z.x + C * L, z.y + S * L, W * 1.4 * q, 0xff7a88, 0.9); }
       return;
     }
     case FIST:

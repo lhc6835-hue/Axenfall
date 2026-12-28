@@ -5,7 +5,8 @@ import { Xf, type Gfx } from '../engine/gfx';
 import { noted, type P2 } from './blows';
 import { VIOLET, marks, sweep } from './blowsArt';
 import { BITE, BREACH, CARFALL, FOOT, HANDS, INNER_T, INNER_W, JAW_A, JAW_R, LAND_R, LENGTH_T, LENGTH_W, NET, NET_BEAT, NET_LIVE, NET_ON, OUT_T, POKE, POP_T, RAIL, RAIL_W, SHOCK_L, SHOCK_W, SNAP, STILL_T, TAIL, TAIL_T, beadAt, bubbleAt, humpAt, joined, tailAt } from './floods';
-import { curve, line, reach } from './ruinsBoss';
+import { SKIN, along, girth, mass } from './flesh';
+import { limb, line } from './ruinsBoss';
 import { eel, pool, wagon } from './tunnelsBoss';
 import type { Zone } from './zones';
 
@@ -70,7 +71,7 @@ export function drawFlood(g: Gfx, z: Zone, clock: number, top: boolean, px: numb
       const f = t < 0 ? clamp((t + 0.07) / 0.07, 0, 1) : 1 - ease.inOutSine(clamp((t - 0.12) / 0.3, 0, 1)), peek = t < 0 ? 0.14 * k : 0, L = z.n * Math.max(f, peek);
       if (L < 8) return;
       const HUES = [0x8ab0a8, 0xb890a8, 0xc0a47c];
-      for (let i = 0; i < 3; i++) { const v = (i - 1) * 7, l = L * (1 - (i === 1 ? 0 : 0.12)), w = Math.sin(clock * 9 + i * 2 + z.y) * 2.4, o: P2 = [z.x + c * 10 - s * v * 0.6, z.y + s * 10 + c * v * 0.6 - 6]; const m: P2 = [z.x + c * l * 0.72 - s * (v + w), z.y + s * l * 0.72 + c * (v + w) - 6 * (1 - f)]; curve(g, o, m, w * 2, 5.6, 4.6, HUES[(i + (z.y & 1)) % 3], 7, 0, 0, 1.5); reach(g, m, z.a + w * 0.02, l * 0.3 + 6, (i - 1) * 0.16 + w * 0.03, t < 0 ? 1 : 0.35, HUES[(i + (z.y & 1)) % 3], same, 4.4); }
+      for (let i = 0; i < 3; i++) { const v = (i - 1) * 7, l = L * (1 - (i === 1 ? 0 : 0.12)), w = Math.sin(clock * 9 + i * 2 + z.y) * 2.4, o: P2 = [z.x + c * 10 - s * v * 0.6, z.y + s * 10 + c * v * 0.6 - 6]; const m: P2 = [z.x + c * l * 0.72 - s * (v + w), z.y + s * l * 0.72 + c * (v + w) - 6 * (1 - f)]; const C = HUES[(i + (z.y & 1)) % 3]; mass(g, (q) => q, (F) => { F.tube(along(o, m, w * 2, 7), girth(7, 3.8, 2.6, 2.9), [mix(C, 0x4a1c5a, 0.4), C], { m: SKIN, k: 4 }); limb(F, m, z.a + w * 0.02, l * 0.3 + 6, (i - 1) * 0.16 + w * 0.03, t < 0 ? 1 : 0.35, C, mix(C, 0xffffff, 0.12), 4.6); }); }
       if (t >= 0 && t < 0.12) g.beam(z.x + c * 30, z.y + s * 30, z.x + c * z.n, z.y + s * z.n, 18 * (1 - t / 0.12), 0xffe8e0, 0.45);
       return;
     }

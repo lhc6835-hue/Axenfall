@@ -13,7 +13,10 @@ const BONE = 0xf4e6cc, same = (n: number) => n;
 /** one spike of bone, foot at x, y, leaning along a */
 export function spike(g: Gfx, x: number, y: number, a: number, L: number, w: number, c = BONE) {
   if (L < 2) return; const tx = x + Math.cos(a) * L * 0.5, ty = y - L + Math.sin(a) * L * 0.3;
-  g.ellipse(x, y + 1, w + 2, w * 0.5 + 1, 0x140a20, 0.6); g.tri(x - w - 1.6, y + 1.6, x + w + 1.6, y + 1.6, tx, ty - 2.4, line(c)); g.tri(x - w, y, x + w, y, tx, ty, c); g.tri(x - w * 0.8, y, x - w * 0.1, y, tx, ty, 0xffffff);
+  const C = line(c), sd = Math.cos(a) >= 0 ? 1 : -1, N = 6, at = (u: number): P2 => { const e = u * u; return [lerp(x, tx, u * 0.55 + e * 0.45), lerp(y, ty, u * 1.12 - e * 0.12)]; };
+  // a bent thorn: flesh round its foot, one side in shade
+  g.ellipse(x, y + 1.4, w + 4, w * 0.5 + 2, 0x140a20, 0.6); g.ellipse(x, y + 0.6, w + 2.6, w * 0.5 + 1.4, 0x6a2a6a); g.ellipse(x - 0.8, y, w + 1.2, w * 0.4 + 0.8, 0xa8509a);
+  for (const [o, col, z] of [[0, C, 2.8], [0, mix(c, 0x9a6a8a, 0.4), 0], [-0.24 * sd, c, -0.36], [-0.3 * sd, 0xffffff, -0.74]] as const) for (let i = 0; i < N; i++) { const p = at(i / N), q = at((i + 1) / N), v = w * 2 * (1 - (i + 0.4) / N), W = z > 0 ? v + z : v * (1 + z); if (W > 0.7) g.beam(p[0] + o * v, p[1], q[0] + o * v * 0.8, q[1], W, col); }
 }
 export function drawSurgery(g: Gfx, z: Zone, clock: number, top: boolean, px: number, py: number) {
   const M = marks(g, z, clock), { k, t, c, s } = M;
