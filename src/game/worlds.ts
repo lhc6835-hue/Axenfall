@@ -609,3 +609,26 @@ WORLDS.push({
   elites: (t) => (t > 200 ? ['ridger', 'lancet', 'hound', 'glower', 'sprayer'] : t > 90 ? ['sprayer', 'hound', 'lancet'] : ['sleeve', 'hound']),
   swarm: [['sleeve', 'hound'], ['sleeve', 'lancet']],
 });
+
+/** World Apocalypse, stage 4: no clock, only a core that heats up (core.ts); `at` sets the level for boss practice */
+WORLDS.push({
+  id: 44,
+  name: '원자로 심장',
+  sub: '멈춘 원자로 밑에서 무언가가 뛰고 있습니다',
+  hp: 4.6,
+  gold: 9,
+  bosses: [
+    { at: 160, type: 'corium', name: '노심 파수꾼 코륨', color: '#ffe0b0', bar: '#ffa040', hp: 128000, music: 'boss_corium', dmg: 86 },
+    { at: 320, type: 'manus', name: '거대한 손 마누스', color: '#ffdcd0', bar: '#ff9a8a', hp: 180000, music: 'boss_manus', dmg: 90 },
+    { at: 480, type: 'kardia', name: '심장 카르디아', color: '#ffd0d4', bar: '#ff5a6a', hp: 310000, music: 'boss_kardia', dmg: 88 },
+  ],
+  battle: 'battle_core',
+  mutant: true,
+  toTheEnd: true,
+  climb: true,
+  swarms: [],
+  // who comes, and when, is up to the core
+  pools: [[['rodder', 0, 1, 0]]],
+  elites: () => ['leadman'],
+  swarm: [['rodder', 'mitote']],
+});

@@ -22,6 +22,8 @@ import { Finale } from './finale';
 import { Halls } from './halls';
 import { Castle } from './castle';
 import { Climb } from './climb';
+import { Core } from './core';
+import { Meltdown } from './meltdown';
 import { isDuelist, isLast } from './last';
 import { Overtime } from './overtime';
 import { BROKEN_T, OPENED } from './kings';
@@ -39,6 +41,7 @@ import { reignFacing } from './reigns';
 import { strainFacing } from './strains';
 import { floodFacing } from './floods';
 import { surgeryFacing } from './surgery';
+import { fissionFacing } from './fission';
 import { view as duelView } from './blades';
 import { WhiteDuel } from './whiteDuel';
 import { setWay } from './hymnsArt';
@@ -169,11 +172,11 @@ export class Run {
   zones: Zone[] = [];
   rifts: Rift[] = [];
   /** the last world's staging on this screen */
-  finale: Finale | Overtime | WhiteDuel | Castle | null = null;
+  finale: Finale | Overtime | WhiteDuel | Castle | Meltdown | null = null;
   /** World Arcade's last stage runs by its machines instead of the clock */
   halls: Halls | null = null;
   /** World Legacy's last stage goes by its gates */
-  climb: Climb | null = null;
+  climb: Climb | Core | null = null;
   /** co-op: the room drives the enemies and this screen drives its own cube */
   coop: CoopDriver | null = null;
   /** a scripted lesson in place of the normal run */
@@ -257,8 +260,8 @@ export class Run {
     this.bossDone = this.world.bosses.map(() => false);
     this.swarms = this.world.swarms.slice();
     if (this.world.halls && !demo) this.halls = new Halls(this.world, () => this.bossDone);
-    if (this.world.climb && !demo) this.climb = new Climb(this.world, () => this.bossDone);
-    if (this.world.toTheEnd && !demo) this.finale = this.world.climb ? new Castle(this) : this.world.id > 20 ? new WhiteDuel(this) : this.world.id > 10 ? new Overtime(this) : new Finale(this);
+    if (this.world.climb && !demo) this.climb = this.world.mutant ? new Core(this.world, () => this.bossDone) : new Climb(this.world, () => this.bossDone);
+    if (this.world.toTheEnd && !demo) this.finale = this.world.climb ? this.world.mutant ? new Meltdown(this) : new Castle(this) : this.world.id > 20 ? new WhiteDuel(this) : this.world.id > 10 ? new Overtime(this) : new Finale(this);
     if (load.job) JobCtl.mods(load.job, this.mods, load.jobLv);
     if (load.tree && !demo) growInto(load.tree, this.mods);
     this.player = new Player(this, load.gun, load.gunLvl, load.sword, load.swordLvl, load.skin, load.job);
@@ -334,7 +337,7 @@ export class Run {
     let best = -1, ang = fallback;
     // a ball in play comes before everything else
     for (const z of this.zones) {
-      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y) ?? graceFacing(z, x, y) ?? bloomFacing(z, x, y) ?? hymnFacing(z, x, y) ?? bladeFacing(z, this, x, y) ?? brawlFacing(z, x, y) ?? wildFacing(z, x, y) ?? forgeFacing(z, x, y) ?? reignFacing(z, x, y) ?? strainFacing(z, x, y) ?? floodFacing(z, x, y) ?? surgeryFacing(z, x, y);
+      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y) ?? graceFacing(z, x, y) ?? bloomFacing(z, x, y) ?? hymnFacing(z, x, y) ?? bladeFacing(z, this, x, y) ?? brawlFacing(z, x, y) ?? wildFacing(z, x, y) ?? forgeFacing(z, x, y) ?? reignFacing(z, x, y) ?? strainFacing(z, x, y) ?? floodFacing(z, x, y) ?? surgeryFacing(z, x, y) ?? fissionFacing(z, x, y);
       if (a !== null) return a;
     }
     for (const s of this.shots) {
@@ -546,6 +549,17 @@ export class Run {
         this.enemies.push(sh);
       }
     }
+    if (e.type === 'mitote') {
+      // a cell that dies divides
+      for (const s of [-1, 1]) {
+        const b = new Enemy('bud', e.x + s * 6, e.y, this.scale() * this.world.hp, false, raised(this.world, 'bud'));
+        b.spawnT = 0;
+        b.kx = s * 130 + e.kx * 0.4;
+        b.ky = rand(-60, 60);
+        b.cd = rand(0.7, 1.2);
+        this.enemies.push(b);
+      }
+    }
     // drops
     // fewer, meaner enemies: each one is worth more
     const bounty = e.boss ? 1 : 2;
@@ -583,7 +597,7 @@ export class Run {
           this.won = true;
           this.endRun(true);
         }
-      } else if (i < W.bosses.length - 1) this.hooks?.banner(`${B.name} 격파`, this.finale ? W.climb ? '위층으로 가는 문이 열립니다' : `${W.halls ? '코인' : '봉인'} ${fallen(this.bossDone)} / ${W.bosses.length - 1}` : '보상 골드 획득', B.color);
+      } else if (i < W.bosses.length - 1) this.hooks?.banner(`${B.name} 격파`, this.finale ? W.climb ? W.mutant ? '노심이 잠시 식습니다' : '위층으로 가는 문이 열립니다' : `${W.halls ? '코인' : '봉인'} ${fallen(this.bossDone)} / ${W.bosses.length - 1}` : '보상 골드 획득', B.color);
       else {
         this.won = true;
         if (!this.finale) this.hooks?.banner(`${B.name} 격파`, '승리', '#ffd25a');
@@ -1092,6 +1106,8 @@ export class Run {
         foes: alone ? 1e9 : this.enemies.length,
         cap: crowdCap(W, t, this.boss?.type),
         rate: (0.75 + t / 50) * thin(W, this.boss?.type),
+        kills: this.kills,
+        surround: (k) => void (!alone && this.surround(k)),
         spawn: (k, elite, x, y) => this.spawn(k, elite, x, y),
         bring: (i, hp, dmg) => this.bring(W.bosses[i], i === W.bosses.length - 1, hp, dmg),
         clear: () => {

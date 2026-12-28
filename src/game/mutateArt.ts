@@ -4,7 +4,7 @@ import { Xf, type Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, hash2, mix } from '../engine/math';
 import { drawCube, handColor } from './art';
 import type { SkinDef } from './data';
-import { LASH_T, NOTICE, POOL_T, type Mutation } from './mutate';
+import { LASH_T, NOTICE, POOL_T, partsOf, type Mutation } from './mutate';
 import type { Player } from './player';
 
 type P2 = [number, number];
@@ -57,7 +57,7 @@ export function drawMutBack(g: Gfx, m: Mutation, p: Player, bx: number, by: numb
   if (!q) return;
   const k = ease.outBack(m.k), H = (p.size * m.size) / 2, c = flesh(p.skin, q.c), face = p.sword.faceK >= 0 ? 1 : -1, X = new Xf(g, bx, by, rot, 1);
   g.glow(bx, by, H * 3, q.c, 0.22 * m.k);
-  switch (q.id) {
+  for (const id of partsOf(q)) switch (id) {
     case 'lash':
       for (let i = 0; i < 3; i++) {
         const root = X.pt(-face * H * 0.7, -H * 0.5 + i * H * 0.5), a = (face > 0 ? Math.PI : 0) + face * (0.75 - i * 0.6) + Math.sin(time * 2.3 + i * 2) * 0.28, L = (21 - i * 2) * k;
@@ -114,7 +114,7 @@ export function drawMutFront(g: Gfx, m: Mutation, p: Player, bx: number, by: num
     X.q(u, H - 0.5 - h * z, z + 0.2, h * z, c, 0.95);
     X.q(u, H - 0.5 - h * z, z + 0.2, 1, mix(c, 0xffffff, 0.5), 0.95);
   }
-  switch (q.id) {
+  for (const id of partsOf(q)) switch (id) {
     case 'acid':
       for (let i = 0; i < 4; i++) { const u = (time * 0.9 + i * 0.27) % 1, x = bx - H + 1.5 + i * ((H * 2 - 3) / 3); g.beam(x, by + H - 1, x, by + H + 1 + u * 3.5, 1.8, 0xb8f04a, k); if (u > 0.75) g.disc(x, by + H + 3 + (u - 0.75) * 12, 1.2, 0xe0ff8a, k); }
       break;

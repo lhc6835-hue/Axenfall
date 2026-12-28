@@ -7,6 +7,8 @@ import { SEAT_COLORS } from '../net/coop/protocol';
 import type { Run } from '../game/run';
 import { fallen } from '../game/worlds';
 import type { Castle } from '../game/castle';
+import { Core, HEATING } from '../game/core';
+import type { Meltdown } from '../game/meltdown';
 import type { Finale } from '../game/finale';
 import { isLast } from '../game/last';
 import type { Overtime } from '../game/overtime';
@@ -245,6 +247,10 @@ const PIPS = [
   ['...#...', '.#####.', '#######', '###.###', '###.###', '.##.##.', '..#.#..'],
   ['.##.##.', '###.###', '###.###', '###.###', '###.###', '.##.##.', '...#...'],
   ['#.....#', '#..#..#', '##.#.##', '#######', '#######', '.#####.', '.......'],
+  // the reactor's: a rod, a hand, a heart with its vessels
+  ['..###..', '..###..', '.#####.', '..###..', '..###..', '..###..', '..###..'],
+  ['.#.#.#.', '.#.#.#.', '.#.#.#.', '######.', '#######', '.#####.', '..###..'],
+  ['..#.#..', '.##.##.', '#######', '#######', '.#####.', '..####.', '...##..'],
 ];
 function pip(ctx: CanvasRenderingContext2D, x: number, y: number, kind: number, on: boolean) {
   const c = on ? ['#ff5a6e', '#b08aff', '#9ae4ff', '#b08aff', '#5af0c0', '#ffc840', '#dce8ff', '#a8c4ff', '#ffdc8a', '#b07aff', '#5af0c8', '#ff5a7a'][kind] : '#3a3160';
@@ -258,7 +264,7 @@ function pip(ctx: CanvasRenderingContext2D, x: number, y: number, kind: number, 
 }
 
 /** black bars and the titles written between them */
-function drawScene(ctx: CanvasRenderingContext2D, f: Finale | Overtime | WhiteDuel | Castle, W: number, H: number) {
+function drawScene(ctx: CanvasRenderingContext2D, f: Finale | Overtime | WhiteDuel | Castle | Meltdown, W: number, H: number) {
   const h = 26 * ease.inOutSine(f.bars);
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, h);
@@ -366,14 +372,19 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
   if (!run.tutorial) {
     let next = '';
     const W0 = run.world, n = fallen(run.bossDone), B = W0.bosses[n], H0 = run.halls, left = H0 ? H0.left() : B ? B.at - run.time : 0;
-    if (run.climb) next = run.boss || !run.climb.left() ? '' : `소환문 ${run.climb.left()}개 남음`;
+    if (run.climb) next = run.boss ? '' : run.climb.note();
     else if (H0) next = run.boss || left <= 0 ? '' : H0.at === 0 ? '' : H0.at < 4 ? `보스까지 ${mmss(left)}` : '';
     else if (B && !run.boss && left > 0) next = `${n === W0.bosses.length - 1 ? '최종 보스' : '보스'}까지 ${mmss(left)}`;
     const soon = !!next && left < 10 && !run.climb;
     const cw = next ? Math.max(56, textW(ctx, next, 4.6) + 12) : 56, ch = next ? 23 : 15;
     panel(ctx, mid - (cw >> 1), 7, cw, ch, soon ? '#ff6a7a' : undefined);
     txt(ctx, mmss(run.time), mid, 14.5, 9, '#ffffff', 'center', false);
-    if (next) txt(ctx, next, mid, 24, 4.6, soon ? '#ff9aa8' : '#aca2d2', 'center', false);
+    if (next && run.climb instanceof Core) {
+      // the core's own gauge: blue, then amber, then red
+      const h = run.climb.heat / 100, c = h < 0.5 ? '#5ad0ff' : h < 0.8 ? '#ffb84a' : '#ff5464';
+      gauge(ctx, mid - (cw >> 1) + 3, 19, cw - 6, 2, h, c, '#1c1836');
+      txt(ctx, next, mid, 25, 4.6, run.climb.part === HEATING && h < 0.8 ? '#d8e4ff' : '#ffb0b0', 'center', false);
+    } else if (next) txt(ctx, next, mid, 24, 4.6, soon ? '#ff9aa8' : '#aca2d2', 'center', false);
     // (in the hall the machines themselves show which are done)
     if (run.finale && H0?.at !== 0) {
       // the kings' emblems, set one by one

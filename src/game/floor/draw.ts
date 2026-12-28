@@ -2,6 +2,7 @@
 import type { Gfx } from '../../engine/gfx';
 import { TAU, mix } from '../../engine/math';
 import type { Mood } from '../finale';
+import { thump } from '../thump';
 import { bakers, YULE } from './bakers';
 import { DEEP, noise, rnd, S, type Chunk } from './common';
 import { bakeCity, CITY } from './factory';
@@ -26,7 +27,7 @@ const asked = new Set<number>();
 const keyOf = (world: number, cx: number, cy: number) => ((cx + 32768) * 65536 + (cy + 32768)) * 64 + world;
 /** bare ground, shown for the moment before a square is ready */
 const bare = (c: number): Chunk => ({ px: new Uint32Array(S * S).fill(c >>> 0), vein: new Uint16Array(0), phase: new Float32Array(0), grain: [] });
-const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 7: bare(0x111128), 8: bare(0x22102a), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f), 13: bare(0x15122e), 14: bare(0x222c62), 15: bare(0x103240), 16: bare(0x2c2450), 17: bare(0x242d62), 18: bare(0x33704a), 19: bare(0x1f4a3c), 20: bare(0x7a4c3c), 21: bare(0x1c1e3a), 22: bare(0x18283a), 23: bare(0x241632), 24: bare(0x3a4058), 25: bare(0x1c3040), 26: bare(0x2c3452) };
+const blank: Record<number, Chunk> = { 1: bare(0x1a1830), 2: bare(0x1d1816), 3: bare((150 << 24) | 0x132036), 4: bare(0x15121d), 5: bare(0x1e2740), 6: bare(0x14182c), 7: bare(0x111128), 8: bare(0x22102a), 9: bare(0x261420), 10: bare(0x2e180c), 11: bare((150 << 24) | 0x08262a), 12: bare(0x24121f), 13: bare(0x15122e), 14: bare(0x222c62), 15: bare(0x103240), 16: bare(0x2c2450), 17: bare(0x242d62), 18: bare(0x33704a), 19: bare(0x1f4a3c), 20: bare(0x7a4c3c), 21: bare(0x1c1e3a), 22: bare(0x18283a), 23: bare(0x241632), 24: bare(0x3a4058), 25: bare(0x1c3040), 26: bare(0x2c3452), 27: bare(0x1c2c50) };
 
 function keep(k: number, c: Chunk) {
   asked.delete(k);
@@ -452,7 +453,7 @@ function drawRise(g: Gfx, clock: number, mood: Mood = CALM) {
 
 // ---------------- World Arcade, stage 1: the factory's grid ----------------
 /** which ground a stage lies on; the numbers from 9 to 12 are the classic four at Christmas */
-export const floorOf = (stage: number) => ({ 11: 6, 12: 7, 13: 8, 14: 13, 21: 14, 22: 15, 23: 16, 24: 17, 31: 18, 32: 19, 33: 20, 34: 21, 35: 22, 36: 23, 41: 24, 42: 25, 43: 26 } as Record<number, number>)[stage] ?? stage;
+export const floorOf = (stage: number) => ({ 11: 6, 12: 7, 13: 8, 14: 13, 21: 14, 22: 15, 23: 16, 24: 17, 31: 18, 32: 19, 33: 20, 34: 21, 35: 22, 36: 23, 41: 24, 42: 25, 43: 26, 44: 27 } as Record<number, number>)[stage] ?? stage;
 const PIPES = [0x3ad8f4, 0xc06aff, 0x5a8cff, 0xff5a9a];
 let city: Uint32Array | null = null, warren: Uint32Array | null = null, works: Uint32Array | null = null, beyond: Uint32Array | null = null, vault: Uint32Array | null = null, nebula: Uint32Array | null = null, dawn: Uint32Array | null = null, heights: Uint32Array | null = null;
 /** where the glass is this frame and how clear, so that what falls beneath it can be drawn after it */
@@ -1005,6 +1006,48 @@ function drawDrip(g: Gfx, clock: number) {
   }
 }
 
+/** the hall over the pool: the water shines from below, what grew out of the channels beats, and the hotter the heart runs, the
+ *  more of the pool's blue turns to fire */
+function drawReactor(g: Gfx, clock: number, mood: Mood = CALM) {
+  const { w, h, col, ox, oy } = g, beat = thump(clock), heat = Math.min(1, mood.heat), dawn = mood.dawn, hot = heat * (1 - dawn);
+  squares(g, 27, (c, bx, by, ax, ay, ex, ey) => {
+    for (let y = ay; y < ey; y++) {
+      const v = y - oy, s1 = Math.sin(v * 0.09 + clock * 1.2) * 1.6, s2 = v * 0.12 + clock * 0.8;
+      for (let x = ax; x < ex; x++) {
+        const p = c.px[(y - by) * S + (x - bx)], o = p >>> 24;
+        if (o > 200) { col[y * w + x] = p & 0xffffff; continue; }
+        const u = x - ox, n = Math.abs(Math.sin(u * 0.075 + s1 + clock * 0.6) + Math.sin(u * 0.045 - s2)), f = 1 + 0.08 * Math.sin(u * 0.02 + v * 0.025 - clock * 1.4) + (n < 0.11 ? 0.26 : 0);
+        let R = ((p >> 16) & 255) * f, G = ((p >> 8) & 255) * f, B = (p & 255) * f;
+        // the same light, gone from blue to fire
+        if (hot > 0.02) { const l = B; R += (Math.min(255, l * 1.15) - R) * hot * 0.9; G += (l * 0.42 - G) * hot * 0.75; B += (l * 0.34 - B) * hot * 0.9; }
+        if (dawn > 0.02) { R += (B * 0.9 - R) * dawn * 0.6; G += (B * 0.96 - G) * dawn * 0.5; }
+        col[y * w + x] = (Math.min(255, R) << 16) | (Math.min(255, G) << 8) | Math.min(255, B);
+      }
+    }
+    for (let i = 0; i < c.vein.length; i++) {
+      const x = bx + (c.vein[i] & (S - 1)), y = by + (c.vein[i] >> 6);
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      const k = thump(clock - c.phase[i] * 0.22) * (1 - dawn) * (0.55 + hot * 0.5), q = y * w + x, z = col[q];
+      col[q] = (Math.min(255, ((z >> 16) & 255) * (1 + k * 0.5) + 34 * k) << 16) | (Math.min(255, ((z >> 8) & 255) * (1 + k * 0.6) + 16 * k) << 8) | Math.min(255, (z & 255) * (1 + k * 0.4) + 14 * k);
+    }
+  });
+  squares(g, 27, (c) => {
+    for (let i = 0; i < c.grain.length; i += 3) { const k = thump(clock - 0.1 - c.grain[i + 2] * 0.02) * (1 - dawn); if (k > 0.15) g.disc(c.grain[i], c.grain[i + 1], 0.6 + k * 1.1, 0xffb09a, 0.75 * k, true); }
+    const L = c.lamps ?? [];
+    for (let i = 0; i < L.length; i += 3) { const n = L[i + 2], red = n & 1; if (red) g.glow(L[i], L[i + 1], 40, 0xff5a5a, (0.14 + 0.24 * beat) * (1 - dawn * 0.7)); else g.glow(L[i], L[i + 1], 54, hot > 0.5 ? 0xff8a4a : 0x5ac8ff, 0.3 + 0.05 * Math.sin(clock * 1.7 + n)); }
+  });
+  pools(g, clock, dawn > 0.5 ? [0xb0e8ff, 0xffffff, 0xc8ffe8] : hot > 0.4 ? [0xff5a3a, 0xff8a3a, 0xff3a5a] : [0x3a9aff, 0x40d0ff, 0x5a7aff], 0.17 + hot * 0.05 * beat + dawn * 0.12);
+}
+/** what the core gives off: motes of blue light rising, that turn to embers as it heats up */
+function drawSparks(g: Gfx, clock: number, mood: Mood = CALM) {
+  const W = g.w + 40, H = g.h + 40, hot = mood.heat * (1 - mood.dawn), n = 26 + Math.round(hot * 26);
+  for (let i = 0; i < n; i++) {
+    const t = clock * (0.5 + hot * 0.5) + i * 1.9, x = wrap(rnd(i, 4, 2784) * W + Math.sin(t) * 10 + g.ox * (i % 4 ? 1.05 : 1.2), W) - 20 - g.ox, y = wrap(rnd(i, 5, 2784) * H - clock * (7 + (i % 5) * 4) * (1 + hot * 1.4) + g.oy * (i % 4 ? 1.05 : 1.2), H) - 20 - g.oy, k = 0.5 + 0.5 * Math.sin(t * 2.7), c = rnd(i, 6, 2784) < hot ? (i & 1 ? 0xffa050 : 0xff6a4a) : i & 1 ? 0x8ae4ff : 0x5aa8ff;
+    if (i % 3 === 0) g.glow(x, y, 8, c, 0.1 + 0.2 * k);
+    g.line(x, y, x, y - 1 - hot * 2, mix(c, 0xffffff, 0.35), 0.35 + 0.5 * k);
+  }
+}
+
 export function drawGround(g: Gfx, world: number, clock: number, festive: boolean, mood?: Mood) {
   yule = world < 6 ? +festive : 0;
   if (world === 6) return drawFactory(g, clock);
@@ -1021,6 +1064,7 @@ export function drawGround(g: Gfx, world: number, clock: number, festive: boolea
   if (world === 24) return drawRuins(g, clock);
   if (world === 25) return drawSubway(g, clock);
   if (world === 26) return drawWard(g, clock);
+  if (world === 27) return drawReactor(g, clock, mood);
   if (world > 20) return drawCastle(g, world, clock, mood);
   if (world === 4) {
     drawThrone(g, clock, mood);
@@ -1056,6 +1100,7 @@ export function drawAir(g: Gfx, world: number, clock: number, mood?: Mood) {
   if (world === 24) return drawAsh(g, clock);
   if (world === 25) return drawDrip(g, clock);
   if (world === 26) return drawVapour(g, clock);
+  if (world === 27) return drawSparks(g, clock, mood);
   if (world > 20) return drawCastleAir(g, world, clock, mood);
   if (yule) {
     if (world === 1) drawFlurry(g, clock, 44, 0xd8dcff, 0x8c92d0);

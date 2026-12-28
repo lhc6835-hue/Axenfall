@@ -21,6 +21,8 @@ import { izak, mortis, valzer } from './keepArt';
 import { goliath, matron } from './ruinsBoss';
 import { karka, moray } from './tunnelsBoss';
 import { omega, serum } from './wardsBoss';
+import { corium, manus } from './reactorsBoss';
+import { kardia } from './kardiaArt';
 import { aureola, porta } from './heavensArt';
 import { bigbell, bigbox, xtree } from './yuleArt';
 
@@ -421,6 +423,9 @@ const YULE_BODY: Partial<Record<Enemy['type'], Body>> = {
   get moray() { return moray; },
   get serum() { return serum; },
   get omega() { return omega; },
+  get corium() { return corium; },
+  get manus() { return manus; },
+  get kardia() { return kardia; },
   get herald() { return swordsman; },
   get rival() { return swordsman; },
   get seraph() { return swordsman; },

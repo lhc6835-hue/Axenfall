@@ -23,12 +23,13 @@ import { folkFloor, folkShow, folkUpdate, folkWind, grabStrike, heroStrike, isFo
 import { goliathStrike, matronStrike } from './ruins';
 import { karkaStrike, morayStrike } from './tunnels';
 import { omegaStrike, serumStrike } from './wards';
+import { coriumStrike, kardiaStrike, manusStrike } from './reactors';
 import type { Zone } from './zones';
 
 type Foe = 'mote' | 'plume' | 'halo' | 'hymn' | 'ray' | 'keystone';
-type Boss = 'porta' | 'aureola' | 'flora' | 'selene' | 'prisma' | 'cantor' | 'grab' | 'hero' | 'uga' | 'warg' | 'durgan' | 'krom' | 'mortis' | 'izak' | 'valzer' | 'goliath' | 'matron' | 'karka' | 'moray' | 'serum' | 'omega';
+type Boss = 'porta' | 'aureola' | 'flora' | 'selene' | 'prisma' | 'cantor' | 'grab' | 'hero' | 'uga' | 'warg' | 'durgan' | 'krom' | 'mortis' | 'izak' | 'valzer' | 'goliath' | 'matron' | 'karka' | 'moray' | 'serum' | 'omega' | 'corium' | 'manus' | 'kardia';
 const FOES: EType[] = ['mote', 'plume', 'halo', 'hymn', 'ray', 'keystone'];
-export const HEAVEN_BOSSES: EType[] = ['porta', 'aureola', 'flora', 'selene', 'prisma', 'cantor', 'grab', 'hero', 'uga', 'warg', 'durgan', 'krom', 'mortis', 'izak', 'valzer', 'goliath', 'matron', 'karka', 'moray', 'serum', 'omega'];
+export const HEAVEN_BOSSES: EType[] = ['porta', 'aureola', 'flora', 'selene', 'prisma', 'cantor', 'grab', 'hero', 'uga', 'warg', 'durgan', 'krom', 'mortis', 'izak', 'valzer', 'goliath', 'matron', 'karka', 'moray', 'serum', 'omega', 'corium', 'manus', 'kardia'];
 export const isHeaven = (t: EType) => FOES.includes(t) || isGarden(t) || isChoir(t) || isFolk(t) || (isDuel(t) && !isDuelist(t)) || HEAVEN_BOSSES.includes(t);
 /** bosses that nothing moves */
 export const isAnchored = (t: EType) => HEAVEN_BOSSES.includes(t);
@@ -38,7 +39,7 @@ export const COAT = 0.2;
 export const FULL = 6, OWED = 3;
 
 export const TINT: Record<Foe, number> = { mote: 0xfff0a8, plume: 0xf4f8ff, halo: 0x8affc8, hymn: 0xffa8d8, ray: 0xffc85a, keystone: 0xc8d4ff };
-export const HUE: Record<Boss, number> = { porta: 0xffd070, aureola: 0xffe8b0, flora: 0xff9ac8, selene: 0xa8c8ff, prisma: 0xbfefff, cantor: 0xffd890, grab: 0xb8e84a, hero: 0xffd860, uga: 0xc48aff, warg: 0xffb840, durgan: 0xffa04a, krom: 0xff6a5a, mortis: 0xb07aff, izak: 0x5af0c8, valzer: 0xff5a7a, goliath: 0xff9a7a, matron: 0xc8f07a, karka: 0xff8a6a, moray: 0x7af0ff, serum: 0x7affd8, omega: 0xc07aff };
+export const HUE: Record<Boss, number> = { porta: 0xffd070, aureola: 0xffe8b0, flora: 0xff9ac8, selene: 0xa8c8ff, prisma: 0xbfefff, cantor: 0xffd890, grab: 0xb8e84a, hero: 0xffd860, uga: 0xc48aff, warg: 0xffb840, durgan: 0xffa04a, krom: 0xff6a5a, mortis: 0xb07aff, izak: 0x5af0c8, valzer: 0xff5a7a, goliath: 0xff9a7a, matron: 0xc8f07a, karka: 0xff8a6a, moray: 0x7af0ff, serum: 0x7affd8, omega: 0xc07aff, corium: 0xffa040, manus: 0xffb8a4, kardia: 0xff5a6a };
 const LIGHTS = [0xffd870, 0xffffff, 0x8ad8ff, 0xffa8c0];
 
 // ---------------- the lesser foes ----------------
@@ -165,7 +166,9 @@ function foeUpdate(e: Enemy, run: Run, dt: number, d: number, toP: number) {
 const ph = (e: Enemy) => (e.phase || e.risen ? 1 : 0);
 /** what it may begin next: most know five games, those of the castle fewer, and its lord more with every act */
 const FIVE = [0, 1, 2, 3, 4], FOUR = [0, 1, 2, 3], ACTS = [[0, 1, 2], [3, 4, 3, 4, 0, 1, 2], [6, 7, 6, 7, 0, 1, 2, 3, 4]];
-const movesOf = (e: Enemy) => e.type === 'valzer' ? ACTS[e.phase] : e.type === 'mortis' || e.type === 'izak' ? FOUR : FIVE;
+/** the heart: caged, woven a body, and light */
+const HEART = [[0, 1, 2], [3, 4, 3, 4, 0, 1, 2], [6, 7, 6, 7, 3, 4, 1]];
+const movesOf = (e: Enemy) => e.type === 'valzer' ? ACTS[e.phase] : e.type === 'kardia' ? HEART[e.phase] : e.type === 'mortis' || e.type === 'izak' ? FOUR : FIVE;
 /** the sixth of their moves: what has been spent on the coat comes back */
 export const GIVE = 5;
 const WINDUP = 0.7, REACH_FOR = 64;
@@ -222,6 +225,9 @@ export function heavenUpdate(e: Enemy, run: Run, dt: number, d: number, toP: num
       else if (t === 'moray') morayStrike(e, run, q, dt);
       else if (t === 'serum') serumStrike(e, run, q, dt);
       else if (t === 'omega') omegaStrike(e, run, q, dt);
+      else if (t === 'corium') coriumStrike(e, run, q, dt);
+      else if (t === 'manus') manusStrike(e, run, q, dt);
+      else if (t === 'kardia') kardiaStrike(e, run, q, dt);
       else ({ flora: floraStrike, selene: seleneStrike, prisma: prismaStrike, cantor: cantorStrike })[t](e, run, q);
       break;
     case 'recover':
@@ -237,7 +243,7 @@ export function heavenUpdate(e: Enemy, run: Run, dt: number, d: number, toP: num
 
 /** a game is over: once awake it goes straight on to a second before it is spent */
 export function spent(e: Enemy, q: number) {
-  if (q && e.chain < (e.type === 'valzer' ? e.phase : 1) && e.pattern !== GIVE) {
+  if (q && e.chain < (e.type === 'valzer' || e.type === 'kardia' ? e.phase : 1) && e.pattern !== GIVE) {
     e.chain++;
     e.state = 'chase';
     e.t = 0;
@@ -353,6 +359,9 @@ const WAKE: Record<Boss, [string, string, string]> = {
   mortis: ['기사단장이 투구를 고쳐 씁니다', '이제 공격이 두 번씩 이어집니다', '#e4d4ff'],
   izak: ['금서가 스스로 펼쳐집니다', '이제 공격이 두 번씩 이어집니다', '#c8ffee'],
   valzer: ['', '', '#ffd4dc'],
+  corium: ['갈라진 틈이 하얗게 달아오릅니다', '이제 공격이 더 빠르게 이어집니다', '#ffe0b0'],
+  manus: ['손등이 갈라집니다', '이제 공격이 더 빠르게 이어집니다', '#ffdcd0'],
+  kardia: ['', '', '#ffd0d4'],
   goliath: ['꿰맨 자리가 벌어집니다', '이제 공격이 더 빠르게 이어집니다', '#ffd8cc'],
   matron: ['모체가 붉게 달아오릅니다', '이제 공격이 더 빠르게 이어집니다', '#ecffc0'],
   karka: ['열차에 불이 켜집니다', '이제 공격이 더 빠르게 이어집니다', '#ffd8c8'],
@@ -383,6 +392,9 @@ const ASK: Record<Boss, string[]> = {
   karka: ['집게가 닫힐 때 베고, 뒤에 남는 거품도 조심하세요', '열차를 벗고 찌릅니다. 다 막으면 열차가 떨어집니다', '다리가 내려오는 곳을 보고 하나씩 베세요', '선로를 타고 혹이 갔다가 되돌아옵니다', '문이 번갈아 열립니다. 팔이 나올 때 베세요', GIVEN],
   moray: ['턱 안에 턱이 하나 더 있습니다. 두 번 베세요', '머리가 떨어진 뒤 몸통도 내려칩니다', '보랏빛 전류는 막을 수 없습니다. 구슬 사이로 빠지세요', '앞에서 문 뒤 꼬리가 등 뒤에서 옵니다', '날아오는 가시를 베어 되돌려 주세요', GIVEN],
   serum: ['긴 팔이 옆에서부터 차례로 내려옵니다', '갈고리가 등 뒤에서 끌려옵니다. 뒤를 향해 베세요', '바늘을 막은 뒤 보랏빛 실에서 벗어나세요', '지나간 칼이 등 뒤에서 돌아옵니다', '다리에 갇히면 몸통이 떨어집니다. 끝까지 막으세요', GIVEN],
+  corium: ['제어봉을 좌우로 휘두른 뒤 장대처럼 짚고 뛰어오릅니다', '노심 덮개를 세워 쓰러뜨립니다', '배로 미끄러져 지나간 뒤 다시 돌아옵니다', '보랏빛 증기는 줄기 사이에 서서 피하세요', '녹아서 따라온 뒤 온몸으로 솟습니다', GIVEN],
+  manus: ['손가락을 튕겨 공기를 날립니다', '주먹으로 달려든 뒤 밑에서 올려 칩니다', '손날로 내려친 뒤 손바닥이 옆으로 쓰러집니다', '움켜쥐기 전에 대시로 벗어나세요', '손가락을 튕기면 가리킨 곳이 차례로 터집니다', GIVEN],
+  kardia: ['혈관이 두 줄기씩 바닥을 뚫고 나옵니다', '뛸 때마다 퍼지는 고리를 베세요', '핏줄기가 한쪽에서 반대쪽으로 쓸고 갑니다', '주먹 뒤에 물어뜯는 갈비뼈는 대시로 피하세요', '갈비뼈 낫을 세 번 휘두르고 한 번 내려칩니다', GIVEN, '몇 번이고 가르고 지나간 뒤 폭발합니다', '가슴이 열리면 빛줄기가 쓸고 갑니다'],
   omega: ['둘로 갈라졌다가 맞부딪칩니다', '팔이 망치, 칼날, 창으로 바뀝니다', '꼬리가 꽂힌 뒤 몸이 끌려옵니다', '가시가 안쪽과 바깥쪽에서 번갈아 솟습니다', '빨아들인 뒤 뭅니다. 보라색이라 대시로 피하세요', GIVEN],
 };
 const told = new WeakMap<Enemy, Set<number>>();
@@ -419,7 +431,7 @@ function foeShow(run: Run, e: Enemy, at: (T: number) => boolean) {
 function bossShow(run: Run, e: Enemy, q: Seen, fresh: boolean, at: (T: number) => boolean) {
   const fx = run.fx, t = e.type as Boss, hue = HUE[t], sub = Math.floor(e.sub), more = e.state === 'strike' && sub > q.sub;
   // (the last lord's scenes are staged in castle.ts)
-  if (t === 'valzer' ? e.scene() : kingly(run, e, q, fresh, at, hue, LIGHTS, WAKE[t])) return;
+  if (t === 'valzer' || t === 'kardia' ? e.scene() : kingly(run, e, q, fresh, at, hue, LIGHTS, WAKE[t])) return;
   if (e.state === 'recover' && at(0)) {
     // the coat bursts: now is the time
     sfx.cue('gr_open');

@@ -3,13 +3,14 @@
 // follows from the clock, a seed and the seat alone, so in co-op every screen knows what the others have become.
 // mutateArt.ts draws the bodies. The strength of it all lies on top of the run's mods and is taken off again exactly.
 import { TAU, angDiff, clamp, rand } from '../engine/math';
+import { SHIFT, STANDS } from './kardia';
 import { sfx } from '../engine/audio';
 import type { Mods } from './data';
 import { PK } from './fx';
 import type { Player } from './player';
 import type { Run } from './run';
 
-export type GeneId = 'four' | 'lash' | 'acid' | 'regen' | 'spring' | 'reach' | 'giant' | 'tiny' | 'shell' | 'claw' | 'magnet' | 'reverse' | 'lump' | 'jelly' | 'twitch';
+export type GeneId = 'four' | 'lash' | 'acid' | 'regen' | 'spring' | 'reach' | 'giant' | 'tiny' | 'shell' | 'claw' | 'magnet' | 'reverse' | 'lump' | 'jelly' | 'twitch' | 'whole';
 export interface Gene {
   id: GeneId;
   name: string;
@@ -36,6 +37,11 @@ export const GENES: Gene[] = [
   { id: 'jelly', name: '말랑한 살', line: '맞으면 더 아픕니다', mood: -1, c: 0xffa0c0, apply: (m) => { m.armor -= 0.35; } },
   { id: 'twitch', name: '경련', line: '총구가 제멋대로 떨립니다', mood: -1, c: 0xffd84a },
 ];
+/** what the heart's last act does to everybody at once (kardia.ts): never dealt, lasts as long as the act */
+const WHOLE: Gene = { id: 'whole', name: '완전한 변이', line: '네 팔, 촉수, 재생이 한꺼번에 깨어납니다', mood: 1, c: 0x7ae8ff, apply: (m) => { m.gunDmg *= 0.85; m.regen += 2.2; } };
+const PARTS: GeneId[] = ['four', 'lash', 'regen'], WHOLE_I = 996;
+/** what a mutation is made of */
+export const partsOf = (q: Gene): GeneId[] => (q.id === 'whole' ? PARTS : [q.id]);
 const byId = (id: GeneId) => GENES.find((q) => q.id === id)!;
 /** good, both, bad, and round again: never two bad ones in a row */
 const ORDER: Gene['mood'][] = [1, 0, -1, 1, 0, -1];
@@ -79,12 +85,14 @@ export class Mutation {
   private stepX = 1e9;
   private stepY = 0;
   private leap = -1;
+  /** how long it has been the last act: news from a room can come in halves */
+  private sure = 0;
   private crush = new WeakMap<object, number>();
 
   /** `mine`: this screen's own cube, whose rules really change; a teammate's only looks the part */
   constructor(private run: Run, private p: Player, private seat: number, private seed: number, readonly mine: boolean) {}
 
-  is(id: GeneId) { return this.gene?.id === id; }
+  is(id: GeneId) { const q = this.gene?.id; return q === id || (q === 'whole' && PARTS.includes(id)); }
   /** the size of the body, 1 as it was born */
   get size() {
     const g = this.gene ?? this.last, k = this.k;
@@ -113,11 +121,11 @@ export class Mutation {
   }
 
   update(dt: number) {
-    const run = this.run, p = this.p, fx = run.fx, T = run.time - FIRST, i = T < 0 ? -1 : Math.floor(T / EVERY), u = T - i * EVERY, on = i >= 0 && u < LASTS && !run.over;
+    const run = this.run, p = this.p, fx = run.fx, T = run.time - FIRST, b = run.boss, last = b?.type === 'kardia' && b.phase === 2 && !(b.scene() === SHIFT && b.t < STANDS), whole = (this.sure = last ? this.sure + dt : 0) > 0.25, i = whole ? WHOLE_I : T < 0 ? -1 : Math.floor(T / EVERY), u = whole ? 0 : T - i * EVERY, on = i >= 0 && u < LASTS && !run.over;
     this.wait = i < 0 ? -T : EVERY - u;
     if (on && (!this.gene || this.i !== i)) {
       if (this.gene) this.end();
-      let g = geneAt(this.seed, this.seat, i);
+      let g = whole ? WHOLE : geneAt(this.seed, this.seat, i);
       if (run.boss && HARSH[g.id]) g = byId(HARSH[g.id]!);
       this.i = i;
       this.gene = this.last = g;
@@ -172,7 +180,7 @@ export class Mutation {
   private live(dt: number) {
     const run = this.run, p = this.p, fx = run.fx, id = this.gene!.id;
     p.gun.numb = id === 'claw';
-    if (id === 'lash') {
+    if (this.is('lash')) {
       this.cd -= dt;
       const e = this.cd <= 0 ? run.nearestEnemy(p.x, p.y, LASH_R) : null;
       if (e) {
@@ -184,13 +192,14 @@ export class Mutation {
         fx.flare(e.x, e.y, 5, this.gene!.c, 0.06);
         sfx.cue('mut_lash', this.mine ? 0.7 : 0.35, rand(0.92, 1.1));
       }
-    } else if (id === 'acid') {
+    }
+    if (id === 'acid') {
       if (Math.hypot(p.x - this.stepX, p.y - this.stepY) > 13) {
         this.stepX = p.x; this.stepY = p.y;
         this.pools.push({ x: p.x + rand(-3, 3), y: p.y + 6, t: 0, cd: 0, r: rand(9, 13) });
         if (this.pools.length > 26) this.pools.shift();
       }
-    } else if (id === 'regen') { if (Math.random() < dt * 7) fx.spawn(PK.Mote, p.x + rand(-8, 8), p.y + rand(-4, 8), rand(-4, 4), rand(-30, -14), rand(0.5, 0.8), Math.random() < 0.4 ? 0xffffff : this.gene!.c, { s: 2 }); }
+    } else if (this.is('regen')) { if (Math.random() < dt * 7) fx.spawn(PK.Mote, p.x + rand(-8, 8), p.y + rand(-4, 8), rand(-4, 4), rand(-30, -14), rand(0.5, 0.8), Math.random() < 0.4 ? 0xffffff : this.gene!.c, { s: 2 }); }
     else if (id === 'giant') {
       // it treads on whatever stands in its way
       for (const e of run.enemies) {

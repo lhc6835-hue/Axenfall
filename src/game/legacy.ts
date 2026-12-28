@@ -15,17 +15,18 @@ import { isWoods, woodsFloor, woodsShow, woodsUpdate, woodsWind } from './woods'
 import { fortsFloor, fortsShow, fortsUpdate, fortsWind, isForts } from './forts';
 import { isRuins, ruinsFloor, ruinsShow, ruinsUpdate, ruinsWind } from './ruins';
 import { isWards, wardsFloor, wardsShow, wardsUpdate, wardsWind } from './wards';
+import { isReactors, reactorsFloor, reactorsShow, reactorsUpdate, reactorsWind } from './reactors';
 import { isTunnels, tunnelsFloor, tunnelsShow, tunnelsUpdate, tunnelsWind } from './tunnels';
 import { isKeep, keepFloor, keepShow, keepUpdate, keepWind } from './keep';
 
 type Foe = 'slime' | 'goblin' | 'slinger' | 'boar' | 'rider' | 'orc';
 const FOES: EType[] = ['slime', 'goblin', 'slinger', 'boar', 'rider', 'orc'];
-export const isFolk = (t: EType) => FOES.includes(t) || isWoods(t) || isForts(t) || isKeep(t) || isRuins(t) || isTunnels(t) || isWards(t);
+export const isFolk = (t: EType) => FOES.includes(t) || isWoods(t) || isForts(t) || isKeep(t) || isRuins(t) || isTunnels(t) || isWards(t) || isReactors(t);
 export const FOLK: Record<Foe, number> = { slime: 0x5ac8ff, goblin: 0xa8d84a, slinger: 0xc0dc58, boar: 0xb06a44, rider: 0x8a94b0, orc: 0x5aa05c };
 
 const REST: Record<Foe, [number, number]> = { slime: [0.7, 1.4], goblin: [0.8, 1.4], slinger: [1.6, 2.4], boar: [1.6, 2.5], rider: [1.6, 2.4], orc: [1.3, 2] };
 const KEEP: Record<Foe, number> = { slime: 34, goblin: 20, slinger: 112, boar: 78, rider: 92, orc: 30 };
-export const folkWind = (e: Enemy) => isWoods(e.type) ? woodsWind(e) : isForts(e.type) ? fortsWind(e) : isKeep(e.type) ? keepWind(e) : isRuins(e.type) ? ruinsWind(e) : isTunnels(e.type) ? tunnelsWind(e) : isWards(e.type) ? wardsWind(e) : e.spec.windup * (e.elite ? 0.88 : 1) * e.wuMul;
+export const folkWind = (e: Enemy) => isWoods(e.type) ? woodsWind(e) : isForts(e.type) ? fortsWind(e) : isKeep(e.type) ? keepWind(e) : isRuins(e.type) ? ruinsWind(e) : isTunnels(e.type) ? tunnelsWind(e) : isWards(e.type) ? wardsWind(e) : isReactors(e.type) ? reactorsWind(e) : e.spec.windup * (e.elite ? 0.88 : 1) * e.wuMul;
 
 /** the slime's leap; the boar's run; the rider's ride past */
 export const LEAP = 50, LEAP_T = 0.44, RUN = 250, RUN_T = 0.62, RIDE_T = 0.95;
@@ -47,6 +48,7 @@ export function folkUpdate(e: Enemy, run: Run, dt: number, d: number, toP: numbe
   if (isRuins(e.type)) return ruinsUpdate(e, run, dt, d, toP);
   if (isTunnels(e.type)) return tunnelsUpdate(e, run, dt, d, toP);
   if (isWards(e.type)) return wardsUpdate(e, run, dt, d, toP);
+  if (isReactors(e.type)) return reactorsUpdate(e, run, dt, d, toP);
   const t = e.type as Foe, p = run.player, sp = e.spec.spd * (e.elite ? 0.92 : 1), keep = KEEP[t], hits = BLOWS[t];
   const touch = (R: number) => {
     if (e.struck || Math.hypot(p.x - e.x, p.y - e.y) > e.r + R) return;
@@ -235,6 +237,7 @@ export function folkFloor(g: Gfx, e: Enemy, time: number) {
   if (isRuins(e.type)) return ruinsFloor(g, e, time);
   if (isTunnels(e.type)) return tunnelsFloor(g, e, time);
   if (isWards(e.type)) return wardsFloor(g, e, time);
+  if (isReactors(e.type)) return reactorsFloor(g, e, time);
   const blink = Math.sin(time * 34) > 0, c = Math.cos(e.atk), s = Math.sin(e.atk);
   const fan = (R: number, half: number, k: number) => {
     const hot = k > 0.7 && blink ? 0xffffff : 0xff5464;
@@ -271,6 +274,7 @@ export function folkShow(run: Run, e: Enemy, at: (T: number) => boolean) {
   if (isRuins(e.type)) return ruinsShow(run, e, at);
   if (isTunnels(e.type)) return tunnelsShow(run, e, at);
   if (isWards(e.type)) return wardsShow(run, e, at);
+  if (isReactors(e.type)) return reactorsShow(run, e, at);
   const fx = run.fx, t = e.type as Foe, c = FOLK[t], h = BLOWS[t];
   if (e.state === 'windup' && at(0) && t !== 'slime') return sfx.cue(`foe_${t}`, 0.75);
   if (e.state === 'chase' && t === 'rider' && Math.random() < 0.12) fx.dust(e.x, e.y + 6, 1);

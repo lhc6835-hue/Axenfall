@@ -126,7 +126,7 @@ export class Castle {
   update(dt: number) {
     const run = this.run, m = this.mood;
     this.dt = dt;
-    if (run.climb) this.floors(run.climb);
+    if (run.climb) this.floors(run.climb as Climb);
     this.foes = run.enemies;
     const b = (this.boss = run.boss?.type === 'valzer' ? run.boss : null), sc = this.scene();
     for (const f of this.flights) { const was = f.t; f.t += dt; if (was < FLY && f.t >= FLY) sfx.cue('ov_mark', 0.9, 0.9 + f.kind * 0.12); }
@@ -203,7 +203,7 @@ export class Castle {
   private stand(i: number, o: number): [number, number] { const [x, y] = this.seat ?? [0, 0]; return [x + o * (52 + i * 27), y + 20 - i * 15]; }
 
   drawFloor(g: Gfx) {
-    const m = this.mood, sc = this.scene(), t = this.run.clock, C = this.run.climb;
+    const m = this.mood, sc = this.scene(), t = this.run.clock, C = this.run.climb as Climb | null;
     // the floor above is made ready while its door is still shut
     if (C && C.part >= MASTER && C.at < 3) prewarm(g, floorOf(34 + C.at));
     if (this.seat && (this.boss || this.ended >= 0)) this.hall(g, t);

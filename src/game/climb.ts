@@ -22,6 +22,9 @@ export interface ClimbHost {
   foes: number;
   cap: number;
   rate: number;
+  /** how many have fallen so far */
+  kills: number;
+  surround(kinds: EType[]): void;
   spawn(type: EType, elite: boolean, x?: number, y?: number): Enemy;
   bring(i: number, hp: number, dmg: number): void;
   clear(): void;
@@ -42,6 +45,7 @@ export class Climb {
 
   /** gates still to be broken */
   left() { return this.part === MASTER || this.part === UP ? 0 : GATES - this.broken; }
+  note() { return this.left() ? `소환문 ${this.left()}개 남음` : ''; }
   floor() { return FLOORS[this.at - 1]; }
   tune() { return this.W.battle; }
   jump(boss: number, before: number) {

@@ -21,6 +21,8 @@ import { isTunnels } from './tunnels';
 import { drawTunnels } from './tunnelsArt';
 import { isWards } from './wards';
 import { drawWards } from './wardsArt';
+import { isReactors } from './reactors';
+import { drawReactors } from './reactorsArt';
 import { drawKeep } from './keepArt';
 
 const Q = Math.PI / 2, IRON = 0x8a94a8, STEEL = 0xd4dcec, WOOD = 0x8a5a34, WOODL = 0xb8824a, BONE = 0xfff0d0, GOLD = 0xffcc50, LEATHER = 0x7a4a30;
@@ -128,6 +130,7 @@ export function drawFolk(g: Gfx, e: Enemy, x: number, y: number, r: number, k: n
   if (isRuins(e.type)) { inked.k = 0.4; drawMutants(g, e, x, y, k, time, look, wink, grow); inked.k = 0.24; return; }
   if (isWards(e.type)) { inked.k = 0.4; drawWards(g, e, x, y, k, time, look, wink, grow); inked.k = 0.24; return; }
   if (isTunnels(e.type)) { inked.k = 0.4; drawTunnels(g, e, x, y, k, time, look, wink, grow); inked.k = 0.24; return; }
+  if (isReactors(e.type)) { inked.k = 0.4; drawReactors(g, e, x, y, k, time, look, wink, grow); inked.k = 0.24; return; }
   switch (e.type) {
     case 'slime': return slimeBody(g, e, x, y, k, time, look, wink);
     case 'boar': return boarBody(g, e, x, y, k, time, look, wink);
