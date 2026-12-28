@@ -112,9 +112,9 @@ export const heart = (u: number, v: number, s: number, time: number) => {
 };
 
 /** 1. Porta: the gate itself. A gabled nave between two towers, and doors of sapphire glass that only swing back when it is spent */
-export const porta: Body = (g, e, { x, y, r, time }, worn, hurt) => {
+export const porta: Body = (g, e, { x, y, r, k, time }, worn, hurt) => {
   const look = struck(worn);
-  const k = heavenWind(e), woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 5 : 3), live = e.state === 'strike', open = e.opened;
+  const woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 5 : 3), live = e.state === 'strike', open = e.opened;
   const s = r / 27, X = Math.round(x + (k + wake) * Math.sin(time * 44) * 1.1), Y = Math.round(y), hue = woke ? 0xff9ab8 : HUE.porta;
   // awake, the towers stand off from the nave and light comes through the joint
   const gap = (woke ? 2.4 + beat * 0.8 : 0) + wake * 2.4 + k * 0.8, seam = open ? 0 : clamp((live ? 0.75 + beat * 0.25 : k) + wake, 0, 1) * 4.2;
@@ -181,9 +181,9 @@ export const porta: Body = (g, e, { x, y, r, time }, worn, hurt) => {
 };
 
 /** 2. Aureola: a rose window. Four lobes of marble bound in gilt, and a wheel of jewel glass that turns inside them */
-export const aureola: Body = (g, e, { x, y, r, time }, worn, hurt) => {
+export const aureola: Body = (g, e, { x, y, r, k, time }, worn, hurt) => {
   const look = struck(worn);
-  const k = heavenWind(e), woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 5 : 3), live = e.state === 'strike', open = e.opened;
+  const woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 5 : 3), live = e.state === 'strike', open = e.opened;
   const s = r / 28, X = Math.round(x + (k + wake) * Math.sin(time * 44) * 1.1), Y = Math.round(y), N = 12, turn = time * (woke ? 0.3 : 0.16) + (live ? Math.sin(e.t * 2) * 0.1 : 0), hue = woke ? 0xffa088 : HUE.aureola;
   const G = woke ? [0xd82c5c, 0xff8a3c, 0x8a2cc0] : [0x2a5ce4, 0xe4406c, 0x18a0b8], M = woke ? [0xfff4f0, 0xf4d4dc, 0xcc8ca8] : [0xffffff, 0xdce4ff, 0x98a6e4], step = Math.floor(time * (live ? 14 : 5));
   const gap = (woke ? 2.6 + beat : 0) + wake * 2.6 + k * 0.8, LB = 31 + gap, back = e.state === 'recover' ? clamp((e.t - e.sub + 0.45) / 0.45, 0, 1) : 0, bare = open ? Math.min(ease.outCubic(clamp(e.t / 0.35, 0, 1)), 1 - smooth(back)) : 0;

@@ -1,5 +1,6 @@
 // What every small folk of World Legacy is put together from: a cube with two square hands, sprung joints, the ways a blow
 // is drawn back and let go, ears and belts. folkArt.ts and woodsArt.ts dress it.
+import { soft } from './supple';
 import { Xf, type Gfx } from '../engine/gfx';
 import { TAU, angDiff, clamp, ease, lerp, mix } from '../engine/math';
 import { pulse, type Look } from './boss';
@@ -158,12 +159,13 @@ export function legs(X: Xf, u: number[], v: number, L: number, wd: number, m: Ri
 
 /** the coat: square plates of light that go round it in one flat ring. They burst when it is spent */
 export function coat(g: Gfx, e: Enemy, x: number, y: number, R: number, c: number, time: number, open: boolean) {
-  const n = 10, away = open ? ease.outCubic(clamp(e.t / 0.4, 0, 1)) : 0, owed = Math.min(6, e.marks[0] ?? 0);
-  if (open) g.ring(x, y, R - 4 + pulse(time, 6) * 3, 2, 0x6affa8, 0.5 + pulse(time, 6) * 0.4);
+  const n = 10, on = clamp(soft(e, 'coat', open ? 0 : 1, time, 11), 0, 1), away = open ? ease.outCubic(clamp(e.t / 0.4, 0, 1)) : 1 - on, owed = Math.min(6, e.marks[0] ?? 0);
+  // thrown off outward when it is spent, drawn in again from outside when it gets up
+  if (on < 0.96) g.ring(x, y, R - 4 + pulse(time, 6) * 3 - on * 8, 2, 0x6affa8, (0.5 + pulse(time, 6) * 0.4) * (1 - on));
   if (away >= 0.96) return;
   for (let i = 0; i < n; i++) {
-    const a = time * 0.8 + (i / n) * TAU, X = x + Math.cos(a) * (R + away * 26), Y = y + Math.sin(a) * (R + away * 26), on = i < owed, B = new Xf(g, X, Y, a);
-    B.q(-2, -6, 4, 12, edge(on ? 0xff5a6a : mix(c, 0xffffff, 0.35)), 0.8 * (1 - away)); B.q(-1, -5, 2, 10, on ? 0xff5a6a : mix(c, 0xffffff, 0.35), 1 - away); B.glow(0, 0, 11, on ? 0xff5a6a : c, 0.4 * (1 - away));
+    const a = time * 0.8 + (i / n) * TAU, X = x + Math.cos(a) * (R + away * 26), Y = y + Math.sin(a) * (R + away * 26), due = i < owed, B = new Xf(g, X, Y, a);
+    B.q(-2, -6, 4, 12, edge(due ? 0xff5a6a : mix(c, 0xffffff, 0.35)), 0.8 * (1 - away)); B.q(-1, -5, 2, 10, due ? 0xff5a6a : mix(c, 0xffffff, 0.35), 1 - away); B.glow(0, 0, 11, due ? 0xff5a6a : c, 0.4 * (1 - away));
   }
 }
 

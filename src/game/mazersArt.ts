@@ -1,5 +1,6 @@
 // What the neon maze's foes and bosses look like: corners, frames and lanes in flat colour. They turn by quarters only,
 // like someone walking a maze, and what moves in them is light.
+import { soft } from './supple';
 import type { Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, mix } from '../engine/math';
 import { drawPiece } from './arcadeArt';
@@ -97,10 +98,10 @@ const waking = (e: Enemy) => (e.scene() === AWAKE ? clamp(e.t / 0.95, 0, 1) : 0)
 const snap = (v: number) => ((Math.floor(v) + ease.outCubic(clamp((v % 1) * 2.6, 0, 1))) * TAU) / 4;
 
 /** 1. the triple bolt: three square rings, each with one gap, turning in and out of line round a bright slot */
-export const lock: Body = (g, e, { x, y, r, time }, look, hurt) => {
+export const lock: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
   const show = doorsShow(e);
   if (show < 0.08) return;
-  const k = mazeWind(e), woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 7 : 4), way = woke ? -1 : 1;
+  const woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 7 : 4), way = woke ? -1 : 1;
   const sig = e.state === 'strike' && e.pattern === 0 ? (e.t < e.ty / 100 ? 1 : 2) : 0, keys = e.state === 'strike' && e.pattern === 1, run = e.state === 'strike' && e.pattern === 3;
   const base = sig === 1 ? 0x62f09a : sig === 2 ? 0xff4a5e : woke ? 0xffa83a : LIME, hue = mix(base, 0xffffff, k * 0.25);
   // while the light is red all three gaps stand in line and nothing moves
@@ -146,14 +147,14 @@ function plan(i: number, j: number, s: number) {
   return m === 1 ? 2 : 3;
 }
 /** 2. the labyrinth itself: a walled square whose openings keep shifting, with light walking its lanes */
-export const laby: Body = (g, e, { x, y, r, time }, look, hurt) => {
-  const k = mazeWind(e), woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 7 : 4), live = e.state === 'strike';
-  const room = live && e.pattern === 3, size = room ? r * 0.52 : r, C = (size * 2) / 11 + k * 0.35 + wake * 1.2, H = C * 5.5, hue = woke ? 0xff9a4a : ROSE;
+export const laby: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
+  const woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 7 : 4), live = e.state === 'strike';
+  const room = live && e.pattern === 3, wall = soft(e, 'wall', room ? 1 : 0, time, 22), size = r * (1 - wall * 0.48), C = (size * 2) / 11 + k * 0.35 + wake * 1.2, H = C * 5.5, hue = woke ? 0xff9a4a : ROSE;
   const shift = Math.floor(time * (live && !room ? 3.4 : woke ? 1.8 : 1.1)), X = Math.round(x + (k + wake) * Math.sin(time * 44) * 1.2), Y = Math.round(y);
   g.glow(x, y, r * 2.8, hue, 0.18 + beat * 0.07 + k * 0.35 + wake * 0.5);
-  if (room) {
-    // its outer walls stand round whoever it has caught
-    const R = ROOM, W = 5, hot = Math.sin(time * 20) > 0;
+  if (wall > 0.04) {
+    // thrown out from its own rim and drawn in again: its outer walls stand round whoever it has caught
+    const R = Math.round(size + 3 + (ROOM - size - 3) * wall), W = 5, hot = Math.sin(time * 20) > 0;
     for (const s of [-1, 1]) for (const v of [0, 1]) {
       const bar = (o: number, w: number, c: number, more: number) => (v ? g.rect(X - R - more, Y + s * R + (s > 0 ? -o : o - w + 1) , R * 2 + 1 + more * 2, w, c) : g.rect(X + s * R + (s > 0 ? -o : o - w + 1), Y - R - more, w, R * 2 + 1 + more * 2, c));
       bar(1, W + 3, look.outline, 6);
@@ -183,13 +184,14 @@ export const laby: Body = (g, e, { x, y, r, time }, look, hurt) => {
     const a = Math.atan2(j, i) / TAU + 0.5, p = (((a * (me > 3 ? 1 : -1) + time * (woke ? 0.6 : 0.35)) % 0.5) + 0.5) % 0.5;
     return p < 0.07 + k * 0.4 ? paint(0x8af0ff, 0.25 + k * 0.3, 0x6ad8ff) : paint(woke ? 0x3a1428 : 0x2a1040);
   });
-  if (room) return stance(g, e, x, y, ROOM + 16);
+  if (room) stance(g, e, x, y, ROOM + 16);
+  if (wall > 0.35) return;
   // four corners stand off it and step round it by quarters; awake there are eight
-  const n = woke ? 8 : 4, o = H + 9 + beat * 2 + k * 5 + wake * 14, step = snap(time * 0.7);
+  const n = woke ? 8 : 4, o = (H + 9 + beat * 2 + k * 5 + wake * 14) * (1 - wall), step = snap(time * 0.7);
   for (let i = 0; i < n; i++) {
     const a = step + ((i + (woke ? 0 : 0.5)) * TAU) / n, big = woke && i % 2 === 0, R = big ? o + 5 : o * 1.38, cx = x + Math.cos(a) * R, cy = y + Math.sin(a) * R;
     const s: Cell[] = big ? [[0, 0]] : [[0, 0], [-1, 0], [0, -1]], t = Math.atan2(cy - y, cx - x) - TAU / 8;
     drawPiece(g, cx, cy, s, big ? 5 : 4, t, i & 1 ? 0x5ad8ff : hue, look);
   }
-  stance(g, e, x, y, r + 28);
+  if (!room) stance(g, e, x, y, r + 28);
 };

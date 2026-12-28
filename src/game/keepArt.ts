@@ -2,6 +2,7 @@
 // gates they come out of; and the three who command them. Those with hands are the player's cube again and move on the
 // same springs as the folk of the open country (figures.ts). No faces, no black lines: one knows them by their helms,
 // horns and hats and by what they carry.
+import { soft } from './supple';
 import { Xf, type Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, lerp, mix } from '../engine/math';
 import { pulse, type Body, type Look } from './boss';
@@ -324,7 +325,7 @@ export const mortis: Body = (g, e, { x, y, k, time }, look, hurt) => {
   if (open) stars(g, x, y - 50, time);
 };
 export const izak: Body = (g, e, { x, y, k, time }, look, hurt) => {
-  const F = e.face, R = 24, open = e.opened, m = rigs.get(e), s = Math.cos(F) >= 0 ? 1 : -1, wink = k > 0.6 && Math.sin(time * 30) > 0.4, up = open ? 0 : 5 + Math.sin(time * 2.6) * 2.4, z = doing(e, time), t = z ? z.t - z.w : 0, u = z ? clamp(z.t / z.w, 0, 1) : 0;
+  const F = e.face, R = 24, open = e.opened, m = rigs.get(e), s = Math.cos(F) >= 0 ? 1 : -1, wink = k > 0.6 && Math.sin(time * 30) > 0.4, up = soft(e, 'hover', open ? 0 : 5, time, 10) + (open ? 0 : Math.sin(time * 2.6) * 2.4), z = doing(e, time), t = z ? z.t - z.w : 0, u = z ? clamp(z.t / z.w, 0, 1) : 0;
   let p: Pose = { a: -Q + s * 0.12, ha: Q - s * 1.2, hr: R, oa: Q + s * 0.9, or: R }, lit = 0;
   if (open) p = spentPose(F, R, time);
   else if (e.scene()) p = { a: -Q + s * 0.14, ha: -Q + s * 0.7, hr: R + 6, oa: -Q - s * 0.8 + Math.sin(time * 5) * 0.2, or: R + 5 };
@@ -337,8 +338,8 @@ export const izak: Body = (g, e, { x, y, k, time }, look, hurt) => {
   } else if (z && z.k === TOME) { const f = clamp((t + 0.1) / 0.11, 0, 1); p = { a: lerp(-Q + s * 0.14, -Q + s * 0.9, f), ha: lerp(lerp(Q - s * 1.2, -Q + s * 0.45, ease.outCubic(u)), Q - s * 1.1, f), hr: R + 10 * u, oa: lerp(lerp(Q + s * 0.9, -Q - s * 0.45, ease.outCubic(u)), Q + s * 1.1, f), or: R + 10 * u, low: lerp(-0.12 * u, 0.2, f), sharp: f > 0 }; lit = u * (t > 0 ? clamp(1 - t / 0.3, 0.15, 1) : 1); }
   else if (z && z.k === DOMINO) { const f = clamp((t + 0.08) / 0.12, 0, 1), C = Math.cos(z.a); p = { a: lerp(-Q + s * 0.14, z.a, f), ha: lerp(z.a - s * 1.2 * u, z.a, f), hr: lerp(R - 8 * u, R + 16, f), oa: z.a + s * 0.5 * (1 - f), or: lerp(R - 8 * u, R + 14, f), lean: C * lerp(-0.18 * u, 0.28, f), low: 0.1 * u, sharp: f > 0 }; lit = u * (t > 0 ? clamp(1 - t / 0.3, 0.15, 1) : 1); }
   // pages go round him, flat, in one ring
-  const page = (i: number) => { const a = time * (0.9 + lit * 0.6) + (i * TAU) / 5, r = 41 + Math.sin(time * 2 + i) * 2 + lit * 5, B = new Xf(g, x + Math.cos(a) * r, y - up + Math.sin(a) * r * 0.86, Math.sin(time * 1.6 + i) * 0.3); B.q(-6, -7, 12, 14, edge(0xe8d8a8)); B.q(-5, -6, 10, 12, 0xfff4d4); for (let j = 0; j < 3; j++) B.q(-3.4, -4 + j * 3.4, j === 2 ? 4 : 6.8, 1.2, 0xc89a78); };
-  if (!open) for (let i = 0; i < 5; i++) page(i);
+  const sheets = clamp(soft(e, 'pages', open ? 0 : 1, time, 13), 0, 1), page = (i: number) => { const f = sheets, a = time * (0.9 + lit * 0.6) + (i * TAU) / 5, r = 41 + Math.sin(time * 2 + i) * 2 + lit * 5 - (1 - sheets) * 30, B = new Xf(g, x + Math.cos(a) * r, y - up + Math.sin(a) * r * 0.86, Math.sin(time * 1.6 + i) * 0.3); B.q(-6 * f, -7 * f, 12 * f, 14 * f, edge(0xe8d8a8)); B.q(-5 * f, -6 * f, 10 * f, 12 * f, 0xfff4d4); if (f > 0.8) for (let j = 0; j < 3; j++) B.q(-3.4, -4 + j * 3.4, j === 2 ? 4 : 6.8, 1.2, 0xc89a78); };
+  if (sheets > 0.1) for (let i = 0; i < 5; i++) page(i);
   const M = figure(g, e, Math.round(x), y - up, time, IZAK, p, look, 1, wink);
   void hurt;
   if (lit > 0) g.glow(M.x + Math.cos(M.ha) * M.hr + Math.cos(M.a) * 46, M.y + Math.sin(M.ha) * M.hr * 0.9 + Math.sin(M.a) * 46, 20 + lit * 24, 0x5af0c8, 0.4 + lit * 0.5);

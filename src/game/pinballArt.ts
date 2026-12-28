@@ -104,8 +104,8 @@ export function drawPinball(g: Gfx, e: Enemy, x: number, y: number, r: number, k
 const waking = (e: Enemy) => (e.scene() === AWAKE ? clamp(e.t / 0.95, 0, 1) : 0);
 
 /** 1. Chrome: a great bumper. A steel band, a skirt of lamps lit in turn, and a many-pointed star of enamel on top */
-export const chrome: Body = (g, e, { x, y, r, time }, look, hurt) => {
-  const k = pinWind(e), woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 7 : 4), live = e.state === 'strike';
+export const chrome: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
+  const woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 7 : 4), live = e.state === 'strike';
   const hue = woke ? 0xff9a3a : CHERRY, R = r + 4 + beat + k * 2 + wake * 4, X = Math.round(x + (k + wake) * Math.sin(time * 44) * 1.2), Y = Math.round(y), N = 12, turn = time * (woke ? 0.5 : 0.28), step = Math.floor(time * (live ? 16 : 9));
   g.glow(x, y, r * 2.8, hue, 0.2 + beat * 0.08 + k * 0.35 + wake * 0.5);
   const pts = 8, sa = (TAU / pts) / 2;
@@ -147,8 +147,8 @@ export const chrome: Body = (g, e, { x, y, r, time }, look, hurt) => {
 };
 
 /** 2. Jackpot: a gilded cabinet with three reels, bulbs running round its frame, and coins going round it */
-export const jackpot: Body = (g, e, { x, y, r, time }, look, hurt) => {
-  const k = pinWind(e), woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 7 : 4), live = e.state === 'strike';
+export const jackpot: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
+  const woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 7 : 4), live = e.state === 'strike';
   const W = Math.round(r * 1.28 + k * 1.5 + wake * 3), H = Math.round(r * 1.08 + k * 1.5 + wake * 3), hue = GILT, felt = woke ? 0x8a1238 : 0x3a1a6a, X = Math.round(x + (k + wake) * Math.sin(time * 44) * 1.2), Y = Math.round(y), step = Math.floor(time * (live || k ? 16 : 8));
   g.glow(x, y, r * 3, woke ? 0xff7a4a : hue, 0.2 + beat * 0.08 + k * 0.35 + wake * 0.5);
   // the cabinet: a frame cut at its corners, stepped once above and once below

@@ -23,6 +23,7 @@ import { karka, moray } from './tunnelsBoss';
 import { omega, serum } from './wardsBoss';
 import { corium, manus } from './reactorsBoss';
 import { kardia } from './kardiaArt';
+import { glide, near, soft } from './supple';
 import { aureola, porta } from './heavensArt';
 import { bigbell, bigbox, xtree } from './yuleArt';
 
@@ -156,10 +157,15 @@ export interface Pose {
   outline: number;
 }
 
+const LIMBED: string[] = ['goliath', 'matron', 'karka', 'moray', 'serum', 'omega', 'corium', 'manus', 'kardia', 'grab', 'hero', 'uga', 'warg', 'durgan', 'krom', 'mortis', 'izak', 'valzer', 'herald', 'rival', 'seraph'];
+const limbed = (e: Enemy) => LIMBED.includes(e.type);
 export function drawBoss(g: Gfx, e: Enemy, p: Pose) {
   wear();
   const body = (e.risen && (RISEN[e.type] ?? ENCORE[e.type])) || BODY[e.type] || YULE_BODY[e.type]!;
   const look: Look = { flash: e.flash > 0, stun: e.state === 'stun', outline: p.outline };
+  // what it had drawn itself up to is let go, not dropped: the old shapes know no more of their pose than this number.
+  // (those that keep a pose of their own, limb by limb, see to it themselves)
+  if (!limbed(e)) p.k = clamp(glide(e, 'k', `${e.state}${e.pattern}${e.scene()}`, p.time, [p.k * 60])[0] / 60, 0, 1);
   body(g, e, p, look, clamp(1 - e.hp / e.max, 0, 1));
 }
 
@@ -170,7 +176,7 @@ export const pulse = (t: number, s: number) => 0.5 + 0.5 * Math.sin(t * s);
 const warden: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
   const rot = e.spin * 0.25, inner = -rot * 2.6, wind = e.state === 'windup', open = wind ? k * k * 2.6 : e.state === 'strike' ? 1.2 : 0;
   const ci = Math.cos(inner), si = Math.sin(inner), well = r * 0.47, beat = pulse(time, 5);
-  g.glow(x, y, r * 2, 0x4a90ff, 0.14 + beat * 0.06 + (wind ? k * 0.35 : 0));
+  g.glow(x, y, r * 2, 0x4a90ff, 0.14 + beat * 0.06 + k * 0.35);
   solid(g, x, y, (r + open + 2) * 1.45, rot, look, (u, v) => {
     const P = Math.abs(u) - open, Q = Math.abs(v) - open, out = Math.max(P, Q) - r;
     const w = well - Math.max(Math.abs(u * ci + v * si), Math.abs(-u * si + v * ci));
@@ -199,7 +205,7 @@ const warden: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
 const overlord: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
   const rot = e.spin * 0.25, wind = e.state === 'windup', beat = pulse(time, 4.2), open = wind ? k * k * 1.6 : e.state === 'strike' || e.state === 'air' ? 0.8 : 0;
   const cell = (r - 2.4) / 1.5;
-  g.glow(x, y, r * 2.1, 0xff3048, 0.15 + beat * 0.06 + (wind ? k * 0.35 : 0));
+  g.glow(x, y, r * 2.1, 0xff3048, 0.15 + beat * 0.06 + k * 0.35);
   solid(g, x, y, (r + 2) * 1.45, rot, look, (u, v) => {
     const au = Math.abs(u), av = Math.abs(v), d = r - Math.max(au, av);
     if (d < 0) return d < -2 ? false : paint(look.outline);
@@ -211,7 +217,7 @@ const overlord: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
       const q = inDiamond(u, v, cell * 0.68 + beat * 0.4 + k * 0.8, Math.PI / 4 - rot * 3);
       return q > 0 ? paint(q > 2.8 ? 0xffffff : 0xff9aa0, 0.05 + k * 0.25, 0xff4a5a) : paint(0x4a0a1c);
     }
-    if (pd < 0) return paint(mix(0x5c0c20, 0xff7a70, wind ? k : 0), k * 0.2, 0xff3a40);
+    if (pd < 0) return paint(mix(0x5c0c20, 0xff7a70, k), k * 0.2, 0xff3a40);
     if (crack(u + 9, v - 5, hurt)) return paint(0x5c0c20);
     // the tiles take turns to brighten, once round the heart
     const corner = !!(cu && cv), turn = Math.max(0, Math.cos(Math.atan2(cv, cu) - time * 2.4)) ** 6;
@@ -220,15 +226,15 @@ const overlord: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
     return paint(mix(corner ? (XMAS ? 0x1f9a58 : 0xc42a48) : 0xe84460, 0xff8a94, turn * 0.5));
   });
   for (let i = 0; i < 4; i++) {
-    const a = rot * 2 + (i * TAU) / 4 + time * 0.35, R = r + 14 - (wind ? k * 2 : 0), cx = x + Math.cos(a) * R, cy = y + Math.sin(a) * R;
+    const a = rot * 2 + (i * TAU) / 4 + time * 0.35, R = r + 14 - k * 2, cx = x + Math.cos(a) * R, cy = y + Math.sin(a) * R;
     block(g, cx, cy, 3, 0xe84460, 0xff9aa8, look);
-    g.glow(cx, cy, 8, 0xff4a5a, 0.12 + (wind ? k * 0.35 : 0));
+    g.glow(cx, cy, 8, 0xff4a5a, 0.12 + k * 0.35);
   }
 };
 
 // ---- 3. the furnace golem: an octagon of eight iron plates, molten seams between them ----
 const golem: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
-  const enr = hurt > 0.5, wind = e.state === 'windup', charge = wind && e.pattern === 0 ? k : 0, beat = pulse(time, enr ? 6 : 3.4);
+  const enr = hurt > 0.5, wind = e.state === 'windup', charge = e.pattern === 0 ? k : 0, beat = pulse(time, enr ? 6 : 3.4);
   // the sweep winds the whole body back, then spins it through
   let rot = e.spin * 0.04;
   if (e.pattern === 1 && wind) rot += -k * 0.9;
@@ -275,7 +281,7 @@ const golem: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
 // ---- 4. the dusk duelist: a rhombus with a long point, rhombus inside rhombus ----
 const duelist: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
   const enr = hurt > 0.5, guard = e.guarding(), wind = e.state === 'windup', hue = enr ? 0xff6a8a : 0xb08aff;
-  let a = e.state === 'chase' ? e.face : e.atk, swing = 0;
+  let a = soft(e, 'turn', near(e, 'turn', e.state === 'chase' ? e.face : e.atk), time, e.state === 'strike' ? 40 : 13), swing = 0;
   // every cut of the combo whips the body across
   if (e.state === 'strike' && e.pattern === 0) {
     const since = e.t - e.comboAt(Math.max(0, e.sub - 1)), side = (e.sub - 1) % 2 ? -1 : 1;
@@ -286,7 +292,7 @@ const duelist: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
   }
   const F = r * 2, W = r * 0.92, B = r * 1.3;
   if (swing) for (let i = 3; i > 0; i--) g.poly(rhomb(x, y, F, W, B, a + swing * i * 0.3), hue, 0.34 - i * 0.08, true);
-  g.glow(x, y, r * 2.4, hue, 0.13 + (wind ? k * 0.35 : 0) + Math.abs(swing) * 0.3);
+  g.glow(x, y, r * 2.4, hue, 0.13 + k * 0.35 + Math.abs(swing) * 0.3);
   const lf = Math.hypot(F, W), lb = Math.hypot(B, W), beat = pulse(time, 4), frame = XMAS ? STAR : enr ? 0xff8aa4 : 0xc8acff;
   solid(g, x, y, F + 4, a, look, (u, v) => {
     const av = Math.abs(v), fore = u > 0, d = fore ? (W * F - W * u - F * av) / lf : (W * B + W * u - B * av) / lb;
@@ -307,17 +313,18 @@ const duelist: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
     sliver(g, x + Math.cos(oa) * D, y + Math.sin(oa) * D, 5, 1.7, 3, oa + Math.PI / 2, frame, look);
   }
   if (e.state === 'strike' && !guard) g.glowLine(x - Math.cos(a) * r, y - Math.sin(a) * r, x + Math.cos(a) * F, y + Math.sin(a) * F, 3, hue, 0.3);
-  if (guard) {
-    // a hexagonal ward: panes that light one after another
-    const R = r + 12, rot = a + Math.PI / 6;
+  const up = soft(e, 'ward', guard ? 1 : 0, time, 16);
+  if (up > 0.05) {
+    // a hexagonal ward, opening out from its point and closing on it again: panes that light one after another
+    const R = (r + 12) * (0.45 + 0.55 * up), rot = a + Math.PI / 6;
     for (let i = 0; i < 6; i++) {
       const a0 = rot + (i * TAU) / 6, a1 = a0 + TAU / 6, sh = Math.max(0, Math.sin(time * 6 - i * 1.05)), low = R * 0.8;
       const pt = (b: number, q: number) => [x + Math.cos(b) * q, y + Math.sin(b) * q];
-      g.poly([...pt(a0, R), ...pt(a1, R), ...pt(a1, low), ...pt(a0, low)], 0xa88cff, 0.16 + sh * 0.3, true);
+      g.poly([...pt(a0, R), ...pt(a1, R), ...pt(a1, low), ...pt(a0, low)], 0xa88cff, (0.16 + sh * 0.3) * up, true);
     }
-    ngonRing(g, x, y, R, 6, rot, 0xf0e8ff, 1);
-    ngonRing(g, x, y, R * 0.8, 6, rot, 0x8a6ae0, 0.8);
-    g.glow(x + Math.cos(a) * R, y + Math.sin(a) * R, 15, 0xb08aff, 0.35 + e.guardCd * 2);
+    ngonRing(g, x, y, R, 6, rot, 0xf0e8ff, up);
+    ngonRing(g, x, y, R * 0.8, 6, rot, 0x8a6ae0, 0.8 * up);
+    g.glow(x + Math.cos(a) * R, y + Math.sin(a) * R, 15, 0xb08aff, (0.35 + e.guardCd * 2) * up);
   }
   if (wind && e.pattern === 3)
     for (let i = 0; i < e.marks.length; i += 2) {
@@ -336,7 +343,7 @@ const crystal: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
     const step = e.blinkStep(), ph = (e.t - e.sub * step) / step;
     rr = ph < SLAM_AT ? r * Math.max(0.12, 1 - ph / 0.4) : r * Math.min(1, 0.3 + (ph - SLAM_AT) * 5);
   }
-  g.glow(x, y, rr * 2.2, enr ? 0xbff8ff : 0x6adcff, 0.14 + (wind ? k * 0.35 : 0) + (enr ? 0.08 : 0));
+  g.glow(x, y, rr * 2.2, enr ? 0xbff8ff : 0x6adcff, 0.14 + k * 0.35 + (enr ? 0.08 : 0));
   const W = rr * 0.9, H = rr * 1.28, side = (W * H) / Math.hypot(W, H);
   solid(g, x, y, H + 3, Math.sin(time * 0.8) * 0.12, look, (u, v) => {
     const p = u / W + v / H, q = u / W - v / H, d = (1 - Math.max(Math.abs(p), Math.abs(q))) * side;
@@ -344,14 +351,14 @@ const crystal: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
     if (d < 1.6) return paint(0xc8f8ff);
     if (d > 2 && crack(u + 20, v - 11, hurt)) return paint(0xffffff, 0.16, 0xa0ecff);
     const heart = Math.max(Math.abs(p), Math.abs(q));
-    if (heart < 0.25 + (wind ? k * 0.12 : 0)) return paint(0xffffff, 0.06 + k * 0.3, 0x9aecff);
+    if (heart < 0.25 + k * 0.12) return paint(0xffffff, 0.06 + k * 0.3, 0x9aecff);
     // tile lines, then the tiles: two blues, with a gleam that steps across them
     const P = (p + 1) * 2, Q = (q + 1) * 2, ip = Math.floor(P), iq = Math.floor(Q);
     if (Math.min(P - ip, Q - iq) * side * 0.5 < 0.8 || heart < 0.33) return paint(0x1c5a80);
     const wave = Math.max(0, Math.sin((ip - iq) * 0.8 - time * 3.2)) ** 4;
-    return paint(mix((ip + iq) & 1 ? 0x3a9cc4 : XMAS ? (ip & 1 ? BERRY : 0xf0faff) : 0x5cc4e4, 0xd8fbff, wave * 0.5 + (wind ? k * 0.3 : 0)));
+    return paint(mix((ip + iq) & 1 ? 0x3a9cc4 : XMAS ? (ip & 1 ? BERRY : 0xf0faff) : 0x5cc4e4, 0xd8fbff, wave * 0.5 + k * 0.3));
   });
-  const n = enr ? 6 : 4, D = H + 8 - (wind ? k * 2 : 0);
+  const n = enr ? 6 : 4, D = H + 8 - k * 2;
   for (let i = 0; i < n; i++) {
     const oa = time * (enr ? 1.6 : 1.1) + (i * TAU) / n;
     sliver(g, x + Math.cos(oa) * D, y + Math.sin(oa) * D, 4.6, 2.6, 4.6, -Math.PI / 2, 0x9aecff, look);
@@ -362,7 +369,7 @@ const crystal: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
 const crown: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
   const enr = hurt > 0.5, wind = e.state === 'windup', hue = enr ? 0xffb0d8 : 0xc0d0ff, rot = e.spin * 0.06, beat = pulse(time, 3.4);
   const inr = r * Math.cos(Math.PI / 8), star = (inr - 1.6) * 0.72, D = r + 12;
-  g.glow(x, y, r * 2.3, hue, 0.12 + beat * 0.04 + (wind ? k * 0.32 : 0));
+  g.glow(x, y, r * 2.3, hue, 0.12 + beat * 0.04 + k * 0.32);
   solid(g, x, y, r + 4, rot, look, (u, v) => {
     fold(u, v, 8, inr);
     const d = fD, id = fK;
@@ -386,7 +393,7 @@ const crown: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
   for (let i = e.state === 'strike' && e.pattern === 0 && e.t < 1.4 ? (enr ? 5 : 3) : 0; i < 6; i++) {
     const oa = spin + (i * TAU) / 6, cx = x + Math.cos(oa) * D, cy = y + Math.sin(oa) * D;
     block(g, cx, cy, XMAS ? 3 : 2, XMAS ? (i & 1 ? HOLLY : BERRY) : enr ? 0xf08cc4 : 0x93a4e0, XMAS ? SNOW : enr ? 0xffd0e8 : 0xe0e8ff, look);
-    g.glow(cx, cy, 7, hue, 0.12 + (wind ? k * 0.3 : 0));
+    g.glow(cx, cy, 7, hue, 0.12 + k * 0.3);
   }
   if (e.state === 'strike' && e.pattern === 2 && e.struck) g.glowLine(x, y, x + Math.cos(e.atk) * r * 2, y + Math.sin(e.atk) * r * 2, 3, hue, 0.4);
 };

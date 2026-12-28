@@ -152,8 +152,8 @@ export function drawYule(g: Gfx, e: Enemy, x: number, y: number, r: number, k: n
 const waking = (e: Enemy) => (e.scene() === AWAKE ? clamp(e.t / 0.95, 0, 1) : 0);
 
 /** 1. the present nobody has opened: when it wakes, the lid comes off and light stands in it */
-export const bigbox: Body = (g, e, { x, y, r, time }, look, hurt) => {
-  const k = yuleWind(e), woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 6 : 3.6), air = e.z > 2;
+export const bigbox: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
+  const woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 6 : 3.6), air = e.z > 2;
   const rot = air ? Math.sin(time * 9) * 0.16 : k > 0 || wake > 0 ? Math.sin(time * 36) * (0.03 + k * 0.05 + wake * 0.09) : Math.sin(time * 1.7) * 0.03;
   g.glow(x, y, r * 2.4, woke ? 0xffc060 : 0xff5a50, 0.16 + beat * 0.06 + k * 0.3 + wake * 0.5);
   if (woke) rays(g, x, y, 12, time * 0.22, r * 1.24, 15 + beat * 2 + k * 4, 8, 3.4, GOLD, 0xff8a5a, look);
@@ -196,8 +196,8 @@ export const bigbox: Body = (g, e, { x, y, r, time }, look, hurt) => {
 };
 
 /** 2. the bell of midnight, the twelve hours standing round it and lighting up one by one */
-export const bigbell: Body = (g, e, { x, y, r, time }, look, hurt) => {
-  const k = yuleWind(e), woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 5 : 3), toll = e.state === 'strike' && e.pattern === 2;
+export const bigbell: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
+  const woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 5 : 3), toll = e.state === 'strike' && e.pattern === 2;
   let sw = Math.sin(time * 1.8) * 0.12;
   if (toll) sw = Math.sin(rung.f * TAU) * 0.6 * rung.f;
   else if (k > 0 || wake > 0) sw = Math.sin(time * 30) * (0.05 + (k + wake) * 0.08);
@@ -245,8 +245,8 @@ function treeAt(u: number, v: number, r: number) {
 }
 
 /** 3. the great tree: a stack of steps hung with lights; when it wakes every light burns and a circle of stars stands round it */
-export const xtree: Body = (g, e, { x, y, r, time }, look, hurt) => {
-  const k = yuleWind(e), woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 5.5 : 2.8), dim = wake > 0 ? 0.85 - wake * 0.3 : 0;
+export const xtree: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
+  const woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 5.5 : 2.8), dim = wake > 0 ? 0.85 - wake * 0.3 : 0;
   const swing = Math.sin(time * 1.3) * 0.025 + (k > 0 ? Math.sin(time * 32) * 0.02 * k : 0);
   const cy = y - r * 0.2;
   g.glow(x, cy, r * 3, woke ? 0xffd070 : 0x4ad870, 0.15 + beat * 0.06 + k * 0.28 + wake * 0.3);

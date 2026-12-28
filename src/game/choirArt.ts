@@ -80,9 +80,9 @@ const H3 = Math.sqrt(3);
 const tri = (u: number, v: number, R: number) => Math.min(R / 2 - v, R / 2 + v / 2 - (Math.abs(u) * H3) / 2);
 
 /** 5. Prisma: a great prism in a marble frame. White light goes in at one side, and seven colours come out at the other */
-export const prisma: Body = (g, e, { x, y, r, time }, worn, hurt) => {
+export const prisma: Body = (g, e, { x, y, r, k, time }, worn, hurt) => {
   const look = struck(worn);
-  const k = heavenWind(e), woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 5 : 3), live = e.state === 'strike', open = e.opened;
+  const woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 5 : 3), live = e.state === 'strike', open = e.opened;
   const s = (r / 27) * 0.88, X = Math.round(x + (k + wake) * Math.sin(time * 44) * 1.1), Y = Math.round(y + 5), hue = woke ? 0xff8a9a : HUE.prisma;
   const back = e.state === 'recover' ? clamp((e.t - e.sub + 0.45) / 0.45, 0, 1) : 0, bare = open ? Math.min(ease.outCubic(clamp(e.t / 0.35, 0, 1)), 1 - smooth(back)) : 0;
   const M = woke ? [0xfff4f0, 0xf4d4d8, 0xcc8ca4] : [0xffffff, 0xdce4ff, 0x98a6e4], step = time * (live ? 7 : 2.2), RO = 54, RI = 40, T = 15;
@@ -139,9 +139,9 @@ export const prisma: Body = (g, e, { x, y, r, time }, worn, hurt) => {
 /** where each pipe stands and how tall it is, from the middle outward: a tower, a dip, a tower at the end */
 const PIPES = [54, 47, 41, 36, 41, 50];
 /** 6. Cantor: the great organ. Ranks of gilt and silver over a case of night-blue lacquer, and a mouth in every pipe */
-export const cantor: Body = (g, e, { x, y, r, time }, worn, hurt) => {
+export const cantor: Body = (g, e, { x, y, r, k, time }, worn, hurt) => {
   const look = struck(worn);
-  const k = heavenWind(e), woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 5 : 3), live = e.state === 'strike', open = e.opened;
+  const woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 5 : 3), live = e.state === 'strike', open = e.opened;
   const s = (r / 29) * 0.9, X = Math.round(x + (k + wake) * Math.sin(time * 44) * 1.1), Y = Math.round(y + 4), hue = woke ? 0xff8a6a : HUE.cantor;
   const back = e.state === 'recover' ? clamp((e.t - e.sub + 0.45) / 0.45, 0, 1) : 0, bare = open ? Math.min(ease.outCubic(clamp(e.t / 0.35, 0, 1)), 1 - smooth(back)) : 0;
   const M = woke ? [0xfff4f0, 0xf4d8d0, 0xcc9088] : [0xffffff, 0xdce4ff, 0x98a6e4], B = woke ? [0x7a1c40, 0x9c2c50, 0x501030] : [0x24307c, 0x3444a0, 0x181e54], J = woke ? [0xffb090, 0xf04848] : [0xff9ab8, 0xe03c78];

@@ -1,5 +1,6 @@
 // What the block factory's foes and bosses look like: squares set side by side, lit from nowhere, each piece in its one
 // colour. Nothing here has a front or a back; it turns by quarters, like the pieces it is made of.
+import { glide, near } from './supple';
 import type { Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, mix } from '../engine/math';
 import { NEON, PIECES, arcadeWind, formOf, stepOf } from './arcade';
@@ -87,8 +88,8 @@ export function drawArcade(g: Gfx, e: Enemy, x: number, y: number, r: number, k:
 const waking = (e: Enemy) => (e.scene() === AWAKE ? clamp(e.t / 0.95, 0, 1) : 0);
 
 /** 1. the press: four steel plates round a furnace-bright core, edged with warning stripes; it pushes with the plate that leads */
-export const press: Body = (g, e, { x, y, r, time }, look, hurt) => {
-  const k = arcadeWind(e), woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 7 : 4), hot = woke ? 0xff5a3a : 0xffb03a;
+export const press: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
+  const woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 7 : 4), hot = woke ? 0xff5a3a : 0xffb03a;
   const move = e.state === 'strike' && e.pattern === 0, busy = e.state === 'strike' && e.pattern > 0;
   const shake = (k + wake) * Math.sin(time * 44) * 1.2;
   x += shake;
@@ -142,8 +143,8 @@ export const press: Body = (g, e, { x, y, r, time }, look, hurt) => {
 /** where every square of tetra stands: four big ones make the piece whose turn it is */
 const FORM = 0.26;
 /** 2. tetra: one piece that is all seven, each attack in another shape; the rest of the seven wait round it */
-export const tetra: Body = (g, e, { x, y, r, time }, look, hurt) => {
-  const k = arcadeWind(e), woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 7 : 4), S = Math.round(r * 0.78);
+export const tetra: Body = (g, e, { x, y, r, k, time }, look, hurt) => {
+  const woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 7 : 4), S = Math.round(r * 0.78);
   const act = e.state === 'windup' || e.state === 'strike', idle = Math.floor(time / 1.6 + e.id) % 7, prev = (idle + 6) % 7;
   // at rest it runs through the shapes; for a blow it takes the one it needs
   const to = act ? formOf(e) : idle, from = act ? 1 : prev, f = ease.outCubic(clamp((e.state === 'windup' ? e.t : e.state === 'strike' ? 9 : (time / 1.6 + e.id) % 1 * 1.6) / FORM, 0, 1));
@@ -153,6 +154,7 @@ export const tetra: Body = (g, e, { x, y, r, time }, look, hurt) => {
   else if (e.state === 'strike' && e.pattern === 2) rot = time * 1.4;
   else if (e.state === 'strike' && e.pattern === 3) rot = ((Math.floor(e.sub) % 4) * TAU) / 4;
   else rot = k > 0 || wake > 0 ? Math.sin(time * 38) * 0.05 * (k + wake) : 0;
+  if (act || !(k > 0)) rot = glide(e, 'rot', `${e.state}${e.pattern}${Math.floor(e.sub)}`, time, [near(e, 'rot', rot) * 40])[0] / 40;
   const c = mix(NEON[from], NEON[to], f), cells = PIECES[to].map(([u, v], i) => [PIECES[from][i][0] + (u - PIECES[from][i][0]) * f, PIECES[from][i][1] + (v - PIECES[from][i][1]) * f] as Cell);
   const gap = (woke ? 1 + beat : 0) + k * 3 + wake * 9, q = S + gap;
   g.glow(x, y, r * 2.8, c, 0.18 + beat * 0.07 + k * 0.35 + wake * 0.5);

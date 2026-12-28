@@ -132,9 +132,9 @@ const SWELL = Float32Array.from({ length: 257 }, (_, i) => Math.sin(Math.min(1, 
 /** how broad a petal is, q of the way along it */
 const swell = (q: number) => SWELL[Math.round(q * 256)];
 /** 3. Flora: a great lily of glass standing in a marble bowl. It keeps itself half closed; spent, it falls open to the heart */
-export const flora: Body = (g, e, { x, y, r, time }, worn, hurt) => {
+export const flora: Body = (g, e, { x, y, r, k, time }, worn, hurt) => {
   const look = struck(worn);
-  const k = heavenWind(e), woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 5 : 3), live = e.state === 'strike', open = e.opened;
+  const woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 5 : 3), live = e.state === 'strike', open = e.opened;
   const s = (r / 27) * 0.84, X = Math.round(x + (k + wake) * Math.sin(time * 44) * 1.1), Y = Math.round(y), hue = woke ? 0xff8a6a : HUE.flora;
   const back = e.state === 'recover' ? clamp((e.t - e.sub + 0.45) / 0.45, 0, 1) : 0, bare = open ? Math.min(ease.outCubic(clamp(e.t / 0.35, 0, 1)), 1 - smooth(back)) : 0;
   const lean = 0.9 - k * 0.22 + bare * 0.26 + (live ? 0.1 + beat * 0.03 : Math.sin(time * 1.6) * 0.02) + wake * 0.14 + (woke ? 0.05 : 0), M = woke ? [0xfff4f0, 0xf4d8d4, 0xcc9098] : [0xffffff, 0xdce4ff, 0x98a6e4];
@@ -187,9 +187,9 @@ export const flora: Body = (g, e, { x, y, r, time }, worn, hurt) => {
 };
 
 /** 4. Selene: the crescent, marble and night-blue glass, with a cut star hanging between its horns */
-export const selene: Body = (g, e, { x, y, r, time }, worn, hurt) => {
+export const selene: Body = (g, e, { x, y, r, k, time }, worn, hurt) => {
   const look = struck(worn);
-  const k = heavenWind(e), woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 5 : 3), live = e.state === 'strike', open = e.opened;
+  const woke = e.phase > 0 && !e.scene(), wake = waking(e), beat = pulse(time, woke ? 5 : 3), live = e.state === 'strike', open = e.opened;
   const s = (r / 28) * 0.84, X = Math.round(x + (k + wake) * Math.sin(time * 44) * 1.1), Y = Math.round(y), hue = woke ? 0xff8a9a : HUE.selene, rock = -0.5 + Math.sin(time * 0.9) * 0.05 + k * 0.12 + (live ? Math.sin(e.t * 3) * 0.08 : 0);
   const back = e.state === 'recover' ? clamp((e.t - e.sub + 0.45) / 0.45, 0, 1) : 0, bare = open ? Math.min(ease.outCubic(clamp(e.t / 0.35, 0, 1)), 1 - smooth(back)) : 0;
   const G = woke ? [0xffc8b8, 0xe84860, 0x8c1c50] : [0xb8dcff, 0x4a80f0, 0x2440a8], M = woke ? [0xfff4f0, 0xf4d4d8, 0xcc8ca4] : [0xffffff, 0xdce4ff, 0x98a6e4], step = Math.floor(time * (live ? 14 : 5));
