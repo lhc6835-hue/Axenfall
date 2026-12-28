@@ -56,7 +56,7 @@ export function ruinsUpdate(e: Enemy, run: Run, dt: number, d: number, toP: numb
         for (let i = 0; i < n; i++) { const a = toP + Math.PI / 2, o = (i - (n - 1) / 2) * 44; run.zone({ k: PUDDLE, x: Math.round(x + Math.cos(a) * o), y: Math.round(y + Math.sin(a) * o), a: toP, n: Math.round(e.x), v: Math.round(e.y), w: w + 0.55, d: 3.4, dmg: e.dmg, c: RUINS.spitter }); }
       } else if (t === 'brood') {
         const n = e.elite ? 4 : 2;
-        for (let i = 0; i < n; i++) run.zone({ k: SPORE, x: Math.round(e.x), y: Math.round(e.y - 6), a: toP + (i - (n - 1) / 2) * 1.5, n: 0, v: 0, w: w + 0.3, d: 4.4, dmg: e.dmg, c: RUINS.brood });
+        for (let i = 0; i < n; i++) run.zone({ k: SPORE, x: Math.round(e.x), y: Math.round(e.y - 6), a: toP + (i - (n - 1) / 2) * 1.5, n: 0, v: 0, w: w + 0.3, d: 4.4, dmg: Math.round(e.dmg * 0.7), c: RUINS.brood });
       }
       break;
     }
@@ -122,7 +122,7 @@ export function goliathStrike(e: Enemy, run: Run, q: number) {
     // one of them is out of step
     case 3: { const n = [3, 4][q], v = [4, 3.3][q]; return stage(e, run, q, { k: LINEUP, n, v, w: 0.9, d: n * v + 0.05 }, 0.85, 0, -132, c); }
     // before it tears
-    default: return stage(e, run, q, { k: STITCH, n: [9, 12][q], w: 0.9, d: [9.5, 10.5][q] }, 0.85, 0, -116, c);
+    default: return stage(e, run, q, { k: STITCH, n: [7, 9][q], w: 0.9, d: [10.5, 12.5][q] }, 0.85, 0, -116, c);
   }
 }
 

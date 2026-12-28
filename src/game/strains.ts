@@ -207,6 +207,8 @@ export function stepStrain(run: Run, z: Zone, dt: number) {
       const m = (z.mem ??= [1, 0, 0, -9, 0, -9]);
       if (first) sfx.cue('ap_sizes');
       if (t > z.d) return;
+      // (whoever already stands on one as it opens is on it from then)
+      if (pass(-0.29)) m[1] = 0;
       const b = under(2, PADR + 2, (i) => padSide(z, i ? 1 : -1)) + 1;
       if (b !== m[1]) {
         m[1] = b;
@@ -353,6 +355,7 @@ export function stepStrain(run: Run, z: Zone, dt: number) {
       const m = (z.mem ??= [0, 0, -9]);
       if (first) sfx.cue('ap_vials');
       if (t > z.d || m[0]) return;
+      if (pass(-0.29)) m[1] = 0;
       const b = under(z.n, VIAL + 1, (i) => vialAt(z, i)) + 1;
       if (b !== m[1]) {
         m[1] = b;
