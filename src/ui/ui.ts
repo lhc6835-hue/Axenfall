@@ -357,7 +357,7 @@ function garland() {
 }
 
 /** the marks of the stages on their planets, in the colours of their cards */
-const PIN: Record<Realm['key'], number[]> = { classic: [0xb8a8ff, 0xff9a50, 0x7fe0ff, 0xffd070], arcade: [0x5ae8ff, 0x7a9aff, 0xff7ac0, 0xff6a6a], heaven: [0xffd890, 0x9ad0ff, 0xffa8c8, 0xffffff], legacy: [0xffe070, 0xb8f070, 0xff9a50, 0xff5a78] };
+const PIN: Record<Realm['key'], number[]> = { classic: [0xb8a8ff, 0xff9a50, 0x7fe0ff, 0xffd070], arcade: [0x5ae8ff, 0x7a9aff, 0xff7ac0, 0xff6a6a], heaven: [0xffd890, 0x9ad0ff, 0xffa8c8, 0xffffff], legacy: [0xffe070, 0xb8f070, 0xff9a50, 0xff5a78], ruin: [0xff8aa8, 0x7ae0d8, 0xd8f07a, 0xffb060] };
 const stageName = (id: number) => realmOf(id).stages[stageNo(id) - 1].name;
 /** the four stages of a world as cards */
 function stageCards(r: Realm, at: number) {

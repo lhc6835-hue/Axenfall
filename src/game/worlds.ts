@@ -39,6 +39,8 @@ export interface WorldDef {
   tier?: number;
   /** foes come at you this many more at a time than elsewhere, with elites close behind each other */
   busy?: number;
+  /** whoever fights here keeps turning into something else (mutate.ts) */
+  mutant?: boolean;
   /** quiet seconds between a boss falling and the next one */
   rest?: number;
   /** when the ring of foes closes in */
@@ -531,3 +533,29 @@ export const oneOnOne = (W: WorldDef, boss: EType | undefined) => W.id === 24 &&
 export const crowdCap = (W: WorldDef, t: number, boss: EType | undefined) => (oneOnOne(W, boss) ? -1 : boss && W.id > 20 ? 6 : boss && PLAYERS.includes(boss) ? 11 : W.busy ? (boss ? 22 : 26 + t * 0.06) : !W.toTheEnd ? 22 + t * 0.11 : boss ? 24 : 24 + t * 0.045);
 /** how much the stream of lesser foes thins out while a boss stands */
 export const thin = (W: WorldDef, boss: EType | undefined) => (!boss ? 1 : isLast(boss) || PLAYERS.includes(boss) ? 0.16 : 0.35);
+
+/** World Apocalypse, stage 1: the fallen city (ruins.ts). Whoever fights here keeps turning into something else (mutate.ts) */
+WORLDS.push({
+  id: 41,
+  name: '무너진 도심',
+  sub: '갈라진 거리, 몇 초마다 몸이 변하는 곳',
+  hp: 3.7,
+  gold: 4.6,
+  bosses: [
+    { at: 240, type: 'goliath', name: '누더기 골리앗', color: '#ffd8cc', bar: '#ff9a7a', hp: 68000, music: 'boss_goliath', dmg: 70 },
+    { at: 480, type: 'matron', name: '모체', color: '#ecffc0', bar: '#c8f07a', hp: 118000, music: 'boss_matron', dmg: 78 },
+  ],
+  battle: 'battle_ruins',
+  mutant: true,
+  swarms: [165, 385],
+  pools: [[
+    ['husk', 0, 9, 1],
+    ['lurker', 20, 2.4, 0.6],
+    ['spitter', 50, 2, 0.5],
+    ['fused', 80, 2, 0.6],
+    ['tendril', 115, 1.7, 0.5],
+    ['brood', 150, 1.3, 0.4],
+  ]],
+  elites: (t) => (t > 200 ? ['tendril', 'fused', 'lurker', 'spitter', 'brood'] : t > 90 ? ['lurker', 'fused', 'spitter'] : ['husk', 'lurker']),
+  swarm: [['husk', 'lurker'], ['husk', 'fused']],
+});

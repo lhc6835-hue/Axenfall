@@ -4,7 +4,7 @@ import { EVENT_WORLD, isEventCode } from './event';
 import { WORLDS } from './worlds';
 
 export interface Realm {
-  key: 'classic' | 'arcade' | 'heaven' | 'legacy';
+  key: 'classic' | 'arcade' | 'heaven' | 'legacy' | 'ruin';
   name: string;
   /** in front of a stage's number */
   short: string;
@@ -30,6 +30,10 @@ export const REALMS: Realm[] = [
   {
     key: 'legacy', name: '월드 레거시', short: '레거시', sub: '용사와 마왕이 사는 오래된 이야기 속',
     stages: [{ id: 31, name: '시작의 들판' }, { id: 32, name: '고블린 숲' }, { id: 33, name: '오크 요새' }, { id: 34, name: '마왕성' }],
+  },
+  {
+    key: 'ruin', name: '월드 아포칼립스', short: '아포칼립스', sub: '모두가 변해 가는 무너진 도시',
+    stages: [{ id: 41, name: '무너진 도심' }, { id: 42, name: '잠긴 지하철' }, { id: 43, name: '격리 구역' }, { id: 44, name: '원자로 심장' }],
   },
 ];
 

@@ -1,3 +1,4 @@
+import { LASTS } from '../game/mutate';
 import { EVENT_WORLD, isOpen } from '../game/xmas';
 import { poiseOf } from '../game/kings';
 import { clamp, ease, hex } from '../engine/math';
@@ -377,6 +378,25 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
       const y = 7 + ch + 1;
       panel(ctx, mid - 18, y, 36, 11);
       run.finale.pips().forEach((on, i) => pip(ctx, mid - 14 + i * 10 + (i ? i - 1 : 0), y + 2, i + run.finale!.pipSet, on));
+    }
+    // World Apocalypse: what the body is just now, what that does, and how long it stays so
+    const mu = p.mut;
+    if (mu && !p.dead) {
+      const y = 7 + ch + 1, q = mu.gene;
+      if (q) {
+        const c = q.mood > 0 ? '#9affb8' : q.mood < 0 ? '#ff9ab0' : '#ffe08a', w = Math.ceil(Math.max(textW(ctx, q.name, 6), textW(ctx, q.line, 4.6)) + 14), l = mid - (w >> 1);
+        panel(ctx, l, y, w, 23, mu.t < 0.7 && Math.floor(mu.t * 12) % 2 === 0 ? '#ffffff' : c);
+        txt(ctx, q.name, mid, y + 7, 6, c, 'center', false);
+        txt(ctx, q.line, mid, y + 14.6, 4.6, '#e6e0ff', 'center', false);
+        ctx.fillStyle = '#2a2448';
+        ctx.fillRect(l + 5, y + 18, w - 10, 2);
+        ctx.fillStyle = mu.left < 2.5 && Math.sin(run.clock * 16) > 0 ? '#ffffff' : c;
+        ctx.fillRect(l + 5, y + 18, Math.round((w - 10) * Math.max(0, mu.left / LASTS)), 2);
+      } else {
+        const s = Math.ceil(mu.wait), t = `변이까지 ${s}초`, w = Math.ceil(textW(ctx, '변이까지 88초', 4.6) + 10), near = s <= 2;
+        panel(ctx, mid - (w >> 1), y, w, 11, near ? '#ff9ad0' : undefined);
+        txt(ctx, t, mid, y + 5.6, 4.6, near ? '#ffc0e0' : '#aca2d2', 'center', false);
+      }
     }
   }
 

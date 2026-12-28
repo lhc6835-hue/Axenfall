@@ -10,6 +10,7 @@ import { sfx } from '../engine/audio';
 import { Enemy, SLAM_R, type EType } from './enemies';
 import { Player } from './player';
 import { drawCube } from './art';
+import { Mutation, seedOf } from './mutate';
 import { jobByRef } from './advance';
 import { gunById, skinById, swordById } from './data';
 import type { Run, Shot } from './run';
@@ -58,8 +59,13 @@ export class CoopDriver {
     // the cubes start side by side, where the room puts them
     [run.player.x, run.player.y] = SPOTS[link.seat] ?? SPOTS[0];
     run.camX = run.player.x;
+    if (run.world.mutant) run.player.mut = this.mutation(run.player, link.seat);
   }
 
+  /** what each seat turns into follows from the room's code: nobody has to be told */
+  private mutation(p: Player, seat: number) {
+    return new Mutation(this.run, p, seat, seedOf(this.link.room), seat === this.link.seat);
+  }
   get seat() {
     return this.link.seat;
   }
@@ -271,6 +277,7 @@ export class CoopDriver {
     m.sword.puppet = true;
     m.job.puppet = true;
     [m.x, m.y] = SPOTS[s];
+    if (this.run.world.mutant) m.mut = this.mutation(m, s);
     this.mates[s] = m;
     return m;
   }

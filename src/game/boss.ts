@@ -18,6 +18,7 @@ import { grab, hero } from './folkArt';
 import { uga, warg } from './woodsArt';
 import { durgan, krom } from './fortsArt';
 import { izak, mortis, valzer } from './keepArt';
+import { goliath, matron } from './ruinsArt';
 import { aureola, porta } from './heavensArt';
 import { bigbell, bigbox, xtree } from './yuleArt';
 
@@ -412,6 +413,8 @@ const YULE_BODY: Partial<Record<Enemy['type'], Body>> = {
   get mortis() { return mortis; },
   get izak() { return izak; },
   get valzer() { return valzer; },
+  get goliath() { return goliath; },
+  get matron() { return matron; },
   get herald() { return swordsman; },
   get rival() { return swordsman; },
   get seraph() { return swordsman; },

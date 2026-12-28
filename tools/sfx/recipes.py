@@ -728,6 +728,7 @@ def ui():
     woods()
     fort()
     castle()
+    ruins()
 
 
 def jingle(at=0, n=4, gap=.09, g=.5, seed=900):
@@ -1460,6 +1461,75 @@ def fort():
     r('of_tile', lambda: [S('pl/piece-lock-3', .9, 1, d=.2, fo=.08), S('wm/wood_hit_02', .5, 1.3, d=.15, fo=.06)], .12)
     r('of_march', lambda: [S('kar/snare_16x7', .7, .9, d=.3, fo=.12), S('kar/snare_16x7', .7, .9, .16, d=.3, fo=.12), S('kar/snare_16x7', .8, .9, .32, d=.5, fo=.2), S('cre/troll_03', .5, 1, .3, d=.6, fo=.25)], .15)
     r('of_foot', lambda: [S('pl/step-heavy-2', 1, .9, d=.25, fo=.1)], .11)
+
+
+def ruins():
+    """World Apocalypse, stage 1: throats, slime, broken stone and sirens for the mutants and the fallen city. Recordings only."""
+    r('start_41', lambda: [S('pl/siren-2', .5, .7, d=2.2, fo=1), S('pl/thunder-far-2', .8, .8, d=2, fo=.9), S('kit/cinematic-metal-big', .5, .7, .5, d=2, fo=.9), S('zom/zombie-7', .5, .8, .9, d=1.2, fo=.5)], .2, room=(.4, 1.4), fo=.8)
+    # the body turning
+    r('mut_good', lambda: [S('slime/slime_03', .7, .8, d=.4, fo=.15), S('kit/transform-grow', .7, 1, .04, d=.7, fo=.3), S('pl/powerup-2', .45, .9, .16, d=.7, fo=.35)], .16)
+    r('mut_bad', lambda: [S('slime/slime_11', .8, .6, d=.5, fo=.2), S('cre/weird_02', .5, .8, .05, d=.7, fo=.3), S('pl/power-down-2', .5, .8, .16, d=.8, fo=.4)], .16)
+    r('mut_both', lambda: [S('slime/slime_08', .8, .7, d=.45, fo=.2), S('kit/transform-stretch', .7, .9, .05, d=.7, fo=.3), S('pl/merge-3', .4, .8, .18, d=.6, fo=.3)], .16)
+    r('mut_off', lambda: [S('kit/transform-deflate', .7, 1.1, d=.5, fo=.25), S('slime/slime_01', .5, 1.2, d=.25, fo=.1)], .1)
+    r('mut_lash', lambda: [S('sk/whoosh-for-whip-zoom', .6, 1.2, d=.25, fo=.1), S('pl/slap-2', .7, 1, .05, d=.22, fo=.1)], .12)
+    r('mut_land', lambda: [S('pl/land-heavy-2', .8, .9, d=.35, fo=.15), S('kit/impact-deep-firm', .7, .9, d=.4, fo=.18), S('bfh/rock_hit_01', .4, 1, .02, d=.35, fo=.15)], .16)
+    # foes
+    r('foe_husk', lambda: [S('zom/zombie-3', .9, .85, d=.6, fo=.2)], .13)
+    r('foe_lurker', lambda: [S('cre/bug_02', .9, .8, d=.5, fo=.2), S('bfh/rock_falling_01', .4, 1.3, .05, d=.4, fo=.18)], .12)
+    r('foe_spitter', lambda: [S('cre/burble_01', .9, .8, d=.7, fo=.25), S('slime/slime_06', .4, .7, .1, d=.4, fo=.15)], .12)
+    r('foe_fused', lambda: [S('zom/zombie-12', .7, .75, d=.6, fo=.22), S('zom/zombie-15', .5, 1.1, .06, d=.55, fo=.2)], .13)
+    r('foe_tendril', lambda: [S('cre/weird_04', .8, .7, d=.65, fo=.25), S('slime/slime_13', .5, .8, .05, d=.4, fo=.15)], .12)
+    r('foe_brood', lambda: [S('kit/transform-inflate', .7, .8, d=.7, fo=.25), S('cre/bug_04', .4, .7, .1, d=.5, fo=.2)], .11)
+    r('ap_smash', lambda: [S('pl/hit-heavy-2', .8, .8, d=.4, fo=.18), S('bfh/rock_breaking_02', .6, 1, .01, d=.5, fo=.22)], .16)
+    r('ap_dig', lambda: [S('pl/dig-2', .9, .8, d=.4, fo=.15), S('bfh/rock_falling_04', .6, .9, .06, d=.6, fo=.25)], .13)
+    r('ap_burst', lambda: [S('bfh/rock_breaking_03', .8, .9, d=.5, fo=.22), S('cre2/attack_02', .5, .8, .02, d=.4, fo=.15)], .17)
+    r('ap_spike', lambda: [S('pl/stab-2', .8, .8, d=.3, fo=.12), S('kar/bones_up', .5, 1.2, d=.35, fo=.15)], .13)
+    r('ap_whip', lambda: [S('sk/plastic-ruler-swoosh', .6, .7, d=.4, fo=.15), S('kit/whoosh-medium-hard', .8, .8, d=.45, fo=.18), S('slime/slime_16', .4, 1, .08, d=.3, fo=.12)], .14)
+    r('ap_spit', lambda: [S('cre/spit_02', .9, .7, d=.4, fo=.15), S('kit/pop-large-out', .4, .8, .03, d=.25, fo=.1)], .13)
+    r('ap_splat', lambda: [S('mud/mud_08', .9, .9, d=.4, fo=.18), S('slime/splash_03', .5, 1.1, d=.4, fo=.18)], .13)
+    r('ap_sizzle', lambda: [S('pl/fire-crackle-3', .7, 1.7, d=.35, fo=.15), S('slime/bubble_02', .6, 1.2, d=.4, fo=.18)], .12)
+    r('ap_puff', lambda: [S('kit/appear-poof', .8, .9, d=.35, fo=.16), S('slime/slime_02', .5, 1.3, d=.25, fo=.1)], .12)
+    # the giant
+    r('in_goliath', lambda: [S('pl/stomp-1', .9, .6, d=.7, fo=.3), S('pl/stomp-3', 1, .55, .6, d=.8, fo=.35), S('kit/cinematic-slam-massive', .8, .8, 1.2, d=1.8, fo=.8), S('cre2/roar_05', .9, .55, 1.2, d=2, fo=.8), S('bfh/rock_falling_08', .6, .8, 1.3, d=1.4, fo=.6)], .23, room=(.35, 1.2), fo=.7)
+    r('warn_goliath', lambda: [S('cre2/monster_10', .8, .65, d=.8, fo=.3), S('pl/stomp-2', .7, .7, .05, d=.5, fo=.2)], .16)
+    r('shot_goliath', lambda: [S('cre2/attack_04', .7, .7, d=.45, fo=.2), S('bfh/rock_falling_03', .5, 1.1, .05, d=.4, fo=.18)], .15)
+    r('wake_goliath', lambda: [S('paper/Cut Paper 3', .5, .5, d=.6, fo=.2), S('cre2/roar_06', .9, .5, .15, d=2.2, fo=.8), S('kit/cinematic-drum-massive', .9, .7, .15, d=1.8, fo=.7)], .24, room=(.35, 1.2), fo=.7)
+    r('ap_wrong', lambda: [S('cre2/slime_06', .8, .7, d=.45, fo=.2), S('pl/hurt-3', .4, .7, .02, d=.4, fo=.18), S('kit/impact-heavy-firm', .5, .8, d=.35, fo=.15)], .15)
+    r('ap_won', lambda: [S('pl/unlock-3', .7, 1, d=.8, fo=.35), S('kit/sting-bright-short', .5, 1, .06, d=1, fo=.45), S('slime/bubble_03', .3, 1.4, d=.3, fo=.12)], .17)
+    r('ap_gates', lambda: [S('pl/door-heavy-1', .8, 1, d=.6, fo=.25), S('pl/quest-new-2', .4, .9, .1, d=.7, fo=.3)], .14)
+    r('ap_more', lambda: [S('pl/match-3', .7, 1, d=.4, fo=.2), S('pl/voice-babble-2', .5, 1.2, .03, d=.45, fo=.18)], .13)
+    r('ap_less', lambda: [S('pl/swap-2', .7, .7, d=.4, fo=.2), S('pl/pop-down-2', .5, .8, .04, d=.3, fo=.14)], .12)
+    r('ap_sizes', lambda: [S('kit/transform-inflate', .7, 1.2, d=.5, fo=.2), S('kit/transform-deflate', .7, 1, .35, d=.5, fo=.22)], .13)
+    r('ap_grow', lambda: [S('kit/transform-grow', .8, 1.3, d=.4, fo=.18), S('slime/slime_04', .5, .8, d=.3, fo=.12)], .13)
+    r('ap_shrink', lambda: [S('kit/transform-deflate', .8, 1.5, d=.35, fo=.16), S('slime/slime_04', .5, 1.4, d=.2, fo=.09)], .13)
+    r('ap_fit', lambda: [S('kit/mechanical-latch-heavy', .8, 1, d=.35, fo=.15), S('pl/ding-correct-2', .4, 1, .04, d=.5, fo=.25)], .14)
+    r('ap_crush', lambda: [S('wm/metal_slam_01', .7, .9, d=.5, fo=.2), S('mud/mud_12', .8, .7, .01, d=.4, fo=.18)], .18)
+    r('ap_stream', lambda: [S('pl/heartbeat-3', 1, .8, d=1, fo=.35), S('slime/bubble_01', .4, .6, .2, d=.7, fo=.3)], .15)
+    r('ap_pop', lambda: [S('pl/squish-2', .8, 1.2, d=.25, fo=.1), S('kit/pop-medium-bubble', .6, .9, .01, d=.25, fo=.1)], .12)
+    r('ap_crowd', lambda: [S('pl/voice-babble-1', .6, .7, d=.7, fo=.25), S('zom/zombie-18', .5, .7, .2, d=.8, fo=.3)], .13)
+    r('ap_found', lambda: [S('pl/access-granted-2', .5, .9, d=.6, fo=.28), S('pl/crit-2', .6, 1, d=.35, fo=.15)], .14)
+    r('ap_wound', lambda: [S('paper/Cut Paper 6', .7, .6, d=.6, fo=.2), S('cre/hurt_02', .5, .6, .1, d=.7, fo=.3), S('slime/slime_10', .5, .6, .15, d=.5, fo=.2)], .15)
+    r('ap_stitch', lambda: [S('kit/props-zip', .8, 1.5, d=.25, fo=.1), S('kit/foley-fabric-slide', .5, 1.4, .02, d=.25, fo=.1)], .13)
+    r('ap_bite', lambda: [S('cre/eat_04', .8, .8, d=.35, fo=.15), S('pl/fish-bite-2', .6, .7, d=.3, fo=.12)], .15)
+    r('ap_gape', lambda: [S('cre/breath', .7, .6, d=.6, fo=.25), S('slime/slime_15', .4, .7, .05, d=.35, fo=.15)], .1)
+    # the mother
+    r('in_matron', lambda: [S('pl/dread-drone-4', .7, .8, d=2.4, fo=1), S('pl/heartbeat-2', 1, .6, .3, d=1.4, fo=.5), S('cre2/monster_19', .8, .5, 1.1, d=2, fo=.8), S('slime/loop_bubbles_02', .4, .6, .2, d=2.2, fo=.9)], .22, room=(.45, 1.6), fo=.8)
+    r('warn_matron', lambda: [S('pl/heartbeat-4', .9, .8, d=.6, fo=.25), S('cre2/slime_03', .7, .6, .05, d=.6, fo=.25)], .15)
+    r('shot_matron', lambda: [S('cre/spit_03', .7, .6, d=.4, fo=.18), S('pl/plant-seed-3', .5, .7, .02, d=.3, fo=.12)], .14)
+    r('wake_matron', lambda: [S('cre2/monster_16', .9, .45, d=2.2, fo=.9), S('pl/horror-sting-2', .6, .8, d=1.8, fo=.8), S('pl/heartbeat-2', 1, .7, .2, d=1.4, fo=.5)], .24, room=(.4, 1.4), fo=.8)
+    r('ap_split', lambda: [S('cre2/slime_01', .8, .8, d=.5, fo=.2), S('pl/squish-3', .5, .8, .18, d=.35, fo=.15)], .14)
+    r('ap_divide', lambda: [S('slime/bubble_01', .7, 1.2, d=.25, fo=.1), S('kit/pop-large-bubble', .7, .8, .03, d=.3, fo=.12)], .1)
+    r('ap_tangle', lambda: [S('sk/light-rope-whoosh', .7, .7, d=.6, fo=.25), S('kit/transform-stretch', .6, .8, .1, d=.6, fo=.25)], .13)
+    r('ap_pick', lambda: [S('kit/click-snap-firm', .7, 1, d=.15, fo=.06), S('kit/pop-small-in', .6, .9, d=.2, fo=.08)], .12)
+    r('ap_swap', lambda: [S('pl/swap-3', .7, 1, d=.4, fo=.18), S('sk/bamboo-swing-transition', .5, 1.2, d=.35, fo=.15)], .13)
+    r('ap_vials', lambda: [S('kit/foley-glass-touch', .8, .9, d=.5, fo=.22), S('kit/foley-glass-touch', .8, 1.1, .16, d=.5, fo=.22), S('pl/potion-drink-1', .4, .8, .3, d=.5, fo=.2)], .13)
+    r('ap_drip', lambda: [S('kit/props-drip', .9, 1, d=.35, fo=.15), S('kit/foley-glass-touch', .4, 1.4, .02, d=.3, fo=.14)], .13)
+    r('ap_almost', lambda: [S('pl/bubble-2', .8, .8, d=.4, fo=.18), S('pl/computer-beep-2', .3, .7, .05, d=.35, fo=.15)], .12)
+    r('ap_dose', lambda: [S('pl/scan-2', .5, .9, d=.6, fo=.25), S('kit/mechanical-switch-heavy', .7, .9, d=.3, fo=.12)], .13)
+    r('ap_switch', lambda: [S('kit/mechanical-switch-light', .8, 1, d=.2, fo=.08), S('pl/lever-3', .5, 1.2, d=.25, fo=.1)], .12)
+    r('ap_flood', lambda: [S('pl/ocean-wave-2', .7, .8, d=1.6, fo=.7), S('pl/alarm-3', .3, .8, d=.8, fo=.3)], .15)
+    r('ap_rise', lambda: [S('pl/dive-splash-4', .6, .7, d=.6, fo=.28), S('slime/bubble_03', .7, .7, .06, d=.5, fo=.2)], .12)
+    r('ap_ebb', lambda: [S('pl/ocean-wave-3', .7, 1.1, d=1, fo=.5), S('kit/props-splash', .4, .8, d=.6, fo=.28)], .12)
 
 
 def castle():

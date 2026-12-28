@@ -132,6 +132,11 @@ export class GunCtl {
   /** > 0: neither fires nor reloads (an awakened shot is being lined up) */
   steady = 0;
 
+  /** a mutated hand that cannot pull a trigger (mutate.ts), and one that shakes */
+  numb = false;
+  sway = 0;
+  /** a second gun of the same make in a second hand: where it is held, from this one */
+  twin: [number, number] | null = null;
   constructor(def: GunDef, lvl: number, private run: Run) {
     def = this.def = gunAt(def, lvl);
     this.hold = HOLD[def.kind];
@@ -183,7 +188,7 @@ export class GunCtl {
       if (!Number.isNaN(moveAng)) want = moveAng;
     }
     const turn = def.kind === 'minigun' ? 9 : def.kind === 'sniper' || def.kind === 'railgun' ? 14 : 26;
-    this.aim += angDiff(this.aim, want) * Math.min(1, dt * turn);
+    this.aim += angDiff(this.aim, want + this.sway) * Math.min(1, dt * turn);
 
     // ---- one hand off the gun ----
     this.ohK += ((this.oneHand ? 1 : 0) - this.ohK) * Math.min(1, dt * 10);
@@ -249,7 +254,7 @@ export class GunCtl {
       this.steady -= dt; // held on target: a special shot is on its way
     } else if (this.ammo < 1 && this.burstLeft <= 0 && this.delayT < 0) {
       this.startReload();
-    } else if (t && this.cycle < 0 && this.burstLeft <= 0 && this.delayT < 0 && !run.noGun) {
+    } else if (t && this.cycle < 0 && this.burstLeft <= 0 && this.delayT < 0 && !run.noGun && !this.numb) {
       this.flourish = -1;
       // no shot while the rear hand is off reaching for the blade
       const aligned = Math.abs(angDiff(this.aim, want)) < 0.35 && !this.reaching;
@@ -348,9 +353,15 @@ export class GunCtl {
       const crit = this.critShots > 0 || Math.random() < def.crit + run.mods.crit;
       // a bullet keeps going to the edge of the screen; only shells (splash) burst at their set range
       const reach = def.splash ? def.range : Math.max(def.range, this.screenReach(mx, my, a));
-      if (run.arms.fire(this, mx, my, a, crit, run.mods.ricochet)) continue;
-      if (def.awake && run.awake.fire(this, mx, my, a, crit)) continue;
-      if (this.ray(mx, my, a, reach, pierce, crit, run.mods.ricochet + (def.bounce ?? 0), def.tracer)) anyKill = true;
+      for (const [bx, by] of this.twin ? [[mx, my], [mx + this.twin[0], my + this.twin[1]]] : [[mx, my]]) {
+        if (run.arms.fire(this, bx, by, a, crit, run.mods.ricochet)) continue;
+        if (def.awake && run.awake.fire(this, bx, by, a, crit)) continue;
+        if (this.ray(bx, by, a, reach, pierce, crit, run.mods.ricochet + (def.bounce ?? 0), def.tracer)) anyKill = true;
+      }
+    }
+    if (this.twin) {
+      run.fx.flare(mx + this.twin[0], my + this.twin[1], 4.5, def.tracer, 0.05);
+      run.fx.light(mx + this.twin[0], my + this.twin[1], 30, 0xffc46a, 0.5, 0.08);
     }
     if (this.critShots > 0) this.critShots--;
     // muzzle
@@ -1497,6 +1508,9 @@ export class SwordCtl {
   stowed = false;
   /** a teammate's blade drawn on this screen: it swings and sparks, but deals and parries nothing here */
   puppet = false;
+  /** a second blade in a second hand, always on the other side (mutate.ts); a longer arm holds the first one further out */
+  twin = false;
+  stretch = 0;
   /** the blade is out of its carry spot (between cuts) */
   drawn = false;
   /** drawing the blade out of the sheath / strap: 0..1, -1 when idle */
@@ -1728,6 +1742,9 @@ export class SwordCtl {
    * the edge crosses it (within 0.05s) is PERFECT.
    */
   guards(a: number) {
+    return this.crosses(a) || (this.twin && this.crosses(a + Math.PI));
+  }
+  private crosses(a: number) {
     this.lastPerfect = false;
     const H = this.hist;
     if (!H.length) return false;
@@ -2166,8 +2183,10 @@ export class SwordCtl {
       this.hist.push({ t: this.clk, a: Math.atan2(my, mx) });
       if (this.hist.length > 120) this.hist.shift();
     }
-    this.hx = px + Math.cos(absHand) * dist;
-    this.hy = py + Math.sin(absHand) * dist;
+    // (a longer arm holds it further out, as long as a hand holds it at all)
+    const out = dist + (this.busy || this.drawn || !this.stowed ? this.stretch * (this.busy ? 1 : 0.35) : 0);
+    this.hx = px + Math.cos(absHand) * out;
+    this.hy = py + Math.sin(absHand) * out;
     if (mo === 'whip' && this.state !== 'deflect') this.updateChain(dt);
     if (mo === 'whip' && (this.state === 'swing' || (this.state === 'hold' && this.t < 0.04))) this.sweepChain(px, py, mv.dmg ?? 1);
 
@@ -2343,10 +2362,13 @@ export class SwordCtl {
       let inside = false;
       for (let off = -3; off <= 3; off++) if (rel + off * TAU >= lo && rel + off * TAU <= hi) inside = true;
       if (d < e.r + 6) inside = true;
+      // the other blade goes the same way round, half a turn on
+      let far = false;
+      if (!inside && this.twin) { const back = angDiff(this.aim + Math.PI, Math.atan2(dy, dx)); for (let off = -3; off <= 3; off++) if (back + off * TAU >= lo && back + off * TAU <= hi) far = inside = true; }
       // someone the last turn will reach anyway only gets brushed by the ones before it
       let k = mul;
       if (inside && this.early) for (let off = -3; off <= 3; off++) if (rel + off * TAU >= this.early.lo && rel + off * TAU <= this.early.hi) k = mul * this.early.k;
-      if (inside) this.strike(e, dx / (d || 1), dy / (d || 1), k);
+      if (inside) this.strike(e, dx / (d || 1), dy / (d || 1), far ? k * 0.8 : k);
     }
     if (this.parryActive() && !this.puppet) this.run.parryShots(px, py, reach + 4, this);
   }
@@ -2358,6 +2380,7 @@ export class SwordCtl {
     for (const e of this.run.enemies) {
       if (e.dead || this.hit.has(e)) continue;
       if (segDist(e.x, e.y, px, py, ex, ey) < e.r + 4) this.strike(e, ca, sa, mul);
+      else if (this.twin && segDist(e.x, e.y, px, py, px * 2 - ex, py * 2 - ey) < e.r + 4) this.strike(e, -ca, -sa, mul * 0.8);
     }
     if (this.parryActive() && !this.puppet) this.run.parryShots(px, py, len + 6, this);
   }
@@ -2416,6 +2439,18 @@ export class SwordCtl {
     }
   }
 
+  /** the other blade: this one, half a turn round its owner */
+  drawTwin(g: Gfx, handC: number, time: number): [number, number] {
+    const { hx, hy, ang, trail, trail2, faceK } = this, cx = this.hx0 * 2, cy = this.hy0 * 2, flip = (t: TrailPt[]) => t.map((q) => ({ ...q, tx: cx - q.tx, ty: cy - q.ty, mx: cx - q.mx, my: cy - q.my }));
+    this.hx = cx - hx; this.hy = cy - hy; this.ang = ang + Math.PI; this.trail = flip(trail); this.trail2 = flip(trail2);
+    const at: [number, number] = [this.hx, this.hy];
+    this.bareSaya = true;
+    this.draw(g, handC, time, true);
+    this.bareSaya = false;
+    Object.assign(this, { hx, hy, ang, trail, trail2, faceK });
+    return at;
+  }
+  private bareSaya = false;
   draw(g: Gfx, handC: number, time: number, showHand: boolean) {
     if (this.def.waveKind === 'hero') asForm(formOf(this.run.level), () => this.drawIt(g, handC, time, showHand));
     else this.drawIt(g, handC, time, showHand);
@@ -2430,7 +2465,7 @@ export class SwordCtl {
     const fy = this.state === 'rest' && !homing ? (this.faceK >= 0 ? 1 : -1) : this.state === 'deflect' ? this.defSpin : homing || (gap && this.flow > 0.45) ? -this.nextSide : -this.side;
     this.artFy = fy;
     const saya = SAYA[k];
-    if (saya) {
+    if (saya && !this.bareSaya) {
       const rest = this.restPose(time);
       const sx = this.hx0 + Math.cos(rest.hand) * rest.dist, sy = this.hy0 + Math.sin(rest.hand) * rest.dist;
       const Sx = new Xf(g, sx, sy, rest.ang, this.faceK >= 0 ? 1 : -1);

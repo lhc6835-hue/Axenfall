@@ -36,6 +36,7 @@ import { questFacing } from './quests';
 import { groveFacing } from './groves';
 import { siegeFacing } from './sieges';
 import { riteFacing } from './rites';
+import { strainFacing } from './strains';
 import { view as duelView } from './blades';
 import { WhiteDuel } from './whiteDuel';
 import { setWay } from './hymnsArt';
@@ -44,6 +45,8 @@ import type { Tutorial } from './tutorial';
 import type { CoopDriver } from './coop';
 import { SEAT_COLORS } from '../net/coop/protocol';
 import { JobCtl } from './jobs';
+import { Mutation } from './mutate';
+import { drawPools } from './mutateArt';
 import { Player } from './player';
 import { growInto, type Grown } from './tree';
 import { UPGRADES, baseMods, gunLook, type GunDef, type JobDef, type Mods, type SkinDef, type SwordDef, type Upgrade } from './data';
@@ -256,6 +259,7 @@ export class Run {
     if (load.job) JobCtl.mods(load.job, this.mods, load.jobLv);
     if (load.tree && !demo) growInto(load.tree, this.mods);
     this.player = new Player(this, load.gun, load.gunLvl, load.sword, load.swordLvl, load.skin, load.job);
+    if (this.world.mutant && !demo) this.player.mut = new Mutation(this, this.player, 0, Math.floor(Math.random() * 1e9), true);
     if (demo) this.setupDemo();
   }
 
@@ -327,7 +331,7 @@ export class Run {
     let best = -1, ang = fallback;
     // a ball in play comes before everything else
     for (const z of this.zones) {
-      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y) ?? graceFacing(z, x, y) ?? bloomFacing(z, x, y) ?? hymnFacing(z, x, y) ?? bladeFacing(z, this, x, y) ?? questFacing(z, x, y) ?? groveFacing(z, x, y) ?? siegeFacing(z, x, y) ?? riteFacing(z, x, y);
+      const a = ballComing(z, x, y) ?? countFacing(z, this, x, y) ?? carolFacing(z, x, y) ?? graceFacing(z, x, y) ?? bloomFacing(z, x, y) ?? hymnFacing(z, x, y) ?? bladeFacing(z, this, x, y) ?? questFacing(z, x, y) ?? groveFacing(z, x, y) ?? siegeFacing(z, x, y) ?? riteFacing(z, x, y) ?? strainFacing(z, x, y);
       if (a !== null) return a;
     }
     for (const s of this.shots) {
@@ -725,7 +729,7 @@ export class Run {
     s.friendly = true;
     s.hit = new Set();
     s.pierce = perfect ? 4 : 2;
-    s.dmg = Math.max(18, s.dmg * 3) * this.mods.swordDmg * (perfect ? 2 : 1);
+    s.dmg = Math.max(18, s.dmg * 3) * this.mods.swordDmg * (perfect ? 2 : 1) * (this.player.mut?.bite ?? 1);
     s.c = perfect ? 0xffe46a : 0x8ff3ff;
     s.r = 3;
     // straight back to whoever fired it; if it is gone, to the nearest enemy
@@ -986,7 +990,8 @@ export class Run {
   applyUpgrade(u: Upgrade) {
     this.upLv[u.id] = (this.upLv[u.id] ?? 0) + 1;
     const before = this.mods.maxHp;
-    u.apply(this.mods);
+    if (this.player.mut) this.player.mut.aside(() => u.apply(this.mods));
+    else u.apply(this.mods);
     if (this.mods.maxHp > before) this.player.hp = Math.min(this.mods.maxHp, this.player.hp + (this.mods.maxHp - before) + 15);
     if (u.id === 'mg') this.player.gun.ammo = this.player.gun.magSize();
     this.choosing = false;
@@ -1325,7 +1330,7 @@ export class Run {
       // what a foe has sent off flies on until it is out of sight, however slow it is
       if (!s.friendly && s.life <= 0 && Math.abs(s.x - this.camX) < this.g.w / 2 + 14 && Math.abs(s.y - this.camY) < this.g.h / 2 + 14) s.life = 0.01;
       if (!s.friendly) {
-        if (Math.hypot(s.x - p.x, s.y - p.y) < s.r + 5) {
+        if (Math.hypot(s.x - p.x, s.y - p.y) < s.r + (p.mut?.girth ?? 5)) {
           const a = Math.atan2(s.y - p.y, s.x - p.x);
           if (p.sword.guards(a)) this.reflect(s, p.sword.perfect());
           else if (p.inv <= 0 && !p.dead) {
@@ -1549,6 +1554,7 @@ export class Run {
     this.drawRifts();
     this.drawLobMarks();
     this.drawDrops();
+    for (const m of [...(this.coop?.mates ?? []), this.player]) if (m?.mut) drawPools(g, m.mut, this.clock);
     for (const m of this.coop?.mates ?? []) m?.job.drawFloor(g);
     this.player.job.drawFloor(g);
     this.fx.drawFloorFire(g);

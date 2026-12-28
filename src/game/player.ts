@@ -7,6 +7,8 @@ import { drawCube, handColor } from './art';
 import { JOBS, type GunDef, type JobDef, type SkinDef, type SwordDef } from './data';
 import { pace } from './counts';
 import { JobCtl } from './jobs';
+import type { Mutation } from './mutate';
+import { drawArm, drawClaw, drawMutBack, drawMutFront } from './mutateArt';
 import { GunCtl, STOW, SwordCtl } from './weapons';
 import type { Run } from './run';
 
@@ -47,6 +49,8 @@ export class Player {
   /** steps left in which the sword lies elsewhere, and in which it is locked with another */
   bare = 0;
   gripped = 0;
+  /** World Apocalypse: what this body is turning into */
+  mut: Mutation | null = null;
   ghosts: Ghost[] = [];
   swordAim = 0;
   hurtFlash = 0;
@@ -83,6 +87,10 @@ export class Player {
     const run = this.run;
     let mx = 0, my = 0;
     if (input && !this.dead) [mx, my] = input.move();
+    if (this.mut) {
+      this.mut.update(dt);
+      [mx, my] = this.mut.steer(mx, my);
+    }
     if (mx || my) this.moveAng = Math.atan2(my, mx);
 
     // ---- dash ----
@@ -183,6 +191,7 @@ export class Player {
     this.job.update(dt);
 
     const sg = this.sword.surge, ax = this.x + this.carryX + Math.cos(this.sword.aim) * sg, ay = this.y + this.carryY - this.lift + Math.sin(this.sword.aim) * sg;
+    this.gun.sway = this.mut?.sway(time) ?? 0;
     if (run.bladeOnly) this.gun.aim = aim;
     this.sword.bodyAim = this.dead ? null : this.gun.aim;
     // a long gun takes both hands: the blade rides on the body until it is drawn to cut
@@ -198,7 +207,21 @@ export class Player {
     const two = this.gun.hold.two && sw.stowed;
     this.gun.oneHand = two && (sw.busy || sw.drawn);
     this.gun.reaching = two && (sw.pull >= 0 || (sw.sheath >= 0 && sw.sheath < 1));
-    if (!run.bladeOnly) this.gun.update(dt, ax, ay, spd > 10 ? Math.atan2(this.vy, this.vx) : NaN);
+    const far = this.growth();
+    if (!run.bladeOnly) this.gun.update(dt, ax + Math.cos(this.gun.aim) * far, ay + Math.sin(this.gun.aim) * far, spd > 10 ? Math.atan2(this.vy, this.vx) : NaN);
+  }
+
+  /** what a changed body does to the way it holds things; how far out a bigger one holds its gun */
+  private growth() {
+    const m = this.mut;
+    if (!m) return 0;
+    const four = m.is('four');
+    this.sword.twin = four;
+    this.sword.stretch = m.is('reach') ? 9 * m.k : 0;
+    // the second pair of hands: across the body and a little lower
+    const g = this.gun, s = g.hold.side * g.sideK, q = Math.max(0, 9 - Math.abs(s)) * (s >= 0 ? 1 : -1) + s;
+    g.twin = four && m.k > 0.5 ? [Math.sin(g.aim) * (q + s) - Math.cos(g.aim) * 3, -Math.cos(g.aim) * (q + s) - Math.sin(g.aim) * 3 + 2] : null;
+    return Math.max(0, (this.size * m.size - 11) / 2);
   }
 
   /**
@@ -206,6 +229,8 @@ export class Player {
    * flagged as puppets so they show their work but deal nothing on this screen).
    */
   puppetStep(dt: number, time: number, swordAim: number) {
+    this.mut?.update(dt);
+    const far = this.growth();
     const spd = Math.hypot(this.vx, this.vy);
     const wantTilt = clamp(this.vx / 400, -0.25, 0.25);
     this.tilt += (wantTilt - this.tilt) * Math.min(1, dt * 12);
@@ -232,7 +257,7 @@ export class Player {
     const two = this.gun.hold.two && sw.stowed;
     this.gun.oneHand = two && (sw.busy || sw.drawn);
     this.gun.reaching = two && (sw.pull >= 0 || (sw.sheath >= 0 && sw.sheath < 1));
-    if (!this.dead && !only) this.gun.update(dt, this.x, this.y - this.lift, spd > 10 ? Math.atan2(this.vy, this.vx) : NaN);
+    if (!this.dead && !only) this.gun.update(dt, this.x + Math.cos(this.gun.aim) * far, this.y - this.lift + Math.sin(this.gun.aim) * far, spd > 10 ? Math.atan2(this.vy, this.vx) : NaN);
   }
 
   /** in the lobby the cube attacks by itself */
@@ -283,18 +308,36 @@ export class Player {
     const sy = clamp(this.sy * (1 - q * sa + q * 0.6 * ca), 0.55, 1.5);
     const rot = this.tilt + this.sword.bodyRot + this.kRot + sw.lean, bx = this.x + Math.cos(sw.aim) * sw.surge, by = this.y + Math.sin(sw.aim) * sw.surge;
     this.job.drawWorn(g, bx, by - 1 - this.lift, time, true, rot, sx, sy);
+    const mu = this.mut, grown = mu?.size ?? 1, cy = by - 1 - this.lift - Math.max(0, grown - 1) * 4 - (mu?.is('spring') ? 6.5 * mu.k : 0), claw = !!mu?.is('claw'), four = !!mu?.is('four') && mu.k > 0.3;
+    const g2 = this.gun.twin, second = (back: boolean) => {
+      if (!four || !g2 || (Math.sin(this.gun.aim) < 0) !== back) return;
+      const G = this.gun, x = G.hx, y = G.hy;
+      drawArm(g, mu!, this, [bx - Math.sin(G.aim) * 3 * (g2[0] > 0 ? 1 : -1), cy + 2], [x + g2[0], y + g2[1]], 2.5);
+      G.hx += g2[0]; G.hy += g2[1];
+      G.draw(g, hc, true, time);
+      G.hx = x; G.hy = y;
+    };
+    if (mu) {
+      drawMutBack(g, mu, this, bx, cy, rot, time);
+      second(true);
+      if (four && !this.bare) drawArm(g, mu, this, [bx, cy + 2], sw.drawTwin(g, hc, time), 3);
+    }
     if (swordBehind && !this.bare) sw.draw(g, hc, time, swordHand);
     if (onBack) sw.drawCarry(g, time);
     // one body, two hands: a blade in hand leaves the gun only one
-    if (gunBehind && gun) this.gun.draw(g, hc, swordHand, time, 'gun');
+    if (gunBehind && gun && !claw) this.gun.draw(g, hc, swordHand, time, 'gun');
     if (!blink) {
       const flashW = this.hurtFlash > 0.15 ? 1 : 0;
       // rising cuts no longer hop the body: the weight goes into the twist instead
-      const hop = this.lift;
-      drawCube(g, skin, bx, by - 1 - hop, this.size, rot, time, sx, sy, flashW);
+      const wob = mu?.is('jelly') ? Math.sin(time * 7) * 0.09 * mu.k : 0;
+      drawCube(g, skin, bx, cy, this.size * grown, rot, time, sx + wob, sy - wob, flashW);
+      if (mu) drawMutFront(g, mu, this, bx, cy, rot, time);
     }
     this.job.drawWorn(g, bx, by - 1 - this.lift, time, false, rot, sx, sy);
-    if (gun) this.gun.draw(g, hc, swordHand, time, gunBehind ? 'hands' : 'all');
+    if (gun && !claw) this.gun.draw(g, hc, swordHand, time, gunBehind ? 'hands' : 'all');
+    if (claw) drawClaw(g, mu!, this, bx, cy, this.gun.aim, time);
+    second(false);
+    if (sw.stretch > 0.5 && swordHand && !this.bare) drawArm(g, mu!, this, [bx, cy + 1], [sw.hx, sw.hy], 4 * (sw.artFy < 0 ? -1 : 1), 3);
     if (!swordBehind && !this.bare) sw.draw(g, hc, time, swordHand);
     if (sw.stowed && !onBack) sw.drawCarry(g, time);
   }

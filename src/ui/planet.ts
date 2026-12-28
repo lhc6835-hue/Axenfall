@@ -104,6 +104,16 @@ const paint: Record<Key, (u: number, v: number, x: number, y: number, z: number)
     const vein = Math.abs(noise(x * 6 + 8, y * 6, z * 6) - 0.5);
     return vein < 0.03 ? [0xff4a5a, 240] : [[0x3c2a48, 0x2c1e38, 0x584068][up], 0];
   },
+  // cities burnt out over grey land, a poisoned sea, and what spreads over all of it
+  ruin(u, v, x, y, z) {
+    const h = fbm(x * 2.2 + 91, y * 2.2 + 43, z * 2.2 + 62), f = fbm(x * 2.6 + 15, y * 2.6 + 7, z * 2.6 + 80), v1 = Math.abs(noise(x * 5 + 3, y * 5, z * 5) - 0.5);
+    // the growth: veins of light where it is thickest
+    if (f > 0.56) return v1 < 0.045 ? [0xffd0c0, 235] : [f > 0.63 ? 0xff6a90 : f > 0.59 ? 0xd84a84 : 0x8a2c68, f > 0.63 ? 130 : 60];
+    if (h < 0.47) return h < 0.4 ? [0x2c6a4a, 20] : h < 0.45 ? [0x5a9a3c, 40] : [0xb8e04a, 120];
+    const cu = u >> 2, cv = v >> 2, iu = u & 3, iv = v & 3, q = hash(cu, cv, 9);
+    if (q > 0.42) return iu === 3 || iv === 3 ? [0x2c2c48, 0] : hash(u, v, 5) > 0.93 ? [0xffc060, 220] : [q > 0.8 ? 0x9298b4 : q > 0.6 ? 0x6c7294 : 0x545a7c, 0];
+    return [h > 0.6 ? 0x7a7488 : h > 0.54 ? 0x5c586e : 0x46445c, 0];
+  },
 };
 
 function skinOf(k: Key): Skin {
@@ -155,7 +165,7 @@ function ballOf(r: number): Ball {
 export interface Pin { lon: number; lat: number; state: 'on' | 'open' | 'done' | 'shut'; color: number }
 /** where stage i of a world lies on its map */
 export const spotOf = (i: number) => ({ lon: ((i + 0.5) / 4) * TAU, lat: [-0.28, 0.24, -0.2, 0.3][i] ?? 0 });
-const HALO: Record<Key, number> = { classic: 0x7a6aff, arcade: 0xff4ac8, heaven: 0xffc890, legacy: 0x8ae0ff };
+const HALO: Record<Key, number> = { classic: 0x7a6aff, arcade: 0xff4ac8, heaven: 0xffc890, legacy: 0x8ae0ff, ruin: 0xff7aa0 };
 
 function putPx(px: Uint32Array, w: number, h: number, x: number, y: number, c: number) {
   if (x >= 0 && y >= 0 && x < w && y < h) px[y * w + x] = c;
@@ -197,6 +207,18 @@ function ring(px: Uint32Array, w: number, h: number, k: Key, cx: number, cy: num
       const lamp = i % 8 === 0, [x, y] = at(a, r * 1.36), [X, Y] = at(a, r * 1.5), c = front ? 0xffd070 : 0x8a6a68;
       rect(px, w, h, Math.round(x), Math.round(y), s + (r > 40 ? 1 : 0), s, shade(c));
       if (i % 2 === 0) rect(px, w, h, Math.round(X), Math.round(Y), lamp ? s + 1 : s, lamp ? s + 1 : 1, shade(lamp ? ((i >> 3) + Math.floor(t * 3)) % 3 ? 0xffffff : 0x9ad8ff : mix(c, 0xffffff, front ? 0.45 : 0.1)));
+    }
+    return;
+  }
+  if (k === 'ruin') {
+    // what was once put up round it: a broken belt of station and hull, tumbling, a lamp still going here and there
+    const N = Math.max(16, Math.round(r * 0.62)), z = r > 40 ? 1 : r > 20 ? 0.6 : 0.34;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * TAU + t * 0.13 + hash(i, 4) * 0.14;
+      if (Math.sin(a) > 0 !== front || hash(i, 5) < 0.14) continue;
+      const [x, y] = at(a, r * (1.36 + hash(i, 6) * 0.24)), L = (2 + hash(i, 7) * 7) * z, W = (1.2 + hash(i, 8) * 2) * z, b = t * (0.4 + hash(i, 9)) + i, ca = Math.cos(b), sa = Math.sin(b), c = front ? [0x9aa4c4, 0xc8a890, 0x7a84a8][i % 3] : [0x4c5078, 0x6a5470, 0x40446a][i % 3];
+      for (let q = Math.floor(-L); q <= L; q++) for (let e = Math.floor(-L); e <= L; e++) { const p = q * ca + e * sa, o = e * ca - q * sa; if (Math.abs(p) <= L && Math.abs(o) <= W) putPx(px, w, h, Math.round(x) + q, Math.round(y) + e, shade(o < -W * 0.2 ? mix(c, 0xffffff, 0.3) : c)); }
+      if (i % 4 === 0 && Math.sin(t * 5 + i) > 0) rect(px, w, h, Math.round(x), Math.round(y), z === 1 ? 2 : 1, z === 1 ? 2 : 1, shade(i % 8 ? 0xff5a7a : 0xd8ff7a));
     }
     return;
   }
@@ -256,7 +278,7 @@ export function drawPlanet(px: Uint32Array, w: number, h: number, k: Key, cx: nu
       if (cloud) {
         const cm = row[q] * TW + ((((Math.floor(lon[q] + drift) % TW) + TW) % TW) | 0);
         if (cloud[cm] / 255 > 0.25 + dith(x, y) * 0.6) {
-          col = k === 'heaven' ? 0xfff6ec : k === 'legacy' ? 0xffffff : 0xcfc8f4;
+          col = k === 'heaven' ? 0xfff6ec : k === 'ruin' ? 0xb49ac0 : k === 'legacy' ? 0xffffff : 0xcfc8f4;
           own = 0;
         }
       }
@@ -311,6 +333,20 @@ function backOf(k: Key, w: number, h: number) {
           const L = 30 + i * 16, top = h * (0.7 + i * 0.08) - Math.abs(Math.sin(x / L + i * 1.7)) * (9 + i * 3) - Math.abs(Math.sin(x / (L * 0.43) + i)) * 5;
           if (y > top) c = y < top + 1.5 ? [0xffe8d0, 0xf0b8b8, 0xc088b0, 0x9068a0][i] : mix([0xb06a9c, 0x94588e, 0x6c4684, 0x4c3874][i], [0x6e4888, 0x583c7c, 0x40306c, 0x2c2458][i], Math.max(0, Math.min(1, Math.floor((y - top) / (h * 0.13) * 4 + d) / 4)));
         }
+      } else if (k === 'ruin') {
+        // a sick dawn behind towers with their tops gone, some of them leaning on the next
+        const ramp = [0x161230, 0x261a44, 0x40244e, 0x683250, 0x9c4852, 0xd87858, 0xf8bc78], f = y / h;
+        c = ramp[Math.max(0, Math.min(6, Math.floor(f ** 1.25 * 8 + d * 0.9 - 0.3)))];
+        const sm = fbm(x / 48 + 7, y / 20 + x / 90, 21);
+        if (sm > 0.55 + d * 0.08 && y < h * 0.8) c = mix(c, sm > 0.66 ? 0x2a2040 : 0x54304c, 0.55);
+        for (let i = 0; i < 3; i++) {
+          const W = [17, 24, 34][i], lean = (y - h) * (hash(Math.floor((x + i * 11) / W), i, 31) - 0.5) * 0.16, X = x + i * 11 + lean, n = Math.floor(X / W), u = X - n * W, H = h * ([0.5, 0.62, 0.76][i] + hash(n, i, 32) * 0.2), bite = Math.abs(((u * 7 + n * 13) % 11) - 5) * (0.6 + i * 0.5) + (hash(Math.floor(u / 3), n, 33) > 0.6 ? 5 : 0), wall = u < W * (0.72 + hash(n, i, 34) * 0.24);
+          if (!wall || y < H + bite) continue;
+          const base = [0x6a3a58, 0x44284c, 0x221a38][i], win = u > 2 && Math.floor(u) % 4 < 2 && Math.floor(y - H) % 6 < 3 && y > H + bite + 4, r = hash(Math.floor(u / 4) + n * 9, Math.floor((y - H) / 6), 35 + i);
+          c = u < 1.2 ? mix(base, 0xffb48a, 0.35) : win ? (r > 0.95 ? 0xffd080 : r > 0.91 ? 0xff6a90 : mix(base, 0x100c20, 0.5)) : base;
+          // it has climbed the nearest ones
+          if (i === 2 && y > H + bite + 10 && Math.abs(noise(x / 9, y / 13, 41) - 0.5) < 0.035) c = 0xd84a84;
+        }
       } else if (k === 'legacy') {
         // a clear morning over blue hills, the nearest already green, and a castle on the last of them
         const ramp = [0x123a78, 0x1a549a, 0x2a76bc, 0x4a9cd4, 0x7ec4e4, 0xbce4e8, 0xfff0c4], f = y / h;
@@ -354,6 +390,12 @@ function drawSky(px: Uint32Array, w: number, h: number, k: Key, t: number) {
         if (Math.sin(t * 2 + i) > -0.3) putPx(px, w, h, Math.round(x + Math.sin(t * 0.6 + i) * 5), y, rgb(b > 0.5 ? 0xffe8b8 : 0xffffff));
       }
     }
+    return;
+  }
+  if (k === 'ruin') {
+    // ash coming down slantwise, embers and spores going up, a searchlight that nobody holds
+    for (let i = 0; i < n * 0.8; i++) { const b = hash(i, 3), x = Math.floor((((hash(i, 1) * w - t * (9 + b * 14)) % w) + w) % w), y = Math.floor((hash(i, 2) * h + t * (5 + b * 7)) % h); putPx(px, w, h, x, y, rgb(b > 0.6 ? 0xc8b0b8 : 0x8a7488)); }
+    for (let i = 0; i < n * 0.3; i++) { const b = hash(i, 13), y = Math.round(h - ((hash(i, 12) * h + t * (7 + b * 9)) % h)), x = Math.round(hash(i, 11) * w + Math.sin(t * 0.8 + i) * 7); if (Math.sin(t * 3 + i) > -0.4) rect(px, w, h, x, y, b > 0.8 ? 2 : 1, b > 0.8 ? 2 : 1, rgb(i % 3 ? 0xff8a9a : 0xd8f07a)); }
     return;
   }
   if (k === 'legacy') {

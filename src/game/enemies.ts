@@ -51,7 +51,8 @@ export type EType =
   | 'slime' | 'goblin' | 'slinger' | 'boar' | 'rider' | 'orc' | 'grab' | 'hero'
   | 'pike' | 'thief' | 'barrel' | 'hexer' | 'shroom' | 'ent' | 'uga' | 'warg'
   | 'bulwark' | 'axer' | 'bolter' | 'founder' | 'direwolf' | 'flail' | 'durgan' | 'krom'
-  | 'bones' | 'imp' | 'garg' | 'dread' | 'witch' | 'mimic' | 'gate' | 'mortis' | 'izak' | 'valzer';
+  | 'bones' | 'imp' | 'garg' | 'dread' | 'witch' | 'mimic' | 'gate' | 'mortis' | 'izak' | 'valzer'
+  | 'husk' | 'lurker' | 'spitter' | 'fused' | 'tendril' | 'brood' | 'goliath' | 'matron';
 type EState = 'chase' | 'windup' | 'strike' | 'recover' | 'stun' | 'air';
 
 interface Spec {
@@ -205,6 +206,14 @@ export const SPECS: Record<EType, Spec> = {
   mortis: { r: 21, hp: 10000, spd: 40, dmg: 34, range: 60, windup: 0.7, color: 0xb07aff, xp: 200, gold: 800, mass: 1e6 },
   izak: { r: 20, hp: 12000, spd: 40, dmg: 36, range: 60, windup: 0.7, color: 0x5af0c8, xp: 260, gold: 1000, mass: 1e6 },
   valzer: { r: 22, hp: 15000, spd: 40, dmg: 40, range: 60, windup: 0.7, color: 0xff5a7a, xp: 400, gold: 1800, mass: 1e6 },
+  husk: { r: 9, hp: 92, spd: 46, dmg: 15, range: 52, windup: 0.7, color: 0xff8a6a, xp: 2, gold: 0.5, mass: 1.6 },
+  lurker: { r: 9, hp: 78, spd: 60, dmg: 14, range: 150, windup: 0.75, color: 0xd86aff, xp: 3, gold: 0.7, mass: 1.4 },
+  spitter: { r: 8, hp: 74, spd: 38, dmg: 12, range: 160, windup: 0.95, color: 0xb8f04a, xp: 3, gold: 0.7, mass: 1.3 },
+  fused: { r: 10, hp: 165, spd: 42, dmg: 15, range: 50, windup: 0.75, color: 0x6ad8ff, xp: 4, gold: 0.9, mass: 3 },
+  tendril: { r: 9, hp: 125, spd: 40, dmg: 15, range: 80, windup: 0.95, color: 0xff6ab0, xp: 4, gold: 0.9, mass: 3.4 },
+  brood: { r: 9, hp: 100, spd: 34, dmg: 13, range: 165, windup: 0.9, color: 0xffb0e0, xp: 4, gold: 0.9, mass: 1.8 },
+  goliath: { r: 26, hp: 12000, spd: 40, dmg: 38, range: 60, windup: 0.7, color: 0xff9a7a, xp: 240, gold: 900, mass: 1e6 },
+  matron: { r: 28, hp: 16000, spd: 40, dmg: 40, range: 60, windup: 0.7, color: 0xc8f07a, xp: 360, gold: 1500, mass: 1e6 },
 };
 
 const BOSSES: EType[] = ['warden', 'overlord', 'golem', 'duelist', 'crystal', 'crown', 'origin', 'zero', ...YULE_BOSSES, ...ARCADE_BOSSES, ...MAZE_BOSSES, ...PIN_BOSSES, ...HEAVEN_BOSSES, ...DUELISTS];
