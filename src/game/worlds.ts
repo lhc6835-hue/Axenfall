@@ -379,8 +379,8 @@ WORLDS.push({
   hp: 2.6,
   gold: 3.1,
   bosses: [
-    { at: 240, type: 'uga', name: '대주술사 우가', color: '#ecd8ff', bar: '#c48aff', hp: 33000, music: 'boss_uga', dmg: 62 },
-    { at: 480, type: 'warg', name: '고블린 왕 바르그', color: '#ffe8b0', bar: '#ffb840', hp: 60000, music: 'boss_warg', dmg: 70 },
+    { at: 240, type: 'uga', name: '대주술사 우가', color: '#ecd8ff', bar: '#c48aff', hp: 74000, music: 'boss_uga', dmg: 62 },
+    { at: 480, type: 'warg', name: '고블린 왕 바르그', color: '#ffe8b0', bar: '#ffb840', hp: 140000, music: 'boss_warg', dmg: 70 },
   ],
   battle: 'battle_woods',
   swarms: [165, 385],

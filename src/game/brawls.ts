@@ -53,7 +53,7 @@ export function brawlFacing(z: Zone, x: number, y: number): number | null {
   const at = (X: number, Y: number) => Math.atan2(Y - y, X - x);
   switch (z.k) {
     case CHOP: return (near(0) && u > 0 && u < z.v + 10 && v < CHOP_W + 10) || (z.n && near(RIP) && d < z.v + RIP_MORE + 10) ? at(z.x, z.y) : null;
-    case TOSS: if (m?.[0]) return null; return near(0) && d < TOSS_R + 14 ? at(z.x, z.y) : m && t > POUNCE - AIMED && t < POUNCE + LEAP_D ? m[1] + Math.PI : null;
+    case TOSS: if (m?.[0]) return null; return near(0) && d < TOSS_R + 14 ? at(z.n, z.v) : m && t > POUNCE - AIMED && t < POUNCE + LEAP_D ? m[1] + Math.PI : null;
     case LOOP: { if (t < 0 || t > z.d || m?.[0]) return null; const [X, Y] = loopAt(z, t / z.d); return Math.hypot(X - x, Y - y) < 74 ? at(X, Y) : null; }
     case SOD: { const i = Math.max(0, Math.ceil((t - 0.06) / SOD_STEP)); return !m?.[0] && t > -0.4 && i < z.n && u > sodAt(z, i) - 12 && u < sodAt(z, i + 1) + 8 && v < SOD_W + 10 ? z.a + Math.PI : null; }
     case RICO: return m && !m[6] && t > 0 && Math.hypot(m[0] - x, m[1] - y) < 84 ? at(m[0], m[1]) : null;

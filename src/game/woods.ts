@@ -1,13 +1,14 @@
 // World Legacy, stage 2: the goblin wood. What its foes do, their warnings on the floor, what each screen shows and plays
-// for them, and which games the great shaman and the goblin king play. They live by the same rules as the folk of the open
-// country (legacy.ts hands them on to here); groves.ts holds the games, woodsArt.ts how everybody looks and moves.
+// for them, and when the blows of the great shaman and of the goblin king fall. They live by the same rules as the folk of the open
+// country (legacy.ts hands them on to here); wilds.ts holds the blows of the two bosses, woodsArt.ts how everybody looks and moves.
 import type { Gfx } from '../engine/gfx';
 import { angDiff, clamp, ease, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
 import type { Enemy, EType } from './enemies';
 import { PK } from './fx';
-import { play, standBack } from './heavens';
-import { BOARD, HEX, LADDER, MERGE, MINES, PAIRS, PRINTS, RODEO, SPORE, STACK, STUMPS, TICTAC } from './groves';
+import { ahead, close, flip, glide, string } from './blows';
+import { standBack } from './heavens';
+import { BAT, BACK, BREW, CAPE, COIL, COIL_FROM, CROWS, FALL, HEX, PINS, POUND, PULL, PULL_D, SACK, SERPENT, SPORE, TOPPLE, TREE, TREE_D, WHIP } from './wilds';
 import type { Run } from './run';
 
 type Foe = 'pike' | 'thief' | 'barrel' | 'hexer' | 'shroom' | 'ent';
@@ -112,11 +113,9 @@ export function woodsUpdate(e: Enemy, run: Run, dt: number, d: number, toP: numb
 }
 export const rootAt = (e: Enemy, i: number): [number, number] => [e.x + Math.cos(e.atk) * ROOT_AT[i], e.y + Math.sin(e.atk) * ROOT_AT[i]];
 
-// ---------------- the bosses' games: q is 0 as they come, 1 once they have woken ----------------
+// ---------------- helpers of the games that are left (forts.ts, keep.ts): q is 0 as they come, 1 once they have woken ----------------
 /** while a game is on he throws something now and then: guardCd (which runs down by itself) says when, and is set back to `gap` */
 export const THROWS: Partial<Record<EType, number[][]>> = {
-  uga: [[1.9, 1.5], [], [], [], [2.6, 2.1]],
-  warg: [[2.7, 2.2], [], [1.9, 1.55], [0, 2.4], []],
   durgan: [[0, 2.6], [2.4, 1.9], [], [0, 2.8], []],
   krom: [[2.4, 1.9], [2.4, 1.9], [], [], []],
   mortis: [[], [], [2.4, 1.9]],
@@ -142,35 +141,75 @@ export function aside(e: Enemy, dx: number, dy: number, T: number) {
 export const enter = (e: Enemy) => { if (e.sub) return; e.homeX = Math.round(e.x); e.homeY = Math.round(e.y); e.guardCd = throwGap(e) * 0.6; };
 export const awake = (e: Enemy, run: Run, w: number, c: number) => { if (e.state === 'strike') throws(e, run, w, c); };
 
-export function ugaStrike(e: Enemy, run: Run, q: number) {
-  enter(e);
+// ---------------- the shaman's and the king's blows ----------------
+const LEAFY = 0xc48aff, ROYAL = 0xffb840;
+export const LASHES = { at: [[0, 0.95, 2.1, 3.05], [0, 0.72, 1.44, 2.5, 3.22, 4.1]], end: [4.6, 5.7] };
+export const FLOODS = { at: [[0, 1.55, 3], [0, 1.05, 2.1, 3.15, 4.2]], end: [5, 6] };
+export const FLOCKS = { at: [[0, 0.85, 1.7, 2.8, 3.55], [0, 0.72, 1.44, 2.16, 3.1, 3.76, 4.42]], end: [5.3, 6.2] };
+export const NEEDLES = { at: [[0, 0.62, 1.24, 2.7, 3.32], [0, 0.5, 1, 1.5, 2.8, 3.3, 3.8]], end: [5.6, 6.2] };
+export const SNAKES = { at: [[0, 1.75, 3.5], [0, 1.45, 2.9, 4.2]], end: [5.5, 6.2] };
+export function ugaStrike(e: Enemy, run: Run, q: number, dt: number) {
+  const x = Math.round(e.x), y = Math.round(e.y), dmg = e.dmg;
+  if (!e.sub) e.guardCd = 0;
+  glide(e, dt);
+  const crack = (T: number, w: number) => run.zone({ k: WHIP, ...close(e, run, T, 86, 60), n: 0, v: 172, w, d: 0.4, dmg: dmg * 0.72, c: LEAFY });
   switch (e.pattern) {
-    // she shows the runes once
-    case 0: { const n = 3 + q, w = [2.1, 2.5][q]; play(e, run, q, { k: PAIRS, n, w, d: [10, 11.5][q] }, 0.8); if (e.state === 'strike') aside(e, 0, -114, 0.9); return awake(e, run, w + 0.6, 0x9affb0); }
-    // the drum: sit down when it stops
-    case 1: { const n = [3, 4][q], v = [3.1, 2.6][q]; play(e, run, q, { k: STUMPS, a: q, n, v, w: 0.8, d: n * v + 0.05 }, 0.85); if (e.state === 'strike') aside(e, 0, -122, 0.9); return; }
-    // they are there, and nobody sees them
-    case 2: { const n = [5, 8][q], v = [1.35, 0.98][q]; return play(e, run, q, { k: PRINTS, a: q, n, v, w: 0.7, d: n * v + 3 }, 0.8); }
-    // one vine leads to the flower
-    case 3: { const n = [3, 3][q], v = [3.5, 3.3][q]; play(e, run, q, { k: LADDER, a: 4 + q, n, v, w: 0.9, d: n * v + 0.05 }, 0.85); if (e.state === 'strike') aside(e, -86, 0, 0.8); return; }
-    // curses that long for each other
-    default: play(e, run, q, { k: MERGE, a: q, n: 4, w: 0.8, d: [8, 7.5][q] }, 0.8); if (e.state === 'strike') aside(e, 0, -128, 0.9); return awake(e, run, 1.4, 0x9affb0);
+    // from one side, from the other, and straight down
+    case 0: {
+      const w = [0.7, 0.58][q], down = [[3], [2, 5]][q];
+      return string(e, q, LASHES.at[q], LASHES.end[q], (i) => (down.includes(i) ? crack(i & 1 ? 0.2 : 0.6, w + 0.06) : run.zone({ k: WHIP, ...close(e, run, i & 1 ? 0.15 : w, 74, 100), n: flip(i), v: 122, w, d: 0.45, dmg: dmg * 0.58, c: LEAFY })));
+    }
+    // her supper, in your face; and the vine through the steam
+    case 1: return string(e, q, FLOODS.at[q], FLOODS.end[q], (i) => {
+      if (i & 1) return crack(q ? 0.2 : 0.5, 0.72);
+      run.zone({ k: BREW, ...close(e, run, 0.6, 80, 70), n: 0, v: 190, w: [0.85, 0.7][q], d: 1.05, dmg: dmg * 0.6, c: 0xc88aff });
+    });
+    // they come in low, along a bend, one flock on the heels of another
+    case 2: return string(e, q, FLOCKS.at[q], FLOCKS.end[q], (i) => {
+      const w = [1.05, 0.9][q], o = ahead(e, run, i & 1 ? 0.3 : w, 999), a = o.a + rand(-0.4, 0.4) + (i & 1 ? 1 : -1) * rand(0.9, 1.7);
+      run.zone({ k: CROWS, x: o.x, y: o.y, a, n: flip(i + e.id) * 100, v: 0, w, d: 0.85, dmg: dmg * 0.52, c: LEAFY });
+    });
+    // bone needles: in, and then out again, back along the thread
+    case 3: return string(e, q, NEEDLES.at[q], NEEDLES.end[q], (i) => {
+      const o = ahead(e, run, i & 1 ? 0.25 : 0.7, 230);
+      run.zone({ k: PINS, x: o.x, y: o.y, a: o.a, n: x, v: y - 10, w: [0.78, 0.66][q], d: PULL + PULL_D + 0.1, dmg: dmg * 0.52, c: LEAFY });
+    });
+    // what she leans on is alive
+    default: return string(e, q, SNAKES.at[q], SNAKES.end[q], (i) => {
+      const o = ahead(e, run, i & 1 ? 0.25 : 0.7, 999);
+      run.zone({ k: SERPENT, x, y, a: o.a, n: 0, v: clamp(o.d + 40, 100, 200), w: [0.74, 0.6][q], d: COIL_FROM + COIL + 0.1, dmg: dmg * 0.62, c: LEAFY });
+    });
   }
 }
 
-export function wargStrike(e: Enemy, run: Run, q: number) {
-  enter(e);
+export const SWINGS = { at: [[0, 3.75], [0, 3.1, 4.05]], end: [5.3, 5.6] };
+export const DROPS = { at: [[0, 2.45], [0, 2.1, 4.2]], end: [4.9, 6.4] };
+export const VOLLEYS = { at: [[0, 1.25, 2.5], [0, 0.95, 1.9, 2.95, 3.9]], end: [4.3, 5.5] };
+export const TREES = { at: [[0, 2.2], [0, 1.9, 3.8]], end: [4.5, 5.8] };
+/** the mantle first, then the club */
+export const CATCHES = { at: [[0, 0.98, 2.4, 3.38], [0, 0.86, 1.46, 2.7, 3.56, 4.16]], end: [4.8, 5.6] };
+export function wargStrike(e: Enemy, run: Run, q: number, dt: number) {
+  const dmg = e.dmg;
+  if (!e.sub) e.guardCd = 0;
+  glide(e, dt);
+  const pound = (T: number, w: number) => run.zone({ k: POUND, ...close(e, run, T, 60, 90), n: 0, v: 0, w, d: 0.3, dmg: dmg * 0.7, c: ROYAL });
   switch (e.pattern) {
-    // his savings, and what he buried round them
-    case 0: play(e, run, q, { k: MINES, a: q, w: 1, d: [11, 12.5][q] }, 0.75); if (e.state === 'strike') aside(e, 0, [-92, -104][q], 0.9); return awake(e, run, 2.2, 0xffc060);
-    // so many steps, and not one more
-    case 1: { const n = [4, 5][q], v = [2.7, 2.3][q]; play(e, run, q, { k: BOARD, a: q, n, v, w: 0.9, d: n * v + 0.05 }, 0.85); if (e.state === 'strike') aside(e, 0, -118, 0.9); return; }
-    // three in a row
-    case 2: { const v = [2, 1.65][q]; play(e, run, q, { k: TICTAC, a: q, n: 5, v, w: 1, d: v * 4 + 0.9 }, 0.85); if (e.state === 'strike') aside(e, 0, -88, 0.9); return awake(e, run, 1.6, 0xffc060); }
-    // carry this for me
-    case 3: play(e, run, q, { k: STACK, a: q, w: 0.8, d: [7.5, 8.5][q] }, 0.8); return awake(e, run, 1.8, 0xffc060);
-    // up you go
-    default: { const n = [4, 5][q], v = [2.9, 2.5][q]; return play(e, run, q, { k: RODEO, a: q, n, v, w: 0.8, d: n * v + 0.6 }, 0.85); }
+    // all he owns, at the end of a rope
+    case 0: return string(e, q, SWINGS.at[q], SWINGS.end[q], (i) => {
+      if (i) return pound(i & 1 ? 0.6 : 0.2, 0.62);
+      run.zone({ k: SACK, ...close(e, run, 0.7, 70, 90), n: flip(e.id), v: 0, w: 0.8, d: [2.55, 2.05][q], dmg: dmg * 0.56, c: ROYAL });
+    });
+    // up it goes, and comes down on its head; and then it falls over
+    case 1: return string(e, q, DROPS.at[q], DROPS.end[q], (i) => {
+      const o = ahead(e, run, i & 1 ? 0.35 : 1, 230);
+      run.zone({ k: TOPPLE, x: o.x, y: o.y, a: o.a, n: Math.round(e.x), v: Math.round(e.y), w: [1.15, 0.98][q], d: FALL + 0.3, dmg: dmg * 0.7, c: ROYAL });
+    });
+    // a stone thrown up, and the club through it
+    case 2: return string(e, q, VOLLEYS.at[q], VOLLEYS.end[q], (i) => run.zone({ k: BAT, x: Math.round(e.x), y: Math.round(e.y), a: ahead(e, run, i & 1 ? 0.3 : 0.85, 999).a, n: i & 1 ? 6 : 5, v: 0, w: [0.76, 0.62][q], d: 1.1, dmg: dmg * 0.55, c: ROYAL }));
+    // the nearest tree: out with the crown, home with the trunk
+    case 3: return string(e, q, TREES.at[q], TREES.end[q], (i) => run.zone({ k: TREE, ...close(e, run, 0.8, 104, 70), n: flip(i + e.id), v: 0, w: [0.95, 0.8][q], d: BACK + TREE_D + 0.15, dmg: dmg * 0.7, c: ROYAL }));
+    // wrapped up, dragged in, and hit
+    default: { const step = [2, 3][q]; return string(e, q, CATCHES.at[q], CATCHES.end[q], (i) => (i % step ? pound(i % step === 1 ? 0.15 : 0.5, 0.52) : run.zone({ k: CAPE, ...close(e, run, 0.7, 62, 110), n: flip(i), v: 0, w: [0.76, 0.64][q], d: 0.35, dmg: dmg * 0.4, c: 0xc88aff }))); }
   }
 }
 

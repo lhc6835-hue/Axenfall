@@ -1,17 +1,19 @@
 // The goblins of the wood, and two that are no goblins at all: a mushroom and an old maple. Those with hands are the
 // player's cube again and move on the same springs as the folk of the open country (folkArt.ts). No faces, no black lines.
 import { Gfx, Xf } from '../engine/gfx';
-import { TAU, clamp, ease, lerp, mix } from '../engine/math';
+import { TAU, angDiff, clamp, ease, lerp, mix } from '../engine/math';
 import { pulse, type Body, type Look } from './boss';
 import type { Enemy } from './enemies';
-import { beat, belt, block, blow, carry, coat, dagger, ears, edge, figure, palm, rigOf, rigs, spentPose, stars, type Arm, type Fig, type Pose } from './figures';
-import { DARTS, DART_T, PIKE_L, ROLL_T, ROOTS, THRUSTS, TURN_T, rootAt, throwGap } from './woods';
+import { belt, block, blow, carry, coat, dagger, ears, edge, figure, hew, palm, rigOf, rigs, spentPose, stars, type Arm, type Fig, type Pose } from './figures';
+import { doing } from './blows';
+import { BACK, BAT, BREW, CAPE, CROWS, PINS, POUND, PULL, PULL_D, SACK, SERPENT, TOPPLE, TREE, WHIP, WHIP_HALF, sackAt, treeAt, whipAt } from './wilds';
+import { DARTS, DART_T, PIKE_L, ROLL_T, ROOTS, THRUSTS, TURN_T, rootAt } from './woods';
 
 const Q = Math.PI / 2, IRON = 0x8a94a8, STEEL = 0xd4dcec, WOOD = 0x8a5a34, WOODL = 0xb8824a, GOLD = 0xffcc50, LEATHER = 0x7a4a30, BONE = 0xfff0d0;
 type Tone = (n: number) => number;
 const toned = (look: Look, wink: boolean): Tone => (n) => (look.flash ? mix(n, 0xffffff, 0.85) : look.stun ? mix(n, 0x7a7a88, 0.5) : wink ? mix(n, 0xffffff, 0.42) : n);
 /** a flat leaf along the way it points */
-function leaf(X: Xf, u: number, v: number, L: number, w: number, a: number, c: number, q: Tone) {
+export function leaf(X: Xf, u: number, v: number, L: number, w: number, a: number, c: number, q: Tone) {
   const C = Math.cos(a), S = Math.sin(a), P = (f: number, o: number) => [u + C * f - S * o, v + S * f + C * o];
   X.poly2([...P(-1, 0), ...P(L * 0.4, w + 1), ...P(L + 1.6, 0), ...P(L * 0.4, -w - 1)], edge(q(c)));
   X.poly2([...P(0, 0), ...P(L * 0.4, w), ...P(L, 0), ...P(L * 0.4, -w)], q(c));
@@ -38,7 +40,7 @@ const staff: Arm = (X, c) => {
   for (const [w, k] of [[3.4, 1], [2.2, 0]] as const) for (const o of [-1, 1]) bent(X, [27, 0, 34, o * 10, 44, o * 11.4, 51, o * 6], w, k ? edge(c(WOOD)) : c(0xa06c3e));
   X.poly2([36, 0, 42, -7, 49, 0, 42, 7], edge(c(0xc48aff))); X.poly2([37.6, 0, 42, -5.2, 47.4, 0, 42, 5.2], c(0xc48aff)); X.poly2([37.6, 0, 42, -5.2, 42, 0], c(0xffffff));
 };
-const club: Arm = (X, c) => {
+export const club: Arm = (X, c) => {
   X.q(-10, -3, 26, 6, edge(c(WOOD))); X.q(-9, -2, 24, 4, c(WOOD)); X.q(-6, -2, 3, 4, c(WOODL)); X.q(1, -2, 3, 4, c(WOODL)); X.q(-13, -4, 5, 8, edge(c(GOLD))); X.q(-12, -3, 3, 6, c(GOLD));
   X.poly2([14, -5, 26, -11, 50, -13, 55, -8, 55, 8, 50, 13, 26, 11, 14, 5], edge(c(0xa06c3e))); X.poly2([15.4, -4, 26.6, -9.6, 49.4, -11.6, 53.6, -7.4, 53.6, 7.4, 49.4, 11.6, 26.6, 9.6, 15.4, 4], c(0xa06c3e)); X.poly2([17, -3.4, 26.8, -8, 49, -10, 52, -7, 27, -4.6], c(0xd09a5c));
   for (const u of [27, 42]) { X.q(u, -13, 6, 26, edge(c(IRON))); X.q(u + 1, -12, 4, 24, c(IRON)); X.q(u + 1, -12, 4, 4, c(STEEL)); X.q(u + 2, -1.4, 2, 2.8, c(GOLD)); }
@@ -301,45 +303,58 @@ export function drawWoods(g: Gfx, e: Enemy, x: number, y: number, k: number, tim
 const rootUp = (e: Enemy, i: number) => { const u = e.t - ROOTS[i]; return u < 0 ? 0 : ease.outBack(clamp(u / 0.09, 0, 1)) * (1 - ease.inCubic(clamp((u - 0.2) / 0.2, 0, 1))); };
 
 // ---------------- the two that count ----------------
-/** a throw while a game is on: the arm goes back and lets go as guardCd runs out */
-function thrown(e: Enemy, F: number, R: number, p: Pose): Pose {
-  const gap = throwGap(e), c = e.guardCd;
-  if (!gap || e.t > e.tx - 0.9) return p;
-  if (e.sub && gap - c < 0.2) return blow(F, 1, 1, clamp((gap - c + 0.05) / 0.2, 0, 1), R, 0.95);
-  return c < 0.5 ? blow(F, 1, clamp(1 - c / 0.5, 0, 1), 0, R, 0.95) : p;
-}
+const UGA_BARE: Fig = { ...UGA, arm: undefined, len: undefined }, WARG_BARE: Fig = { ...WARG, arm: undefined, len: undefined };
 export const uga: Body = (g, e, { x, y, k, time }, look, hurt) => {
-  const live = e.state === 'strike' && !e.scene(), P = e.pattern, t = e.t, F = e.face, R = 21, open = e.opened, m = rigs.get(e), s = Math.cos(F) >= 0 ? 1 : -1, wink = k > 0.6 && Math.sin(time * 30) > 0.4;
+  const F = e.face, R = 21, open = e.opened, m = rigs.get(e), s = Math.cos(F) >= 0 ? 1 : -1, wink = k > 0.6 && Math.sin(time * 30) > 0.4, z = doing(e, time), t = z ? z.t - z.w : 0, u = z ? clamp(z.t / z.w, 0, 1) : 0, d = z ? (Math.cos(z.a) >= 0 ? 1 : -1) : s;
   const stand: Pose = { ...carry(F, R, m?.walk ?? 0), a: -Q + s * 0.12 }, high: Pose = { a: -Q + s * 0.15 + Math.sin(time * 3) * 0.08, ha: -Q + s * 0.75, hr: R + 7, oa: -Q - s * 0.8 + Math.sin(time * 5) * 0.15, or: R + 6, low: -0.05 };
-  let p = stand, lit = 0.25;
+  let p = stand, lit = 0.25, fig = UGA, jx = 0;
   if (open) p = spentPose(F, R, time);
   else if (e.scene()) { p = high; lit = 1; }
   else if (k > 0) { p = blow(F, 1, k, 0, R); lit = k; }
-  else if (live && P === 1) { const b = Math.sin((t / 0.24) * Math.PI); p = { a: -Q + s * 0.1, ha: Q - s * (0.6 + b * 0.3), hr: R + 2 + b * 3, oa: -Q - s * (0.9 + b * 0.5), or: R + 6, low: b * 0.1, lean: Math.sin((t / 0.48) * Math.PI) * 0.14 }; lit = 0.5; }
-  else if (live && P === 2) { p = { a: -Q, ha: Q - s * 0.4, hr: R - 2, oa: Q + s * 0.5, or: R - 2 }; lit = 0.6; }
-  else if (live) { p = thrown(e, F, R, high); lit = 0.75; }
-  const M = figure(g, e, Math.round(x), y, time, UGA, p, look, 1, wink);
+  else if (z && z.k === WHIP) {
+    lit = 0.4 + 0.6 * u;
+    if (!z.n) p = hew(z.a, u, clamp((t + 0.08) / 0.1, 0, 1), R);
+    else { const n = Math.sign(z.n), a = t < 0 ? z.a - n * (WHIP_HALF + 0.5 * ease.outCubic(u)) : whipAt(z); p = { a: a + n * 0.12, ha: a, hr: R + (t < 0 ? 1 : 10), oa: z.a + n * 2, or: R, lean: Math.cos(z.a) * (t < 0 ? -0.14 * u : 0.18), low: 0.1, sharp: t > -0.05, trail: t > 0 && t < 0.2 }; }
+  } else if (z && z.k === BREW && t < 0.35) {
+    // both arms round the cauldron, a heave, and a foot against it
+    const f = ease.outCubic(clamp((t + 0.06) / 0.14, 0, 1)); jx = t < 0 ? Math.sin(time * 46) * 0.8 * u : 0; p = { a: -Q - d * (0.5 - f * 0.2), ha: z.a + d * 0.5, hr: R + 4 + f * 11, oa: z.a - d * 0.35, or: R + 4 + f * 13, lean: Math.cos(z.a) * lerp(-0.16 * u, 0.3, f), low: lerp(0.12 * u, -0.04, f) };
+  } else if (z && z.k === CROWS) {
+    // the staff goes round overhead, and points out the way
+    const f = clamp((t + 0.25) / 0.2, 0, 1), a = Math.atan2(z.y - y, z.x - x); p = f > 0 ? { a: -Q + angDiff(-Q, a) * ease.outCubic(f), ha: a, hr: R + 9, oa: -Q - s, or: R + 3, lean: Math.cos(a) * 0.16 * f, sharp: false } : { ...high, a: -Q + Math.sin(time * 9) * 0.55, ha: -Q + s * 0.5 + Math.sin(time * 9) * 0.2 }; lit = 0.9;
+  } else if (z && z.k === PINS) {
+    const a = Math.atan2(z.y - y, z.x - x), f = clamp((u - 0.42) / 0.14, 0, 1), yank = t > PULL - 0.32 ? clamp((t - PULL + 0.32) / 0.32, 0, 1) : 0, go = clamp((t - PULL) / PULL_D, 0, 1);
+    p = { ...stand, oa: yank ? a + Math.PI * 0.75 * go * d : f > 0 ? -Q + angDiff(-Q, a) * f : -Q - s * 0.4, or: yank ? R + 9 - yank * 5 : R + 5 + f * 8, lean: Math.cos(a) * (yank ? -0.22 * yank : lerp(-0.14, 0.2, f)), low: yank * 0.1 }; lit = 0.6;
+  } else if (z && z.k === SERPENT) {
+    const f = ease.outCubic(clamp((t + 0.06) / 0.1, 0, 1)); fig = t > -0.05 ? UGA_BARE : UGA; p = { a: z.a, ha: z.a, hr: R - 8 * u + f * 22, oa: z.a + Math.PI * 0.75 * d, or: R, lean: Math.cos(z.a) * lerp(-0.18 * u, 0.26, f), low: 0.1, sharp: t > -0.05 && t < 0.1 }; lit = 0.5 + u * 0.5; jx = t < 0 ? Math.sin(time * 40) * 0.7 * u : 0;
+  }
+  const M = figure(g, e, Math.round(x + jx), y, time, fig, p, look, 1, wink);
   void hurt;
-  const hx = x + Math.cos(M.ha) * M.hr + Math.cos(M.a) * 42, hy = y + Math.sin(M.ha) * M.hr * 0.9 + Math.sin(M.a) * 42;
-  g.glow(hx, hy, 16 + lit * 18, 0xc48aff, 0.25 + lit * 0.6);
-  if (!open) for (let i = 0; i < 5; i++) { const a = time * 1.7 + (i * TAU) / 5, d = 10 + 3 * Math.sin(time * 3 + i); g.rect(Math.round(hx + Math.cos(a) * d) - 1, Math.round(hy + Math.sin(a) * d) - 1, 2, 2, i & 1 ? 0x8affc0 : 0xf0dcff, 0.4 + lit * 0.6); }
+  if (fig === UGA) {
+    const hx = x + Math.cos(M.ha) * M.hr + Math.cos(M.a) * 42, hy = y + Math.sin(M.ha) * M.hr * 0.9 + Math.sin(M.a) * 42;
+    g.glow(hx, hy, 16 + lit * 18, 0xc48aff, 0.25 + lit * 0.6);
+    if (!open) for (let i = 0; i < 5; i++) { const a = time * 1.7 + (i * TAU) / 5, r = 10 + 3 * Math.sin(time * 3 + i); g.rect(Math.round(hx + Math.cos(a) * r) - 1, Math.round(hy + Math.sin(a) * r) - 1, 2, 2, i & 1 ? 0x8affc0 : 0xf0dcff, 0.4 + lit * 0.6); }
+  }
   coat(g, e, x, y, 46, 0xc48aff, time, open);
   if (open) stars(g, x, y - 46, time);
 };
 export const warg: Body = (g, e, { x, y, k, time }, look, hurt) => {
-  const live = e.state === 'strike' && !e.scene(), P = e.pattern, t = e.t, F = e.face, R = 30, open = e.opened, m = rigs.get(e), s = Math.cos(F) >= 0 ? 1 : -1, wink = k > 0.6 && Math.sin(time * 30) > 0.4, q = e.phase ? 1 : 0;
-  const up: Pose = { a: -Q + s * 0.25, ha: -Q + s * 0.7, hr: R + 8, oa: -Q - s * 0.7, or: R + 4, low: -0.06 };
-  let p: Pose = carry(F, R, m?.walk ?? 0);
+  const F = e.face, R = 30, open = e.opened, m = rigs.get(e), s = Math.cos(F) >= 0 ? 1 : -1, wink = k > 0.6 && Math.sin(time * 30) > 0.4, z = doing(e, time), t = z ? z.t - z.w : 0, u = z ? clamp(z.t / z.w, 0, 1) : 0, d = z ? (Math.cos(z.a) >= 0 ? 1 : -1) : s;
+  let p: Pose = carry(F, R, m?.walk ?? 0), fig = WARG, jx = 0;
   if (open) p = spentPose(F, R, time);
-  else if (e.scene()) p = up;
+  else if (e.scene()) p = { a: -Q + s * 0.25, ha: -Q + s * 0.7, hr: R + 8, oa: -Q - s * 0.7, or: R + 4, low: -0.06 };
   else if (k > 0) p = blow(F, 1, k, 0, R);
-  else if (live && (P === 1 || P === 2)) {
-    // every throw of the die, and every mark he makes, comes down with the club
-    const v = P === 1 ? [2.7, 2.3][q] : [2, 1.65][q], lead = P === 1 ? 0.9 : 1, at = Array.from({ length: 6 }, (_, j) => lead + j * v + 0.04);
-    p = thrown(e, F, R, beat(P === 1 ? Q - s * 0.4 : Q - s * 0.2, t, at, R, 0.6, 1.02));
-  } else if (live && P === 4) p = { a: -Q + Math.sin(time * 7) * 0.5, ha: -Q + s * 0.6, hr: R + 6, oa: -Q - s * (0.7 + Math.sin(time * 14) * 0.25), or: R + 4, low: Math.sin(time * 14) * 0.05 };
-  else if (live) p = thrown(e, F, R, { ...carry(F, R, m?.walk ?? 0), oa: Q + s * (0.6 + Math.sin(time * 5) * 0.4), or: R + 2 });
-  figure(g, e, Math.round(x), y, time, WARG, p, look, 1, wink);
+  else if (z && z.k === SACK) {
+    // he turns with it, on his heels
+    const [X, Y] = sackAt(z, clamp(t / z.d, 0, 1)), a = t < 0 ? z.a - z.n * (1 - u) * 5 : Math.atan2(Y - z.y, X - z.x); p = { a: Q - s * 0.5, ha: a + Math.PI, hr: R - 2, oa: a, or: R + 7, lean: -Math.cos(a) * 0.2, low: 0.1 };
+  } else if (z && z.k === TOPPLE) {
+    const f = clamp(u / 0.2, 0, 1); fig = f >= 1 ? WARG_BARE : WARG; p = f < 1 ? { a: Q, ha: Q - s * 0.4, hr: R, oa: Q + s * 0.4, or: R, low: 0.2 * f } : { a: -Q, ha: -Q + s * (0.5 + 0.7 * clamp(t * 2, 0, 1)), hr: R + 9, oa: -Q - s * (0.5 + 0.7 * clamp(t * 2, 0, 1)), or: R + 9, low: -0.08, lean: Math.cos(z.a) * 0.08 };
+  } else if (z && z.k === BAT) p = blow(z.a, d, u, clamp((t + 0.07) / 0.17, 0, 1), R, 1.05);
+  else if (z && z.k === TREE && t < BACK + 0.4) {
+    const a = t < 0 ? z.a - z.n * (1.35 + 0.3 * u) : treeAt(z); fig = WARG_BARE; jx = t < 0 && u < 0.75 ? Math.sin(time * 44) * 1.2 : 0; p = { a, ha: a + 0.22, hr: R + 2, oa: a - 0.3, or: R - 3, lean: Math.cos(a) * -0.16, low: t < 0 ? 0.16 * (1 - u) : 0.08, sharp: t > -0.05 };
+  } else if (z && z.k === CAPE && t < 0.36) {
+    const n = z.n || 1, a = t < 0 ? z.a - n * (1 + 0.7 * u) : z.a + n * lerp(-1, 1.3, ease.outCubic(clamp(t / 0.16, 0, 1))); p = { ...carry(F, R, 0), oa: a, or: R + 10, lean: Math.cos(z.a) * (t < 0 ? -0.14 * u : 0.16), low: 0.08 };
+  } else if (z && z.k === POUND) p = hew(z.a, u, clamp((t + 0.08) / 0.11, 0, 1), R);
+  figure(g, e, Math.round(x + jx), y, time, fig, p, look, 1, wink);
   void hurt;
   g.glow(x, y - 34, 30, 0xffd870, 0.12 + pulse(time, 2.4) * 0.12);
   coat(g, e, x, y, 56, 0xffb840, time, open);
