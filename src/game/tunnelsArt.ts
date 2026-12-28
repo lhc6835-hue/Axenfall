@@ -9,7 +9,7 @@ import { block, carry, edge, figure, legs, palm, rigOf, rigs, type Arm, type Pos
 import { limb } from './mutateArt';
 import { lump, patches, rag } from './ruinsArt';
 import { CUTS, FIELDS, FIELD_R, GULP_T, JETS, SWIM_T, TUNNELS, swimAt } from './tunnels';
-import { claw, leg } from './tunnelsBoss';
+import { claw } from './tunnelsBoss';
 
 const Q = Math.PI / 2, BONE = 0xffeedd;
 type Tone = (n: number) => number;
@@ -48,7 +48,7 @@ function pincer(g: Gfx, e: Enemy, x: number, y: number, k: number, time: number,
   const cut = live ? Math.max(beat1(t, CUTS[0] - 0.05, 0.26), beat1(t, CUTS[1] - 0.05, 0.28)) : 0, shut = live && (t >= CUTS[i ? Math.min(1, i - 1) : 0]) && cut > 0.2, open = live ? (shut ? 0 : 0.8) : 0.25 + k * 0.75 + Math.sin(time * 3 + e.id) * 0.06, r = 12 - k * 5 + ease.outCubic(cut) * 20;
   const m = rigOf(e, x, y, time, { a: F, ha: F + (k > 0 ? -0.5 * k : 0), hr: r, oa: F + 2.2, or: 10, low: k * 0.24 - cut * 0.1 }), v = clamp(Math.hypot(m.vx, m.vy) / 50, 0, 1), w = 8.6 * (1 + m.sq * 0.6), h = 6.6 * (1 - m.sq * 0.6), Y = y - 3 - Math.abs(Math.sin(m.walk * 1.8)) * v * 1.4;
   g.ellipse(x, y + 7, 13, 5, 0x0a0614, 0.35, true);
-  for (let j = 0; j < 6; j++) { const d = j < 3 ? -1 : 1, n = j % 3, ph = m.walk * 2.2 + j * 2, st = Math.max(0, Math.cos(ph)) * 3 * v; leg(g, [x + d * w * 0.6, Y + 2], [x + d * (12 + n * 3) + Math.sin(ph) * 3 * v, y + 9 - n * 3.4 - st], 5 + n, 3, 0xd84a5a, q); }
+  for (let j = 0; j < 6; j++) { const d = j < 3 ? -1 : 1, n = j % 3, ph = m.walk * 2.2 + j * 2, st = Math.max(0, Math.cos(ph)) * 3 * v; const a: P2 = [x + d * w * 0.6, Y + 2], b: P2 = [x + d * (12 + n * 3) + Math.sin(ph) * 3 * v, y + 9 - n * 3.4 - st], K: P2 = [lerp(a[0], b[0], 0.55) + d, Math.min(a[1], b[1]) - 5 - n], c = q(0xd84a5a); for (const [z, C] of [[2.2, edge(c)], [0, c]] as const) { g.beam(...a, ...K, 3.2 + z, C); g.beam(...K, ...b, 2 + z, C); } }
   const X = new Xf(g, x, Y, m.tilt), c = Math.cos(m.ha), sn = Math.sin(m.ha), hand: P2 = [x + c * m.hr, Y + sn * m.hr * 0.9], over = sn > -0.2, arm = () => { limb(g, [x + c * 5, Y + sn * 3], hand, c >= 0 ? -5 : 5, 6, 5, q(0xe0506a), 6); claw(g, hand[0] + c * 4, hand[1] + sn * 4, m.ha, 0.5, open, 0xff6a5a, q, false, c >= 0 ? 1 : -1); };
   if (!over) arm();
   block(X, w + 1, h + 1, q(0xa8b8d0), q(0x5c6a8c)); rag(X, w, h, 0x34508a, q); patches(X, w, h, e.id & 3, 7, 0xff7a6a, q);
