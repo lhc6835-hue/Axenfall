@@ -102,6 +102,8 @@ export function ruinsUpdate(e: Enemy, run: Run, dt: number, d: number, toP: numb
 
 // ---------------- the bosses' games: q is 0 as they come, 1 once they have woken ----------------
 type Game = Pick<Zone, 'k' | 'w' | 'd'> & Partial<Zone>;
+/** it stands to the left of its game: all of it in sight, and none of it over the signs */
+const SIDE = -146, FAR = -160, UP = -30;
 /** a game, how heavy a miss is, and where the boss goes to watch */
 const stage = (e: Enemy, run: Run, q: number, z: Game, k: number, dx: number, dy: number, c: number, lead = 1.8) => {
   play(e, run, q, { a: q, ...z }, k);
@@ -114,15 +116,15 @@ export function goliathStrike(e: Enemy, run: Run, q: number) {
   const c = 0xff9a7a;
   switch (e.pattern) {
     // a swarm that grows and shrinks with every gate
-    case 0: { const n = [5, 7][q], v = [1.75, 1.5][q]; return stage(e, run, q, { k: GATES, n, v, w: 0.9, d: (n - 1) * v + 3.1 }, 0.85, 0, -150, c); }
+    case 0: { const n = [5, 7][q], v = [1.75, 1.5][q]; return stage(e, run, q, { k: GATES, n, v, w: 0.9, d: (n - 1) * v + 3.1 }, 0.85, SIDE, UP, c); }
     // whoever has the wrong size is crushed
-    case 1: { const n = [5, 7][q], v = [2.4, 2][q], w = 0.9; return stage(e, run, q, { k: SIZES, n, v, w, d: frameAt({ v } as Zone, n - 1) + 0.6 }, 0.75, 0, -134, c); }
+    case 1: { const n = [5, 7][q], v = [2.4, 2][q], w = 0.9; return stage(e, run, q, { k: SIZES, n, v, w, d: frameAt({ v } as Zone, n - 1) + 0.6 }, 0.75, SIDE, UP, c); }
     // only the sick ones
-    case 2: { const n = [12, 18][q], v = [0.82, 0.62][q]; return stage(e, run, q, { k: STREAM, n, v, w: 0.9, d: (n - 1) * v + onStream({ a: q } as Zone) + 0.1 }, 0.8, 0, -104, c); }
+    case 2: { const n = [12, 18][q], v = [0.82, 0.62][q]; return stage(e, run, q, { k: STREAM, n, v, w: 0.9, d: (n - 1) * v + onStream({ a: q } as Zone) + 0.1 }, 0.8, FAR, UP, c); }
     // one of them is out of step
-    case 3: { const n = [3, 4][q], v = [4, 3.3][q]; return stage(e, run, q, { k: LINEUP, n, v, w: 0.9, d: n * v + 0.05 }, 0.85, 0, -132, c); }
+    case 3: { const n = [3, 4][q], v = [4, 3.3][q]; return stage(e, run, q, { k: LINEUP, n, v, w: 0.9, d: n * v + 0.05 }, 0.85, SIDE, UP, c); }
     // before it tears
-    default: return stage(e, run, q, { k: STITCH, n: [7, 9][q], w: 0.9, d: [10.5, 12.5][q] }, 0.85, 0, -116, c);
+    default: return stage(e, run, q, { k: STITCH, n: [7, 9][q], w: 0.9, d: [10.5, 12.5][q] }, 0.85, SIDE, UP, c);
   }
 }
 
@@ -131,15 +133,15 @@ export function matronStrike(e: Enemy, run: Run, q: number) {
   const c = 0xc8f07a;
   switch (e.pattern) {
     // faster than they divide
-    case 0: return stage(e, run, q, { k: MITOSIS, w: 0.9, d: [11, 12.5][q] }, 0.85, 0, -148, c);
+    case 0: return stage(e, run, q, { k: MITOSIS, w: 0.9, d: [11, 12.5][q] }, 0.85, SIDE, UP, c);
     // no strand over another
-    case 1: return stage(e, run, q, { k: TANGLE, n: [5, 6][q], w: 0.9, d: [13, 14.5][q] }, 0.85, 0, -124, c, 2.4);
+    case 1: return stage(e, run, q, { k: TANGLE, n: [5, 6][q], w: 0.9, d: [13, 14.5][q] }, 0.85, SIDE, UP, c, 2.4);
     // which three, and in which order
-    case 2: return stage(e, run, q, { k: ANTIDOTE, n: [4, 5][q], w: 0.9, d: [15, 17][q] }, 0.85, 0, -112, c, 2.4);
+    case 2: return stage(e, run, q, { k: ANTIDOTE, n: [4, 5][q], w: 0.9, d: [15, 17][q] }, 0.85, SIDE, UP, c, 2.4);
     // not a drop more, not a drop less
-    case 3: { const n = [2, 3][q], v = [6, 5.2][q]; return stage(e, run, q, { k: DOSE, n, v, w: 0.9, d: n * v + 0.05 }, 0.85, 0, -116, c); }
+    case 3: { const n = [2, 3][q], v = [6, 5.2][q]; return stage(e, run, q, { k: DOSE, n, v, w: 0.9, d: n * v + 0.05 }, 0.85, SIDE, UP, c); }
     // up, before the ground is gone
-    default: { const n = [1, 2][q], v = [1.8, 1.55][q]; return stage(e, run, q, { k: FLOOD, n, v, w: 1.2, d: n * STEPS * v }, 0.8, 0, -122, c); }
+    default: { const n = [1, 2][q], v = [1.8, 1.55][q]; return stage(e, run, q, { k: FLOOD, n, v, w: 1.2, d: n * STEPS * v }, 0.8, FAR, UP, c); }
   }
 }
 

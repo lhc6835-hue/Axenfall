@@ -18,7 +18,7 @@ import { grab, hero } from './folkArt';
 import { uga, warg } from './woodsArt';
 import { durgan, krom } from './fortsArt';
 import { izak, mortis, valzer } from './keepArt';
-import { goliath, matron } from './ruinsArt';
+import { goliath, matron } from './ruinsBoss';
 import { aureola, porta } from './heavensArt';
 import { bigbell, bigbox, xtree } from './yuleArt';
 

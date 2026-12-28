@@ -6,7 +6,7 @@ import { Xf, type Gfx } from '../engine/gfx';
 import { TAU, angDiff, clamp, ease, lerp, mix } from '../engine/math';
 import { paint, pulse, solid, type Body, type Look } from './boss';
 import type { Enemy } from './enemies';
-import { beat, belt, block, blow, carry, coat, dagger, ears, edge, figure, legs, palm, rigOf, rigs, smear, spentPose, stars, type Arm, type Fig, type Pose, type Rig } from './figures';
+import { beat, belt, block, blow, carry, coat, dagger, ears, edge, figure, legs, palm, rigOf, rigs, smear, spentPose, stars, type Arm, type Fig, type Pose, type Rig, inked } from './figures';
 import { BLOWS, CAUGHT, FOLK, HIT, LEAP_T, SWING, folkWind } from './legacy';
 import { STOPS, landsAt } from './quests';
 import { isWoods } from './woods';
@@ -120,7 +120,7 @@ export function drawFolk(g: Gfx, e: Enemy, x: number, y: number, r: number, k: n
   if (isWoods(e.type)) return drawWoods(g, e, x, y, k, time, look, wink, grow);
   if (isForts(e.type)) return drawForts(g, e, x, y, k, time, look, wink, grow);
   if (isKeep(e.type)) return drawKeep(g, e, x, y, k, time, look, wink, grow);
-  if (isRuins(e.type)) return drawMutants(g, e, x, y, k, time, look, wink, grow);
+  if (isRuins(e.type)) { inked.k = 0.4; drawMutants(g, e, x, y, k, time, look, wink, grow); inked.k = 0.24; return; }
   switch (e.type) {
     case 'slime': return slimeBody(g, e, x, y, k, time, look, wink);
     case 'boar': return boarBody(g, e, x, y, k, time, look, wink);

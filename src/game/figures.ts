@@ -7,7 +7,9 @@ import type { Enemy } from './enemies';
 
 const Q = Math.PI / 2, STEEL = 0xd4dcec, GOLD = 0xffcc50, LEATHER = 0x7a4a30;
 /** nothing here is drawn round in black: the rim of a thing is its own colour, a little deeper */
-export const edge = (c: number) => mix(c, 0x1c1440, 0.24);
+/** how dark the line round a part is; the mutants wear a heavier one */
+export const inked = { k: 0.24 };
+export const edge = (c: number) => mix(c, 0x1c1440, inked.k);
 /** a body: one flat block, lit along the top, and nothing on it that could pass for a face */
 export function block(X: Xf, w: number, h: number, a: number, b: number) {
   X.q(-w, -h, w * 2, h * 2, edge(b)); X.q(-w, -h, w * 2 - 1, h * 2 - 1, a); X.q(-w, -h, w * 2 - 1, 1.6, mix(a, 0xffffff, 0.5)); X.q(-w, -h, 1.4, h * 2 - 1, mix(a, 0xffffff, 0.28)); X.q(w - 3, -h + 1.6, 2, h * 2 - 2.6, mix(a, b, 0.55));

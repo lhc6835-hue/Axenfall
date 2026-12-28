@@ -11,7 +11,7 @@ import type { Finale } from '../game/finale';
 import { isLast } from '../game/last';
 import type { Overtime } from '../game/overtime';
 import type { WhiteDuel } from '../game/whiteDuel';
-import { bossBar, drawBossBar } from './bossBar';
+import { bossBar, drawBar, myBar, stepBars } from './bars';
 import { drawCoin, drawIcon } from './icons';
 
 // Everything here is laid out in whole HUD pixels; one HUD pixel is PX device pixels.
@@ -312,6 +312,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
     ctx.globalAlpha = 1;
   }
   if (run.demo) return;
+  stepBars(run);
   // cinematic capture: only the in-world pops (damage numbers, PERFECT!) stay
   if (import.meta.env.DEV && (globalThis as any).__cine) return;
   // a scene of the last world has the screen to itself
@@ -356,7 +357,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
   txt(ctx, `Lv${run.level}`, 16.5, 15, 5, '#e2f4ff', 'center', false);
   const hk = p.hp / m.maxHp, low = hk < 0.3;
   drawIcon(ctx, 'heart', 30, 12, low && Math.sin(run.clock * 10) > 0 ? '#ffffff' : '#ff5f73');
-  gauge(ctx, 39, 10, 55, 9, hk, low ? '#ff3a4c' : '#f0506a');
+  drawBar(ctx, 39, 10, 55, 9, myBar(low ? '#ff3a4c' : '#f0506a'));
   txt(ctx, `${Math.ceil(p.hp)} / ${m.maxHp}`, 66.5, 14.7, 5, '#ffffff', 'center');
 
   // timer + next event, centred
@@ -506,7 +507,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, run: Run, fullW: number, 
       for (let i = 0; i < n; i++) gauge(ctx, x + w - 5 - (n - i) * 6 + 1, y + 5, 5, 5, i < b.poise && !broken ? 1 : 0, '#ffd878', '#3a3044');
       txt(ctx, broken ? '무너짐' : '자세', x + w - 7 - n * 6, y + 7.5, 4.6, broken ? '#ffe46a' : '#c8b898', 'right', false);
     } else txt(ctx, bar.name, x + w / 2, y + 7.5, 5, bar.color, 'center', false);
-    drawBossBar(ctx, x + 4, y + 14, w - 8, 7, bar);
+    drawBar(ctx, x + 4, y + 14, w - 8, 7, bar);
     ctx.fillStyle = '#0c0a18';
     if (isLast(b.type) || b.risen) for (const q of b.risen ? [0.5] : [0.34, 0.67]) ctx.fillRect(Math.round(x + 4 + (w - 8) * q), y + 13, 1, 9);
     ctx.globalAlpha = 1;
