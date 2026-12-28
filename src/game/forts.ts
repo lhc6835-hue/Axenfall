@@ -1,14 +1,14 @@
 // World Legacy, stage 3: the orc fortress. What its foes do, their warnings on the floor, what each screen shows and plays
-// for them, and which games the smith and the warchief play. They live by the same rules as the folk of the open country
-// (legacy.ts hands them on to here); sieges.ts holds the games, fortsArt.ts how everybody looks and moves.
+// for them, and when the blows of the smith and of the warchief fall. They live by the same rules as the folk of the open country
+// (legacy.ts hands them on to here); forges.ts holds the blows, fortsArt.ts how everybody looks and moves.
 import type { Gfx } from '../engine/gfx';
 import { angDiff, clamp, ease, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
 import type { Enemy, EType } from './enemies';
 import { PK } from './fx';
-import { play, standBack } from './heavens';
-import { ALLOY, BALLISTA, FIRES, FLIP, HURL, LEAD, PIPES, SLAG, SUMO, TAIL, TRACE, TRIAD } from './sieges';
-import { aside, awake, enter } from './woods';
+import { ahead, close, flip, glide, go, string } from './blows';
+import { ANVIL, BRAND, BRAND_AT, CAST, HAUL, DRAG_RUN, DROP_AT, FETCH, GUST, KNOCK, KNOCK_AIM, LUNGE, POLE, POLE_D, POLE_L, REAP, RIP, RUSH, RUSH_D, SLAG, SMELT, SPLIT, STEAM, clodT, poleAt } from './forges';
+import { standBack } from './heavens';
 import type { Run } from './run';
 
 type Foe = 'bulwark' | 'axer' | 'bolter' | 'founder' | 'direwolf' | 'flail';
@@ -110,35 +110,83 @@ export function fortsUpdate(e: Enemy, run: Run, dt: number, d: number, toP: numb
 }
 
 // ---------------- the bosses' games: q is 0 as they come, 1 once they have woken ----------------
-export function durganStrike(e: Enemy, run: Run, q: number) {
-  enter(e);
+const FIRE = 0xffa04a, HORDE = 0xff6a5a;
+export const MELTS = { at: [[0, 0.95, 1.9], [0, 0.78, 1.56, 2.34]], end: [4.1, 4.4] };
+export const BRANDS = { at: [[0, 0.62, 1.24, 1.86], [0, 0.52, 1.04, 1.56, 2.08, 2.6]], end: [4.3, 4.9] };
+/** steam, then out of it: once, awake twice */
+export const VENTS = { at: [[0, 0.72, 2.2, 2.92], [0, 0.6, 1.24, 2.7, 3.3, 3.94]], end: [4.3, 5.2] };
+export const ANVILS = { at: [[0, 2.5], [0, 2.15, 4.3]], end: [5.1, 6.7] };
+export const CASTS = { at: [[0, 2.3], [0, 1.95, 3.9]], end: [4.6, 6] };
+export function durganStrike(e: Enemy, run: Run, q: number, dt: number) {
+  const x = Math.round(e.x), y = Math.round(e.y), dmg = e.dmg, p = run.player, i = e.sub - 1;
+  if (!e.sub) e.guardCd = 0;
+  glide(e, dt);
+  const lunge = (T: number, w: number) => { const o = ahead(e, run, T, 215), L = clamp(o.d - 44, 4, 175); e.guardCd = 0; e.tx = x + Math.cos(o.a) * L; e.ty = y + Math.sin(o.a) * L; run.zone({ k: LUNGE, x, y, a: o.a, n: 0, v: o.d, w, d: 0.35, dmg: dmg * 0.8, c: FIRE }); };
   switch (e.pattern) {
-    // turn the pipes before the metal runs
-    case 0: { const v = [1.05, 0.85][q]; play(e, run, q, { k: PIPES, a: q, v, w: 0.9, d: LEAD[q] + (4 + q) * 3 * v + 1.2 }, 0.8); if (e.state === 'strike') aside(e, 0, -96, 0.9); return awake(e, run, 2, 0xffb060); }
-    // every fire has two neighbours
-    case 1: play(e, run, q, { k: FIRES, a: q, w: 0.9, d: [10, 11.5][q] }, 0.85); if (e.state === 'strike') aside(e, 132, -24, 0.9); return awake(e, run, 1.8, 0xffb060);
-    // two metals make a third
-    case 2: { const n = [4, 5][q], v = [3, 2.7][q]; play(e, run, q, { k: ALLOY, a: q, n, v, w: 0.9, d: n * v + 0.05 }, 0.8); if (e.state === 'strike') aside(e, 136, 0, 0.9); return; }
-    // a plate bears a foot once
-    case 3: play(e, run, q, { k: TRACE, a: q, w: 1, d: [9, 10.5][q] }, 0.8); if (e.state === 'strike') aside(e, 122, 0, 0.9); return awake(e, run, 2, 0xffb060);
-    // stand behind it and let go
-    default: { const n = [6, 9][q], v = [1.35, 1.05][q]; play(e, run, q, { k: BALLISTA, a: q, n, v, w: 0.9, d: (n - 1) * v + [4.4, 3.9][q] + 0.9 }, 0.85); if (e.state === 'strike') aside(e, -92, -74, 0.9); }
+    // every swing spills some of it, and the floor goes on burning
+    case 0: return string(e, q, MELTS.at[q], MELTS.end[q], (j) => run.zone({ k: SMELT, ...close(e, run, j & 1 ? 0.15 : 0.7, 66, 110), n: flip(j), v: 106, w: [0.74, 0.6][q], d: [2.1, 1.9][q], dmg: dmg * 0.68, c: FIRE }));
+    // hammer, hammer, hammer; and each print goes off when it has had time enough
+    case 1: return string(e, q, BRANDS.at[q], BRANDS.end[q], (j) => {
+      const o = close(e, run, j & 1 ? 0.15 : 0.6, 52, 80), d = clamp(Math.hypot(p.x - o.x, p.y - o.y), 40, 64);
+      run.zone({ k: BRAND, x: Math.round(o.x + Math.cos(o.a) * d), y: Math.round(o.y + Math.sin(o.a) * d), a: o.a, n: o.x, v: o.y, w: [0.68, 0.58][q], d: BRAND_AT + 0.15, dmg: dmg * 0.66, c: FIRE });
+    });
+    // nobody stays close; and then he comes himself
+    case 2: {
+      const step = [2, 3][q], w = [0.6, 0.54][q];
+      if (i >= 0 && i % step) go(e, e.t - VENTS.at[q][i] - w, -0.12, 0.12, dt);
+      return string(e, q, VENTS.at[q], VENTS.end[q], (j) => (j % step ? lunge(j % step === 1 ? 0.6 : 0.15, w) : run.zone({ k: STEAM, ...close(e, run, 0.3, 40, 120), n: 0, v: 0, w: [0.95, 0.82][q], d: 0.5, dmg: dmg * 0.55, c: 0xc88aff })));
+    }
+    // the anvil comes down, and he after it
+    case 3: {
+      const w = [1, 0.86][q], T = i >= 0 ? e.t - ANVILS.at[q][i] - w : -9;
+      if (T > 0.1 && T < KNOCK - KNOCK_AIM) { const a = Math.atan2(p.y + p.vy * 0.3 - e.homeY, p.x + p.vx * 0.3 - e.homeX); e.tx = e.homeX - Math.cos(a) * 46; e.ty = e.homeY - Math.sin(a) * 46; }
+      go(e, T, 0.1, KNOCK - KNOCK_AIM - 0.1, dt);
+      return string(e, q, ANVILS.at[q], ANVILS.end[q], (j) => { const o = ahead(e, run, j & 1 ? 0.3 : 0.9, 200); e.guardCd = 0; e.homeX = o.x; e.homeY = o.y; run.zone({ k: ANVIL, x: o.x, y: o.y, a: o.a, n: x, v: y, w, d: KNOCK + 0.95, dmg: dmg * 0.72, c: FIRE }); });
+    }
+    // he lets it run over the hammer until it is as big as he is
+    default: return string(e, q, CASTS.at[q], CASTS.end[q], (j) => {
+      const o = close(e, run, j & 1 ? 0.4 : 1, 74, 110), d = clamp(Math.hypot(p.x - o.x, p.y - o.y), 58, 92);
+      run.zone({ k: CAST, x: Math.round(o.x + Math.cos(o.a) * d), y: Math.round(o.y + Math.sin(o.a) * d), a: o.a, n: o.x, v: o.y, w: [1.1, 0.94][q], d: DROP_AT + 0.35, dmg: dmg * 0.84, c: FIRE });
+    });
   }
 }
 
-export function kromStrike(e: Enemy, run: Run, q: number) {
-  enter(e);
+/** across, back across, and straight down */
+export const REAPS = { at: [[0, 0.92, 1.9], [0, 0.76, 1.52, 2.7, 3.46]], end: [3.6, 5.1] };
+export const FETCHES = { at: [[0, 2.7], [0, 2.4, 4.8]], end: [5.5, 7.5] };
+export const GUSTS = { at: [[0, 0.62, 1.24, 2.3, 2.92], [0, 0.52, 1.04, 1.56, 2.5, 3.02, 3.54]], end: [4.6, 5.1] };
+export const POLES = { at: [[0, 2.15], [0, 1.9, 3.8]], end: [4.6, 6.1] };
+export const DRAGS = { at: [[0, 1.75, 3.5], [0, 1.45, 2.9, 4.35]], end: [5.3, 6] };
+export function kromStrike(e: Enemy, run: Run, q: number, dt: number) {
+  const x = Math.round(e.x), y = Math.round(e.y), dmg = e.dmg, i = e.sub - 1, p = run.player;
+  if (!e.sub) e.guardCd = 0;
+  glide(e, dt);
   switch (e.pattern) {
-    // sword, axe, spear
-    case 0: { const n = [4, 5][q], v = [2.6, 2.2][q]; play(e, run, q, { k: TRIAD, a: q, n, v, w: 0.9, d: n * v + 0.05 }, 0.85); if (e.state === 'strike') aside(e, 134, -10, 0.9); return awake(e, run, 1.6, 0xff8a70); }
-    // so many axes, and one wheel
-    case 1: play(e, run, q, { k: HURL, a: q, n: [6, 8][q], w: 0.9, d: [10, 11.5][q] }, 0.8); if (e.state === 'strike') aside(e, 138, -10, 0.9); return awake(e, run, 1.6, 0xff8a70);
-    // out of the ring with them
-    case 2: { const n = [3, 5][q], v = [2.6, 1.9][q]; play(e, run, q, { k: SUMO, a: q, n, v, w: 0.8, d: [12.5, 15][q] }, 0.85); if (e.state === 'strike') aside(e, 142, -10, 0.9); return; }
-    // whose floor is it?
-    case 3: play(e, run, q, { k: FLIP, a: q, w: 0.9, d: [9.2, 10.2][q] }, 0.85); if (e.state === 'strike') aside(e, 146, 0, 0.9); return;
-    // never the head
-    default: play(e, run, q, { k: TAIL, a: q, n: [5, 7][q], w: 0.9, d: [10.5, 12.5][q] }, 0.8); if (e.state === 'strike') aside(e, 0, -132, 0.9);
+    // an axe that long needs no second try, and gets one
+    case 0: {
+      const down = [[2], [2, 4]][q], w = [0.8, 0.66][q];
+      return string(e, q, REAPS.at[q], REAPS.end[q], (j) => run.zone(down.includes(j) ? { k: SPLIT, ...close(e, run, 0.5, 80, 60), n: 0, v: 178, w: w + 0.06, d: 0.5, dmg: dmg * 0.74, c: HORDE } : { k: REAP, ...close(e, run, j & 1 ? 0.15 : w, 76, 110), n: flip(j), v: 124, w, d: 0.35, dmg: dmg * 0.66, c: HORDE }));
+    }
+    // thrown past its prey, and he runs to get it back
+    case 1: {
+      const w = [0.82, 0.7][q], T = i >= 0 ? e.t - FETCHES.at[q][i] - w : -9;
+      go(e, T, RUSH - 0.03, RUSH_D, dt);
+      return string(e, q, FETCHES.at[q], FETCHES.end[q], (j) => { const o = ahead(e, run, j & 1 ? 0.25 : w, 175), v = clamp(o.d + 50, 100, 215); e.guardCd = 0; e.tx = x + Math.cos(o.a) * (v - 26); e.ty = y + Math.sin(o.a) * (v - 26); run.zone({ k: FETCH, x, y, a: o.a, n: 0, v, w, d: RIP + 0.25, dmg: dmg * 0.68, c: HORDE }); });
+    }
+    // even the wind of it cuts
+    case 2: return string(e, q, GUSTS.at[q], GUSTS.end[q], (j) => run.zone({ k: GUST, x, y, a: ahead(e, run, j & 1 ? 0.2 : 0.85, 999).a, n: flip(j), v: 330, w: [0.66, 0.56][q], d: 1.35, dmg: dmg * 0.58, c: HORDE }));
+    // the axe in the ground, and he round it with both feet: its prey stands right on his way
+    case 3: {
+      const w = [0.95, 0.82][q], T = i >= 0 ? e.t - POLES.at[q][i] - w : -9;
+      if (T > 0 && T < POLE_D + dt) { const [X, Y] = poleAt({ x: e.homeX, y: e.homeY, a: e.atk, n: flip(i + e.id) } as Parameters<typeof poleAt>[0], T); e.x = X; e.y = Y; }
+      return string(e, q, POLES.at[q], POLES.end[q], (j) => { const L = j & 1 ? 0.3 : 0.8, o = close(e, run, L, 96, 110), D = Math.hypot(p.x + p.vx * L - o.x, p.y + p.vy * L - o.y), a = o.a + flip(j + e.id) * Math.acos(clamp(D / (POLE_L * 2), 0, 1)); e.atk = a; e.homeX = Math.round(o.x + Math.cos(a) * POLE_L); e.homeY = Math.round(o.y + Math.sin(a) * POLE_L); run.zone({ k: POLE, x: e.homeX, y: e.homeY, a, n: flip(j + e.id), v: 0, w, d: POLE_D + 0.1, dmg: dmg * 0.7, c: HORDE }); });
+    }
+    // it scrapes along behind him, and then it comes up
+    default: {
+      const w = [0.95, 0.8][q], T = i >= 0 ? e.t - DRAGS.at[q][i] - w : -9;
+      go(e, T, -DRAG_RUN, DRAG_RUN, dt);
+      return string(e, q, DRAGS.at[q], DRAGS.end[q], (j) => { const o = ahead(e, run, j & 1 ? 0.3 : w, 230), v = clamp(o.d - 50, 6, 180); e.guardCd = 0; e.tx = x + Math.cos(o.a) * v; e.ty = y + Math.sin(o.a) * v; run.zone({ k: HAUL, x, y, a: o.a, n: flip(j), v: Math.round(v), w, d: clodT(3) + 0.12, dmg: dmg * 0.74, c: HORDE }); });
+    }
   }
 }
 

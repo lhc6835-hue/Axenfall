@@ -68,8 +68,7 @@ export function wildFacing(z: Zone, x: number, y: number): number | null {
 // ---------------- a step ----------------
 export function stepWild(run: Run, z: Zone, dt: number) {
   const J = judge(run, z, dt), { p, fx, t, was, can, on, first, pass, strike, smite } = J, c = Math.cos(z.a), s = Math.sin(z.a);
-  /** has a turning blade gone over the cube in this step? */
-  const crossed = (a: number, b: number, r0: number, r1: number) => { const d = Math.hypot(p.x - z.x, p.y - z.y), pa = Math.atan2(p.y - z.y, p.x - z.x), g = Math.sign(a - b), o = angDiff(b, pa) * g, w = 5 / Math.max(20, d); return a !== b && d > r0 - 3 && d < r1 + 3 && o > -w && o < Math.abs(a - b) + w; };
+  const crossed = (a: number, b: number, r0: number, r1: number) => J.crossed(z.x, z.y, a, b, r0, r1);
   const home = () => Math.atan2(z.y - p.y, z.x - p.x);
   switch (z.k) {
     case WHIP: {

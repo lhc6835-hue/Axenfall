@@ -51,6 +51,12 @@ export function glide(e: Enemy, dt: number) {
   e.x += (e.tx - e.x) * f; e.y += (e.ty - e.y) * f;
   if ((e.guardCd -= dt) <= 0) { e.x = e.tx; e.y = e.ty; }
 }
+/** a run to tx, ty: it sets off at T0 and takes D. T: the time now, on the same clock */
+export function go(e: Enemy, T: number, T0: number, D: number, dt: number) {
+  if (T < T0 || T > T0 + D + dt) return;
+  const f = clamp(dt / Math.max(dt, T0 + D - T + dt), 0, 1);
+  e.x += (e.tx - e.x) * f; e.y += (e.ty - e.y) * f;
+}
 export const flip = (i: number) => (i & 1 ? -1 : 1);
 
 // ---------------- what a body is reaching for ----------------
@@ -84,6 +90,8 @@ export function judge(run: Run, z: Zone, dt: number) {
     lane(x: number, y: number, a: number, u0: number, u1: number, w: number) { const [u, v] = J.seen(x, y, a); return u > u0 && u < u1 && Math.abs(v) < w + 3; },
     round: (x: number, y: number, r: number) => Math.hypot(p.x - x, (p.y - y) * 1.1) < r + 3,
     fan(x: number, y: number, a: number, r: number, half: number) { const d = Math.hypot(p.x - x, p.y - y); return d < r + 4 && (d < 18 || Math.abs(angDiff(a, Math.atan2(p.y - y, p.x - x))) < half + 5 / Math.max(20, d)); },
+    /** has a turning blade gone over the cube in this step, from angle b to a? */
+    crossed(x: number, y: number, a: number, b: number, r0: number, r1: number) { const d = Math.hypot(p.x - x, p.y - y), g = Math.sign(a - b), o = angDiff(b, Math.atan2(p.y - y, p.x - x)) * g, w = 5 / Math.max(20, d); return a !== b && d > r0 - 3 && d < r1 + 3 && o > -w && o < Math.abs(a - b) + w; },
     burst(x: number, y: number, c: number, n = 8) {
       for (let i = 0; i < n; i++) { const a = (i * TAU) / n + Math.random(), v = 40 + Math.random() * 70; fx.spawn(PK.Chunk, x, y, Math.cos(a) * v, Math.sin(a) * v - 30, 0.5, i & 1 ? 0xffffff : c, { s: 2 }); }
       fx.light(x, y, 44, c, 0.8, 0.2);

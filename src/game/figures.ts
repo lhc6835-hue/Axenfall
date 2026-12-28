@@ -115,7 +115,7 @@ export interface Fig {
 export function figure(g: Gfx, e: Enemy, x: number, y: number, time: number, F: Fig, p: Pose, look: Look, grow = 1, wink = false) {
   const m = rigOf(e, x, y, time, p), v = clamp(Math.hypot(m.vx, m.vy) / 60, 0, 1), hop = Math.abs(Math.sin(m.walk)) * 2.4 * v * (F.s > 16 ? 0.8 : 1);
   const w = F.s * F.sx * (1 + m.sq * 0.8) * grow, h = F.s * F.sy * (1 - m.sq) * grow, foot = (F.s * F.sy) / 2, Y = y + foot - h / 2 - hop, tilt = m.tilt;
-  const gray = (q: number) => (look.flash ? mix(q, 0xffffff, 0.85) : look.stun ? mix(q, 0x7a7a88, 0.5) : wink ? mix(q, 0xffffff, 0.45) : q);
+  const gray = (q: number) => (look.flash ? mix(q, 0xffffff, e.boss ? 0.5 : 0.85) : look.stun ? mix(q, 0x7a7a88, 0.5) : wink ? mix(q, 0xffffff, 0.45) : q);
   const X = new Xf(g, x, Y, tilt), hx = x + Math.cos(m.ha) * m.hr, hy = Y + Math.sin(m.ha) * m.hr * 0.9, ox = x + Math.cos(m.oa) * m.or, oy = Y + Math.sin(m.oa) * m.or * 0.9;
   const far = Math.sin(m.ha) < -0.25, big = F.big ?? 1;
   const fist = (px: number, py: number, a: number) => { const H = new Xf(g, px, py, a); palm(H, big === 1 ? 2.6 : 2.6 + big, gray(F.h)); };

@@ -116,8 +116,6 @@ export const rootAt = (e: Enemy, i: number): [number, number] => [e.x + Math.cos
 // ---------------- helpers of the games that are left (forts.ts, keep.ts): q is 0 as they come, 1 once they have woken ----------------
 /** while a game is on he throws something now and then: guardCd (which runs down by itself) says when, and is set back to `gap` */
 export const THROWS: Partial<Record<EType, number[][]>> = {
-  durgan: [[0, 2.6], [2.4, 1.9], [], [0, 2.8], []],
-  krom: [[2.4, 1.9], [2.4, 1.9], [], [], []],
   mortis: [[], [], [2.4, 1.9]],
   valzer: [[], [], [], [2.6, 2.2]],
 };

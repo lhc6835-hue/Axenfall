@@ -405,8 +405,8 @@ WORLDS.push({
   hp: 2.9,
   gold: 3.3,
   bosses: [
-    { at: 240, type: 'durgan', name: '무쇠 대장장이 두르간', color: '#ffdcb0', bar: '#ffa04a', hp: 37000, music: 'boss_durgan', dmg: 64 },
-    { at: 480, type: 'krom', name: '오크 대족장 크로움', color: '#ffd0c8', bar: '#ff6a5a', hp: 68000, music: 'boss_krom', dmg: 72 },
+    { at: 240, type: 'durgan', name: '무쇠 대장장이 두르간', color: '#ffdcb0', bar: '#ffa04a', hp: 100000, music: 'boss_durgan', dmg: 64 },
+    { at: 480, type: 'krom', name: '오크 대족장 크로움', color: '#ffd0c8', bar: '#ff6a5a', hp: 160000, music: 'boss_krom', dmg: 72 },
   ],
   battle: 'battle_fort',
   swarms: [165, 385],

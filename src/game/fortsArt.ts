@@ -5,9 +5,10 @@ import { Xf, type Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, lerp, mix } from '../engine/math';
 import { pulse, type Body, type Look } from './boss';
 import type { Enemy } from './enemies';
-import { beat, belt, blow, carry, coat, ears, edge, figure, legs, rigOf, rigs, spentPose, stars, type Arm, type Fig, type Pose } from './figures';
+import { belt, blow, carry, coat, ears, edge, figure, hew, legs, rigOf, rigs, spentPose, stars, type Arm, type Fig, type Pose } from './figures';
 import { BALL_AT, BALL_L, CHOP, DRAG, LEAPS, LEAP_T, RAM_T, SHOTS, WHIRL_T, ballOut } from './forts';
-import { throwGap } from './woods';
+import { ANVIL, BRAND, CAST, HAUL, DRAG_RUN, FETCH, GUST, KNOCK, LUNGE, POLE, POLE_D, REAP, REAP_HALF, RIP, RUSH, RUSH_D, SMELT, SMELT_HALF, SPLIT, STEAM, poleA, poleAt, reapAt, smeltAt } from './forges';
+import { doing } from './blows';
 
 const Q = Math.PI / 2, IRON = 0x7c879e, STEEL = 0xd4dcec, DARK = 0x4a5268, WOOD = 0x7a4a2c, WOODL = 0xb07a44, GOLD = 0xffc850, LEATHER = 0x6e4028, BONE = 0xfff0d0, RED = 0xd23a3e, HOT = 0xff9a3a;
 const SKIN = 0x9cc4a4, SHADE = 0x547c70, HAND = 0xb8dcbc, EAR = 0x84b090;
@@ -61,7 +62,7 @@ const sledge: Arm = (X, c) => {
   for (const o of [-1, 1]) { const v = o < 0 ? -17 : 9; X.q(25, v, 19, 8, edge(c(0xe0602a))); X.q(26, v + 1, 17, 6, c(HOT)); X.q(26, o < 0 ? v + 1 : v + 4, 17, 3, c(0xfff0a0)); }
 };
 /** the warchief's axe: two blades as broad as a door */
-const greataxe: Arm = (X, c) => {
+export const greataxe: Arm = (X, c) => {
   X.q(-22, -3, 82, 6, edge(c(WOOD))); X.q(-21, -2, 80, 4, c(WOODL)); X.q(-21, -2, 80, 1.2, c(0xe0b070)); for (const u of [-14, -7, 0, 7]) X.q(u, -2.4, 3.4, 4.8, c(RED)); X.q(-26, -4.4, 7, 8.8, edge(c(GOLD))); X.q(-25, -3.4, 5, 6.8, c(GOLD));
   for (const o of [-1, 1]) {
     X.poly2([34, 0, 28, o * 17, 21, o * 23, 40, o * 30, 60, o * 22, 53, o * 16, 50, 0], edge(c(0x98a4bc))); X.poly2([36, 0, 30.4, o * 17, 25, o * 22.4, 40, o * 28, 56.4, o * 21.4, 51, o * 15.6, 48.4, 0], c(0x98a4bc));
@@ -246,27 +247,30 @@ export function drawForts(g: Gfx, e: Enemy, x: number, y: number, k: number, tim
 }
 
 // ---------------- the two that count ----------------
-function thrown(e: Enemy, F: number, R: number, p: Pose): Pose {
-  const gap = throwGap(e), c = e.guardCd;
-  if (!gap || e.t > e.tx - 0.9) return p;
-  if (e.sub && gap - c < 0.2) return blow(F, 1, 1, clamp((gap - c + 0.05) / 0.2, 0, 1), R, 0.95);
-  return c < 0.5 ? blow(F, 1, clamp(1 - c / 0.5, 0, 1), 0, R, 0.95) : p;
-}
-/** blows that come round every v seconds, from T0 on */
-const every = (F: number, t: number, T0: number, v: number, R: number, draw: number) => beat(F, t, Array.from({ length: 24 }, (_, i) => T0 + i * v), R, draw, 1);
+const KROM_BARE: Fig = { ...KROM, arm: undefined, both: undefined, len: undefined };
+/** a blade already on its way: the hands follow it */
+const along = (a: number, n: number, A: number, r: number, live: boolean): Pose => ({ a: a + n * 0.1, ha: a, hr: r, oa: A - n * 1.9, or: r * 0.8, lean: Math.cos(A) * 0.18, low: 0.09, sharp: true, trail: live });
+const wind = (A: number, n: number, half: number, u: number, r: number): Pose => { const b = ease.outCubic(u); return { a: A - n * lerp(0.5, half + 0.55, b), ha: A - n * lerp(0.4, half, b), hr: r, oa: A + n * lerp(1.2, 0.5, b), or: r * 0.95, lean: -Math.cos(A) * 0.17 * b, low: 0.13 * b }; };
 export const durgan: Body = (g, e, { x, y, k, time }, look, hurt) => {
-  const live = e.state === 'strike' && !e.scene(), P = e.pattern, t = e.t, F = e.face, R = 25, open = e.opened, m = rigs.get(e), s = Math.cos(F) >= 0 ? 1 : -1, wink = k > 0.6 && Math.sin(time * 30) > 0.4, q = e.phase ? 1 : 0;
+  const F = e.face, R = 25, open = e.opened, m = rigs.get(e), s = Math.cos(F) >= 0 ? 1 : -1, wink = k > 0.6 && Math.sin(time * 30) > 0.4, z = doing(e, time), t = z ? z.t - z.w : 0, u = z ? clamp(z.t / z.w, 0, 1) : 0;
   const up: Pose = { a: -Q + s * 0.3, ha: -Q + s * 0.75, hr: R + 7, oa: -Q - s * 0.9, or: R + 3, low: -0.05 };
-  let p: Pose = carry(F, R, m?.walk ?? 0), lit = 0.3;
+  let p: Pose = carry(F, R, m?.walk ?? 0), lit = 0.3, jx = 0;
   if (open) { p = spentPose(F, R, time); lit = 0.1; }
   else if (e.scene()) { p = up; lit = 1; }
   else if (k > 0) { p = blow(F, 1, k, 0, R); lit = k; }
-  else if (live) {
-    // he goes on working while the game lasts: the anvil rings on every order
-    p = P === 2 ? every(Q - s * 0.35, t, 0.9, [3, 2.7][q], R, 0.6) : P === 4 ? { a: -Q + s * 0.3, ha: Q - s * 0.8, hr: R, oa: F, or: R + 8, low: Math.sin(time * 6) * 0.03 } : thrown(e, F, R, every(Q - s * 0.35, t, 1.1, 1.25, R, 0.5));
-    lit = 0.8;
-  }
-  const M = figure(g, e, Math.round(x), y, time, DURGAN, p, look, 1, wink);
+  else if (z && z.k === SMELT) { p = t < 0 ? wind(z.a, z.n, SMELT_HALF, u, R) : along(smeltAt(z), z.n, z.a, R + 5, t < 0.24); lit = 0.4 + 0.6 * u; }
+  else if (z && z.k === BRAND) { p = hew(z.a, clamp(u * 1.3, 0, 1), clamp((t + 0.09) / 0.1, 0, 1), R); lit = 0.7; }
+  else if (z && z.k === STEAM) {
+    // the hot head into the water at his belt: he folds over it, then bursts upright
+    const f = clamp(t / 0.1, 0, 1); p = { a: Q - s * lerp(0.5, 0.1, u), ha: Q - s * 0.5, hr: R - 3 * u, oa: Q + s * 0.6, or: R, low: lerp(0.24 * ease.outCubic(u), -0.12, f), lean: s * 0.06 * u }; jx = t < 0 ? Math.sin(time * 50) * 1.1 * u : 0; lit = 1 - u;
+  } else if (z && z.k === LUNGE) { p = hew(z.a, u, clamp((t + 0.1) / 0.11, 0, 1), R + 2); lit = 0.8; }
+  else if (z && z.k === ANVIL && t < KNOCK + 0.25) {
+    const T = t - KNOCK, A = act0(z), n = Math.cos(A) >= 0 ? 1 : -1;
+    if (u < 0.34) p = { a: Q + s * 0.5, ha: -Q + s * 0.6, hr: lerp(R, R + 11, u / 0.34), oa: -Q - s * 0.6, or: lerp(R, R + 11, u / 0.34), low: lerp(0.2, -0.14, u / 0.34) };
+    else if (T > -0.6) p = blow(A, n, clamp((T + 0.6) / 0.5, 0, 1), clamp((T + 0.07) / 0.18, 0, 1), R, 1.05);
+    lit = 0.6;
+  } else if (z && z.k === CAST) { p = hew(z.a, clamp(u * 1.4, 0, 1), clamp((t + 0.1) / 0.11, 0, 1), R); if (t < 0) { p.low = 0.05 + u * 0.12; jx = Math.sin(time * 40) * u; } lit = 1; }
+  const M = figure(g, e, Math.round(x + jx), y, time, DURGAN, p, look, 1, wink);
   void hurt;
   const hx = x + Math.cos(M.ha) * M.hr + Math.cos(M.a) * 35, hy = y + Math.sin(M.ha) * M.hr * 0.9 + Math.sin(M.a) * 35;
   g.glow(hx, hy, 20 + lit * 14, HOT, 0.3 + lit * 0.45); g.glow(x, y - 26, 26, 0xff7a2a, 0.24 + pulse(time, 5) * 0.12);
@@ -275,18 +279,40 @@ export const durgan: Body = (g, e, { x, y, k, time }, look, hurt) => {
   coat(g, e, x, y, 50, HOT, time, open);
   if (open) stars(g, x, y - 48, time);
 };
+/** the way an anvil will fly, as this screen sees it */
+const act0 = (z: { a: number; mem?: number[] }) => z.mem?.[0] ?? z.a;
 export const krom: Body = (g, e, { x, y, k, time }, look, hurt) => {
-  const live = e.state === 'strike' && !e.scene(), P = e.pattern, t = e.t, F = e.face, R = 31, open = e.opened, m = rigs.get(e), s = Math.cos(F) >= 0 ? 1 : -1, wink = k > 0.6 && Math.sin(time * 30) > 0.4, q = e.phase ? 1 : 0;
-  const up: Pose = { a: -Q + s * 0.2, ha: -Q + s * 0.6, hr: R + 9, oa: -Q - s * 0.7, or: R + 4, low: -0.06 };
-  let p: Pose = carry(F, R, m?.walk ?? 0);
+  const F = e.face, R = 31, open = e.opened, m = rigs.get(e), s = Math.cos(F) >= 0 ? 1 : -1, wink = k > 0.6 && Math.sin(time * 30) > 0.4, z = doing(e, time), t = z ? z.t - z.w : 0, u = z ? clamp(z.t / z.w, 0, 1) : 0;
+  let p: Pose = carry(F, R, m?.walk ?? 0), fig = KROM, jx = 0;
   if (open) p = spentPose(F, R, time);
-  else if (e.scene()) p = up;
+  else if (e.scene()) p = { a: -Q + s * 0.2, ha: -Q + s * 0.6, hr: R + 9, oa: -Q - s * 0.7, or: R + 4, low: -0.06 };
   else if (k > 0) p = blow(F, 1, k, 0, R);
-  else if (live && P === 0) p = thrown(e, F, R, every(Q - s * 0.3, t, 0.82 + [2.6, 2.2][q], [2.6, 2.2][q], R, 0.6));
-  else if (live && P === 4) p = { a: -Q + s * 0.12 + Math.sin(time * 7) * 0.12, ha: -Q + s * 0.5, hr: R + 8, oa: -Q - s * 0.7, or: R + 4, low: Math.sin(time * 14) * 0.05 };
-  // the haft beats time on the ground
-  else if (live) { const b = Math.max(0, Math.sin(time * 6.5)); p = thrown(e, F, R, { a: -Q + s * 0.08, ha: Q - s * 1.1, hr: R + 1 - b * 4, oa: Q + s, or: R, low: 0.05 + b * 0.05 }); }
-  figure(g, e, Math.round(x), y, time, KROM, p, look, 1, wink);
+  else if (z && z.k === REAP) {
+    // he starts, thinks better of it, and then it comes
+    const w = u < 0.42 ? u / 0.42 : u < 0.78 ? 1 - Math.sin(((u - 0.42) / 0.36) * Math.PI) * 0.4 : 1; p = t < 0 ? wind(z.a, z.n, REAP_HALF, w, R) : along(reapAt(z), z.n, z.a, R + 5, t < 0.26);
+  } else if (z && z.k === SPLIT) p = hew(z.a, u, clamp((t + 0.09) / 0.1, 0, 1), R + 2);
+  else if (z && z.k === FETCH && t < RIP + 0.3) {
+    const c1 = Math.cos(z.a), T = t - RUSH;
+    if (t < 0) { p = hew(z.a, u, clamp((t + 0.16) / 0.14, 0, 1), R); if (t > -0.12) fig = KROM_BARE; }
+    else if (T < -0.02) { const f = clamp(t / (RUSH - 0.1), 0, 1); fig = KROM_BARE; p = { a: z.a, ha: z.a + 1.9, hr: R, oa: z.a - 0.5, or: R - 6, lean: c1 * lerp(0.05, -0.2, f), low: 0.18 * f }; jx = f > 0.6 ? Math.sin(time * 50) * 1.2 : 0; }
+    else if (t < RIP - 0.22) { fig = KROM_BARE; const f = clamp((t - RUSH - RUSH_D) / 0.12, 0, 1); p = { a: z.a, ha: z.a + lerp(2.2, 0.2, f), hr: R + 6, oa: z.a - lerp(0.35, 0.2, f), or: R + 8 * f, lean: c1 * lerp(0.4, 0.1, f), low: 0.12, sharp: true }; }
+    else { const f = clamp((t - RIP + 0.06) / 0.26, 0, 1), a = z.a + 0.5 + (f * (2 - f)) * TAU * 1.05 - 0.6 * (1 - f); p = { a: a + 0.1, ha: a, hr: R + 6, oa: a - 0.4, or: R, lean: Math.cos(a) * 0.14, low: t < RIP - 0.06 ? 0.16 : 0.02, sharp: true, trail: f > 0 && f < 1 }; }
+  } else if (z && z.k === GUST) p = blow(z.a, z.n, clamp(u * 1.2, 0, 1), clamp((t + 0.07) / 0.18, 0, 1), R, 1.1);
+  else if (z && z.k === POLE) {
+    if (t < -0.28) p = { a: -Q + s * 0.4 * (1 - u), ha: -Q + s * 0.7, hr: R + 10 * u, oa: -Q - s * 0.4, or: R + 8 * u, low: -0.12 * u };
+    else {
+      // both hands on the haft, both feet in the air
+      fig = KROM_BARE; const f = clamp((t + 0.28) / 0.26, 0, 1), a = poleA(z) + Math.PI, live = t > 0 && t < POLE_D; [x, y] = t > -0.02 && t < POLE_D + 0.05 ? poleAt(z).map(Math.round) : [x, y];
+      if (live) { for (let j = 5; j; j--) { const [X, Y] = poleAt(z, t - j * 0.03); if (t - j * 0.03 > 0) g.disc(X, Y - 4, 26 - j * 2, 0xff8a7a, 0.13, true); } y -= Math.round(Math.sin((t / POLE_D) * Math.PI) * 6); }
+      p = { a, ha: a + 0.18, hr: R + 12 * f, oa: a - 0.18, or: R + 12 * f, lean: live ? -Math.cos(a) * 0.5 - Math.sin(a) * 0.12 : Math.cos(a) * 0.12 * f, low: live ? -0.06 : 0.12 * f, sharp: true };
+    }
+  } else if (z && z.k === HAUL) {
+    const f = clamp((t + 0.05) / 0.16, 0, 1), n = Math.cos(z.a) >= 0 ? 1 : -1, run = clamp((t + DRAG_RUN + 0.1) / 0.12, 0, 1);
+    // behind him along the ground; then up through everything
+    p = f > 0 ? { a: z.a + n * lerp(2.5, -1.35, ease.outCubic(f)), ha: z.a + n * lerp(1.7, -0.8, ease.outCubic(f)), hr: R + 7, oa: z.a - n * 1.6, or: R, lean: Math.cos(z.a) * 0.1 - n * 0.14 * f, low: lerp(0.16, -0.12, f), sharp: true, trail: f < 1 } : { a: z.a + n * lerp(1.6, 2.5, u), ha: z.a + n * lerp(1, 1.7, u), hr: R, oa: z.a - n * 0.8, or: R, lean: Math.cos(z.a) * lerp(-0.1 * u, 0.3, run), low: 0.12 * u };
+    y -= run && t < 0 ? Math.round(Math.abs(Math.sin(t * 24)) * 5) : 0;
+  }
+  figure(g, e, Math.round(x + jx), y, time, fig, p, look, 1, wink);
   void hurt;
   g.glow(x, y - 30, 34, 0xff5a4a, 0.1 + pulse(time, 2.4) * 0.1);
   coat(g, e, x, y, 58, 0xff6a5a, time, open);
