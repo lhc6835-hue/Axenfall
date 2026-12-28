@@ -10,7 +10,7 @@ import { GOLD, GREEN, LIGHT, NEAR, RED, ROSE, SKY, at } from './graces';
 import { band, bar, corners } from './gracesArt';
 import type { Zone } from './zones';
 
-const INK = 0x0c1026, Q = Math.PI / 2, R = Math.round, LEAF = 0x3cb888, LEAFD = 0x1c6a60, WINE = 0xb02c5c;
+const INK = 0x34407e, Q = Math.PI / 2, R = Math.round, LEAF = 0x3cb888, LEAFD = 0x1c6a60, WINE = 0xb02c5c;
 
 /** a cut star of four long points, in two tones */
 export function gem(g: Gfx, x: number, y: number, r: number, c: number, rot = 0, k = 1, ink = INK) {

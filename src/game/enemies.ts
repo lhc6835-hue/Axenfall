@@ -29,7 +29,7 @@ import { isGarden } from './garden';
 import { drawGarden } from './gardenArt';
 import { isChoir } from './choir';
 import { LAND, PAST, WARD, duelFloor, duelScene, duelUpdate, isDuel, windOf as duelWind } from './duel';
-import { drawArms } from './duelArt';
+import { drawPeople, isPeople } from './heavenFolk';
 import { drawChoir } from './choirArt';
 import { drawHeaven } from './heavensArt';
 import { isFolk } from './legacy';
@@ -1668,7 +1668,8 @@ export class Enemy {
     const body = flash ? 0xffffff : wind && Math.sin(time * 30) > 0.3 ? mix(c, 0xffffff, 0.45) : c;
     const dark = flash ? 0xffffff : mix(c, 0x000000, 0.5);
     const lite = flash ? 0xffffff : mix(c, 0xffffff, 0.4);
-    const outline = this.elite ? 0xffd24a : 0x0c0a14;
+    // in heaven nothing is drawn round in black: the rim is the thing's own colour, a little deeper
+    const outline = this.elite && !this.boss ? 0xffd24a : heaven ? mix(c, 0x2c2c80, 0.5) : this.elite ? 0xffd24a : 0x0c0a14;
     const f = this.face;
     // a printed colour goes white, bright or dull together with the body
     const tone = (q: number) => (flash ? 0xffffff : this.state === 'stun' ? mix(q, 0x6a6a7a, 0.5) : body !== c ? mix(q, 0xffffff, 0.45) : q);
@@ -1678,8 +1679,8 @@ export class Enemy {
     else if (arcade) drawArcade(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else if (mazer) drawMazer(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else if (pin) drawPinball(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
+    else if (isPeople(this.type)) drawPeople(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else if (isGarden(this.type)) drawGarden(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
-    else if (isDuel(this.type)) drawArms(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else if (isFolk(this.type)) drawFolk(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else if (isChoir(this.type)) drawChoir(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });
     else if (heaven) drawHeaven(g, this, x, y, r, k, time, { flash, stun: this.state === 'stun', outline });

@@ -1,4 +1,4 @@
-// The white swordsman, and the arms that go about his duelling ground without a hand to hold them. He is a cube like the
+// The white swordsman. He is a cube like the
 // player's, only larger and of one colour, with nothing on him but a sword and a pair of wings: every feather is a flat
 // shape of its own, laid over the next in three rows.
 import { Xf, type Gfx } from '../engine/gfx';
@@ -15,7 +15,7 @@ import { CUTS, holdOf, lunge, power, stage, type Hold } from './swordplay';
 export { stage };
 
 const SKIN = { id: '', name: '', rarity: 'common', price: 0, kind: 'flat', a: 0xf2f6ff, b: 0x9db4f0, desc: '' } as SkinDef;
-const LINE = 0x4a5aa4, EDGE = 0x1c2454, SHADE = 0xb4c6fa, WHITE = 0xffffff;
+const LINE = 0x4a5aa4, EDGE = 0x4452a4, SHADE = 0xb4c6fa, WHITE = 0xffffff;
 const Q = Math.PI / 2;
 
 // ---------------- wings ----------------
@@ -284,90 +284,3 @@ export const swordsman: Body = (g, e, { x, y, r, time }, look) => {
   else g.glow(X, Y, 18, WHITE, h.body * 1.4);
   if (behind) loose(); else weapon();
 };
-
-// ---------------- the lesser foes ----------------
-export function drawArms(g: Gfx, e: Enemy, x: number, y: number, r: number, k: number, time: number, look: Look) {
-  const wink = k > 0 && Math.sin(time * 30) > 0.3, f = r / e.spec.r, X = Math.round(x), Y = Math.round(y), live = e.state === 'strike', spent = e.state === 'recover', c0 = ARMS[e.type as keyof typeof ARMS];
-  const a = e.state === 'chase' || spent ? e.face : e.atk;
-  const body = (R: number, rot: number, at: (u: number, v: number) => number, light = 0, lc = 0xffffff) =>
-    solid(g, X, Y, R * f + 2, rot, look, (u, v) => {
-      const c = at(u / f, v / f);
-      return c < 0 ? false : c === INK ? paint(look.outline) : paint(wink ? mix(c, 0xffffff, 0.45) : c, light + k * 0.25, lc);
-    });
-  const inked = (at: (u: number, v: number) => number) => (u: number, v: number) => { const c = at(u, v); return c >= 0 ? c : at(u - 1.3, v) >= 0 || at(u + 1.3, v) >= 0 || at(u, v - 1.3) >= 0 || at(u, v + 1.3) >= 0 ? INK : -1; };
-  g.glow(x, y, 22 + k * 8, c0, 0.28 + k * 0.5);
-  switch (e.type) {
-    case 'foil': {
-      // a thin blade in a gilt cup, a square of blue glass on its pommel
-      const t = e.t, reach = live ? (t < 0.1 ? 3 : t < FEINT ? -3 : 5) : -k * 4, ca = Math.cos(a) * reach, sa = Math.sin(a) * reach;
-      if (live && t > FEINT && t < FEINT + LUNGE_T) for (let i = 1; i < 4; i++) g.quad(x - Math.cos(a) * i * 9, y - Math.sin(a) * i * 9, a, -8, -1, 24, 2, i & 1 ? c0 : 0xffffff, 0.5 - i * 0.12, 1, true);
-      body(24, a + (spent ? Math.sin(time * 5) * 0.16 : 0), inked((u0, v) => {
-        const u = u0 - (ca * Math.cos(a) + sa * Math.sin(a)) * 0.5, av = Math.abs(v);
-        if (u > -1 && u < 21 && av < 1.5 * (1 - u / 24) + 0.35) return v < 0 ? 0xffffff : 0x9cc4f4;
-        const cup = Math.hypot(u + 5.5, v);
-        if (u > -5.5 && cup < 6.8 && u < 0.6) return cup > 5.3 ? PALE : v < 0 ? GILT : 0xdc9a34;
-        if (u > -12 && u <= -5.5 && av < 1.8) return ((u * 0.5) | 0) & 1 ? 0xeef4ff : 0x8a9cd8;
-        const d = Math.abs(u + 13.6) + av;
-        return d < 3.6 ? (d < 1.4 ? 0xffffff : u < -13.6 ? 0x4aa8f0 : 0x9ce4ff) : -1;
-      }), 0.05, c0);
-      break;
-    }
-    case 'sabre': {
-      // a curved blade, broad toward its end, with a rose sash at the hilt; it turns with every cut
-      const i = Math.min(2, e.sub), T = live ? BEATS[i] : 0, sd = i & 1 ? -1 : 1, since = live && i > 0 ? e.t - BEATS[Math.max(0, e.t >= BEATS[2] ? 2 : i - 1)] : 9;
-      const w = live ? (since < 0.14 ? -sd * (1.5 - (since / 0.14) * 2.6) : sd * -1.5) : k > 0 ? -1.5 * ease.outCubic(k) : -0.5 + Math.sin(e.bob * 0.16) * 0.1;
-      void T;
-      body(24, a + w, inked((u, v) => {
-        // the back of the blade lies on one circle, its edge on another
-        const o = Math.hypot(u - 5, v + 25), q = Math.hypot(u - 4, v + 20.5);
-        if (u > -3 && u < 20 - (v - 1) * 0.6 && o < 27.6 && q > 19.4) return o > 26.2 ? 0xffffff : q < 20.6 ? 0xffffff : u > 12 ? 0xdce6ff : 0xb0c2f4;
-        if (u > -5 && u <= -2.4 && Math.abs(v - 1.4) < 6) return v < 1.4 ? PALE : GILT;
-        if (u > -13 && u <= -5 && Math.abs(v - 1.8) < 1.9) return (Math.floor(u) & 3) < 2 ? 0xffc4d4 : 0xc04a70;
-        return Math.hypot(u + 14, v - 2) < 2.7 ? GILT : -1;
-      }), 0.04, c0);
-      for (const o of [0, 1]) { const b = a + w + Math.PI + 0.35 + o * 0.4 + Math.sin(time * 6 + o) * 0.18, px = x + Math.cos(a + w) * -13 * f, py = y + Math.sin(a + w) * -13 * f; g.beam(px, py, px + Math.cos(b) * (9 - o * 2) * f, py + Math.sin(b) * (9 - o * 2) * f, 2.4 * f, o ? 0xc04a70 : 0xff9ab4); }
-      break;
-    }
-    case 'crest': {
-      // a kite shield quartered in blue and white, turned toward its foe while it is up
-      const up = live && e.t < WARD, lit = up ? 0.5 + 0.5 * Math.sin(time * 16) : 0, sway = up ? 0 : Math.sin(e.bob * 0.15) * 0.08;
-      if (up) {
-        const R = 21 * f;
-        g.arc(x, y, R, 3, a - 1.05, a + 1.05, c0, 0.55 + lit * 0.4);
-        g.arc(x, y, R + 2, 1, a - 1.05, a + 1.05, 0xffffff, 0.9);
-        for (let i = -2; i <= 2; i++) g.glow(x + Math.cos(a + i * 0.42) * R, y + Math.sin(a + i * 0.42) * R, 9, c0, 0.4);
-        // how much longer it stays up
-        g.arc(x, y, R - 4, 1, a - 1.05, a - 1.05 + 2.1 * (1 - e.t / WARD), 0xffffff, 0.9);
-      }
-      body(19, sway, inked((u, v) => {
-        const au = Math.abs(u), w = v < -12 ? -1 : v < -1 ? 11.4 - (v < -9 ? (v + 9) * -0.7 : 0) : 11.4 * Math.sqrt(Math.max(0, 1 - ((v + 1) / 15.5) ** 1.7));
-        if (au >= w || v > 14.4) return -1;
-        if (au > w - 1.7 || v < -10.2) return u < 0 || v < -10.2 ? PALE : GILT;
-        // a white sword stands in the middle of it
-        if ((au < 1.4 && v > -8 && v < 9) || (Math.abs(v + 3.4) < 1.2 && au < 5)) return 0xffffff;
-        return u < 0 === v < -2.4 ? (up ? mix(0x4a78f0, 0xffffff, lit * 0.35) : 0x3c62d8) : 0xdfe8ff;
-      }), up ? 0.2 : 0.04, c0);
-      if (live && e.t >= WARD) g.glow(x + Math.cos(a) * 10, y + Math.sin(a) * 10, 20, 0xffffff, 0.7);
-      break;
-    }
-    default: {
-      // a banner on a gilt pole: two tails, a sword worked into the cloth
-      const call = live ? clamp(1 - e.t / 0.5, 0, 1) : k, wv = time * 5 + e.id;
-      body(22, Math.sin(e.bob * 0.12) * 0.05 + call * -0.1, inked((u, v) => {
-        if (Math.abs(u + 8) < 1.2 && v > -15 && v < 15) return u < -8 ? PALE : GILT;
-        const d = Math.abs(u + 8) * 1.3 + Math.abs(v + 17);
-        if (d < 3.6) return u < -8 ? 0xffffff : GILT;
-        const q = u + 6.6, wave = Math.sin(q * 0.36 - wv) * q * 0.09, vv = v + 4 - wave;
-        if (q < 0 || q > 20 || Math.abs(vv) > 8.4) return -1;
-        // cut in two at its end
-        if (q > 14 + Math.abs(vv) * 0.72) return -1;
-        if (Math.abs(vv) > 6.8 || q > 12.4 + Math.abs(vv) * 0.72) return GILT;
-        const lit = Math.cos(q * 0.36 - wv) * 0.5 + 0.5;
-        if ((Math.abs(vv) < 0.9 && q > 2.4 && q < 11.5) || (Math.abs(q - 4.6) < 0.9 && Math.abs(vv) < 3.4)) return DEEP;
-        return mix(0xc4d2ff, 0xffffff, lit);
-      }), 0.05 + call * 0.2, c0);
-      if (call > 0) g.glow(x - 8 * f, y - 17 * f, 14 + call * 14, 0xffe49a, call);
-    }
-  }
-}
-export { armWind, CUT_R };

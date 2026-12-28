@@ -11,7 +11,7 @@ import {
 } from './hymns';
 import type { Zone } from './zones';
 
-const INK = 0x0c1026, R = Math.round, ROSE = 0xff8ab0;
+const INK = 0x34407e, R = Math.round, ROSE = 0xff8ab0;
 const dark = (g: Gfx, px: number, py: number, c: number, k: number) => g.rectBlend(R(px) - 240, R(py) - 130, 480, 260, c, k);
 /** a box with a gilt edge */
 function box(g: Gfx, x: number, y: number, w: number, h: number, c: number, edge = GOLD) {
@@ -275,10 +275,11 @@ export function drawHymn(g: Gfx, z: Zone, clock: number, top: boolean, px: numbe
     // ---- the lesser foes' ----
     case TRAIL: {
       if (top || t < 0) return;
-      const f = clamp((z.d + 0.2 - t) / 0.3, 0, 1), c = Math.cos(z.a), s = Math.sin(z.a), n = Math.round(z.n / 9);
-      g.quad(z.x, z.y, z.a, 0, -7, z.n, 14, 0xc83820, 0.4 * f, 1, true);
-      g.glowLine(z.x, z.y, z.x + c * z.n, z.y + s * z.n, 22, 0xff8a3a, 0.6 * f);
-      for (let i = 0; i <= n; i++) { const q = (i / n) * z.n, h = (7 + 4 * Math.sin(clock * 16 + i * 2.1)) * f, x = z.x + c * q, y = z.y + s * q + 3, w = Math.sin(clock * 11 + i) * 1.6; g.tri(x - 4.5, y, x + 4.5, y, x + w, y - h - 4, 0xff7a34); g.tri(x - 2.6, y, x + 2.6, y, x + w * 0.6, y - h * 0.7, 0xffe08a); }
+      // five lines of light along the way it ran, still trembling, and the notes it dropped on them
+      const f = clamp((z.d + 0.2 - t) / 0.3, 0, 1), c = Math.cos(z.a), s = Math.sin(z.a), at = (u: number, v: number): [number, number] => [z.x + c * u - s * v, z.y + s * u + c * v];
+      g.quad(z.x, z.y, z.a, 0, -7, z.n, 14, 0xe04828, 0.42 * f, 1, true);
+      for (let i = -2; i <= 2; i++) for (let j = 0; j < 9; j++) { const q = (w: number) => i * 3 + Math.sin(clock * 22 + w * 1.4 + i) * 0.9 * f, u = (z.n * j) / 9, w = (z.n * (j + 1)) / 9; g.beam(...at(u, q(j)), ...at(w, q(j + 1)), 1.2, i ? 0xffc070 : 0xfff0c8, 0.85 * f); }
+      for (let i = 0; i < Math.round(z.n / 17); i++) { const [x, y] = at(9 + i * 17, ((i * 5) % 7) - 3), h = Math.sin(clock * 12 + i * 2) * 1.5; g.disc(x, y + h, 2.6, 0xff9a48, f); g.disc(x - 0.5, y + h - 0.5, 1.5, 0xfff4cc, f); g.beam(x + 2, y + h, x + 2, y + h - 8, 1.2, 0xffd890, f); }
       return;
     }
     case WAVE: {

@@ -25,37 +25,20 @@ export function drawChoir(g: Gfx, e: Enemy, x: number, y: number, r: number, k: 
   const inked = (at: (u: number, v: number) => number) => (u: number, v: number) => { const c = at(u, v); return c >= 0 ? c : at(u - 1.3, v) >= 0 || at(u + 1.3, v) >= 0 || at(u, v - 1.3) >= 0 || at(u, v + 1.3) >= 0 ? INK : -1; };
   switch (e.type) {
     case 'taper': {
-      // a candle in a gilt dish; its flame leans back as it runs
-      const c = SUNG.taper, lean = live ? -Math.cos(a) * 0.5 : Math.sin(e.bob * 0.3) * 0.16, tall = 9.5 + k * 4 + (live ? 2 : 0) + Math.sin(time * 17 + e.id) * 0.7, dim = spent ? 0.7 : 1;
-      g.glow(x, y - 9, 24 + k * 10, c, 0.5 + k * 0.5);
-      if (live) for (let i = 1; i < 4; i++) g.disc(x - Math.cos(a) * i * 7, y - 8 - Math.sin(a) * i * 7, 4.4 - i, i & 1 ? c : 0xfff4c0, 0.6 - i * 0.14);
-      body(21, 0, inked((u, v) => {
-        // the flame: gold without, white within
-        const h = -5.5 - v, q = h / (tall * dim), o = u - lean * h * 0.8, w = q < 0 || q > 1 ? -1 : 4.1 * dim * Math.sin(Math.pow(1 - q, 0.72) * Math.PI * 0.94 + 0.12);
-        if (Math.abs(o) < w) return Math.abs(o) < w * 0.45 && q < 0.6 ? 0xffffff : q > 0.72 ? 0xff8a3a : o < 0 ? 0xffe27a : 0xffb83c;
-        const au = Math.abs(u);
-        if (v > -5.5 && v < 6.4 && au < 4.4) return v < -4.2 ? 0xfff8e4 : u > 1.2 && u < 3 && v < 0.5 ? 0xffffff : u < -2.8 ? 0xffffff : u > 2.6 ? 0xd0bca4 : 0xf4e6cc;
-        if (v >= 6.4 && v < 11 && au < 9.4 - (v - 6.4) * 1.1) return v < 7.6 ? PALE : v < 9.4 ? (u < 0 ? GILT : 0xe0a038) : DEEP;
-        return -1;
-      }), 0.05, c);
-      break;
-    }
-    case 'chime': {
-      // a hand bell, gilt, with a band of blue enamel round it
-      const c = SUNG.chime, sway = live ? Math.sin(e.t * 30) * 0.4 * (1 - clamp(e.t / 0.45, 0, 1)) : k > 0 ? Math.sin(time * 26) * 0.28 * k : Math.sin(e.bob * 0.22) * 0.14;
-      g.glow(x, y, 25, c, 0.3 + k * 0.6);
-      body(18, sway, inked((u, v) => {
-        const au = Math.abs(u), ring = Math.hypot(u, v + 12.2);
-        if (ring < 4 && ring > 1.7) return u < 0 ? PALE : GILT;
-        const w = v < -9 || v > 8.4 ? -1 : v < -6 ? 3.2 + (v + 9) * 1.1 : v < 3 ? 6.6 + (v + 6) * 0.24 : 8.8 + ((v - 3) / 5.4) ** 1.5 * 4;
-        if (au < w) {
-          if (v > 6.6) return u < 0 ? PALE : GILT;
-          if (v > -0.4 && v < 3.6) { const m = wrap(u + 2.5, 5) - 2.5, d = Math.abs(m) + Math.abs(v - 1.6); return d < 1.6 ? 0xffffff : 0x3868e0; }
-          if ((v > -1.6 && v <= -0.4) || (v >= 3.6 && v < 4.6)) return DEEP;
-          return au > w - 1.4 ? (u < 0 ? PALE : DEEP) : u < -w * 0.35 ? 0xffe69a : u < w * 0.35 ? GILT : 0xe0982c;
-        }
-        return Math.hypot(u - sway * 7, v - 10.4) < 2.6 ? (u < sway * 7 ? 0xffffff : 0x98a6e4) : -1;
-      }), 0.04, c);
+      // a single note, all gold; it hops along, sinks onto its head before it runs and leans into the run
+      const c = SUNG.taper, up = live ? 0 : Math.abs(Math.sin(e.bob * 0.42 + e.id)) * 2.4 * (1 - k), low = 1 - k * 0.24 + (live ? 0.12 : 0), rot = live ? Math.cos(a) * 0.42 : Math.sin(e.bob * 0.42 + e.id) * 0.12 - Math.cos(a) * 0.3 * k, wv = Math.sin(time * 9 + e.id) * 0.8;
+      g.glow(x, y - 2, 22 + k * 10, c, 0.4 + k * 0.5);
+      if (live) for (let i = 1; i < 4; i++) g.disc(x - Math.cos(a) * i * 7, y + 3 - Math.sin(a) * i * 7, 5 - i, i & 1 ? c : 0xfff4c0, 0.55 - i * 0.13);
+      body(20, rot, inked((u, v1) => {
+        const v = (v1 + up - 11) / low + 11, hx = u + 2.6, hy = v - 6.6, p = hx * 0.93 - hy * 0.36, q = hy * 0.93 + hx * 0.36, m = (p * p) / 36 + (q * q) / 19;
+        if (m < 1) return Math.hypot(p + 1.6, q + 1.5) < 1.5 ? 0xffffff : m > 0.62 && q > 0 ? 0xe88a38 : hy < 0 ? 0xffe69a : 0xffc050;
+        if (u > 1.4 && u < 4 && v > -13 && v < 6.6) return u < 2.6 ? 0xfff0b8 : 0xffc050;
+        // the flag: broad where it leaves the stem, blown out to a point
+        const f = (v + 13) / 13;
+        if (f < 0 || f > 1 || u < 3.2) return -1;
+        const mid = 3.2 + 8.4 * Math.sin(Math.pow(f, 0.8) * 2.2) + wv * f, w = 3.4 * (1 - f) ** 0.7 + 0.4;
+        return u > mid - w * 1.6 && u < mid + w * 0.5 ? (u > mid - w * 0.4 ? 0xffe69a : 0xf0a040) : -1;
+      }), 0.06, c);
       break;
     }
     case 'quaver': {
@@ -74,58 +57,19 @@ export function drawChoir(g: Gfx, e: Enemy, x: number, y: number, r: number, k: 
       }), 0.06, c);
       break;
     }
-    case 'psalter': {
-      // a psalter lying open: rose covers, cream leaves, gilt letters; it half shuts before it claps
-      const c = SUNG.psalter, shut = k * 0.45 + (live ? 0.75 * (1 - clamp(e.t / 0.3, 0, 1)) : 0), W = 13.5 * (1 - shut * 0.72), up = shut * 4.5;
-      g.glow(x, y, 26, c, 0.3 + k * 0.6);
-      body(19, Math.sin(e.bob * 0.15) * 0.08, inked((u, v0) => {
-        const au = Math.abs(u), q = au / W, rise = -q * up + Math.sin(Math.min(1, q) * Math.PI) * -1.6, v = v0 - rise;
-        if (au < W - 1.4 && v > -9 && v < 6.6) {
-          if (au < 0.7) return 0xc8b4a0;
-          if (au > W - 2.6) return 0xe0d0bc;
-          const l = Math.floor(v + 9);
-          if (u < 0 && au > W * 0.52 && au < W * 0.84 && v < -2.4 && v > -7) return l & 1 ? 0xffd070 : 0xe04878;
-          return l % 3 === 1 && au > 2.4 && au < W - 4 + ((l * 5) % 3) && !(u < 0 && v < -2) ? (l % 2 ? 0x8a78b8 : 0xb890a8) : u < 0 ? 0xfffaf0 : 0xf2e6d4;
-        }
-        if (au < W && v > -10.4 && v < 9) return v > 7.6 ? 0x8c1c50 : au > W - 1 || v < -9.4 ? 0xff88a8 : u < 0 ? 0xe03c70 : 0xb82858;
-        // a ribbon hangs from the spine
-        return Math.abs(u - 1.6) < 1.3 && v0 >= 8 && v0 < 14 - Math.abs(u - 1.6) ? GILT : -1;
-      }), 0.04, c);
-      break;
-    }
     case 'lens': {
-      // a cut glass of six sides in a gilt mount
+      // a cut crystal of six sides
       const c = SUNG.lens, rot = e.bob * 0.05 + (k > 0 ? time * 2.4 * k : 0), S = 11 + k * 1 - (live ? 1 : 0);
       g.glow(x, y, 26, c, 0.35 + k * 0.7);
       body(18, rot, inked((u, v) => {
         const w = Math.atan2(v, u), d = Math.hypot(u, v), n = (w / TAU) * 6, i = Math.floor(n), mid = ((i + 0.5) * TAU) / 6, h = d * Math.cos(w - mid), off = n - i, hx = 0.866 * S;
-        // a broad gilt rim, a pearl let into it at every corner
-        const ca = (Math.round(n) * TAU) / 6, al = d * Math.cos(w - ca), ac = Math.abs(d * Math.sin(w - ca));
-        if (h > hx + 2) return -1;
-        if (h > hx - 1.6) return al > S - 1.8 && ac < 1.5 ? 0xffffff : h > hx + 0.8 ? (i < 3 ? DEEP : GILT) : h > hx - 0.6 ? (i < 3 ? GILT : PALE) : DEEP;
+        if (h > hx + 1) return -1;
+        if (h > hx - 0.8) return i < 3 ? 0x9ad8ff : 0xffffff;
         if (h > hx * 0.5) return off < 0.07 || off > 0.93 ? 0xffffff : [0x3cb4f0, 0x2878d8, 0x3c9cf0, 0x9cecff, 0xd8fbff, 0x74d8ff][wrap(i, 6)];
         // the table of the stone, with one slant of light
         return h > hx * 0.42 ? 0xffffff : Math.abs(u - v * 0.4) < 1.2 ? 0xffffff : u < v * 0.4 ? 0xb0f0ff : 0x64c8fa;
       }), 0.06, c);
       break;
-    }
-    case 'pipe': {
-      // three organ pipes on a marble foot; they swell with air before they blow
-      const c = SUNG.pipe, puff = k * 1.2 + (live ? Math.sin(time * 50) * 0.5 : 0);
-      g.ellipse(x, y + 15 * f, 14 * f, 4 * f, 0x000000, 0.28, true);
-      if (k > 0) g.glow(x, y - 6, 34, c, k * 0.6);
-      body(27, 0, inked((u, v) => {
-        const i = u < -5 ? -1 : u > 5 ? 1 : 0, o = u - i * 9, W = 4 + puff * (i ? 0.7 : 1), top = (i ? -14 : -21) - puff, ao = Math.abs(o);
-        // the foot: gilt lip, marble, gilt lip
-        if (v > 9 && v < 17 && Math.abs(u) < (v < 11 ? 14.5 : v > 15 ? 15.5 : 13)) return v < 10 ? PALE : v < 11 ? GILT : v > 15 ? (v < 16 ? GILT : DEEP) : Math.abs(u) + Math.abs(v - 13) * 1.2 < 2.6 ? 0x4a94f4 : u < 0 ? 0xffffff : 0xd4dcff;
-        if (v <= 9 && v > 3.6) { const w = 1.6 + ((9 - v) / 5.4) * (W - 1.6); return ao < w ? (o < 0 ? (i ? 0xd8e0ff : PALE) : i ? 0x8c9ae0 : DEEP) : -1; }
-        if (v <= top || v > 3.6 || ao > W) return -1;
-        if (v < top + 1.6) return i ? 0xffffff : PALE;
-        // the mouth, lit from inside while it blows
-        if (v > -2 && v < 2.4 && ao < W - 1.2 - Math.max(0, 0 - v) * 0.9) return live || k > 0.75 ? 0xffffff : 0x241c44;
-        if (Math.abs(v + 8) < 1) return i ? 0x6a78c8 : DEEP;
-        return i ? (o < -W * 0.3 ? 0xffffff : o < W * 0.4 ? 0xc8d2fc : 0x8c9ae0) : o < -W * 0.3 ? 0xffeeb0 : o < W * 0.4 ? GILT : 0xd08c28;
-      }), 0, c);
     }
   }
 }

@@ -10,6 +10,27 @@ import { stance } from './kingsArt';
 
 const wrap = (v: number, m: number) => ((v % m) + m) % m;
 
+// the rose bush is worked out once, two samples to the pixel, with its rim
+const PUFF = [[-9.5, 6, 8.4], [9.5, 6, 8.4], [0, 8, 8], [-6.5, -4.5, 8.6], [7, -4, 8.4], [0, -11, 8.2]], BLOOMS = [[-10.5, 5, 0xff7ab4], [10, 3.5, 0xffffff], [0.5, 8, 0xffd070], [-5, -6, 0xffffff], [6.5, -6.5, 0xff7ab4], [0, -13.5, 0xffd070]], BUSH = 104;
+let bush: Int32Array | null = null;
+function bushAt(u: number, v: number): number {
+  // round heads of leaves, one laid over another, with open roses among them
+  for (const [bx, by, bc] of BLOOMS) { const du = u - bx, dv = v - by, d = Math.hypot(du, dv), q = 3.1 + 0.8 * Math.cos(Math.atan2(dv, du) * 5); if (d < q) return d < 1.2 ? (bc === 0xffd070 ? 0xffffff : GILT) : dv > 1 ? mix(bc, 0xa04888, 0.32) : bc; }
+  for (let i = PUFF.length - 1; i >= 0; i--) {
+    const [px, py, pr] = PUFF[i], du = u - px, dv = v - py;
+    if (Math.hypot(du, dv) > pr + 0.7 * Math.sin(Math.atan2(dv, du) * 6 + i)) continue;
+    const lit = -du * 0.5 - dv, n = (Math.floor(u + 40) * 7 + Math.floor(v + 40) * 13) % 11;
+    return lit > pr * 0.72 ? 0x8af4c4 : lit < -pr * 0.55 ? 0x1c7c66 : n < 2 ? 0x24906e : n > 8 ? 0x5ce0ac : lit > 0 ? 0x3cc494 : 0x2aa07c;
+  }
+  return v > 10 && v < 17 && Math.min(Math.abs(Math.abs(u) - 8), Math.abs(u)) < 1.8 ? 0x9a7048 : -1;
+}
+function bushMap() {
+  if (bush) return bush;
+  const m = new Int32Array(BUSH * BUSH), H = BUSH / 4;
+  for (let j = 0; j < BUSH; j++) for (let i = 0; i < BUSH; i++) { const u = (i + 0.5) / 2 - H, v = (j + 0.5) / 2 - H, c = bushAt(u, v); m[j * BUSH + i] = c >= 0 ? c : bushAt(u - 1.3, v) >= 0 || bushAt(u + 1.3, v) >= 0 || bushAt(u, v - 1.3) >= 0 || bushAt(u, v + 1.3) >= 0 ? INK : -1; }
+  return (bush = m);
+}
+
 // ---------------- the lesser foes ----------------
 export function drawGarden(g: Gfx, e: Enemy, x: number, y: number, r: number, k: number, time: number, look: Look) {
   const wink = k > 0 && Math.sin(time * 30) > 0.3, f = r / e.spec.r, X = Math.round(x), Y = Math.round(y), live = e.state === 'strike';
@@ -35,7 +56,7 @@ export function drawGarden(g: Gfx, e: Enemy, x: number, y: number, r: number, k:
       break;
     }
     case 'dewdrop': {
-      // a drop of dew in a gilt cup with two leaves
+      // a drop of dew lying on two leaves
       const c = LEAFY.dewdrop, sway = Math.sin(e.bob * 0.3) * 0.12, up = k * 2.5, spent = live || e.state === 'recover' ? 0.66 : 1;
       g.glow(x, y - 3, 24, c, 0.35 + k * 0.6);
       body(18, sway, (u, v0) => {
@@ -46,7 +67,7 @@ export function drawGarden(g: Gfx, e: Enemy, x: number, y: number, r: number, k:
         }
         // the cup, and a leaf to either side of it
         const cup = v0 >= 3 && v0 < 10 ? 8.4 - (v0 - 3) * 0.72 : -1, lx = au - 4, ly = v0 - 8 + lx * 0.55, lf = lx > 0 && lx < 11 ? 3.3 * Math.sin((lx / 11) * Math.PI) ** 0.8 - Math.abs(ly) : -9;
-        if (cup > 0 && au < cup) return v0 < 4.4 ? PALE : v0 < 6 ? DEEP : u < 0 ? GILT : 0xe0a038;
+        if (cup > 0 && au < cup) return v0 < 4.4 ? 0xc8ffe0 : u < 0 ? 0x4cd8a0 : 0x28a07c;
         if (lf > 0) return Math.abs(ly) < 0.6 ? 0xc8ffe0 : ly < 0 ? 0x4cd8a0 : 0x28a07c;
         return (v < 5 && au < w + 1.3 && v > -15 * spent) || (cup > 0 && au < cup + 1.4) || lf > -1.4 && lx > -1 && lx < 12 || (v0 >= 10 && v0 < 11.4 && au < 5) ? INK : -1;
       }, 0.05, c);
@@ -73,7 +94,7 @@ export function drawGarden(g: Gfx, e: Enemy, x: number, y: number, r: number, k:
       break;
     }
     case 'gemini': {
-      // two stars on one gilt rod, a gold and a blue one
+      // two stars on one thread of light, a gold and a blue one
       const c = LEAFY.gemini, rot = e.bob * 0.1 + (k > 0 ? time * 9 * k : 0), S = 8.6 - k * 1.6 + (live ? 2 : 0), wan = live || e.state === 'recover';
       const cs = Math.cos(rot) * S, sn = Math.sin(rot) * S;
       g.glow(x + cs, y + sn, 17, c, wan ? 0.15 : 0.5 + k * 0.4);
@@ -82,52 +103,20 @@ export function drawGarden(g: Gfx, e: Enemy, x: number, y: number, r: number, k:
         const s = u > 0, du = Math.abs(u) - S, m = Math.sqrt(Math.abs(du)) + Math.sqrt(Math.abs(v)), n = Math.sqrt(9.4), dd = Math.abs(du) + Math.abs(v);
         if (dd < 1.8) return 0xffffff;
         if (m < n || dd < 4) return (du * v > 0) === Math.abs(du) > Math.abs(v) ? (s ? 0xffe89a : 0xa8dcff) : s ? 0xf0a83c : 0x3c80e8;
-        if (Math.abs(v) < 1.3 && du < 0) return v < 0 ? PALE : GILT;
-        return m < n + 0.52 || dd < 5.6 || (Math.abs(v) < 2.8 && du < 0) ? INK : -1;
+        if (Math.abs(v) < 0.8 && du < 0) return 0xffffff;
+        return m < n + 0.52 || dd < 5.6 || (Math.abs(v) < 1.6 && du < 0) ? INK : -1;
       }, 0.06, 0xffffff);
       break;
     }
-    case 'dial': {
-      // a sundial: marble, twelve hours in gilt, and the hand whose shadow cuts
-      const c = LEAFY.dial, way = e.id & 1 ? 1 : -1, hand = k > 0 ? a - way * 0.95 * k : live ? a - way * 0.95 + way * 1.9 * clamp(e.t / 0.42, 0, 1) : a;
-      g.glow(x, y, 26, c, 0.25 + k * 0.6);
-      body(17, 0, (u, v) => {
-        const d = Math.hypot(u, v), an = Math.atan2(v, u), h = (an / TAU) * 12, off = Math.abs(h - Math.round(h)), l = u * Math.cos(hand) + v * Math.sin(hand), o = -u * Math.sin(hand) + v * Math.cos(hand), w = 3.4 * (1 - (l - 0) / 15);
-        if (l > 0 && l < 14.5 && Math.abs(o) < w) return o > 0 ? 0x6a48e0 : 0xb8a4ff;
-        if (d < 3) return d < 1.4 ? 0xffffff : GILT;
-        if (l > 0 && l < 15.5 && Math.abs(o) < w + 1.3) return INK;
-        if (d < 13.5) return d > 12.2 ? PALE : d > 10.8 ? GILT : d > 10 ? DEEP : d > 6.6 && off < 0.16 * (Math.round(wrap(h, 12)) % 3 === 0 ? 1.7 : 1) ? (Math.round(wrap(h, 12)) % 3 === 0 ? 0x8a6ae8 : 0xb4bcec) : u + v < 0 ? 0xffffff : 0xdce2ff;
-        return d < 15 ? INK : -1;
-      }, 0, c);
-      break;
-    }
     case 'topiary': {
-      // a hedge clipped in three steps, in a marble urn with a gilt band; it draws itself up before it sends a hedge out
+      // a rose bush standing on its own roots; it draws itself up before it sends a hedge out
       const p = live ? 3.5 * (1 - clamp(e.t / 0.2, 0, 1)) : k * 3.5;
       g.ellipse(x, y + 16 * f, 13 * f, 4 * f, 0x000000, 0.28, true);
       if (k > 0) g.glow(x, y - 4, 34, LEAFY.topiary, k * 0.6);
-      const at = (u: number, v0: number): number => {
-        const au = Math.abs(u), v = v0 + p, lit = u < 0;
-        // the steps
-        const w = v < -20 ? -1 : v < -13.5 ? 5.6 : v < -5 ? 9.6 : v < 4 ? 13.4 : -1, top = v < -13.5 ? -20 : v < -5 ? -13.5 : -5;
-        if (w > 0 && au < w) {
-          for (const [bx, by, bc] of [[-7, -0.5, 0xff8ac0], [5.5, -1.5, 0xffffff], [-3, -9.5, 0xffd070], [4.5, -9, 0xff8ac0], [0, -17, 0xffffff]] as const) { const m = Math.abs(u - bx) + Math.abs(v - by); if (m < 2.6) return m < 1 ? GILT : bc; if (m < 3.4) return 0x12564c; }
-          const n = (Math.floor(u + 40) * 7 + Math.floor(v + 40) * 13) % 11;
-          return v < top + 1.3 ? 0x9affd0 : au > w - 1.3 ? (lit ? 0x5ce0ac : 0x146058) : n < 2 ? 0x1c8068 : n > 8 ? 0x4cd8a4 : lit ? 0x34b88c : 0x259a78;
-        }
-        if (v0 < 4 && v0 > 1 && au < 6) return 0x6a4a2c;
-        if (v0 >= 4 && v0 < 7) return au < 11.5 ? (v0 < 5 ? PALE : v0 < 6.2 ? GILT : DEEP) : -1;
-        if (v0 >= 7 && v0 < 14.5) {
-          const q = 10 - ((v0 - 7) / 7.5) ** 2 * 5.4, gm = au * 0.9 + Math.abs(v0 - 10.2);
-          if (au > q) return -1;
-          return gm < 1.2 ? 0xffffff : gm < 2.7 ? 0x4a94f4 : gm < 3.6 ? DEEP : au > q - 1.4 && !lit ? 0x98a6e4 : lit ? 0xffffff : 0xd4dcff;
-        }
-        if (v0 >= 14.5 && v0 < 18) return au < 8 ? (v0 < 15.7 ? GILT : lit ? 0xffffff : 0xc4ccf8) : -1;
-        return -1;
-      };
-      body(26, 0, (u, v) => {
-        const c = at(u, v);
-        return c >= 0 ? c : at(u - 1.3, v) >= 0 || at(u + 1.3, v) >= 0 || at(u, v - 1.3) >= 0 || at(u, v + 1.3) >= 0 ? INK : -1;
+      const map = bushMap();
+      body(26, 0, (u, v0) => {
+        const i = Math.floor(u * 2 + BUSH / 2), j = Math.floor((v0 + p * clamp((10 - v0) / 20, 0, 1)) * 2 + BUSH / 2);
+        return i < 0 || j < 0 || i >= BUSH || j >= BUSH ? -1 : map[j * BUSH + i];
       }, 0, 0x8affc8);
     }
   }

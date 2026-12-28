@@ -8,7 +8,7 @@ import {
 } from './graces';
 import type { Zone } from './zones';
 
-const INK = 0x0e1230, Q = Math.PI / 2, R = Math.round;
+const INK = 0x34407e, Q = Math.PI / 2, R = Math.round;
 
 /** a bar that runs out */
 export function bar(g: Gfx, x: number, y: number, w: number, f: number, c: number) {

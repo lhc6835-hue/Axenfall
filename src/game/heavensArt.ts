@@ -7,7 +7,7 @@ import { FULL, HUE, SWINGS, SWING_T, TINT, heavenWind, owed } from './heavens';
 import { stance } from './kingsArt';
 import { AWAKE } from './kings';
 
-export const Q = TAU / 4, PALE = 0xfff2c4, GILT = 0xffc850, DEEP = 0xb87420, LEAD = 0x1c1a48, NOW = 0x8affc0;
+export const Q = TAU / 4, PALE = 0xfff2c4, GILT = 0xffc850, DEEP = 0xb87420, LEAD = 0x4650a0, NOW = 0x8affc0;
 /** (stands for the outline, whatever colour that is just now) */
 export const INK = 0x1000000;
 export const smooth = (x: number) => x * x * (3 - 2 * x);
@@ -37,57 +37,17 @@ export function drawHeaven(g: Gfx, e: Enemy, x: number, y: number, r: number, k:
       }, 0.1, c);
       break;
     }
-    case 'plume': {
-      // a quill: white barbs that darken to sapphire at the tip, a gilt shaft, a bead at the nib
-      const rock = live ? Math.cos((e.t / SWING_T) * Math.PI) * 0.7 * (Math.sin(e.face) >= 0 ? 1 : -1) : Math.sin(e.bob * 0.35) * 0.25;
-      if (live && e.t < SWINGS * SWING_T) g.glow(x, y, 20, 0xc8dcff, 0.45);
-      const vane = (m: number, up: boolean) => {
-        if (m < -7 || m > 13) return 0;
-        const t = (m + 7) / 20, w = 6.6 * Math.pow(Math.sin(Math.pow(t, 0.72) * Math.PI), 0.62) * (up ? 1 : 0.82);
-        // the barbs part here and there
-        const n = up ? Math.abs(m - 1.5) : Math.abs(m - 5.5);
-        return Math.max(0, w - Math.max(0, 1.6 - n) * 2.2);
-      };
-      body(16, a + rock, (u, v) => {
-        const up = v < 0, av = Math.abs(v), slant = u + av * 0.8, w = vane(slant, up);
-        if (av < 0.75 && u > -14 && u < 9) return u < -8 ? 0xffe08a : GILT;
-        if (Math.hypot(u + 13, v) < 2) return 0x5aa8ff;
-        if (av < w - 0.2) return slant > 9.5 ? 0x2c56c8 : slant > 6.4 ? 0x5c92f4 : slant > 3.6 ? 0xa8c8ff : av > w - 1.6 ? 0xdce8ff : up ? 0xffffff : (Math.floor(slant + 40) % 3 ? 0xe6eeff : 0xb4c4f0);
-        const near = Math.max(w, vane(slant - 1.2, up), vane(slant + 1.2, up));
-        return (near > 0 && av < near + 0.9 && u > -9) || (av < 2 && u > -15.5 && u < 0) || Math.hypot(u + 13, v) < 3.3 ? INK : -1;
-      });
-      break;
-    }
     case 'halo': {
-      // a gilt ring, chased and bevelled, with four emeralds set in it and a cut stone afloat in the middle
+      // a ring of nothing but light, four sparks running round in it and one afloat in the middle
       const c = TINT.halo, rot = e.bob * 0.06, R = 11 + (live ? 2.4 * (1 - clamp(e.t / 0.3, 0, 1)) : k), beat = pulse(time, 4);
       g.glow(x, y, 28, c, 0.3 + beat * 0.08 + k * 0.5 + (live ? 0.4 : 0));
       body(16, rot, (u, v) => {
-        const d = Math.hypot(u, v), au = Math.abs(u), av = Math.abs(v), hi = Math.max(au, av), lo = Math.min(au, av), gem = Math.abs(hi - R + 1.7) + lo, core = au + av;
-        if (gem < 2.6) return gem < 1.1 ? 0xe0ffee : u * v > 0 ? 0x2cc888 : 0x64f0b0;
-        if (gem < 4) return gem < 3.4 ? PALE : INK;
-        if (d < R && d > R - 3.4) return d > R - 1.1 ? PALE : d < R - 2.5 ? DEEP : Math.abs(hi - lo) < 1.6 ? 0xffffff : GILT;
-        if (core < 3) return core < 1.2 ? 0xffffff : u + v > 0 ? 0x2cc888 : 0x8affc8;
-        return (d < R + 1.3 && d > R - 4.5) || core < 4.2 || gem < 5.2 ? INK : -1;
+        const d = Math.hypot(u, v), au = Math.abs(u), av = Math.abs(v), hi = Math.max(au, av), lo = Math.min(au, av), spark = Math.sqrt(Math.abs(hi - R + 1.7)) + Math.sqrt(lo), core = Math.sqrt(au) + Math.sqrt(av);
+        if (spark < 2.05 || core < 1.9) return 0xffffff;
+        const rim = Math.abs(d - R + 1.7);
+        if (rim < 1.9) return rim < 0.8 ? 0xf4fff8 : d > R - 1.7 ? 0xa8ffd4 : 0x6ae8b0;
+        return rim < 2.7 || core < 2.3 || spark < 2.45 ? INK : -1;
       }, 0.05, c);
-      break;
-    }
-    case 'hymn': {
-      // a lyre: two arms that swell and turn out, a yoke across them, a round box with a rose stone
-      const c = TINT.hymn, hum = live || k > 0 ? Math.sin(time * 70) * 0.7 : 0, sway = Math.sin(e.bob * 0.3) * 0.07;
-      if (k > 0 || live) g.glow(x, y - 2, 30, c, 0.3 + k * 0.5);
-      body(17, sway, (u, v) => {
-        const au = Math.abs(u), arm = 6 + 2.1 * Math.cos((v - 3.5) * 0.36), da = v > -12 && v < 5 ? Math.abs(au - arm) : 9, curl = Math.hypot(au - 8.3, v + 11), box = (u * u) / 72 + ((v - 7) * (v - 7)) / 24;
-        const gem = au + Math.abs(v - 7.2), yoke = v > -9.4 && v < -6.6 && au < 7;
-        if (gem < 3) return gem < 1.2 ? 0xffffff : u > 0 ? 0xf05a9c : 0xff9ccc;
-        if (gem < 4) return 0x7a3a14;
-        if (curl < 2.1) return curl < 0.9 ? 0xff9ccc : GILT;
-        if (box < 1) return v > 10 ? DEEP : v < 4.4 ? PALE : GILT;
-        if (da < 1.5) return au < arm - 0.4 ? PALE : au > arm + 0.7 ? DEEP : GILT;
-        if (yoke) return v < -8 ? PALE : DEEP;
-        if (v > -7 && v < 4) for (let i = -1; i <= 1; i++) if (Math.abs(u - i * 2.4 - hum * (i & 1 ? 1 : -1)) < 0.5) return k > 0 || live ? 0xffffff : 0xffc4e2;
-        return curl < 3.4 || box < 1.42 || da < 2.8 || (v > -10.6 && v < 4 && au < arm) ? INK : -1;
-      }, 0, c);
       break;
     }
     case 'ray': {
@@ -99,41 +59,11 @@ export function drawHeaven(g: Gfx, e: Enemy, x: number, y: number, r: number, k:
         const d = Math.hypot(u, v), q = Math.atan2(v, u) / (TAU / 8), i = Math.round(q), id = ((i % 8) + 8) % 8, off = q - i, T = tip(id);
         const al = d * Math.cos((off * TAU) / 8), ac = Math.abs(d * Math.sin((off * TAU) / 8)), w = (id & 1 ? 2.6 : 3.4) * (1 - (al - 4) / (T - 4));
         if (d < 2.6) return k > 0.5 ? 0xffffff : u + v < 0 ? 0xffb860 : 0xf07a28;
-        if (d < 4.6) return d < 3.4 ? 0x7a3c10 : 0xffffff;
+        if (d < 4.6) return d < 3.4 ? 0xd87830 : 0xffffff;
         if (al < T && ac < w) return id & 1 ? (off > 0 ? 0xc4d0f8 : 0xffffff) : off > 0 ? 0xe8942c : k > 0.6 && !id ? 0xffffff : 0xffdc7a;
         return d < 6.4 || (al < T + 2 && ac < w + 1.5) ? INK : -1;
       }, 0.05, c);
       break;
-    }
-    case 'keystone': {
-      // a column: a gilt slab on two scrolls, a fluted shaft with a sapphire in it. The drums part before it drives its fellows up
-      const p = live ? 5 * (1 - clamp(e.t / 0.2, 0, 1)) : k * 5;
-      g.ellipse(x, y + 14 * f, 13 * f, 4 * f, 0x000000, 0.28, true);
-      if (k > 0) g.glow(x, y - p, 34, 0x6ab0ff, k * 0.6);
-      const at = (u: number, v: number): number => {
-        const au = Math.abs(u), lit = u < 0, roll = Math.hypot(au - 8.8, v + 9.4), gem = au * 1.2 + Math.abs(v + 1) * 0.85;
-        if (v < -12 && v >= -16) return au > 12.6 ? -1 : v < -14.8 ? PALE : v < -13 ? GILT : DEEP;
-        if (roll < 3.6) return roll < 1.1 ? 0x5aa8ff : roll < 1.9 ? DEEP : roll < 2.8 ? GILT : PALE;
-        if (v < -7 && v >= -12) return au > 8.4 ? -1 : v < -8.2 ? (lit ? 0xffffff : 0xd4dcff) : GILT;
-        if (v < 10 && v >= -7) {
-          if (au > 7.4) return -1;
-          if (gem < 4) return gem < 1.3 ? 0xffffff : v < -1 ? (lit ? 0xc4ecff : 0x7ac4ff) : lit ? 0x4a94f4 : 0x2a5cd0;
-          if (gem < 5.3) return gem < 4.7 ? DEEP : PALE;
-          const fl = (((u + 30) % 3.7) + 3.7) % 3.7;
-          return fl < 1 ? (lit ? 0xa4b2ec : 0x7888d0) : lit ? 0xffffff : 0xd4dcff;
-        }
-        if (v < 12.4 && v >= 10) return au > 9.6 ? -1 : v < 11.2 ? PALE : GILT;
-        if (v < 16 && v >= 12.4) return au > 12 ? -1 : v > 14.8 ? 0x8c9ade : lit ? 0xffffff : 0xd4dcff;
-        return -1;
-      };
-      // (the shaft is cut in two just under the stone)
-      const col = (u: number, v: number) => (v < 5 - p ? at(u, v + p) : v >= 5 ? at(u, v) : -1);
-      body(24, 0, (u, v) => {
-        const c = col(u, v);
-        if (c >= 0) return c;
-        if (p > 1.2 && v >= 5 - p && v < 5 && Math.abs(u) < 5) return 0xe4f4ff;
-        return col(u - 1.2, v) >= 0 || col(u + 1.2, v) >= 0 || col(u, v - 1.2) >= 0 || col(u, v + 1.2) >= 0 ? INK : -1;
-      }, 0, 0x9ac8ff);
     }
   }
 }
