@@ -190,6 +190,8 @@ button { cursor: pointer; }
 .world.w44 { --wc: #ffb060; --wb: #43241c; }
 .world.w34 { --wc: #ff6a84; --wb: #34122c; }
 .world i.wn { font: var(--t0); color: var(--wc); }
+.world .pay { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; font-style: normal; color: #ffd45a; }
+.world.locked .pay { opacity: 0.55; }
 .world b { font: var(--t2); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .world small { color: var(--faint); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .world .ic { position: absolute; top: 8px; right: 10px; color: var(--wc); }

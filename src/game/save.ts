@@ -2,7 +2,7 @@ import { AWAKEN_LV, awakenCost, awakenOf } from './awaken';
 import { ADVANCES, jobAt, type Path } from './advance';
 import { ADVANCE_LV, advanceCost, masteryOf } from './mastery';
 import { GUNS, JOBS, jobById, type JobDef, SKINS, SWORDS, RARITY, RARITY_ORDER, UNSOLD, ENHANCE_MAX, type Rarity } from './data';
-import { LAST_WORLD } from './worlds';
+import { LAST_WORLD, worldById } from './worlds';
 import type { AutoUp } from './auto';
 import type { Build } from './builds';
 import { TREE, levelIn, lockOf, treeCost, treeSpent, type Grown } from './tree';
@@ -297,8 +297,9 @@ export function claimStage(stage: number): Spoil[] {
   if (!all.length) return [];
   const open = all.filter((w) => w.lv < ENHANCE_MAX);
   if (!open.length) {
-    save.gold += 6000;
-    return [{ king: -1, stage, lv: 0, gold: 6000 }];
+    const gold = Math.round(worldById(stage).gold * 12) * 100;
+    save.gold += gold;
+    return [{ king: -1, stage, lv: 0, gold }];
   }
   const low = Math.min(...open.map((w) => w.lv)), best = open.filter((w) => w.lv === low), w = best[Math.floor(Math.random() * best.length)];
   if (w.cat === 'job') save.jobs.push(w.id);

@@ -364,7 +364,7 @@ function stageCards(r: Realm, at: number) {
   return r.stages.map((s, i) => {
     const built = isBuilt(s.id), open = stageOpen(save, s.id), done = hasBeaten(save, s.id);
     const why = !built ? '곧 열립니다' : done ? '클리어' : open ? worldById(s.id).sub : !realmOpen(save, r) ? '월드 잠김' : `${i}스테이지 클리어 시 해금`;
-    return `<button class="world w${s.id}${s.id === at ? ' sel' : ''}${open ? '' : ' locked'}" data-w="${s.id}"${open ? '' : ' disabled'}><i class="wn">STAGE ${i + 1}${built ? '' : ' · 준비 중'}</i><b>${s.name}</b><small>${why}</small>${!open ? (built ? ic('lock') : '') : done ? ic('check') : ''}</button>`;
+    return `<button class="world w${s.id}${s.id === at ? ' sel' : ''}${open ? '' : ' locked'}" data-w="${s.id}"${open ? '' : ' disabled'}><i class="wn">STAGE ${i + 1}${built ? `<em class="pay" title="골드 ${worldById(s.id).gold}배"><b class="coin"></b>×${worldById(s.id).gold}</em>` : ' · 준비 중'}</i><b>${s.name}</b><small>${why}</small>${!open ? (built ? ic('lock') : '') : done ? ic('check') : ''}</button>`;
   }).join('');
 }
 function onStage(box: HTMLElement, pick: (id: number) => void) {
@@ -2054,7 +2054,7 @@ export class UI {
         <li><b>세 보스 잡기</b><span>한정 직업, 검, 총 중 하나를 확률로 얻습니다. 어려울수록 강한 것이 나오고, 같은 것이 또 나오면 각성합니다</span></li>
       </ol>
       <div class="xprizes"></div>
-      ${open && x.open ? `<div class="xtiers">${TIERS.map((t, i) => `<button class="xt t${i}${i === x.tier ? ' sel' : ''}" data-t="${i}"><b>${t.name}</b><small>${t.note}</small><em>${this.tierLine(i)}</em></button>`).join('')}</div>` : ''}
+      ${open && x.open ? `<div class="xtiers">${TIERS.map((t, i) => `<button class="xt t${i}${i === x.tier ? ' sel' : ''}" data-t="${i}"><b>${t.name}</b><small>${t.note} · 골드 ×${t.mul}</small><em>${this.tierLine(i)}</em></button>`).join('')}</div>` : ''}
       <div class="xgo${open && x.open ? ' full' : ''}"${open ? '' : ' hidden'}>
         <div class="xhave">${ic('candy')}<b>${fmt(x.candy)}</b>${x.open ? `<span>클리어 ${x.wins}회</span>` : `<span>/ ${TICKET}</span><span class="xbar"><u style="width:${Math.min(100, (x.candy / TICKET) * 100)}%"></u></span>`}</div>
         ${!open ? '' : x.open
