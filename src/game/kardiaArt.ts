@@ -1,6 +1,7 @@
 // What the heart looks like: in its cage, hung on the arteries it broke out of the floor; in the body those arteries wove for
 // it, four arms and a breast of bare ribs that open on it; and at the last as light, with the heart itself a small sun in it.
 // No face at any time: where a head would be there is what is left of the cage.
+import { glide, poseKey, soft } from './supple';
 import { Xf, type Gfx } from '../engine/gfx';
 import { TAU, angDiff, clamp, ease, lerp, mix } from '../engine/math';
 import { doing, type P2 } from './blows';
@@ -92,7 +93,7 @@ function caged(g: Gfx, e: Enemy, x: number, y: number, k: number, time: number, 
     // and it has begun to climb the bars
     if (brk < 0.5) for (const [u, v, u1, v1, b] of [[-22, 27, -29, 2, 5], [-29, 4, -20, -18, -4], [24, 26, 30, 6, -6], [16, 28, 8, 10, 4], [22, -26, 30, -10, 4], [-8, 28, -10, 14, -3]] as const) F.tube(along(at(u, v), at(u1, v1), b, 6), girth(6, 4.6, 2.6, 0.6).map(G), [P.flesh, mix(P.flesh, P.heartL, 0.3)], { m: MEAT, k: 3, over: 1, root: 0.5 });
     const cut = Math.floor(o.hurt * 5); for (let i = 0; i < cut; i++) { const [u, w] = [[-9, -4], [8, 3], [-4, 10], [10, -8], [2, -10]][i]; F.gash([at(u - 5, w - 3), at(u, w), at(u + 5, w + 4)], [0.4, 2, 0.4], P.core, 2, 1, P.lit); }
-  }, { rim: 0xff90b0 });
+  }, { rim: 0xff90b0 }, { e, key: poseKey(e, A, 0), t: time, x, y });
   heartGlow(g, ...at(0, -1), hs, beat, P, brk);
   void c; void n;
 }
@@ -103,7 +104,7 @@ function titan(g: Gfx, e: Enemy, x: number, y: number, k: number, time: number, 
   const m = rigOf(e, x, y, time, { a: 0, ha: 0, hr: 0, oa: 0, or: 0, low: o.open ? 0.26 : k * 0.12 }), v = clamp(Math.hypot(m.vx, m.vy) / 60, 0, 1), hover = pure * (8 + Math.sin(time * 2) * 3) * (1 - o.kneel), down = o.kneel * 12;
   let lean = m.tilt * 0.6 + Math.sin(time * 1.5) * 0.02 + (o.open ? side * 0.16 : 0);
   // where the four hands are: two above, two below. On the way to hit something they are where it is
-  const X0 = x, Y0 = y - 40 - hover + down + m.sq * 20 + (o.open ? 8 : 0) + (1 - grow) * 34, br = Math.sin(time * 2.1) * 2;
+  const X0 = x, Y0 = y - 40 - hover + down + m.sq * 20 + soft(e, 'sag', o.open ? 8 : 0, time) + (1 - grow) * 34, br = Math.sin(time * 2.1) * 2;
   const rest = (i: number): Hand => { const d = i & 1 ? 1 : -1, lo = i > 1, w = Math.sin(m.walk + (lo ? 1.6 : 0)) * 5 * v; 
     // down: on two fists, the other two held to the wound. Up: all four thrown wide, none level with another
     if (o.open || o.kneel) return lo ? { x: X0 + d * 9 + side * 5, y: Y0 + 20 + d * 5, a: d > 0 ? Math.PI - 0.5 : 0.5 } : { x: X0 + d * 60, y: y + 13 + d * 3, a: Q - d * 0.35 };
@@ -122,11 +123,12 @@ function titan(g: Gfx, e: Enemy, x: number, y: number, k: number, time: number, 
   else if (A?.k === BEAM) { open = T < 0 ? K : 1 - clamp((T - A.d) / 0.2, 0, 1); for (let i = 0; i < 4; i++) { const d = i & 1 ? 1 : -1; W[i] = { x: X0 + d * (i > 1 ? 40 : 50) + (T > 0 ? Math.sin(time * 60 + i) * 1.4 : 0), y: Y0 + (i > 1 ? 34 : -20) - 10 * open, a: d > 0 ? -0.9 : Math.PI + 0.9 }; st[i] = 14; fist[i] = 0.1; } lean += -Math.cos(T < 0 ? A.a : turnAt(A)) * 0.1; }
   else if (A?.k === BEATS) { open = T < 0 ? 0.5 * K : 0.7 * Math.exp(-T * 6); }
   if (e.state === 'chase' || e.state === 'windup') for (const i of [0, 1, 2, 3]) st[i] = 11;
+  const key = poseKey(e, A, 0); lean = glide(e, 'lean', key, time, [lean * 60])[0] / 60; open = clamp(glide(e, 'ribs', key, time, [open * 50])[0] / 50, 0, 1.2);
   const H = follow(e, time, W, st), X = new Xf(g, X0, Y0, lean), S = (p: number[]) => p.map((n) => n * grow), hue = mix(0xff5a6a, 0x8ae8ff, pure);
   g.ellipse(x, y + 24, 44 * grow, 13 * grow, 0x140616, 0.45, true); g.glow(X0, Y0 + 8, 100 * grow, hue, 0.1 + 0.08 * beat);
   // behind it, once it is light: what is left of the vessel's rim, broken in three
   if (pure > 0.1 && o.arms > 0.2) for (let i = 0; i < 3; i++) { const a = time * 0.35 + i * (TAU / 3), r = 58 + i * 3; g.arc(X0, Y0 - 6, r, 7 * pure, a, a + 1.5, line(q(P.steel)), pure); g.arc(X0, Y0 - 6, r, 4.4 * pure, a + 0.03, a + 1.47, q(P.steel), pure); g.arc(X0, Y0 - 6, r + 1, 1.4, a + 0.03, a + 1.47, 0xfff4d0, pure); }
-  const at = (u: number, v: number) => X.pt(u * grow, v * grow), G = (n: number) => n * grow, near = s > 0 ? 1 : 0;
+  const at = (u: number, v: number) => X.pt(u * grow, v * grow), G = (n: number) => n * grow, near = 1;
   const arm = (F: Flesh, i: number, over: number) => {
     const d = i & 1 ? 1 : -1, lo = i > 1, gone = clamp(o.arms * 4 - (3 - i), 0, 1); if (gone <= 0.02) return;
     const h = H[i], b = at(d * (lo ? 21 : 29), lo ? 9 : -17), t: P2 = [lerp(b[0], h.x, grow * gone), lerp(b[1], h.y, grow * gone)], D = Math.hypot(t[0] - b[0], t[1] - b[1]), bend = d * (Math.max(6, 34 - D * 0.24)) * (t[1] < b[1] - 10 ? 1 : -1), w = G(lo ? 7 : 9) * (1 - pure * 0.2), E = along(b, t, bend, 10, 0.6, time);
@@ -154,7 +156,7 @@ function titan(g: Gfx, e: Enemy, x: number, y: number, k: number, time: number, 
     plate(F, ...at(0, -31), lean, G(27), G(5.4), P); for (const d of [-1, 1]) { plate(F, ...at(d * 32, -24), lean + d * 0.5, G(12), G(7), P); F.tube([at(d * 20, -24), at(d * 27, -29), at(d * 36, -30)], [G(4), G(3), 0.6], P.flesh, { m: MEAT, k: 3, over: 1, root: 0.5 }); }
     const cut = Math.floor(o.hurt * 5); for (let i = 0; i < cut; i++) { const [u, w] = [[-27, -8], [25, -2], [-20, 14], [20, 20], [28, -16]][i]; F.gash([at(u - 6, w - 5), at(u, w), at(u + 6, w + 6)], [0.4, 2.6, 0.4], P.core, 2.4, 1, P.lit); }
     if (!sc) arm(F, near, 1);
-  }, { rim: pure > 0.5 ? 0xb0f4ff : 0xff80a0 });
+  }, { rim: pure > 0.5 ? 0xb0f4ff : 0xff80a0 }, { e, id: 1, key, t: time, x, y });
   heartGlow(g, ...at(0, -5), 0.5 * grow, beat, P, (open > 0.6 && pure > 0.5 ? open * 0.7 : o.crack) * 0.7, 0.8 - pure * 0.4);
   if (o.arms > 0.3) { const [fx, fy] = at(0, -44); g.glow(fx, fy, 20 * grow, P.lit, 0.4 + 0.4 * beat); for (let i = 0; i < 4; i++) { const u = (time * 1.1 + i * 0.25) % 1; g.disc(fx + Math.sin(i * 5 + time * 3) * 5, fy + 8 - u * 22, 2.8 * (1 - u) * grow, i & 1 ? P.core : P.lit, 1 - u); } }
   if (sc) { scythe(g, sc[0], sc[1], sc[2], sc[3], sc[4], q, P, T > 0 ? 1 : K * 0.5); mass(g, q, (F) => { arm(F, near, 0); for (const i of [0, 1]) claw(F, H[i].x, H[i].y, H[i].a, 0.98 * grow, 1, P, 0); }, { rim: pure > 0.5 ? 0xb0f4ff : 0xff80a0 }); }

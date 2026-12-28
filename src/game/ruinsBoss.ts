@@ -10,6 +10,7 @@ import type { Enemy } from './enemies';
 import { blow, coat, rigOf, rigs, smear, spentPose, stars, type Pose, type Rig } from './figures';
 import { BONE as OS, GEL, Flesh, MEAT, SHELL, SKIN, along, girth, mass, type Pt } from './flesh';
 import { depth } from './ruins';
+import { glide, poseKey, soft } from './supple';
 import { CAR, FLING, GRAB, GRAB_T, HOLD_T, SHEARS, SLAM, SWING, WIDE, armAt, handOut, shearAt } from './strains';
 import type { Zone } from './zones';
 
@@ -115,7 +116,7 @@ export const goliath: Body = (g, e, { x, y, k, time }, look, hurt) => {
   const sx = 1 + m.sq * 0.8 + breath, sy = 1 - m.sq - breath, Y = y - 4 - hop + m.sq * 20, X = new Xf(g, x, Y, m.tilt * 0.55), at = (u: number, w: number) => X.pt(u * sx, w * sy), pl = (p: number[]) => p.map((n, i) => (i & 1 ? n * sy : n * sx));
   const arm = hot ? mix(ARM, 0xff7a3a, 0.35) : ARM, core = hot ? 0xffb03a : 0xff5a6a, beat = Math.max(0, Math.sin(time * (live || k > 0 ? 7 : 4))) ** 3;
 
-  const root = (d: number): P2 => at(d * 25, -14);
+  const root = (d: number): P2 => at(d * 25, -14), key = poseKey(e, live ? A : null, s);
   let hx = x + Math.cos(m.ha) * m.hr, hy = Y + Math.sin(m.ha) * m.hr * 0.86, fa = m.a, bend = side * -9, thick = 1, size = 1;
   const ox = x + Math.cos(m.oa) * m.or, oy = Y + 2 + Math.sin(m.oa) * m.or * 0.8;
   if (live && A?.k === SLAM) {
@@ -180,7 +181,7 @@ export const goliath: Body = (g, e, { x, y, k, time }, look, hurt) => {
     { const r = root(-side), ang = Math.atan2(oy - r[1], ox - r[0]) + (open ? 0.2 : 0), P = along(r, [ox, oy], side * 5, 8); B.tube(P, girth(8, 10, 6, 4, 5.4, 3.6), [HIDE, PALLID], { m: MEAT, k: 8, over: 0.9, root: 8 }); B.tube([P[3], P[4], [P[5][0] + side * -2, P[5][1] - 2]], [0.8, 2, 0.6], BONE, { m: OS, k: 2 });
       for (const f of [-1, 0, 1]) { const c = ang + f * (0.62 + k * 0.3), t: P2 = [ox + Math.cos(c) * 18, oy + Math.sin(c) * 18]; B.tube(along([ox, oy], t, f * -4 - 2, 5), girth(5, 3.4, 2.4, 1.6, 0.4), [PALLID, BONE], { m: OS, k: 3 }); } }
     if (!far) great(B, true);
-  }, { rim: hot ? 0xff9a50 : 0xc070b0 });
+  }, { rim: hot ? 0xff9a50 : 0xc070b0 }, { e, key, t: time, x, y });
   g.glow(heart[0], heart[1], 26 + beat * 8, core, 0.3 + beat * 0.26 + gape * 0.16);
   if (live && A?.k === GRAB) {
     const held = (A.mem?.[0] ?? 0) > 0, o = at(6, -10), C = Math.cos(A.a), S = Math.sin(A.a), L = A.v * handOut(A), cock = ease.outBack(clamp(K * 1.5, 0, 1));
@@ -190,7 +191,7 @@ export const goliath: Body = (g, e, { x, y, k, time }, look, hurt) => {
       // five long fingers: wide open, then shut
       for (let i = -2; i <= 2; i++) { const b = a + i * lerp(0.62, 0.42, w), k1: P2 = [h[0] + Math.cos(b) * 13, h[1] + Math.sin(b) * 13], d = b - i * lerp(-0.05, 0.75, w), k2: P2 = [k1[0] + Math.cos(d) * 13, k1[1] + Math.sin(d) * 13]; B.tube([h, k1, [(k1[0] + k2[0]) / 2, (k1[1] + k2[1]) / 2], k2], [4, 3.4, 2.4, 0.4], [c, BONE], { k: 3 }); }
       B.vein(P.slice(2, 12), girth(9, 1.4, 1), 0xe0a0ff, 0.6);
-    }, { rim: 0xff90ff });
+    }, { rim: 0xff90ff }, { e, id: 1, key: key + held, t: time, x, y });
     g.glow(h[0], h[1], 26, 0xc080ff, 0.4); void HOLD_T;
   }
   coat(g, e, x, y - 4, 68, hot ? 0xffa050 : 0xe86a6a, time, open);
@@ -226,12 +227,13 @@ function heave(g: Gfx, x: number, y: number, time: number, wide = 1) {
 }
 export const matron: Body = (g, e, { x, y, k, time }, look, hurt) => {
   const live = e.state === 'strike' && !e.scene(), open = e.opened, hot = e.phase ? 1 : 0, wink = k > 0.6 && Math.sin(time * 30) > 0.4, q = toned(look, wink), A = live ? doing(e, time) : null, cutting = A?.k === SHEARS ? A : null, T = A ? A.t - A.w : 0, K = A ? clamp(A.t / A.w, 0, 1) : 0, thr = !!cutting && T >= 0, sunk = depth(e);
-  const m: Rig = rigOf(e, x, y, time, { a: 0, ha: 0, hr: 0, oa: 0, or: 0, low: open ? 0.12 : k * 0.12 }), up = open ? 0 : k > 0 ? ease.outCubic(k) : cutting ? K : live ? 0.45 + Math.sin(time * 3) * 0.1 : 0, bob = Math.sin(time * 1.8) * 2, Y = y - 6 + bob + m.sq * 16 + (open ? 5 : 0), tilt = m.tilt * 0.6 + Math.sin(time * 0.9) * 0.03;
+  const m: Rig = rigOf(e, x, y, time, { a: 0, ha: 0, hr: 0, oa: 0, or: 0, low: open ? 0.12 : k * 0.12 }), key = poseKey(e, A, 0), up0 = open ? 0 : k > 0 ? ease.outCubic(k) : cutting ? K : live ? 0.45 + Math.sin(time * 3) * 0.1 : 0, up = glide(e, 'up', key, time, [up0 * 50])[0] / 50, bob = Math.sin(time * 1.8) * 2, tilt = m.tilt * 0.6 + Math.sin(time * 0.9) * 0.03; let Y = y - 6 + bob + m.sq * 16 + soft(e, 'sag', open ? 5 : 0, time);
   // under the road: only the ground that heaves above her is seen
-  if (sunk >= 1) return heave(g, x, y + 8, time);
+  const heap = soft(e, 'heap', sunk >= 1 ? 1 : sunk > 0 ? 2.1 : 0, time, sunk >= 1 ? 9 : sunk > 0 ? 34 : 24), low = soft(e, 'low', sunk >= 1 ? 8 : 40, time, sunk >= 1 ? 9 : 60), y0 = y;
+  if (sunk >= 1) return heave(g, x, y + low, time, heap);
   const kept = sunk > 0 ? g.keep(x - 110, y + 42, 220, 130) : null;
-  if (sunk > 0) y += sunk * 116;
-  const FL = hot ? 0xa82a48 : 0x8a3a74, SAC = hot ? 0xff8a3a : 0xa6d83c, ROOT = hot ? 0xc8445a : 0xb8548c, split = open ? 1 : up * 0.05 + pulse(time, 1.8) * 0.03;
+  if (sunk > 0) { y += sunk * 116; Y += sunk * 116; }
+  const FL = hot ? 0xa82a48 : 0x8a3a74, SAC = hot ? 0xff8a3a : 0xa6d83c, ROOT = hot ? 0xc8445a : 0xb8548c, split = soft(e, 'split', open ? 0.92 : 0, time) + up * 0.05 + pulse(time, 1.8) * 0.03;
   const X = new Xf(g, x, Y, tilt), DEEP = mix(FL, INK, 0.3), at = (u: number, v: number) => X.pt(u, v);
   g.glow(x, Y + 12, 70, SAC, 0.2 + up * 0.22); g.ellipse(x, y + 40, 50, 14, 0x0a0614, 0.36, true);
   const arm = (F: Flesh, d: number) => {
@@ -279,11 +281,12 @@ export const matron: Body = (g, e, { x, y, k, time }, look, hurt) => {
     }
     if (split <= 0.5) seam(F, [at(0, -36), at(1 - split * 4, -20), at(-1, -6), at(0, 12)], BONE, 1.4 + up * 1.6);
     if (cutting) for (const d of [-1, 1]) arm(F, d);
-  }, { rim: SAC });
+  }, { rim: SAC }, { e, key, t: time, x, y });
   // slime under the rim, and the light in the sacs
   for (let i = 0; i < 5; i++) { const u = -30 + i * 15.5, b = at(u, 13 - Math.abs(u) * 0.2), L = 5 + ((i * 7) % 5) * 2.4 + Math.sin(time * 2 + i) * 1.6; g.beam(b[0], b[1], b[0] + Math.sin(time * 1.3 + i), b[1] + L, 1.6, q(mix(SAC, INK, 0.2)), 0.7); g.rect(Math.round(b[0] - 1), Math.round(b[1] + L), 2, 2, q(mix(SAC, 0xffffff, 0.4))); }
   g.glow(x, Y + 20, 44, SAC, 0.16 + up * 0.3);
-  if (kept) { g.lay(kept); heave(g, x, y - sunk * 116 + 40, time, 2.1); return; }
+  if (kept) { g.lay(kept); heave(g, x, y0 + low, time, heap); return; }
+  if (heap > 0.15) heave(g, x, y0 + low, time, heap);
   coat(g, e, x, y, 72, hot ? 0xff9a50 : 0xb8e85a, time, open);
   if (open) stars(g, x, y - 66, time);
 };

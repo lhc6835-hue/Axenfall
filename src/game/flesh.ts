@@ -4,6 +4,7 @@
 //   mass(g, tone, (F) => { F.tube(...); F.blob(...); F.gash(...); });
 import { mix } from '../engine/math';
 import type { Gfx } from '../engine/gfx';
+import { carry, type Gap } from './supple';
 
 export type Pt = [number, number];
 export type Tone = (n: number) => number;
@@ -58,7 +59,35 @@ function crack(x: number, y: number) {
   return Math.sqrt(d2) - Math.sqrt(d1);
 }
 
+/** whose body it is, which of its pieces (id), and a word that changes whenever its pose starts anew: then it goes over softly */
+export interface Whose { e: object; id?: number; key: string; t: number; x: number; y: number }
+interface Rec { s: number; g: Gap; /** how far it has grown, when it was not there before */ up: number }
+interface Memo { t: number; key: string; x: number; y: number; parts: Rec[] }
+const memos = new WeakMap<object, Map<number, Memo>>();
+
 export class Flesh {
+  private memo: Memo | null = null; private was: Memo | null = null; private at = 0; private fresh = false; private dt = 0; private dx = 0; private dy = 0; private up = 1;
+  own(w: Whose) {
+    let m = memos.get(w.e); if (!m) memos.set(w.e, (m = new Map())); const o = m.get(w.id ?? 0), gap = o ? w.t - o.t : 9;
+    this.memo = { t: w.t, key: w.key, x: w.x, y: w.y, parts: [] }; this.at = 0; m.set(w.id ?? 0, this.memo);
+    this.was = o && gap >= 0 && gap < 0.4 ? o : null; if (!this.was || !o) return;
+    this.dt = Math.min(gap, 0.05); this.fresh = o.key !== w.key;
+    // it has been put down somewhere else: the pose comes along
+    const far = Math.hypot(w.x - o.x, w.y - o.y) > 40; this.dx = far ? w.x - o.x : 0; this.dy = far ? w.y - o.y : 0;
+  }
+  /** where a part is shown, given where it should be */
+  private ease(s: number, p: number[]) {
+    this.up = 1; if (!this.memo) return;
+    let w: Rec | null = null; const L = this.was?.parts;
+    if (L) for (let i = this.at; i < L.length && i < this.at + 48; i++) if (L[i].s === s) { w = L[i]; this.at = i + 1; break; }
+    const up = w ? Math.min(1, w.up + this.dt * 6) : L && L.length ? 0.25 : 1; this.up = up;
+    this.memo.parts.push({ s, up, g: carry(p, w ? w.g : null, this.fresh, this.dt, this.dx, this.dy) });
+  }
+  private line(kind: number, P: Pt[], R: number[]): [Pt[], number[]] {
+    if (!this.memo) return [P, R];
+    const f: number[] = []; for (const [x, y] of P) f.push(x, y); this.ease(kind + P.length, f); const u = this.up;
+    return [P.map((_, i) => [f[i * 2], f[i * 2 + 1]]), u < 1 ? R.map((n) => n * u) : R];
+  }
   private x0 = 1e9; private y0 = 1e9; private x1 = -1; private y1 = -1;
   // the part being laid, before it is melted in
   private a0 = 0; private b0 = 0; private a1 = -1; private b1 = -1;
@@ -116,9 +145,10 @@ export class Flesh {
   }
 
   /** a limb through the points P, R thick (half) at each */
-  tube(P: Pt[], R: number[], c: number | [number, number], o: Part = {}) { const L = this.layTube(P, R, reachOf(o.k ?? 5)); Array.isArray(c) ? this.melt(c[0], c[1], L, o) : this.melt(c, c, L, o); return this; }
+  tube(P: Pt[], R: number[], c: number | [number, number], o: Part = {}) { [P, R] = this.line(1000 + (o.m ?? 0) * 100, P, R); const L = this.layTube(P, R, reachOf(o.k ?? 5)); Array.isArray(c) ? this.melt(c[0], c[1], L, o) : this.melt(c, c, L, o); return this; }
   /** a lump: half as wide as rx, half as high as ry, leaning at a */
   blob(x: number, y: number, rx: number, ry: number, a: number, c: number, o: Part = {}) {
+    if (this.memo) { const f = [x, y]; this.ease(3000 + (o.m ?? 0) * 100, f); [x, y] = f; rx *= this.up; ry *= this.up; }
     const A = buf, w0 = W, rA = rowA, rB = rowB;
     const pad = reachOf(o.k ?? 5), r = Math.max(rx, ry) + pad, cs = Math.cos(a), sn = Math.sin(a), { ox, oy } = this.g, lo = Math.min(rx, ry);
     this.box(x - r, y - r, x + r, y + r);
@@ -135,7 +165,9 @@ export class Flesh {
     const A = buf, w0 = W, rA = rowA, rB = rowB;
     const rd = o.rd ?? 1, bev = o.bev ?? 4, fy = o.fy ?? 1, dome = o.dome ?? 0, pad = reachOf(o.k ?? 1) + rd, cs = Math.cos(a), sn = Math.sin(a), { ox, oy } = this.g, n = p.length >> 1, X: number[] = [], Y: number[] = [];
     let ax = 1e9, ay = 1e9, bx = -1e9, by = -1e9;
-    for (let i = 0; i < n; i++) { const u = p[i * 2], v = p[i * 2 + 1] * fy; X.push(x + u * cs - v * sn); Y.push(y + u * sn + v * cs); ax = Math.min(ax, X[i]); bx = Math.max(bx, X[i]); ay = Math.min(ay, Y[i]); by = Math.max(by, Y[i]); }
+    if (this.memo) { const f = [x, y]; for (let i = 0; i < n; i++) f.push(x + p[i * 2] * cs - p[i * 2 + 1] * fy * sn, y + p[i * 2] * sn + p[i * 2 + 1] * fy * cs); this.ease(5000 + n + (o.m ?? 0) * 100, f); const U = this.up; [x, y] = f; for (let i = 0; i < n; i++) { X.push(x + (f[i * 2 + 2] - x) * U); Y.push(y + (f[i * 2 + 3] - y) * U); } }
+    else for (let i = 0; i < n; i++) { const u = p[i * 2], v = p[i * 2 + 1] * fy; X.push(x + u * cs - v * sn); Y.push(y + u * sn + v * cs); }
+    for (let i = 0; i < n; i++) { ax = Math.min(ax, X[i]); bx = Math.max(bx, X[i]); ay = Math.min(ay, Y[i]); by = Math.max(by, Y[i]); }
     const mx = (ax + bx) / 2, my = (ay + by) / 2, hw = (bx - ax) / 2 || 1, hh = (by - ay) / 2 || 1; this.box(ax - pad, ay - pad, bx + pad, by + pad);
     for (let iy = this.b0; iy <= this.b1; iy++) { rA[iy] = this.a0; rB[iy] = this.a1; for (let ix = this.a0, i = (iy * w0 + ix) * 16; ix <= this.a1; ix++, i += 16) {
       const px = ix + 0.5 - ox, py = iy + 0.5 - oy; let best = 1e9, nx = 0, ny = 0, inside = false;
@@ -152,7 +184,7 @@ export class Flesh {
   }
   /** a wound: cut into what is there, never past its edge. lip: how swollen it is round it */
   gash(P: Pt[], R: number[], c: number, lip = 1.6, glow = 0, lipC = 0xffb0a0) {
-    this.layTube(P, R, lip + 1);
+    [P, R] = this.line(7000, P, R); this.layTube(P, R, lip + 1);
     const A = buf, w0 = W, rA = rowA, rB = rowB;
     const r = (c >> 16) & 255, gg = (c >> 8) & 255, b = c & 255, lr = (lipC >> 16) & 255, lg = (lipC >> 8) & 255, lb = lipC & 255;
     for (let y = this.b0; y <= this.b1; y++) { const xa = rA[y], xb = rB[y]; rA[y] = 9999; rB[y] = -1; for (let x = xa, i = (y * w0 + xa) * 16; x <= xb; x++, i += 16) {
@@ -164,6 +196,7 @@ export class Flesh {
   }
   /** something just under the skin, or lying in it: a vein, a tendon, a rib */
   vein(P: Pt[], R: number[], c: number, a = 0.7) {
+    [P, R] = this.line(8000, P, R);
     const A = buf, w0 = W, rA = rowA, rB = rowB;
     this.layTube(P, R, 1); const r = (c >> 16) & 255, gg = (c >> 8) & 255, b = c & 255;
     for (let y = this.b0; y <= this.b1; y++) { const xa = rA[y], xb = rB[y]; rA[y] = 9999; rB[y] = -1; for (let x = xa, i = (y * w0 + xa) * 16; x <= xb; x++, i += 16) {
@@ -175,7 +208,7 @@ export class Flesh {
 
   /** colour alone, soft at its edge: blotches, a pale belly, blood under the skin */
   paint(P: Pt[], R: number[], c: number, a = 0.7) {
-    const A = buf, w0 = W, rA = rowA, rB = rowB; this.layTube(P, R, 1); const r = (c >> 16) & 255, gg = (c >> 8) & 255, b = c & 255;
+    [P, R] = this.line(9000, P, R); const A = buf, w0 = W, rA = rowA, rB = rowB; this.layTube(P, R, 1); const r = (c >> 16) & 255, gg = (c >> 8) & 255, b = c & 255;
     for (let y = this.b0; y <= this.b1; y++) { const xa = rA[y], xb = rB[y]; rA[y] = 9999; rB[y] = -1; for (let x = xa, i = (y * w0 + xa) * 16; x <= xb; x++, i += 16) {
       const d = A[i + 11]; if (d === EMPTY) continue; A[i + 11] = EMPTY; if (d < -0.6 || A[i] < 0.5) continue;
       const f = d > 1 ? a : a * 0.55; A[i + 3] += (r - A[i + 3]) * f; A[i + 4] += (gg - A[i + 4]) * f; A[i + 5] += (b - A[i + 5]) * f;
@@ -221,7 +254,7 @@ export class Flesh {
     this.x0 = this.y0 = 1e9; this.x1 = this.y1 = -1;
   }
 }
-export function mass(g: Gfx, q: Tone, f: (F: Flesh) => void, o: Parameters<Flesh['done']>[1] = {}) { const F = new Flesh(g); f(F); F.done(q, o); }
+export function mass(g: Gfx, q: Tone, f: (F: Flesh) => void, o: Parameters<Flesh['done']>[1] = {}, whose?: Whose) { const F = new Flesh(g); if (whose) F.own(whose); f(F); F.done(q, o); }
 
 /** a limb's line from a to b, belly thrown out by bend, n steps, wavering by wave */
 export function along(a: Pt, b: Pt, bend: number, n = 8, wave = 0, t = 0): Pt[] {

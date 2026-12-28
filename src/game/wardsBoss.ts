@@ -5,6 +5,7 @@
 //   실험체 오메가: two that were grown in one tank. One half is flesh and bone, the other clear jelly with people adrift in it,
 //     and where they meet there are teeth from top to bottom. One arm that is whatever is needed, one long sting.
 // Flat colour, a dark line of its own hue round every part, no faces.
+import { glide, poseKey, soft } from './supple';
 import { Xf, type Gfx } from '../engine/gfx';
 import { TAU, clamp, ease, lerp, mix } from '../engine/math';
 import { pulse, type Body } from './boss';
@@ -65,7 +66,7 @@ export const serum: Body = (g, e, { x, y, k, time }, look, hurt) => {
   const live = e.state === 'strike' && !e.scene(), open = e.opened, hot = e.phase ? 1 : 0, wink = k > 0.6 && Math.sin(time * 30) > 0.4, q = toned(look, wink), side = sideOf(e, Math.cos(e.face) >= 0 ? 1 : -1, time);
   const A = live ? doing(e, time) : null, T = A ? A.t - A.w : 0, K = A ? clamp(A.t / A.w, 0, 1) : 0, cage = A?.k === CAGE ? A : null, up = climbed(e), GOWN = hot ? 0x3ad0a8 : 0x2fb8b0;
   const m = rigOf(e, x, y, time, { a: 0, ha: 0, hr: 0, oa: 0, or: 0, low: open ? 0.2 : k * 0.12 }), S = stepped(e, x, y, m.vx, m.vy, time);
-  const lift = open ? 2 : cage ? 14 + up * 62 : 24 + Math.sin(time * 1.9) * 2 + k * 8, Y = y - lift + m.sq * 18, tilt = m.tilt * 0.7 + (open ? side * 0.22 : 0), X = new Xf(g, x, Y, tilt);
+  const s = side >= 0 ? 1 : -1, key = poseKey(e, A, s), lift = glide(e, 'lift', key, time, [open ? 2 : cage ? 14 + up * 62 : 24 + Math.sin(time * 1.9) * 2 + k * 8])[0], Y = y - lift + m.sq * 18, tilt = m.tilt * 0.7 + soft(e, 'slump', open ? side * 0.22 : 0, time), X = new Xf(g, x, Y, tilt);
   g.ellipse(x, y + 24, 30 - up * 8, 11 - up * 3, 0x0a0614, 0.42, true);
   // arms that are busy with a blow are drawn with it (surgeryArt.ts); the rest carry the body
   const busy = !A || cage || A.k === KNIFE ? [] : A.k === DRUM ? [1, 2, 5, 6] : A.k === STAB ? [side > 0 ? 6 : 1] : A.k === RAKE ? [side > 0 ? 6 : 1, side > 0 ? 5 : 2] : [];
@@ -83,7 +84,7 @@ export const serum: Body = (g, e, { x, y, k, time }, look, hurt) => {
       sinew(F, a, b, u, 7.4, TOOLS[i], HOME[i][0] < 0 ? -9 : 9, front ? 1 : 0);
     }
   };
-  const G2 = mix(GOWN, 0x1a5a70, 0.3), wd = 4 + Math.sin(time * 2.4) * 0.9 + k * 2.6 + (open ? 4 : 0) + hot;
+  const G2 = mix(GOWN, 0x1a5a70, 0.3), wd = 4 + Math.sin(time * 2.4) * 0.9 + k * 2.6 + soft(e, 'split', open ? 4 : 0, time) + hot;
   mass(g, q, (F) => {
     arms(F, false);
     // what comes out under the gown: no legs, only what used to be inside
@@ -105,9 +106,9 @@ export const serum: Body = (g, e, { x, y, k, time }, look, hurt) => {
       F.tube([at(0, -20), at(side * -2, -28), n], [8, 5, 6], [0xc05a74, 0xd88a94], { m: RED, k: 7 }); F.slab(n[0], n[1], a, [-10, -9.4, 10, -9.4, 10, 9, -10, 9], 0xe8dcd0, { m: CLOTH, k: 4, rd: 1.6, bev: 4, dome: 0.4, over: 0.8 });
       for (const v of [-5, 0, 5]) F.vein([C(-10, v + 1.6), C(0, v + 0.6), C(10, v - 1.6)], [0.6, 0.6, 0.6], 0xa88a94, 0.7); F.paint([C(-8, 3), C(-5, 7)], [3.4, 2.4], 0xa82a4c, 0.75); F.paint([C(5, -8), C(8, -3)], [2, 2.6], 0xa82a4c, 0.55);
       F.tube([at(-9, -21), C(-8, 6), C(-6, 1)], [4, 2.6, 0.6], 0xc05a74, { m: RED, k: 4, over: 0.8, root: 5 }); F.tube([at(9, -21), C(9, 7), C(7, 3)], [4, 2.6, 0.6], 0xc05a74, { m: RED, k: 4, over: 0.8, root: 5 }); }
-  }, { rim: 0x5af0d8 });
+  }, { rim: 0x5af0d8 }, { e, key, t: time, x, y });
   g.glow(...at(0, 1), 22, hot ? 0xff6a7a : 0xff8aa0, 0.24 + pulse(time, 2.4) * 0.16 + k * 0.4); for (const d of [-1, 1]) g.glow(...at(d * 33, 6), 18, d < 0 ? 0x6ae890 : 0xb468ff, 0.3);
-  mass(g, q, (F) => arms(F, true), { rim: 0x5af0d8 });
+  mass(g, q, (F) => arms(F, true), { rim: 0x5af0d8 }, { e, id: 1, key, t: time, x, y });
   coat(g, e, x, y - 18 - up * 40, 76, hot ? 0xff7a8a : 0x5af0d8, time, open);
   if (open) stars(g, x, y - 66, time);
 };
@@ -149,10 +150,12 @@ function morph(F: Flesh, a: P2, b: P2, r: number, kind: number, f: number, L: nu
 }
 export const omega: Body = (g, e, { x, y, k, time }, look, hurt) => {
   const live = e.state === 'strike' && !e.scene(), open = e.opened, hot = e.phase ? 1 : 0, wink = k > 0.6 && Math.sin(time * 30) > 0.4, q = toned(look, wink), side = sideOf(e, Math.cos(e.face) >= 0 ? 1 : -1, time), s = side >= 0 ? 1 : -1;
-  const A = live ? doing(e, time) : null, T = A ? A.t - A.w : 0, K = A ? clamp(A.t / A.w, 0, 1) : 0, c = A ? Math.cos(A.a) : 1, z = A ? Math.sin(A.a) : 0;
-  if (A?.k === HALVES) {
+  const A = live ? doing(e, time) : null, T = A ? A.t - A.w : 0, K = A ? clamp(A.t / A.w, 0, 1) : 0, c = A ? Math.cos(A.a) : 1, z = A ? Math.sin(A.a) : 0, key = poseKey(e, A, s);
+  // it draws its limbs in before it comes apart, and puts them out again when it is one
+  const whole = glide(e, 'whole', key, time, [A?.k === HALVES ? 0 : 60])[0] / 60;
+  if (A?.k === HALVES && A.t > 0.13) {
     // apart: each half goes its own way, strings of flesh still between them, and then together
-    const f = ease.inOutSine(clamp(K * 2.6, 0, 1)), a = A.a, done = T > 0.12 ? ease.inOutSine(clamp((T - 0.12) / 0.26, 0, 1)) : 0, C: P2[] = [];
+    const f = ease.inOutSine(clamp((A.t - 0.13) / (A.w * 0.385), 0, 1)), a = A.a, done = T > 0.12 ? ease.inOutSine(clamp((T - 0.12) / 0.26, 0, 1)) : 0, C: P2[] = [];
     for (const d of [-1, 1]) { const [hx, hy] = halfAt(A, d), n = 19, fx0 = x + d * 3, fy0 = y - 8; C.push([lerp(fx0, hx - Math.cos(a) * d * n, T < 0 ? f : 1), lerp(fy0, hy - Math.sin(a) * d * n - 6, T < 0 ? f : 1)]); }
     const r = a * (T < 0 ? f : 1 - done);
     for (const p of C) g.ellipse(p[0], p[1] + 34, 26, 9, 0x0a0614, 0.4, true);
@@ -163,9 +166,10 @@ export const omega: Body = (g, e, { x, y, k, time }, look, hurt) => {
   const m = rigOf(e, x, y, time, { a: 0, ha: 0, hr: 0, oa: 0, or: 0, low: open ? 0.24 : k * 0.16 }), v = clamp(Math.hypot(m.vx, m.vy) / 60, 0, 1), gulp = A?.k === GULP ? A : null, breathe = Math.sin(time * 2.1);
   const drag = A?.k === STING && T > DRAG_T - 0.16 && T < DRAG_T + 0.1, lean = drag ? Math.cos(A!.a) * 0.4 : 0;
   let gape = 0.12 + breathe * 0.05 + k * 0.4 + (open ? 0.6 : 0) + (e.scene() ? 0.7 : 0), bx = x, by = y - 9 - Math.abs(Math.sin(m.walk)) * 2.4 * v + m.sq * 16;
+  if (!gulp) { const V = glide(e, 'gape', key, time, [gape * 40, bx - x, by - y]); gape = Math.max(0, V[0] / 40); bx = x + V[1]; by = y + V[2]; } else glide(e, 'gape', key, time, [40, 0, -9]);
   if (gulp) { gape = T < 0 ? ease.outBack(clamp(K * 1.7, 0, 1)) * 1.5 : 1.5 * Math.exp(-T * 40); const f = T < 0 ? -9 * K : 26 * Math.exp(-T * 5); bx += c * f; by += z * f; if (T < 0) bx += Math.sin(time * 50) * K; }
   if (A && A.k === SPIKES) { const f = T < 0 ? K : Math.exp(-T * 8); by += T < 0 ? 5 * K : -8 * f; bx += T < 0 ? Math.sin(time * 60) * K * 1.6 : 0; }
-  const X = new Xf(g, bx, by, m.tilt * 0.6 + lean + (open ? side * 0.12 : 0));
+  const X = new Xf(g, bx, by, m.tilt * 0.6 + glide(e, 'lean', key, time, [lean * 40])[0] / 40 + soft(e, 'slump', open ? side * 0.12 : 0, time));
   g.ellipse(x, y + 27, 40, 13, 0x0a0614, 0.42, true);
   // the sting: up over its back, or gone into the ground
   const o = X.pt(-side * 12, 12), st = A?.k === STING ? A : null; let E: P2 = [bx - side * 40 + Math.sin(time * 1.7) * 5, by - 47 + Math.cos(time * 2.1) * 4], bend = -side * 26, r = side > 0 ? -0.2 : Math.PI + 0.2;
@@ -177,6 +181,7 @@ export const omega: Body = (g, e, { x, y, k, time }, look, hurt) => {
     if (A?.k === HAMMER) { kind = 1; f = clamp(K * 1.8, 0, 1); const go = T < 0 ? ease.inCubic(clamp((T + 0.12) / 0.12, 0, 1)) : 1, up: P2 = [bx - c * 12, by - 58 - 10 * f], b: P2 = [A.x - c * 16, A.y - 6]; H = T < 0 ? [lerp(lerp(H[0], up[0], f), b[0], go), lerp(lerp(H[1], up[1], f), b[1], go)] : b; hr = lerp(-Q - (c >= 0 ? 0.5 : -0.5), c >= 0 ? 0.7 : Math.PI * -1 - 0.7, go); }
     else if (A?.k === LANCE) { kind = 3; const go = T < 0 ? 0 : Math.exp(-Math.max(0, T - 0.06) * 9), b = T < 0 ? -16 * ease.outCubic(K) : 20 * go; H = [bx + c * (26 + b) - z * 8, by + 4 + z * (26 + b) + c * 8]; hr = A.a; f = T < 0 ? K * 0.12 : go; L = LAN_L - 40; }
     else if (A?.k === CLEAVE) { kind = 2; f = clamp(K * 1.6, 0, 1); const go = T < 0 ? ease.inCubic(clamp((T + 0.1) / 0.1, 0, 1)) : 1, w = A.n * (CLV_A + 0.35), h = A.a + lerp(-w, w, go) + (T < 0 ? -A.n * 0.3 * K : 0); H = [bx + Math.cos(h) * 34, by + 2 + Math.sin(h) * 30]; hr = h; L = CLV_R - 34; }
+  if (whole < 0.99) { const w = clamp(whole, 0, 1); E = [lerp(o[0], E[0], w), lerp(o[1], E[1], w)]; bend *= w; H = [lerp(S0[0], H[0], w), lerp(S0[1], H[1], w)]; }
   const c0 = FLESH[hot], hole = gape * 11, at = (u: number, v: number) => X.pt(u, v);
   mass(g, q, (F) => {
     { const P = along(o, E, bend, 13, open ? 0 : 1, time), Z = new Xf(g, E[0], E[1], r, Math.cos(r) >= 0 ? 1 : -1); F.tube(P, girth(13, 11, 6.4, 4.4, 5), [mix(c0, INK, 0.14), c0], { m: SCALE, k: 8 }); for (let i = 2; i < 12; i += 2) { const p = P[i], n = P[i + 1], l = Math.hypot(n[0] - p[0], n[1] - p[1]) || 1, d = -Math.sign(bend) || 1; F.tube([p, [p[0] - ((n[1] - p[1]) / l) * d * 13, p[1] + ((n[0] - p[0]) / l) * d * 13]], [3, 0.4], BONE, { m: OS, k: 3 }); }
@@ -191,7 +196,7 @@ export const omega: Body = (g, e, { x, y, k, time }, look, hurt) => {
     if (gape > 0.1) for (let i = 0; i < 4; i++) { const h = -20 + i * 14, w = Math.sin(time * 5 + i) * 2; F.tube(along(at(-hole - 1, h), at(hole + 1, h + 4), w + 3, 5), girth(5, 2.6, 1, 2.6), i & 1 ? 0xf090a0 : MEAT, { m: RED, k: 2, over: 0.7, root: 1 }); }
     const cut = Math.floor(hurt * 5); for (let i = 0; i < cut; i++) { const [u, w] = [[-24, -6], [20, -14], [-18, 14], [24, 14], [-28, 4]][i]; F.gash([at(u - 6, w - 5), at(u, w), at(u + 6, w + 6)], [0.4, 2.6, 0.4], 0x5a1040, 2.2); }
     F.blob(...S0, 12, 11, 0, c0, { m: RED, k: 14, over: 0.3 }); morph(F, S0, H, hr, kind, f, L, hot, time);
-  }, { rim: 0x90ffc0 });
+  }, { rim: 0x90ffc0 }, { e, key, t: time, x, y });
   if (gape > 0.1) g.glow(bx, by, 20 + gape * 26, hot ? 0xff6a8a : 0xd070ff, 0.16 + gape * 0.24);
   coat(g, e, x, y - 10, 74, hot ? 0xff7ac0 : 0xc07aff, time, open);
   if (open) stars(g, x, y - 58, time);

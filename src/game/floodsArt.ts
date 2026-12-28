@@ -108,7 +108,7 @@ export function drawFlood(g: Gfx, z: Zone, clock: number, top: boolean, px: numb
       return;
     }
     case TAIL: {
-      const n = Math.sign(z.n), from = z.a, out = ease.outCubic(clamp(z.t / (z.w * 0.7), 0, 1)), gone = ease.inOutSine(clamp((t - TAIL_T - 0.1) / 0.3, 0, 1)), a = t < 0 ? from - n * 0.35 * k : tailAt(z);
+      const n = Math.sign(z.n), from = z.a, out = ease.outCubic(clamp(z.t / (z.w * 0.7), 0, 1)), gone = ease.inOutSine(clamp((t - TAIL_T - 0.1) / 0.3, 0, 1)), a = t < 0 ? from - n * 0.35 * ease.outCubic(k) * (1 - ease.inCubic(clamp((t + 0.12) / 0.12, 0, 1))) : tailAt(z);
       if (!top) {
         if (t < 0) { const lo = Math.min(from, from + z.n), hi = Math.max(from, from + z.n); M.fan(z.x, z.y, (lo + hi) / 2, 16, z.v, (hi - lo) / 2); for (let i = 0; i < 4; i++) { const u = (clock * 1.1 + i / 4) % 1, b = from + z.n * u, x = z.x + Math.cos(b) * 78, y = z.y + Math.sin(b) * 78, w = b + n * Q; for (const h of [-1, 1]) g.beam(x, y, x - Math.cos(w + h * 0.75) * 10, y - Math.sin(w + h * 0.75) * 10, 2.4, 0xffc0c8, Math.sin(u * Math.PI)); } }
         pool(g, z.x, z.y + 6, 24, clock, Math.min(1, z.t / 0.25) * (1 - gone));
