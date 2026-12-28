@@ -131,7 +131,7 @@ export function matronStrike(e: Enemy, run: Run, q: number) {
   const c = 0xc8f07a;
   switch (e.pattern) {
     // faster than they divide
-    case 0: return stage(e, run, q, { k: MITOSIS, w: 0.9, d: [11, 12.5][q] }, 0.85, 0, -124, c);
+    case 0: return stage(e, run, q, { k: MITOSIS, w: 0.9, d: [11, 12.5][q] }, 0.85, 0, -148, c);
     // no strand over another
     case 1: return stage(e, run, q, { k: TANGLE, n: [5, 6][q], w: 0.9, d: [13, 14.5][q] }, 0.85, 0, -124, c, 2.4);
     // which three, and in which order
