@@ -1,14 +1,15 @@
 // World Legacy, stage 1: the open country. What its foes do, their warnings on the floor, and what each screen shows and
-// plays for them; and which games the goblin chief and the hero play. The two bosses fight by the rules of heavens.ts
-// (nothing pushes them about, and they only stand open once their games are over). quests.ts holds the games, folkArt.ts
-// how everybody looks and moves.
+// plays for them; and when the blows of the goblin chief and the hero fall. The two bosses fight by the rules of heavens.ts
+// (nothing pushes them about, and they only stand open once a string of blows is over). brawls.ts holds the blows,
+// folkArt.ts how everybody looks and moves.
 import type { Gfx } from '../engine/gfx';
 import { angDiff, clamp, ease, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
 import type { Enemy, EType } from './enemies';
 import { PK } from './fx';
-import { play, standBack } from './heavens';
-import { BACKFIRE, BANNER, COMMAND, ESCORT, MOLE, POTION, POTS, QUEST, SNARE, TIMBER, TRAP_R, heroAt, trapAt } from './quests';
+import { ahead, close, flip, glide, string } from './blows';
+import { ALLY, BASH, BOLT, BOLT_T, CHOP, HANG, LEG, LOOP, LOW, RICO, SLASH, SOD, SOD_STEP, STABS, TOSS } from './brawls';
+import { standBack } from './heavens';
 import type { Run } from './run';
 import { isWoods, woodsFloor, woodsShow, woodsUpdate, woodsWind } from './woods';
 import { fortsFloor, fortsShow, fortsUpdate, fortsWind, isForts } from './forts';
@@ -121,74 +122,104 @@ export function folkUpdate(e: Enemy, run: Run, dt: number, d: number, toP: numbe
   if (e.state === 'stun') e.z = 0;
 }
 
-// ---------------- the bosses' games: q is 0 as they come, 1 once they have woken ----------------
-/** the chief's swing: guardCd counts down from SWING, the blow falls at HIT; above CAUGHT he sits in a trap */
-export const SWING = 0.95, HIT = 0.38, CAUGHT = 2, REACH = 46;
-export const TRAPS = [4, 5];
+// ---------------- the bosses' blows: q is 0 as they come, 1 once they have woken ----------------
+const PALE = 0xb8e84a, LIGHT = 0xffd860;
+/** when each blow of a string is announced, and when the string is over */
+export const CHOPS = { at: [[0, 1.15, 2.3], [0, 0.95, 2.45, 3.3, 4.15]], end: [4.4, 6.1] };
+export const LADS = { at: [[0, 1.75, 3.5], [0, 0.55, 2.2, 2.75, 4.6]], end: [5.3, 6.6] };
+export const LOWS = { at: [[0, 0.85, 2.3, 3.15], [0, 0.72, 1.95, 2.6, 3.95, 4.67]], end: [4.9, 6.5] };
+export const LOOPS = { at: [[0, 2.35], [0, 1.95, 3.9]], end: [4.8, 6.1] };
+export const SODS = { at: [[0, 1.55, 3.1], [0, 1.2, 2.4, 3.6]], end: [5.3, 5.7] };
 export function grabStrike(e: Enemy, run: Run, q: number, dt: number) {
-  const fresh = !e.sub;
-  if (fresh) { e.homeX = Math.round(e.x); e.homeY = Math.round(e.y); e.ty = 0; e.guardCd = 0; e.struck = true; }
+  const x = Math.round(e.x), y = Math.round(e.y), dmg = e.dmg;
+  if (!e.sub) e.guardCd = 0;
+  glide(e, dt);
+  const chop = (lead: number, w: number, rip: boolean) => run.zone({ k: CHOP, ...close(e, run, lead, 58, 105), n: rip ? 1 : 0, v: 84, w, d: rip ? 1 : 0.35, dmg: dmg * (rip ? 0.78 : 0.62), c: PALE });
   switch (e.pattern) {
-    // down one hole and up the next
-    case 0: { const n = [5, 7][q], v = [1.75, 1.42][q]; return play(e, run, q, { k: MOLE, a: q, n, v, w: 0.8, d: n * v + 0.05 }, 0.7); }
-    // he comes after his prey, and looks nowhere else
-    case 1: {
-      const n = TRAPS[q], w = 0.8;
-      play(e, run, q, { k: SNARE, n, w, d: [9.5, 10][q] }, 0.8);
-      if (e.state !== 'strike' || e.t < w) return;
-      const p = run.player, dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx), won = bits(e.ty) >= [3, 4][q];
-      if (e.guardCd > CAUGHT) { if (e.guardCd < CAUGHT + 0.06) { e.guardCd = 0; if (won) e.tx = Math.min(e.tx, e.t + 0.1); } return; }
-      if (e.guardCd > 0) {
-        if (e.guardCd > HIT + 0.12) e.atk += angDiff(e.atk, a) * Math.min(1, dt * 7);
-        if (e.guardCd < HIT + 0.14 && e.guardCd > HIT - 0.04) { e.x += Math.cos(e.atk) * 130 * dt; e.y += Math.sin(e.atk) * 130 * dt; }
-        if (!e.struck && e.guardCd <= HIT) { e.struck = true; if (d < REACH && Math.abs(angDiff(e.atk, a)) < 1.15) run.meleeStrike(e, e.dmg * 0.75, e.x + Math.cos(a) * e.r, e.y + Math.sin(a) * e.r); }
-      } else {
-        const v = [80, 90][q];
-        e.atk = a;
-        if (d > 24) { e.x += Math.cos(a) * v * dt; e.y += Math.sin(a) * v * dt; }
-        if (d < REACH - 6) { e.guardCd = SWING; e.struck = false; }
-      }
-      const at = { x: e.homeX, y: e.homeY };
-      for (let i = 0; i < n; i++) {
-        const [x, y] = trapAt(at, i, n);
-        if (e.ty & (1 << i) || Math.hypot(e.x - x, e.y - y) > TRAP_R + 3) continue;
-        e.ty |= 1 << i;
-        e.x = x;
-        e.y = y;
-        e.guardCd = CAUGHT + 1.15;
-        break;
-      }
-      return;
+    // he splits his prey like firewood; when the blade sticks, half the field comes out with it
+    case 0: {
+      const rips = [[2], [1, 4]][q], w = [0.66, 0.54][q];
+      return string(e, q, CHOPS.at[q], CHOPS.end[q], (i) => chop(i & 1 ? 0.12 : w, w, rips.includes(i)));
     }
-    // his flag, his javelins
-    case 2: return play(e, run, q, { k: BANNER, n: q + 1, w: 0.9, d: [7.5, 9.5][q] }, 0.75);
-    // the forest comes down on whoever stands under it
-    case 3: { const n = [3, 4][q], v = [3.5, 3][q]; return play(e, run, q, { k: TIMBER, n, v, w: 0.7, d: n * v + 0.05 }, 0.8); }
-    // the field burns; bare ground does not
-    default: return play(e, run, q, { k: BACKFIRE, n: [5, 8][q], v: [0.52, 0.44][q], w: 1.2, d: [6.6, 7][q] }, 0.75);
+    // whoever stands next to him goes first
+    case 1: {
+      const n = LADS.at[q].length;
+      return string(e, q, LADS.at[q], LADS.end[q], (i) => {
+        if (q && i === n - 1) return chop(0.3, 0.7, true);
+        const o = ahead(e, run, i & 1 ? 0.2 : 0.75, 260);
+        run.zone({ k: TOSS, x: o.x, y: o.y, a: o.a, n: x, v: y, w: [0.95, 0.85][q], d: 1.6, dmg: dmg * 0.62, c: PALE });
+      });
+    }
+    // round at the ankles, then down on the head
+    case 2: {
+      const w = [0.78, 0.66][q];
+      return string(e, q, LOWS.at[q], LOWS.end[q], (i) => {
+        if (i & 1) return chop(0.35, 0.56, i === LOWS.at[q].length - 1);
+        run.zone({ k: LOW, ...close(e, run, 0.6, 46, 110), n: flip(i >> 1), v: 88, w, d: 0.4, dmg: dmg * 0.6, c: 0xc88aff });
+      });
+    }
+    // the cleaver goes by, and comes back for the neck
+    case 3: return string(e, q, LOOPS.at[q], LOOPS.end[q], (i) => {
+      const o = ahead(e, run, i & 1 ? 0.5 : 1.3, 190);
+      run.zone({ k: LOOP, x, y, a: o.a, n: flip(i + e.id), v: Math.max(70, o.d), w: [0.8, 0.66][q], d: [1.35, 1.15][q], dmg: dmg * 0.7, c: PALE });
+    });
+    // he gets the blade under the turf, and turns the meadow over on whoever stands there
+    default: return string(e, q, SODS.at[q], SODS.end[q], (i) => {
+      run.zone({ k: SOD, x, y, a: ahead(e, run, i & 1 ? 0.4 : 1.15, 999).a, n: 5, v: 35, w: [0.8, 0.66][q], d: 5 * SOD_STEP + 0.4, dmg: dmg * 0.7, c: PALE });
+    });
   }
 }
-const bits = (n: number) => { let c = 0; for (n = Math.round(n); n; n &= n - 1) c++; return c; };
 
-export const BOTTLES = [4, 6], ROUND = [2.3, 2.05];
-export function heroStrike(e: Enemy, run: Run, q: number) {
-  if (!e.sub) { e.homeX = Math.round(e.x); e.homeY = Math.round(e.y); }
+export const RICOS = { at: [[0], [0, 5.35]], end: [4.4, 6.8] };
+export const FLURRY = { at: [[0, 1.45, 2.95], [0, 1.2, 2.45, 3.6, 4.5]], end: [4.4, 6] };
+/** the shield first, then the sword as he turns */
+export const TURNS = { at: [[0, 1.02, 2.35, 3.37], [0, 0.9, 1.5, 2.6, 3.5, 4.1]], end: [4.7, 5.4] };
+export const PARTY = { at: [[0, 1.05, 2.1, 3.2], [0, 0.8, 1.6, 2.4, 3.2, 4.2]], end: [4.8, 5.8] };
+export const BOLTS = { at: [[0, 1.15, 2.4], [0, 0.85, 1.75, 2.85, 3.85]], end: [4.2, 5.6] };
+const BASH_T = 0.16;
+export function heroStrike(e: Enemy, run: Run, q: number, dt: number) {
+  const x = Math.round(e.x), y = Math.round(e.y), dmg = e.dmg;
+  if (!e.sub) e.guardCd = 0;
+  glide(e, dt);
+  const thrust = (lead: number, w: number) => run.zone({ k: STABS, x, y, a: ahead(e, run, lead, 999).a, n: 1, v: 168, w, d: 0.4, dmg: dmg * 0.78, c: LIGHT });
   switch (e.pattern) {
-    // everybody in turn
-    case 0: { const n = [4, 6][q], v = [2.35, 1.85][q]; return play(e, run, q, { k: COMMAND, n, v, w: 0.9, d: n * v + 0.05 }, 0.85); }
-    // a hero never goes without his potions
-    case 1: {
-      const n = BOTTLES[q], v = ROUND[q], w = 0.7;
-      play(e, run, q, { k: POTION, n, v, w, d: n * v + 0.05 }, 0.85);
-      if (e.state === 'strike' && e.t > w) [e.x, e.y] = heroAt({ x: e.homeX, y: e.homeY }, n, v, e.t - w);
-      return;
+    // the shield comes back for its prey as often as it can
+    case 0: {
+      const n = [4, 6][q];
+      return string(e, q, RICOS.at[q], RICOS.end[q], (i) => {
+        if (i) return thrust(0.7, 0.8);
+        run.zone({ k: RICO, x, y, a: ahead(e, run, 0.2, 999).a, n, v: 0, w: 0.8, d: (n + 1) * (LEG + HANG) + 0.1, dmg: dmg * 0.55, c: LIGHT });
+      });
     }
-    // pots are there to be lifted
-    case 2: return play(e, run, q, { k: POTS, n: [4, 5][q], v: [1.5, 1.15][q], w: 0.7, d: [9.5, 9.8][q] }, 0.8);
-    // could you do something for me?
-    case 3: { const n = [3, 4][q], v = [3.4, 2.9][q]; return play(e, run, q, { k: QUEST, n, v, w: 0.6, d: n * v + 0.05 }, 0.85); }
-    // they follow whoever they saw first
-    default: return play(e, run, q, { k: ESCORT, v: [0.95, 0.74][q], w: 1, d: [8.6, 9][q] }, 0.9);
+    // too quick to count, and one that goes right through
+    case 1: {
+      const deep = [[2], [2, 4]][q], w = [0.66, 0.54][q];
+      return string(e, q, FLURRY.at[q], FLURRY.end[q], (i) => (deep.includes(i) ? thrust(i & 1 ? 0.2 : 0.7, 0.75) : run.zone({ k: STABS, ...close(e, run, w + 0.3, 52, 120), n: flip(i) * [7, 9][q], v: 92, w, d: 1.05, dmg: dmg * 0.55, c: LIGHT })));
+    }
+    // behind his shield; whoever slips past it meets the sword as he turns round
+    case 2: {
+      const step = [2, 3][q], w = [0.76, 0.62][q], i = e.sub - 1, T = i >= 0 && i % step === 0 ? e.t - TURNS.at[q][i] - w : -1;
+      if (T >= 0 && T < BASH_T) { e.x += Math.cos(e.atk) * (58 / BASH_T) * dt; e.y += Math.sin(e.atk) * (58 / BASH_T) * dt; }
+      return string(e, q, TURNS.at[q], TURNS.end[q], (j) => {
+        const o = close(e, run, j % step ? 0.4 : w, j % step ? 44 : 58, j % step ? 60 : 110);
+        if (j % step === 0) { e.atk = o.a; run.zone({ k: BASH, ...o, n: 0, v: 0, w, d: 0.3, dmg: dmg * 0.5, c: 0xc88aff }); }
+        else run.zone({ k: SLASH, ...o, n: flip(j), v: 80, w: 0.5, d: 0.3, dmg: dmg * 0.62, c: LIGHT });
+      });
+    }
+    // nobody ever slew a monster alone
+    case 3: {
+      const who = [[0, 2, 1, 9], [0, 2, 0, 1, 2, 9]][q], w = [0.9, 0.76][q];
+      return string(e, q, PARTY.at[q], PARTY.end[q], (i) => {
+        if (who[i] === 9) return thrust(0.75, 0.85);
+        const o = ahead(e, run, w + [0.1, 0.12, 0][who[i]], 999), a = o.a + Math.PI / 2 * flip(i) + rand(-0.5, 0.5);
+        run.zone({ k: ALLY, x: o.x, y: o.y, a, n: who[i], v: [118, 96, 92][who[i]], w, d: 0.62, dmg: dmg * [0.55, 0.62, 0.62][who[i]], c: who[i] === 1 ? 0xc88aff : LIGHT });
+      });
+    }
+    // sword in the ground, and the storm runs along it
+    default: return string(e, q, BOLTS.at[q], BOLTS.end[q], (i) => {
+      const o = ahead(e, run, [0.9, 0.25, 0.7][i % 3], 999), three = i === BOLTS.at[q].length - 1 || i === q * 2 - 1;
+      for (const f of three ? [-0.36, 0, 0.36] : [0]) run.zone({ k: BOLT, x, y, a: o.a + f, n: 9, v: 21, w: [0.72, 0.6][q], d: 9 * BOLT_T + 0.3, dmg: dmg * 0.6, c: LIGHT });
+    });
   }
 }
 
@@ -204,10 +235,7 @@ export function folkFloor(g: Gfx, e: Enemy, time: number) {
     g.arc(e.x, e.y, R / 2 + 4, R - 8, e.atk - half, e.atk + half, 0xff3040, 0.12 + k * 0.2);
     g.arc(e.x, e.y, R, 1.4, e.atk - half, e.atk + half, hot, 0.85);
   };
-  if (e.boss) {
-    if (e.type === 'grab' && e.state === 'strike' && e.pattern === 1 && e.guardCd > HIT && e.guardCd <= SWING) fan(REACH, 1.15, 1 - (e.guardCd - HIT) / (SWING - HIT));
-    return;
-  }
+  if (e.boss) return;
   const h = BLOWS[e.type];
   if (h && e.state === 'strike' && e.sub >= 1 && e.sub < h.at.length) return fan(h.R, h.half, clamp((e.t - h.at[0]) / (h.at[1] - h.at[0]), 0, 1));
   if (e.state !== 'windup') return;

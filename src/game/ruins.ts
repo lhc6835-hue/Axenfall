@@ -6,6 +6,7 @@ import { TAU, angDiff, clamp, ease, rand } from '../engine/math';
 import { sfx } from '../engine/audio';
 import type { Enemy, EType } from './enemies';
 import { PK } from './fx';
+import { ahead, flip, hunt, stalk, string } from './blows';
 import { spent, standBack } from './heavens';
 import { BILE, BURST, CAR, GRAB, LIES, PUDDLE, RIBS, SHEARS, SLAM, SPLIT_R, SPORE, STAB, SWING, TENTACLE } from './strains';
 import type { Run } from './run';
@@ -99,29 +100,6 @@ export function ruinsUpdate(e: Enemy, run: Run, dt: number, d: number, toP: numb
 }
 
 // ---------------- the bosses' blows: q is 0 as they come, 1 once they have woken ----------------
-/** a string of blows that fall at set times. `sub` counts those already dealt; `end` is when it has spent itself */
-function string(e: Enemy, q: number, at: number[], end: number, deal: (i: number) => void) {
-  while (e.sub < at.length && e.t >= at[e.sub]) deal(e.sub++);
-  if (e.t > end) spent(e, q);
-}
-/** it keeps after its prey between blows, as far as `keep` */
-function stalk(e: Enemy, run: Run, dt: number, v: number, keep: number) {
-  const p = run.player, d = Math.hypot(p.x - e.x, p.y - e.y);
-  if (d <= keep) return;
-  const u = v * (d > 150 ? 2 : 1) * dt;
-  e.x += ((p.x - e.x) / d) * u; e.y += ((p.y - e.y) / d) * u;
-}
-/** right under where its prey is going */
-function hunt(e: Enemy, run: Run, dt: number, v: number, T: number) {
-  const p = run.player, dx = p.x + p.vx * T - e.x, dy = p.y + p.vy * T - e.y, d = Math.hypot(dx, dy), u = Math.min(d, v * dt);
-  if (d > 1) { e.x += (dx / d) * u; e.y += (dy / d) * u; }
-}
-/** where its prey will be in a moment, no further than L from it */
-function ahead(e: Enemy, run: Run, T: number, L: number) {
-  const p = run.player, x = p.x + p.vx * T, y = p.y + p.vy * T, a = Math.atan2(y - e.y, x - e.x), d = clamp(Math.hypot(x - e.x, y - e.y), 26, L);
-  return { a, d, x: Math.round(e.x + Math.cos(a) * d), y: Math.round(e.y + Math.sin(a) * d) };
-}
-const flip = (i: number) => (i & 1 ? -1 : 1);
 
 export const FIST = { at: [[0, 1.05, 1.85, 3], [0, 0.85, 1.4, 1.95, 3.05]], end: [4.9, 5.2] };
 export const SWINGS2 = { at: [[0, 1.75], [0, 1.35, 2.45]], end: [3.2, 4.7] };

@@ -68,6 +68,13 @@ export function blow(A: number, s: number, k: number, f: number, r: number, wide
   if (f > 0) { const q = ease.outCubic(f); return { a: A + s * lerp(-2.35, 1.55, q) * wide, ha: A + s * lerp(-1.35, 0.75, q), hr: r + Math.sin(f * Math.PI) * 6, oa: A - s * 1.9, or: r * 0.8, lean: Math.cos(A) * 0.16 * Math.sin(f * Math.PI), low: 0.08, sharp: true, trail: f < 1 }; }
   return { a: A - s * lerp(0.9, 2.35, back) * wide, ha: A - s * lerp(0.7, 1.35, back), hr: r, oa: A + s * lerp(1.2, 0.5, back), or: r * 0.95, lean: -Math.cos(A) * 0.17 * back, low: 0.13 * back };
 }
+/** straight down: k swung up over the head and back, f let fall along A */
+export function hew(A: number, k: number, f: number, r: number): Pose {
+  const s = Math.cos(A) >= 0 ? 1 : -1, b = ease.outBack(clamp(k * 1.25, 0, 1)), a0 = -Q - s * 0.95 * b, h0 = -Q + s * (0.5 - 0.4 * b);
+  if (f <= 0) return { a: a0, ha: h0, hr: r + 6 * b, oa: h0 - s * 0.7, or: r + 4 * b, lean: -s * 0.14 * b, low: -0.1 * b };
+  const q = f * f, from = (u: number) => { let d = angDiff(u, A); if (d * s < -0.2) d += s * TAU; return u + d * q; };
+  return { a: from(a0), ha: from(h0), hr: lerp(r + 6, r + 13, q), oa: A - s * 0.5, or: r + 3, lean: Math.cos(A) * 0.22 * q, low: 0.16 * q, sharp: true, trail: true };
+}
 /** blows that fall at set times: the one that is due, or the one just gone */
 export function beat(A: number, t: number, at: number[], r: number, draw = 0.42, wide = 1): Pose {
   let i = at.findIndex((T) => t < T + 0.12);

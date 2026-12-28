@@ -354,8 +354,8 @@ WORLDS.push({
   hp: 2.2,
   gold: 2.8,
   bosses: [
-    { at: 240, type: 'grab', name: '두목 그랍', color: '#d8f090', bar: '#a8e04a', hp: 26000, music: 'boss_grab', dmg: 58 },
-    { at: 480, type: 'hero', name: '용사 카일', color: '#fff0c0', bar: '#ffd050', hp: 48000, music: 'boss_hero', dmg: 66 },
+    { at: 240, type: 'grab', name: '두목 그랍', color: '#d8f090', bar: '#a8e04a', hp: 60000, music: 'boss_grab', dmg: 58 },
+    { at: 480, type: 'hero', name: '용사 카일', color: '#fff0c0', bar: '#ffd050', hp: 116000, music: 'boss_hero', dmg: 66 },
   ],
   battle: 'battle_meadow',
   swarms: [165, 385],

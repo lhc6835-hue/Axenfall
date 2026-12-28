@@ -5,8 +5,8 @@ import { UNTIE, carolsFor, stepCarol } from './carols';
 import { drawCarol } from './carolsArt';
 import { DAISY, bloomsFor, stepBloom } from './blooms';
 import { drawBloom } from './bloomsArt';
-import { MOLE, questsFor, stepQuest } from './quests';
-import { drawQuest } from './questsArt';
+import { CHOP, brawlsFor, stepBrawl } from './brawls';
+import { drawBrawl } from './brawlsArt';
 import { PAIRS, grovesFor, stepGrove } from './groves';
 import { drawGrove } from './grovesArt';
 import { PIPES, siegesFor, stepSiege } from './sieges';
@@ -48,7 +48,7 @@ const SHAPE: [number, number][][] = [
 ];
 
 /** seconds it stays after its warning is over */
-export const lasts = (z: Zone) => (z.k >= SLAM ? strainsFor(z) : z.k >= CHESS ? ritesFor(z) : z.k >= PIPES ? siegesFor(z) : z.k >= PAIRS ? grovesFor(z) : z.k >= MOLE ? questsFor(z) : z.k >= TRADE ? bladesFor(z) : z.k >= SHIELD ? hymnsFor(z) : z.k >= DAISY ? bloomsFor(z) : z.k >= SCAR ? gracesFor(z) : z.k >= UNTIE ? carolsFor(z) : z.k >= NOTES ? countsFor(z) : z.k >= RALLY ? tricksFor(z) : z.k >= SIGNAL ? staysFor(z) : z.k === BOMB ? 0.42 : z.k === LAMP ? 0 : z.k === BOARD ? 0.4 : z.d + (z.k === STAIR ? 0.35 : 0.25));
+export const lasts = (z: Zone) => (z.k >= CHOP ? brawlsFor(z) : z.k >= SLAM ? strainsFor(z) : z.k >= CHESS ? ritesFor(z) : z.k >= PIPES ? siegesFor(z) : z.k >= PAIRS ? grovesFor(z)  : z.k >= TRADE ? bladesFor(z) : z.k >= SHIELD ? hymnsFor(z) : z.k >= DAISY ? bloomsFor(z) : z.k >= SCAR ? gracesFor(z) : z.k >= UNTIE ? carolsFor(z) : z.k >= NOTES ? countsFor(z) : z.k >= RALLY ? tricksFor(z) : z.k >= SIGNAL ? staysFor(z) : z.k === BOMB ? 0.42 : z.k === LAMP ? 0 : z.k === BOARD ? 0.4 : z.d + (z.k === STAIR ? 0.35 : 0.25));
 
 const into = (z: Zone, x: number, y: number, a = z.a): [number, number] => {
   const c = Math.cos(a), s = Math.sin(a), dx = x - z.x, dy = y - z.y;
@@ -77,11 +77,11 @@ export const boardKey = (cells: [number, number][]) => cells.reduce((s, [x, y], 
 const safeCells = (z: Zone) => [0, 1, 2].map((i) => Math.floor(z.n / 25 ** i) % 25).map((q): [number, number] => [(q % 5) - 2, Math.floor(q / 5) - 2]);
 
 export function stepMachine(run: Run, z: Zone, dt: number) {
+  if (z.k >= CHOP) return stepBrawl(run, z, dt);
   if (z.k >= SLAM) return stepStrain(run, z, dt);
   if (z.k >= CHESS) return stepRite(run, z, dt);
   if (z.k >= PIPES) return stepSiege(run, z, dt);
   if (z.k >= PAIRS) return stepGrove(run, z, dt);
-  if (z.k >= MOLE) return stepQuest(run, z, dt);
   if (z.k >= TRADE) return stepBlade(run, z, dt);
   if (z.k >= SHIELD) return stepHymn(run, z, dt);
   if (z.k >= DAISY) return stepBloom(run, z, dt);
@@ -208,11 +208,11 @@ function block(g: Gfx, x: number, y: number, a: number, s: number, c: number, fa
 }
 
 export function drawMachine(g: Gfx, z: Zone, clock: number, over: boolean, px: number, py: number) {
+  if (z.k >= CHOP) return drawBrawl(g, z, clock, over, px, py);
   if (z.k >= SLAM) return drawStrain(g, z, clock, over, px, py);
   if (z.k >= CHESS) return drawRite(g, z, clock, over, px, py);
   if (z.k >= PIPES) return drawSiege(g, z, clock, over, px, py);
   if (z.k >= PAIRS) return drawGrove(g, z, clock, over, px, py);
-  if (z.k >= MOLE) return drawQuest(g, z, clock, over, px, py);
   if (z.k >= TRADE) return drawBlade(g, z, clock, over, px, py);
   if (z.k >= SHIELD) return drawHymn(g, z, clock, over, px, py);
   if (z.k >= DAISY) return drawBloom(g, z, clock, over, px, py);

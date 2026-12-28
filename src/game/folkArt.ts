@@ -6,9 +6,10 @@ import { Xf, type Gfx } from '../engine/gfx';
 import { TAU, angDiff, clamp, ease, lerp, mix } from '../engine/math';
 import { paint, pulse, solid, type Body, type Look } from './boss';
 import type { Enemy } from './enemies';
-import { beat, belt, block, blow, carry, coat, dagger, ears, edge, figure, legs, palm, rigOf, rigs, smear, spentPose, stars, type Arm, type Fig, type Pose, type Rig, inked } from './figures';
-import { BLOWS, CAUGHT, FOLK, HIT, LEAP_T, SWING, folkWind } from './legacy';
-import { STOPS, landsAt } from './quests';
+import { beat, belt, block, blow, carry, coat, dagger, ears, edge, figure, hew, legs, palm, rigOf, rigs, smear, spentPose, stars, type Arm, type Fig, type Pose, type Rig, inked } from './figures';
+import { BLOWS, FOLK, LEAP_T, folkWind } from './legacy';
+import { doing } from './blows';
+import { BASH, BOLT, CHOP, HELD, LOOP, LOW, LOW_D, RICO, RIP, SLASH, SOD, STABS, STAB_GAP, TOSS, lowAt, stabA } from './brawls';
 import { isWoods } from './woods';
 import { drawWoods } from './woodsArt';
 import { isForts } from './forts';
@@ -21,7 +22,7 @@ import { drawKeep } from './keepArt';
 const Q = Math.PI / 2, IRON = 0x8a94a8, STEEL = 0xd4dcec, WOOD = 0x8a5a34, WOODL = 0xb8824a, BONE = 0xfff0d0, GOLD = 0xffcc50, LEATHER = 0x7a4a30;
 export { edge };
 
-const cleaver: Arm = (X, c) => {
+export const cleaver: Arm = (X, c) => {
   X.q(-7, -2.5, 16, 5, edge(c(WOOD))); X.q(-6, -1.5, 14, 3, c(WOOD)); X.q(-3, -1.5, 2, 3, c(WOODL)); X.q(1, -1.5, 2, 3, c(WOODL)); X.q(-9, -3, 4, 6, edge(c(GOLD))); X.q(-8, -2, 2, 4, c(GOLD));
   X.q(8, -5, 27, 14, edge(c(0x9aa6bc))); X.tri(34, -5, 39, 2, 34, 9, edge(c(0x9aa6bc))); X.q(9, -4, 25, 12, c(0x9aa6bc)); X.q(9, -4, 25, 3, c(0x6a748c)); X.q(9, 5, 25, 3, c(0xf0f6ff)); X.tri(34, -4, 37.4, 2, 34, 8, c(0xc4cedf));
 };
@@ -158,56 +159,47 @@ const CHIEF: Fig = {
     X.q(-w, h * 0.5, w * 2, h * 0.5, q(0x8a5236)); X.q(-w, h * 0.5 + 1, w * 2, 3, q(0xd8a860)); for (let i = 0; i < 8; i++) X.q(-w + i * (w / 4) + 1, h * 0.5 + 1, 1.4, 3, q(0xa07038)); X.q(-3, h * 0.44, 6, 7, edge(q(GOLD))); X.q(-2, h * 0.44 + 1, 4, 5, q(GOLD));
   },
 };
-/** the chief's head and shoulders, up out of a hole: everything below `floor` is left out */
-export function peeping(g: Gfx, x: number, y: number, up: number, time: number, flash: boolean, doll = false) {
-  if (up <= 0) return;
-  const was = g.h, look: Look = { flash, stun: false, outline: 0x14121e }, c = (q: number) => (flash ? mix(q, 0xffffff, 0.8) : q);
-  g.h = clamp(Math.round(y + 3 + g.oy), 0, was);
-  const Y = y + 22 - up * 26, X = new Xf(g, x + Math.sin(time * 9) * 0.6, Y, Math.sin(time * 7) * 0.05), m = { sqv: Math.sin(time * 12) * 3, walk: 0 } as Rig;
-  if (doll) {
-    // a turnip with a paper helmet on it
-    X.disc(0, 0, 14, edge(c(0xf4e8f0))); X.disc(0, 0, 12.8, c(0xf4e8f0)); X.q(-12, -7, 24, 5, c(0xe08ac0)); X.q(-10, -10, 20, 3, c(0xc85aa0)); X.q(-5, -4, 3, 6, c(0xffffff));
-    for (const u of [-1, 0, 1]) { X.tri(u * 3 - 2.6, -11, u * 3 + 2.6, -11, u * 9, -25, edge(c(u ? 0x4aa84a : 0x6ad05a))); X.tri(u * 3 - 1.6, -11, u * 3 + 1.6, -11, u * 8.4, -23, c(u ? 0x4aa84a : 0x6ad05a)); }
-  } else {
-    const F = CHIEF, w = 17, h = 15;
-    F.back!(X, w, h, c, m);
-    block(X, w + 1, h + 1, c(F.a), c(F.b));
-    F.front!(X, w, h, c, m);
-  }
-  g.h = was;
-}
-
+const BARE: Fig = { ...CHIEF, arm: undefined, len: undefined };
 export const grab: Body = (g, e, { x, y, k, time }, look, hurt) => {
-  const live = e.state === 'strike' && !e.scene(), P = e.pattern, t = e.t, F = e.face, R = 23, open = e.opened, m = rigs.get(e), walk = m ? m.walk : 0, wink = k > 0.6 && Math.sin(time * 30) > 0.4;
-  if (live && P === 0 && t > 0.3) return;
+  const F = e.face, R = 23, open = e.opened, m = rigs.get(e), walk = m ? m.walk : 0, wink = k > 0.6 && Math.sin(time * 30) > 0.4, z = doing(e, time), t = z ? z.t - z.w : 0, u = z ? clamp(z.t / z.w, 0, 1) : 0;
   let p: Pose = carry(F, R, walk), fig = CHIEF, jx = 0;
   if (open) p = spentPose(F, R, time);
   else if (e.scene()) p = { a: -Q, ha: -Q + 0.5, hr: R + 8, oa: -Q - 0.7, or: R + 6, low: -0.08 };
   else if (k > 0) p = blow(F, 1, k, 0, R);
-  else if (live && P === 1) {
-    const c = e.guardCd;
-    if (c > CAUGHT) { p = { ...spentPose(F, R, time), lean: Math.sin(time * 26) * 0.12 }; jx = Math.sin(time * 40) * 1.4; }
-    else if (c > 0) p = blow(e.atk, Math.floor(t * 0.8) & 1 ? 1 : -1, clamp((SWING - c) / (SWING - HIT) * 1.3, 0, 1), clamp((HIT + 0.07 - c) / 0.17, 0, 1), R, 1.08);
-  } else if (live && (P === 2 || P === 3)) {
-    // he throws: javelins, or stones
-    const gap = P === 2 ? 0.6 : 1.05, at = Array.from({ length: 16 }, (_, j) => landsAt(j, gap) + (P === 2 ? 0.9 : 0.7) - 0.6), s = Math.cos(F) >= 0 ? 1 : -1;
-    const q = beat(F, t, at, R, gap * 0.7); p = { ...q, a: P === 2 ? q.a : -Q + s * 0.4 };
-  } else if (live && P === 4) p = { a: time * 9, ha: -Q + Math.sin(time * 9) * 0.5, hr: R + 8, oa: Q + 1, or: R, low: Math.sin(time * 9) * 0.05 };
-  else if (live) p = beat(F, t, Array.from({ length: 8 }, (_, j) => 0.6 + j * 0.56), R);
-  const X = Math.round(x + jx), M = figure(g, e, X, y, time, fig, p, look, 1, wink);
+  else if (z && z.k === CHOP) {
+    const s = Math.cos(z.a) >= 0 ? 1 : -1;
+    if (z.n && t > 0.12 && t < RIP - 0.02) {
+      // stuck fast: he sets his feet, and heaves
+      const h = clamp((t - 0.12) / (RIP - 0.3), 0, 1); jx = Math.sin(time * 52) * (0.6 + h * 1.4); p = { a: z.a, ha: z.a, hr: R + 13 - h * 6, oa: z.a - s * 0.5, or: R + 4 - h * 4, lean: -Math.cos(z.a) * 0.3 * h, low: 0.16 * h, sharp: true };
+    } else if (z.n && t >= RIP - 0.02) { const f = ease.outCubic(clamp((t - RIP + 0.02) / 0.17, 0, 1)); p = { a: z.a - s * 2.9 * f, ha: z.a - s * 1.9 * f, hr: R + 13 - 4 * f, oa: Q + s, or: R, lean: -Math.cos(z.a) * 0.14, low: -0.12, sharp: true, trail: true }; }
+    else p = hew(z.a, u, clamp((t + 0.07) / 0.1, 0, 1), R);
+  } else if (z && z.k === LOW) {
+    const a = t < 0 ? z.a - Math.sign(z.n) * (Math.PI + 0.7 * ease.outCubic(u)) : lowAt(z), g0 = Math.sign(z.n), spin = t > 0 && t < LOW_D;
+    p = { a, ha: a, hr: R + (t < 0 ? 2 : 13), oa: a + Math.PI - g0 * 0.6, or: R, low: 0.26, lean: t < 0 ? 0 : Math.cos(a) * 0.12, sharp: t > -0.05, trail: spin };
+  } else if (z && z.k === TOSS && t < 0.15) {
+    // the lad goes up over his head, and off
+    const s = Math.cos(z.a) >= 0 ? 1 : -1, f = clamp((u - HELD + 0.08) / 0.14, 0, 1); p = { a: s > 0 ? 2.3 : 0.84, ha: Q + s * 0.7, hr: R, oa: f > 0 ? -Q + angDiff(-Q, z.a) * f : -Q, or: R + 9 + f * 5, lean: Math.cos(z.a) * lerp(-0.12, 0.2, f), low: f > 0 ? 0.05 : -0.08 };
+  } else if (z && z.k === LOOP) {
+    if (t < 0) p = { ...blow(z.a, z.n, u, 0, R), lean: -Math.cos(z.a) * 0.2 * u };
+    else { fig = BARE; const s = Math.cos(z.a) >= 0 ? 1 : -1, f = clamp(t / 0.16, 0, 1), back = clamp((t / z.d - 0.7) / 0.2, 0, 1); p = { a: z.a, ha: z.a - s * 0.5 * (1 - f) + s * 0.7 * f * (1 - back), hr: R + 9, oa: Q + s, or: R, lean: Math.cos(z.a) * 0.2 * (1 - back) }; }
+  } else if (z && z.k === SOD && t < 0.5) {
+    const s = Math.cos(z.a) >= 0 ? 1 : -1, f = ease.outCubic(clamp((t + 0.1) / 0.16, 0, 1)); jx = u > 0.35 && t < -0.1 ? Math.sin(time * 48) * u : 0;
+    p = f > 0 ? { a: z.a - s * 2.7 * f, ha: z.a - s * 1.6 * f, hr: R + 10, oa: z.a - s * 0.6, or: R, low: -0.1, sharp: true, trail: true } : { a: z.a, ha: z.a + s * 0.25, hr: R + 11 * ease.outCubic(clamp(u * 2.4, 0, 1)), oa: z.a - s * 0.4, or: R + 4, lean: Math.cos(z.a) * 0.18, low: 0.2 * u };
+  }
+  figure(g, e, Math.round(x + jx), y, time, fig, p, look, 1, wink);
   void hurt;
   coat(g, e, x, y, 44, 0xb8e84a, time, open);
   if (open) stars(g, x, y - 34, time);
-  void M;
 };
 
 // ---------------- the hero ----------------
-const shieldArm: Arm = (X, c) => {
+/** his shield: whoever draws it in flight borrows it from here */
+export const crest: Arm = (X, c) => {
   const P = (k: number) => [-9 * k, -11 * k, 9 * k, -11 * k, 9 * k, 3 * k, 0, 13 * k, -9 * k, 3 * k];
   X.poly2(P(0.98), edge(c(GOLD))); X.poly2(P(0.86), c(GOLD)); X.poly2(P(0.66), c(0x3a6ae0)); X.poly2([0, -7.2, 5.9, -7.2, 5.9, 2, 0, 8.6], c(0x2c4cb0)); X.q(-1.2, -5.6, 2.4, 11.4, c(0xffffff)); X.q(-4, -3, 8, 2.4, c(0xffffff));
 };
 const HERO: Fig = {
-  s: 24, sx: 1, sy: 1.16, a: 0xf4c89c, b: 0xb87a54, h: 0xffdcb4, arm: sword, len: [9, 39], big: 1.8, off: shieldArm, offA: 0,
+  s: 24, sx: 1, sy: 1.16, a: 0xf4c89c, b: 0xb87a54, h: 0xffdcb4, arm: sword, len: [9, 39], big: 1.8, off: crest, offA: 0,
   back: (X, w, h, q, m) => {
     // a red cape: it hangs, and streams out behind him when he runs
     const c = m.cape * 13, f = Math.sin(m.clock * 5) * 2 + Math.abs(m.cape) * Math.sin(m.clock * 16) * 3, L = h + 9 - Math.abs(m.cape) * 9;
@@ -223,24 +215,35 @@ const HERO: Fig = {
     X.q(-w - 1, -h * 0.7, w * 2 + 2, 4, edge(q(GOLD))); X.q(-w - 1, -h * 0.7 + 1, w * 2 + 2, 2, q(GOLD)); X.q(-2.6, -h * 0.7 - 1, 5.2, 6, edge(q(0xff4a62))); X.q(-1.6, -h * 0.7, 3.2, 4, q(0xff4a62));
   },
 };
-/** what he does in a round of so many seconds: how far through it he is, and how long it lasts */
-const bottleN = (e: Enemy) => (e.phase ? 2.05 : 2.3);
+const LONE: Fig = { ...HERO, off: undefined };
 export const hero: Body = (g, e, { x, y, k, time }, look, hurt) => {
-  const live = e.state === 'strike' && !e.scene(), P = e.pattern, t = e.t, F = e.face, R = 16, open = e.opened, m = rigs.get(e), walk = m ? m.walk : 0, wink = k > 0.6 && Math.sin(time * 30) > 0.4, s = Math.cos(F) >= 0 ? 1 : -1;
-  const guard = { oa: F, or: R + 1 }, up: Pose = { a: -Q, ha: -Q + s * 0.35, hr: R + 7, oa: Q + s * 1.1, or: R };
-  let p: Pose = { ...carry(F, R, walk), a: s > 0 ? 0.5 : Math.PI - 0.5, oa: Q + s * 0.75, or: R }, light = 0;
+  const F = e.face, R = 16, open = e.opened, m = rigs.get(e), walk = m ? m.walk : 0, wink = k > 0.6 && Math.sin(time * 30) > 0.4, s = Math.cos(F) >= 0 ? 1 : -1, z = doing(e, time), t = z ? z.t - z.w : 0, u = z ? clamp(z.t / z.w, 0, 1) : 0;
+  const up: Pose = { a: -Q, ha: -Q + s * 0.35, hr: R + 7, oa: Q + s * 1.1, or: R };
+  let p: Pose = { ...carry(F, R, walk), a: s > 0 ? 0.5 : Math.PI - 0.5, oa: Q + s * 0.75, or: R }, light = 0, fig = HERO, jx = 0, jy = 0;
   if (open) p = spentPose(F, R, time);
   else if (e.scene()) { p = up; light = 1; }
-  else if (k > 0) p = { ...blow(F, -1, k, 0, R), ...guard };
-  else if (live && P === 0) { const v = [2.35, 1.85][e.phase ? 1 : 0], T = 0.9 + v * (Math.floor(Math.max(0, t - 0.9) / v) + 1) - 0.06; p = beat(F, t, [T - v, T], R, v * 0.6); light = clamp(1 - (T - t) / v, 0, 1); }
-  else if (live && P === 1) { const v = bottleN(e), u = ((t - 0.7) % v + v) % v; if (t > 0.7 && u > v - STOPS) p = { ...p, oa: -Q + s * 0.3, or: R + 2, lean: -s * 0.15 }; else p = { ...p, a: s > 0 ? 2.6 : 0.54, ha: Q + s * 0.4 }; }
-  else if (live && P === 2) { const v = e.phase ? 1.15 : 1.5; p = { ...beat(F, t, Array.from({ length: 9 }, (_, j) => landsAt(j, v) + 0.7), R, 0.7), oa: F, or: R + 2 }; light = 0.6; }
-  else if (live && P === 3) p = { a: Q, ha: Q - s * 0.9, hr: R + 3, oa: F, or: R + 5 };
-  else if (live && P === 4) { p = up; light = 0.6 + pulse(time, 6) * 0.4; }
-  else if (live) p = { ...beat(F, t, Array.from({ length: 8 }, (_, j) => 0.6 + j * 0.56), R), ...guard };
-  const M = figure(g, e, Math.round(x), y, time, HERO, p, look, 1, wink);
+  else if (k > 0) p = { ...blow(F, -1, k, 0, R), oa: F, or: R + 1 };
+  else if (z && z.k === RICO) {
+    // it goes from behind his shoulder; he stands with his sword up until it is back on his arm
+    const S = Math.cos(z.a) >= 0 ? 1 : -1, home = z.mem?.[6];
+    if (t < 0) p = { a: S > 0 ? 0.5 : Math.PI - 0.5, ha: Q + S * 0.5, hr: R, oa: z.a - S * lerp(0.4, 2.3, ease.outCubic(u)), or: R + 3, lean: -Math.cos(z.a) * 0.2 * u, low: 0.12 * u };
+    else if (!home) { const f = clamp(t / 0.14, 0, 1); fig = LONE; p = { a: F - S * 0.9, ha: F - S * 0.5, hr: R, oa: z.a + S * 0.6 * f, or: R + 5 * (1 - clamp((t - 0.2) / 0.3, 0, 1)), lean: Math.cos(z.a) * 0.2 * (1 - clamp((t - 0.2) / 0.3, 0, 1)) }; }
+  } else if (z && z.k === STABS) {
+    const n = Math.abs(z.n), i = clamp(Math.round(t / STAB_GAP), 0, n - 1), a = t < -0.06 ? stabA(z, 0) : stabA(z, i), T = t - i * STAB_GAP, S = Math.cos(z.a) >= 0 ? 1 : -1, deep = n < 2;
+    const out = t < -0.06 ? -0.55 * ease.outCubic(u) : deep ? 1 - clamp((t - 0.16) / 0.2, 0, 1) : t > (n - 1) * STAB_GAP + 0.06 ? 0 : 1 - Math.abs(T) / STAB_GAP;
+    p = { a, ha: a + S * 0.12, hr: R + 13 * out, oa: a - S * 1.7, or: R, lean: Math.cos(a) * 0.24 * out, low: deep ? 0.12 : 0.06, sharp: t > -0.06, trail: false }; jx = Math.cos(a) * 5 * out; jy = Math.sin(a) * 4 * out; light = deep ? Math.max(u, out) : 0.45;
+  } else if (z && z.k === BASH) {
+    const f = clamp((t + 0.03) / 0.1, 0, 1), S = Math.cos(z.a) >= 0 ? 1 : -1;
+    p = { a: z.a + S * 2.4, ha: z.a + S * 1.7, hr: R, oa: z.a, or: R + lerp(-5 * u, 8, f), lean: Math.cos(z.a) * lerp(-0.18 * u, 0.3, f), low: lerp(0.18 * u, 0.02, f), sharp: f > 0 };
+  } else if (z && z.k === SLASH) { p = { ...blow(z.a, z.n, u, clamp((t + 0.06) / 0.16, 0, 1), R), oa: z.a + z.n * 1.3, or: R }; light = 0.7; }
+  else if (z && z.k === BOLT) {
+    // drawn up to the sky, and down into the ground
+    const f = clamp((t + 0.1) / 0.1, 0, 1), S = Math.cos(z.a) >= 0 ? 1 : -1; light = 1;
+    p = f > 0 ? { a: Q, ha: z.a + angDiff(z.a, Q) * 0.4, hr: R + 2, oa: z.a - S * 0.5, or: R, low: 0.22, sharp: true } : { ...up, hr: R + 7 + Math.sin(time * 40) * 0.6, low: -0.08 };
+  } else if (e.state === 'strike' && e.pattern === 3) p = { ...up, a: -Q + s * 0.5, ha: -Q + s * 0.7 };
+  const X = Math.round(x + jx), Y = y + jy, M = figure(g, e, X, Y, time, fig, p, look, 1, wink);
   void hurt;
-  if (light > 0) { const hx = x + Math.cos(M.ha) * M.hr, hy = y + Math.sin(M.ha) * M.hr; g.glowLine(hx + Math.cos(M.a) * 8, hy + Math.sin(M.a) * 8, hx + Math.cos(M.a) * 36, hy + Math.sin(M.a) * 36, 13, 0xffe890, 0.8 * light); }
+  if (light > 0) { const hx = X + Math.cos(M.ha) * M.hr, hy = Y + Math.sin(M.ha) * M.hr; g.glowLine(hx + Math.cos(M.a) * 8, hy + Math.sin(M.a) * 8, hx + Math.cos(M.a) * 36, hy + Math.sin(M.a) * 36, 13, 0xffe890, 0.8 * light); }
   coat(g, e, x, y, 36, 0xffd860, time, open);
   if (open) stars(g, x, y - 26, time);
 };
