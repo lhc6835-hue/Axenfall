@@ -122,7 +122,7 @@ function burst(c: JobCtl, x: number, y: number, r: number, mul: number, col: num
 /** one heavy ball down the lane */
 const steelBall: Cast = (c, aim) => {
   sfx.cue('arc_launch');
-  ball(c, c.p.x + cos(aim) * 12, c.p.y + sin(aim) * 12, aim, { dur: 5, r: 10, mul: 2.6, v: 285, c: CY, end: (x, y) => burst(c, x, y, 46, 2.6, CY) });
+  ball(c, c.p.x + cos(aim) * 12, c.p.y + sin(aim) * 12, aim, { dur: 5, r: 10, mul: 3.1, v: 285, c: CY, end: (x, y) => burst(c, x, y, 46, 2.6, CY) });
 };
 
 /** three balls, and three bumpers that rise where the crowd is */

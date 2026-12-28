@@ -113,7 +113,7 @@ function blackHoleBody(g: Gfx, x: number, y: number, r: number, t: number, inc: 
 }
 
 /** jobs whose skills land on fewer foes, or for a shorter time, hit harder for it */
-const HEFT: Record<string, number> = { j_dragoon: 1.4, j_storm: 1.25, j_alchemist: 1.2, j_chrono: 1.15, j_heaven: 1.35, j_legacy: 1.12 };
+const HEFT: Record<string, number> = { j_dragoon: 1.4, j_storm: 1.25, j_alchemist: 1.2, j_chrono: 1.15, j_heaven: 1.45, j_legacy: 1.12, j_arcade: 1.08, j_xmas: 0.94 };
 
 export class JobCtl {
   ents: Ent[] = [];
@@ -208,7 +208,7 @@ export class JobCtl {
       case 'j_alchemist': return adv === 2 && (e.elite || e.boss) ? dmg * 1.25 : dmg;
       case 'j_necro': return dmg * (1 + this.souls * 0.015);
       case 'j_star': return dmg * (adv === 1 ? 1.2 : 1.15);
-      case 'j_xmas': return dmg * (adv ? 1.18 : 1.12);
+      case 'j_xmas': return dmg * (adv ? 1.15 : 1.1);
       case 'j_heaven': return adv ? dmg * 1.08 : dmg;
       case 'j_legacy': return dmg * (1 + 0.01 * Math.min(20, this.run.level - 1) + (adv ? 0.08 : 0));
       case 'j_arcade': return dmg * (1 + 0.01 * (this.rallyT > 0 ? this.rally : 0) + (adv ? 0.08 : 0));

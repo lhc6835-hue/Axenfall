@@ -255,13 +255,13 @@ export const GUNS: GunDef[] = [
   {
     id: 'g_arcade', kind: 'pistol', look: 'arcade', name: '하이스코어', rarity: 'relic', price: 150000, stage: 14, boss: 1.5,
     desc: '탄이 날아가지 않습니다. 조준한 적에게 표적이 뜨는 순간 바로 맞고, 이어서 맞힌 횟수가 쌓입니다.', hold: '한 손 · 즉시 명중 · 10번째마다 보너스 폭발',
-    dmg: 57, rate: 4.4, mag: 30, reload: 1.2, range: 360, spread: 0, pellets: 1, pierce: 0, crit: 0.18, knock: 60, stop: 0.02, shake: 1.6, tracer: 0x5ae8ff,
+    dmg: 64, rate: 4.4, mag: 30, reload: 1.2, range: 360, spread: 0, pellets: 1, pierce: 0, crit: 0.18, knock: 60, stop: 0.02, shake: 1.6, tracer: 0x5ae8ff,
   },
   // ---- World Heaven's and World Legacy's own
   {
     id: 'g_heaven', kind: 'pistol', look: 'shard', name: '부서진 빛', rarity: 'relic', price: 150000, stage: 24, boss: 1.8,
     desc: '하얀 결투장에서 부서진 총을 빛으로 이어 붙였습니다. 맞은 자리에 유리 조각이 남고, 여섯 번째마다 조각이 모두 적에게 모여듭니다.', hold: '한 손 · 빛의 창 · 여섯 번째마다 조각 집결',
-    dmg: 47, rate: 3.8, mag: 24, reload: 1.15, range: 360, spread: 0.02, pellets: 1, pierce: 0, crit: 0.18, knock: 60, stop: 0.02, shake: 1.8, tracer: 0xffe8b0,
+    dmg: 51, rate: 3.8, mag: 24, reload: 1.15, range: 360, spread: 0.02, pellets: 1, pierce: 0, crit: 0.18, knock: 60, stop: 0.02, shake: 1.8, tracer: 0xffe8b0,
   },
   {
     id: 'g_legacy', kind: 'cannon', look: 'tome', name: '금서의 마도총', rarity: 'relic', price: 150000, stage: 34, boss: 1.5,
@@ -272,7 +272,7 @@ export const GUNS: GunDef[] = [
   {
     id: 'g_xmas', kind: 'cannon', look: 'gift', name: '성야의 선물포', rarity: 'limited', price: 0, boss: 1.5,
     desc: '포장한 선물을 쏩니다. 적에게 닿으면 상자가 열리며 오색 별이 튀어나와 가까운 적을 찾아갑니다.', hold: '한 손 · 선물 폭발 · 별 다섯 개 추적',
-    dmg: 88, rate: 2.1, mag: 10, reload: 1.3, range: 300, spread: 0.02, pellets: 1, pierce: 0, crit: 0.18, knock: 170, stop: 0.05, shake: 4.5, tracer: 0xff6a5a,
+    dmg: 80, rate: 2.1, mag: 10, reload: 1.3, range: 300, spread: 0.02, pellets: 1, pierce: 0, crit: 0.18, knock: 170, stop: 0.05, shake: 4.5, tracer: 0xff6a5a,
   },
   // ---- given by hand, one name at a time
   {
@@ -488,12 +488,12 @@ export const SWORDS: SwordDef[] = [
   {
     id: 's_arcade', kind: 'saber', look: 'arcadeblade', name: '커맨드 블레이드', rarity: 'relic', price: 150000, stage: 14, boss: 1.5, poise: 1, mend: 4, wave: 0.7, waveKind: 'command',
     desc: '벨 때마다 커맨드가 입력되고, 연속 베기의 마지막에 기술이 나갑니다. 파동, 승천, 선풍이 차례로 이어집니다.', hold: '한 손 · 커맨드 기술 세 가지 · 자세 파괴',
-    dmg: 64, reach: 36, arc: 2.6, windup: 0.03, swing: 0.075, hold_: 0.03, recover: 0.15, cooldown: 0.38, parry: 0.3, knock: 130, stop: 0.05, color: 0x8af0ff,
+    dmg: 67, reach: 36, arc: 2.6, windup: 0.03, swing: 0.075, hold_: 0.03, recover: 0.15, cooldown: 0.38, parry: 0.3, knock: 130, stop: 0.05, color: 0x8af0ff,
   },
   {
     id: 's_heaven', kind: 'longsword', look: 'wingblade', name: '세라프의 날개검', rarity: 'relic', price: 150000, stage: 24, boss: 1.8, poise: 1, mend: 4, wave: 0.7, waveKind: 'wings',
     desc: '벨 때마다 거대한 날개가 앞을 휩씁니다. 연속 베기의 마지막에는 두 날개가 맞부딪쳐 사이에 있는 적을 짓누릅니다.', hold: '한 손 · 날개로 휩쓸기 · 자세 파괴',
-    dmg: 64, reach: 37, arc: 2.6, windup: 0.035, swing: 0.08, hold_: 0.03, recover: 0.15, cooldown: 0.4, parry: 0.3, knock: 130, stop: 0.05, color: 0xd8e4ff,
+    dmg: 67, reach: 37, arc: 2.6, windup: 0.035, swing: 0.08, hold_: 0.03, recover: 0.15, cooldown: 0.4, parry: 0.3, knock: 130, stop: 0.05, color: 0xd8e4ff,
   },
   {
     id: 's_legacy', kind: 'longsword', look: 'heroblade', name: '용사의 검', rarity: 'relic', price: 150000, stage: 34, boss: 1.5, poise: 1, mend: 4, wave: 0.8, waveKind: 'hero',
@@ -503,7 +503,7 @@ export const SWORDS: SwordDef[] = [
   {
     id: 's_xmas', kind: 'longsword', look: 'carolblade', name: '캐럴 블레이드', rarity: 'limited', price: 0, boss: 1.5, poise: 1, mend: 4, wave: 0.7, waveKind: 'notes',
     desc: '벨 때마다 캐럴 한 음이 울려 소리의 물결이 앞으로 퍼집니다. 네 번째 음은 종소리가 되어 사방을 때립니다.', hold: '한 손 · 소리의 물결 · 네 번째는 종소리 · 자세 파괴',
-    dmg: 68, reach: 37, arc: 2.6, windup: 0.04, swing: 0.08, hold_: 0.03, recover: 0.16, cooldown: 0.41, parry: 0.3, knock: 130, stop: 0.05, color: 0xffd8b0,
+    dmg: 64, reach: 37, arc: 2.6, windup: 0.04, swing: 0.08, hold_: 0.03, recover: 0.16, cooldown: 0.41, parry: 0.3, knock: 130, stop: 0.05, color: 0xffd8b0,
   },
 ];
 
@@ -701,7 +701,7 @@ export const JOBS: JobDef[] = [
   },
   {
     id: 'j_xmas', name: '성야의 배달부', rarity: 'limited', price: 0, a: 0xff6a5a, b: 0xfff0d8, desc: '오늘 밤 안에 모두에게 하나씩.',
-    trait: { name: '깜짝 선물', desc: '모든 피해 +12%. 처치한 적이 12% 확률로 선물을 남깁니다. 주우면 체력 4 회복, 주위에 폭죽이 터집니다' },
+    trait: { name: '깜짝 선물', desc: '모든 피해 +10%. 처치한 적이 12% 확률로 선물을 남깁니다. 주우면 체력 4 회복, 주위에 폭죽이 터집니다' },
     skills: [
       { name: '선물 보따리', icon: '선', desc: '적 무리 위로 선물 10개가 쏟아지고, 마지막에 거대한 선물이 떨어져 터집니다', cd: 11 },
       { name: '썰매 질주', icon: '썰', desc: '빛의 썰매를 타고 적을 뚫고 달려 양옆으로 날려 버립니다 (무적)', cd: 9 },
