@@ -80,7 +80,7 @@ export const WORLDS: WorldDef[] = [
     name: '용광로 심층',
     sub: '쇳물이 흐르는 주조소 밑바닥',
     hp: 1.45,
-    gold: 1.9,
+    gold: 1.8,
     bosses: [
       { at: 240, type: 'golem', name: '용광로 골렘', color: '#ffb070', bar: '#ff7a2a', hp: 7000, music: 'boss3', dmg: 52 },
       { at: 480, type: 'duelist', name: '황혼 검객', color: '#d8c8ff', bar: '#a88aff', hp: 16000, music: 'boss4', dmg: 68 },
@@ -105,7 +105,7 @@ export const WORLDS: WorldDef[] = [
     name: '서리 첨탑',
     sub: '빛이 얼어붙은 수정 탑 꼭대기',
     hp: 2.0,
-    gold: 3,
+    gold: 2.6,
     bosses: [
       { at: 240, type: 'crystal', name: '서리 수정', color: '#bff8ff', bar: '#5ad8ff', hp: 14000, music: 'boss5', dmg: 60 },
       { at: 480, type: 'crown', name: '빙결의 왕관', color: '#e8ecff', bar: '#9aa8ff', hp: 28000, music: 'boss6', dmg: 78 },
@@ -130,7 +130,7 @@ export const WORLDS: WorldDef[] = [
     name: '종언의 옥좌',
     sub: '세 왕 너머, 마지막 전장',
     hp: 2.3,
-    gold: 4.2,
+    gold: 3.5,
     // the final boss of each world stands guard once more; what they leave behind wakes the last one
     bosses: [
       { at: 120, type: 'overlord', name: '붉은 군주 · 재림', color: '#ff8aa0', bar: '#ff4a6a', hp: 42000, music: 'boss2', dmg: 70 },
@@ -160,7 +160,7 @@ WORLDS.push({
   name: '블록 공장',
   sub: '조각이 쉬지 않고 쏟아지는 네온 공장',
   hp: 2.1,
-  gold: 3,
+  gold: 2.6,
   bosses: [
     { at: 240, type: 'press', name: '블록 프레스', color: '#ffd8a0', bar: '#ffb03a', hp: 15000, music: 'boss_press', dmg: 60 },
     { at: 480, type: 'tetra', name: '테트라', color: '#b0f0ff', bar: '#3ad8f4', hp: 30000, music: 'boss_tetra', dmg: 74 },
@@ -185,7 +185,7 @@ WORLDS.push({
   name: '네온 미로',
   sub: '빛의 벽이 끝없이 이어지는 미로',
   hp: 2.35,
-  gold: 3.8,
+  gold: 3,
   bosses: [
     { at: 240, type: 'lock', name: '삼중 빗장', color: '#ecffb0', bar: '#d2ff52', hp: 18000, music: 'boss_lock', dmg: 64 },
     { at: 480, type: 'laby', name: '라비린스', color: '#ffc0ea', bar: '#ff62c8', hp: 35000, music: 'boss_laby', dmg: 78 },
@@ -210,7 +210,7 @@ WORLDS.push({
   name: '핀볼 궁전',
   sub: '종과 전구가 쉬지 않는 황금빛 놀이판',
   hp: 2.7,
-  gold: 4.2,
+  gold: 3.3,
   bosses: [
     { at: 240, type: 'chrome', name: '크롬', color: '#ffc0cc', bar: '#ff5a74', hp: 20500, music: 'boss_chrome', dmg: 66 },
     { at: 480, type: 'jackpot', name: '잭팟', color: '#ffe490', bar: '#ffc840', hp: 39000, music: 'boss_jackpot', dmg: 80 },
@@ -235,7 +235,7 @@ WORLDS.push({
   name: '하늘의 문',
   sub: '노을 구름 위의 대리석 길',
   hp: 3.5,
-  gold: 10,
+  gold: 5.5,
   bosses: [
     { at: 240, type: 'porta', name: '포르타', color: '#ffe9b0', bar: '#ffd070', hp: 64000, music: 'boss_porta', dmg: 68 },
     { at: 480, type: 'aureola', name: '아우레올라', color: '#fff4d8', bar: '#ffe0a0', hp: 112000, music: 'boss_aureola', dmg: 76 },
@@ -260,7 +260,7 @@ WORLDS.push({
   name: '별의 정원',
   sub: '별이 꽃처럼 피는 밤의 정원',
   hp: 3.8,
-  gold: 11,
+  gold: 6.2,
   bosses: [
     { at: 240, type: 'flora', name: '플로라', color: '#ffd0e4', bar: '#ff9ac8', hp: 70000, music: 'boss_flora', dmg: 70 },
     { at: 480, type: 'selene', name: '셀레네', color: '#d8e4ff', bar: '#a8c8ff', hp: 122000, music: 'boss_selene', dmg: 78 },
@@ -285,7 +285,7 @@ WORLDS.push({
   name: '빛의 성가대',
   sub: '빛이 노래하는 하늘의 대성당',
   hp: 4.2,
-  gold: 12.5,
+  gold: 7,
   bosses: [
     { at: 240, type: 'prisma', name: '프리즈마', color: '#e4f8ff', bar: '#8adcff', hp: 80000, music: 'boss_prisma', dmg: 74 },
     { at: 480, type: 'cantor', name: '칸토르', color: '#ffe8c0', bar: '#ffc870', hp: 138000, music: 'boss_cantor', dmg: 82 },
@@ -310,7 +310,7 @@ WORLDS.push({
   name: '하얀 결투장',
   sub: '구름 위, 검 하나로 마주 서는 곳',
   hp: 4.7,
-  gold: 17,
+  gold: 10,
   toTheEnd: true,
   rest: 24,
   bosses: [
@@ -352,7 +352,7 @@ WORLDS.push({
   name: '시작의 들판',
   sub: '모든 모험이 시작되는 햇살 가득한 초원',
   hp: 2.2,
-  gold: 3.4,
+  gold: 2.9,
   bosses: [
     { at: 240, type: 'grab', name: '두목 그랍', color: '#d8f090', bar: '#a8e04a', hp: 60000, music: 'boss_grab', dmg: 58 },
     { at: 480, type: 'hero', name: '용사 카일', color: '#fff0c0', bar: '#ffd050', hp: 116000, music: 'boss_hero', dmg: 66 },
@@ -377,7 +377,7 @@ WORLDS.push({
   name: '고블린 숲',
   sub: '햇살이 비쳐 드는 깊은 숲, 고블린들의 마을',
   hp: 2.6,
-  gold: 4.6,
+  gold: 3.5,
   bosses: [
     { at: 240, type: 'uga', name: '대주술사 우가', color: '#ecd8ff', bar: '#c48aff', hp: 74000, music: 'boss_uga', dmg: 62 },
     { at: 480, type: 'warg', name: '고블린 왕 바르그', color: '#ffe8b0', bar: '#ffb840', hp: 140000, music: 'boss_warg', dmg: 70 },
@@ -403,7 +403,7 @@ WORLDS.push({
   name: '오크 요새',
   sub: '쇳물이 흐르는 성채, 오크들의 앞마당',
   hp: 2.9,
-  gold: 5.5,
+  gold: 4,
   bosses: [
     { at: 240, type: 'durgan', name: '무쇠 대장장이 두르간', color: '#ffdcb0', bar: '#ffa04a', hp: 100000, music: 'boss_durgan', dmg: 64 },
     { at: 480, type: 'krom', name: '오크 대족장 크로움', color: '#ffd0c8', bar: '#ff6a5a', hp: 160000, music: 'boss_krom', dmg: 72 },
@@ -429,7 +429,7 @@ WORLDS.push({
   name: '마왕성',
   sub: '달빛조차 숨을 죽인 밤, 마왕의 옥좌로',
   hp: 3.2,
-  gold: 8,
+  gold: 5.5,
   bosses: [
     { at: 160, type: 'mortis', name: '검은 기사단장 모르티스', color: '#e4d4ff', bar: '#b07aff', hp: 92000, music: 'boss_mortis', dmg: 74 },
     { at: 320, type: 'izak', name: '금서의 마도사 이자크', color: '#c8ffee', bar: '#5af0c8', hp: 135000, music: 'boss_izak', dmg: 80 },
@@ -451,7 +451,7 @@ WORLDS.push({
   name: '게임 오버',
   sub: '모든 기계가 이어진 마지막 화면',
   hp: 3.1,
-  gold: 5.5,
+  gold: 4.2,
   bosses: [
     { at: 120, type: 'tetra', name: '테트라 EX', color: '#dcc8ff', bar: '#9a6aff', hp: 54000, music: 'boss_tetra', dmg: 74 },
     { at: 240, type: 'laby', name: '라비린스 EX', color: '#c0ffe6', bar: '#3ad8a0', hp: 84000, music: 'boss_laby', dmg: 82 },
@@ -540,7 +540,7 @@ WORLDS.push({
   name: '무너진 도심',
   sub: '갈라진 거리, 몇 초마다 몸이 변하는 곳',
   hp: 3.9,
-  gold: 10.5,
+  gold: 6,
   bosses: [
     { at: 240, type: 'goliath', name: '누더기 골리앗', color: '#ffd8cc', bar: '#ff9a7a', hp: 98000, music: 'boss_goliath', dmg: 76 },
     { at: 480, type: 'matron', name: '모체', color: '#ecffc0', bar: '#c8f07a', hp: 176000, music: 'boss_matron', dmg: 86 },

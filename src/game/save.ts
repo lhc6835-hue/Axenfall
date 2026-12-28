@@ -297,7 +297,7 @@ export function claimStage(stage: number): Spoil[] {
   if (!all.length) return [];
   const open = all.filter((w) => w.lv < ENHANCE_MAX);
   if (!open.length) {
-    const gold = Math.round(worldById(stage).gold * 12) * 100;
+    const gold = Math.round(worldById(stage).gold * 15) * 100;
     save.gold += gold;
     return [{ king: -1, stage, lv: 0, gold }];
   }
