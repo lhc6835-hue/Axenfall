@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>PARRY CUBE II 맛보기</title>
+  <style>
+    @font-face { font-family: 'Galmuri11'; src: url('../fonts/Galmuri11.woff2') format('woff2'); font-display: swap; }
+    @font-face { font-family: 'Galmuri9'; src: url('../fonts/Galmuri9.woff2') format('woff2'); font-display: swap; }
+    @font-face { font-family: 'Galmuri14'; src: url('../fonts/Galmuri14.woff2') format('woff2'); font-display: swap; }
+    * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    html, body { height: 100%; overflow: hidden; background: #07060e; color: #fff; font: 12px/18px 'Galmuri11', monospace; touch-action: none; }
+    #stage { position: fixed; inset: 0; display: grid; place-items: center; cursor: crosshair; }
+    #stage canvas { grid-area: 1 / 1; image-rendering: pixelated; }
+    #hud { pointer-events: none; }
+    #touch { position: fixed; inset: 0; z-index: 2; display: none; }
+    #touch.on { display: block; }
+    #stick, #knob { position: absolute; display: none; }
+    #stick { width: 120px; height: 120px; border: 4px solid rgba(255, 255, 255, .25); background: rgba(10, 8, 20, .3); }
+    #knob { width: 48px; height: 48px; margin: 36px 0 0 36px; background: rgba(255, 255, 255, .4); border: 4px solid rgba(255, 255, 255, .65); }
+    #stick.on, #stick.on + #knob { display: block; }
+    .tb { position: absolute; width: 68px; height: 68px; padding: 0; color: #fff; font: 12px/16px 'Galmuri11', monospace; border: 4px solid rgba(255, 255, 255, .55); background: rgba(10, 8, 20, .5); }
+    .tb:active { background: rgba(255, 255, 255, .35); }
+    #t-slash { right: 22px; bottom: 24px; width: 100px; height: 100px; font: 24px/28px 'Galmuri11', monospace; border-color: #ffc83c; color: #ffe39a; }
+    #t-dash { right: 132px; bottom: 24px; border-color: #7ad8ff; }
+    #t-s2 { right: 40px; bottom: 134px; border-color: #ff8ac0; color: #ffc0dc; display: none; }
+    #touch.merge #t-s2 { display: block; }
+    #ui { position: fixed; inset: 0; z-index: 3; display: none; place-items: center; background: rgba(6, 5, 14, .62); overflow: auto; }
+    #ui.on { display: grid; }
+    /* the title leaves the middle free: the game plays itself there */
+    #ui.open { background: linear-gradient(rgba(6, 5, 14, .8), rgba(6, 5, 14, .1) 36%, rgba(6, 5, 14, .1) 56%, rgba(6, 5, 14, .85)); place-items: stretch; }
+    #ui.open .box { align-content: space-between; min-height: 100%; padding: 22px 16px 18px; }
+    .top, .low { display: grid; gap: inherit; justify-items: center; }
+    .box { display: grid; gap: 14px; justify-items: center; padding: 16px; text-align: center; }
+    h1 { font: 45px/50px 'Galmuri14', monospace; color: #ffd45e; text-shadow: 0 4px 0 #6a3a10, 4px 4px 0 #1a0c10; letter-spacing: 2px; }
+    h1 em { font-style: normal; color: #ff6a86; text-shadow: 0 4px 0 #5a1024, 4px 4px 0 #1a0c10; }
+    h2 { font: 30px/36px 'Galmuri14', monospace; color: #ffe39a; text-shadow: 0 3px 0 #4a2a10; }
+    .sub { color: #cfc8ea; }
+    .go { min-width: 220px; padding: 14px 24px; font: 24px/28px 'Galmuri11', monospace; color: #2a1606; background: #ffc83c; border: 0; border-bottom: 6px solid #b0761a; cursor: pointer; }
+    .go:hover { background: #ffd970; } .go:active { transform: translateY(3px); border-bottom-width: 3px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .from { align-items: center; color: #cfc8ea; } .from:empty { display: none; } #kept:empty, #pick:empty { display: none; }
+    .pickf { padding: 5px 10px; color: #cfc8ea; font: inherit; background: #191430; border: 2px solid #4a3f78; cursor: pointer; } .pickf.on { color: #2a1606; background: #ffc83c; border-color: #ffc83c; }
+    .card { display: grid; gap: 4px; word-break: keep-all; justify-items: center; width: 116px; padding: 10px 6px 8px; color: #fff; font: 12px/16px 'Galmuri11', monospace; background: #191430; border: 4px solid #4a3f78; cursor: pointer; }
+    .card:hover, .card.on { border-color: #ffc83c; background: #2a2148; }
+    .card canvas { width: 96px; height: 72px; image-rendering: pixelated; }
+    .card.small { width: 92px; padding: 6px 4px; cursor: default; border-color: #3a3160; } .card.small:hover { border-color: #3a3160; background: #191430; } .card.small canvas { width: 72px; height: 54px; }
+    .card i { font-style: normal; color: #b8aee0; }
+    kbd { font: inherit; padding: 1px 6px; color: #fff; background: #3a3160; border-bottom: 3px solid #1c1636; }
+    .keys { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; color: #cfc8ea; }
+    .side { position: fixed; right: 10px; top: 10px; z-index: 4; display: flex; gap: 6px; }
+    .side button, .side a { display: grid; place-items: center; height: 34px; padding: 0 10px; color: #cfc8ea; font: 12px/16px 'Galmuri11', monospace; text-decoration: none; background: rgba(16, 12, 32, .8); border: 2px solid #4a3f78; cursor: pointer; }
+    .side a, body.menu #pz { display: none; } body.menu .side a { display: grid; }
+    @media (max-height: 430px) { h1 { font-size: 30px; line-height: 34px; } h2 { font-size: 24px; line-height: 28px; } .box { gap: 9px; padding: 8px; } .go { padding: 9px 20px; } .card { width: 104px; padding: 6px 4px; } .card canvas { width: 80px; height: 60px; } .card.small { width: 88px; padding: 5px 0; } .card.small canvas { width: 56px; height: 42px; } }
+    /* a large screen: everything twice as big, so the letters stay sharp */
+    @media (min-height: 640px) and (min-width: 900px) {
+      .box { gap: 24px; } h1 { font-size: 90px; line-height: 96px; text-shadow: 0 8px 0 #6a3a10, 6px 8px 0 #1a0c10; } h1 em { text-shadow: 0 8px 0 #5a1024, 6px 8px 0 #1a0c10; } h2 { font-size: 45px; line-height: 54px; }
+      .sub, .keys, .from, .box p { font-size: 24px; line-height: 32px; } .go { font-size: 36px; line-height: 40px; padding: 18px 44px; border-bottom-width: 8px; } .keys { gap: 10px 32px; } kbd { border-bottom-width: 5px; }
+      .card { width: 200px; padding: 14px 8px; font-size: 24px; line-height: 28px; } .card canvas { width: 144px; height: 108px; } .card.small { width: 150px; padding: 8px; font-size: 20px; line-height: 24px; } .card.small canvas { width: 96px; height: 72px; }
+    }
+    #rotate { position: fixed; inset: 0; z-index: 9; display: none; place-items: center; background: #07060e; font-size: 16px; }
+    @media (orientation: portrait) and (pointer: coarse) { #rotate { display: grid; } }
+  </style>
+</head>
+<body class="menu">
+  <div id="stage"><canvas id="world"></canvas><canvas id="hud"></canvas></div>
+  <div id="touch">
+    <div id="stick"></div><div id="knob"></div>
+    <button id="t-slash" class="tb">쳐내기</button>
+    <button id="t-dash" class="tb">대시</button>
+    <button id="t-s1" class="tb" style="display:none"></button>
+    <button id="t-s2" class="tb">합체</button>
+  </div>
+  <div id="ui"></div>
+  <div class="side"><a href="../">1편 하러 가기</a><button id="pz">멈춤</button><button id="snd"></button></div>
+  <div id="rotate">화면을 가로로 돌려 주세요</div>
+  <script type="module" src="../src/two/main.ts"></script>
+</body>
+</html>
